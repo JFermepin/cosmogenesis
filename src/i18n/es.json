@@ -45,7 +45,7 @@
     "tapHint": "+{{value}} de energía"
   },
   "generators": {
-    "owned": "x{{count}}",
+    "owned": "x{{value}}",
     "rate": "+{{value}} {{resource}}/s",
     "buy": "Comprar · {{cost}} {{resource}}"
   },

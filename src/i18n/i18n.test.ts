@@ -38,3 +38,17 @@ describe('translations', () => {
     expect(flatEn[key]).toBeDefined();
   });
 });
+
+const vars = (s: string) => [...s.matchAll(/{{\s*(\w+)/g)].map((m) => m[1]).sort();
+
+describe('placeholders', () => {
+  it.each(Object.keys(flatEs))('placeholders match for %s', (key) => {
+    expect(vars(flatEs[key])).toEqual(vars(flatEn[key]));
+  });
+
+  it('no translation uses the reserved i18next option count as a placeholder', () => {
+    for (const value of [...Object.values(flatEs), ...Object.values(flatEn)]) {
+      expect(vars(value)).not.toContain('count');
+    }
+  });
+});
