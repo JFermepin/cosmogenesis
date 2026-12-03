@@ -109,7 +109,7 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 - **Presupuesto de rendimiento:** 60 fps en un Android de gama media; animación en el hilo de UI (Reanimated / Skia), cantidad de partículas acotada.
 
 ### Tareas
-1. **Dirección visual** — propuesta con `frontend-design` → aprobación del usuario → tokens en `src/theme.ts`, fuente con `expo-font`, restyle de componentes existentes, íconos de tabs.
+1. **Dirección visual** — propuesta con `frontend-design` → aprobación del usuario → tokens en `src/theme.ts`, fuente con `expo-font`, restyle de componentes existentes, íconos de tabs (hoy los tabs no tienen `tabBarIcon`). Pendientes de la revisión de Fase 1: `backgroundColor` oscuro en `app.json` (con `expo-system-ui`), splash y fondo del ícono adaptativo siguen con los colores claros de la plantilla, y tipado de claves i18n (`src/i18n/i18next.d.ts` con `resources: { translation: typeof es }`).
 2. **Etapas del cosmos** — `src/visuals/cosmos-stage.ts` con tests (cada era/hito → etapa correcta, intensidad monotónica).
 3. **Fondo Skia** — `npx expo install @shopify/react-native-skia react-native-reanimated` (si no vienen con la plantilla); `src/visuals/cosmos-background.tsx` con partículas → niebla de plasma → transparencia → nebulosas → estrellas → planeta. Consultar `expo:expo-animation`.
 4. **Momento de Recombinación** — transición animada de "niebla" a "transparente" que reemplaza el modal simple de la Fase 2.
