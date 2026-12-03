@@ -23,10 +23,10 @@ export function isConditionMet(state: GameState, condition: Condition): boolean 
 }
 
 function addMet<T extends string>(
-  current: T[],
+  current: readonly T[],
   all: readonly T[],
   met: (id: T) => boolean,
-): T[] {
+): readonly T[] {
   const added = all.filter((id) => !current.includes(id) && met(id));
   return added.length === 0 ? current : [...current, ...added];
 }
@@ -51,7 +51,10 @@ export function updateUnlocks(state: GameState): GameState {
   return { ...state, unlocked: { eras, generators, upgrades } };
 }
 
-/** Recursos que la UI debe mostrar, en orden de contenido. */
+/**
+ * Recursos que la UI debe mostrar, en orden de contenido.
+ * Devuelve un array nuevo en cada llamada: en selectores de Zustand usar useShallow.
+ */
 export function visibleResources(state: GameState): ResourceId[] {
   return RESOURCE_IDS.filter(
     (id) =>

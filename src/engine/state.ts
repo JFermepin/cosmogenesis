@@ -14,9 +14,16 @@ export interface GameState {
   /** Cantidad comprada de cada generador. */
   generators: Record<GeneratorId, Decimal>;
   /** Mejoras compradas (de una sola compra). */
-  upgrades: UpgradeId[];
-  /** Ids ya revelados al jugador; nunca se quitan dentro de una partida. */
-  unlocked: { eras: EraId[]; generators: GeneratorId[]; upgrades: UpgradeId[] };
+  upgrades: readonly UpgradeId[];
+  /**
+   * Ids ya revelados al jugador; nunca se quitan dentro de una partida.
+   * Orden de descubrimiento, no de contenido: la UI debe iterar los *_IDS y filtrar con includes.
+   */
+  unlocked: {
+    eras: readonly EraId[];
+    generators: readonly GeneratorId[];
+    upgrades: readonly UpgradeId[];
+  };
   /** Metadatos: number a propósito, no son valores del juego. */
   stats: { playTimeSeconds: number };
 }

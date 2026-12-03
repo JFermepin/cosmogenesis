@@ -24,6 +24,6 @@ export function makeState(overrides: StateOverrides = {}): GameState {
     ...base,
     resources,
     generators,
-    upgrades: overrides.upgrades ?? [],
+    upgrades: [...(overrides.upgrades ?? [])],
   });
 }

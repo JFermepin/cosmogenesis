@@ -21,6 +21,15 @@ describe('createInitialState', () => {
   });
 });
 
+describe('createInitialState sharing', () => {
+  it('does not share arrays between calls', () => {
+    const a = createInitialState();
+    const b = createInitialState();
+    expect(a.upgrades).not.toBe(b.upgrades);
+    expect(a.resources).not.toBe(b.resources);
+  });
+});
+
 describe('isConditionMet', () => {
   const s = makeState({ resources: { energy: 60 }, generators: { fluctuation: 5 } });
 
@@ -40,6 +49,21 @@ describe('isConditionMet', () => {
 });
 
 describe('updateUnlocks', () => {
+  it('unlocks several things in one call', () => {
+    const base = createInitialState();
+    const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(150) } });
+    expect(s.unlocked.generators).toContain('quarkField');
+    expect(s.unlocked.upgrades).toContain('vacuumResonance');
+  });
+
+  it('keeps references of unchanged categories and does not mutate the input', () => {
+    const base = createInitialState();
+    const next = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(50) } });
+    expect(next.unlocked.eras).toBe(base.unlocked.eras);
+    expect(next.unlocked.upgrades).toBe(base.unlocked.upgrades);
+    expect(base.unlocked.generators).toEqual(['fluctuation']);
+  });
+
   it('unlocks quarkField at 50 energy', () => {
     const base = createInitialState();
     const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(50) } });
