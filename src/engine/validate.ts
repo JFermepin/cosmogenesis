@@ -9,6 +9,8 @@ function allValidAndNonNegative(values: Decimal[]): boolean {
 export function isStateValid(state: GameState): boolean {
   return (
     allValidAndNonNegative(Object.values(state.resources)) &&
-    allValidAndNonNegative(Object.values(state.generators))
+    allValidAndNonNegative(Object.values(state.generators)) &&
+    Number.isFinite(state.stats.playTimeSeconds) &&
+    state.stats.playTimeSeconds >= 0
   );
 }

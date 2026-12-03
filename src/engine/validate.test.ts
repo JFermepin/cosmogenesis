@@ -18,4 +18,16 @@ describe('isStateValid', () => {
     const base = createInitialState();
     expect(isStateValid({ ...base, generators: { ...base.generators, fluctuation: D(NaN) } })).toBe(false);
   });
+
+  it('rejects negative and infinite generator counts', () => {
+    const base = createInitialState();
+    expect(isStateValid({ ...base, generators: { ...base.generators, fluctuation: D(-1) } })).toBe(false);
+    expect(isStateValid({ ...base, generators: { ...base.generators, fluctuation: D(Infinity) } })).toBe(false);
+  });
+
+  it('rejects invalid play time', () => {
+    const base = createInitialState();
+    expect(isStateValid({ ...base, stats: { ...base.stats, playTimeSeconds: NaN } })).toBe(false);
+    expect(isStateValid({ ...base, stats: { ...base.stats, playTimeSeconds: -1 } })).toBe(false);
+  });
 });

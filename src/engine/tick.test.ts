@@ -44,11 +44,23 @@ describe('tick', () => {
     expect(result.discarded).toBe(false);
   });
 
-  it('discards a tick that produces invalid numbers', () => {
+  it('discards the tick when the result is invalid (e.g. corrupt input)', () => {
     const base = makeState({ generators: { fluctuation: 1 } });
     const broken = { ...base, resources: { ...base.resources, energy: D(NaN) } };
     const result = tick(broken, 1);
     expect(result.discarded).toBe(true);
     expect(result.state).toBe(broken);
+    expect(result.state.stats.playTimeSeconds).toBe(broken.stats.playTimeSeconds);
+  });
+
+  it('applies upgrade multipliers', () => {
+    const { state } = tick(makeState({ generators: { fluctuation: 3 }, upgrades: ['strongerFluctuations'] }), 1);
+    expect(state.resources.energy.toNumber()).toBeCloseTo(6);
+  });
+
+  it('handles large offline-sized steps', () => {
+    const { state, discarded } = tick(makeState({ generators: { fluctuation: 10 } }), 144);
+    expect(discarded).toBe(false);
+    expect(state.resources.energy.toNumber()).toBeCloseTo(1440);
   });
 });
