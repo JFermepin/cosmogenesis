@@ -1,0 +1,101 @@
+import { D, createInitialState } from '@/engine';
+import { makeState } from '@/engine/testing';
+import { resetGameStore, useGameStore } from './game-store';
+import { reportError } from './report';
+
+jest.mock('./report', () => ({ reportError: jest.fn() }));
+
+beforeEach(() => {
+  resetGameStore();
+  jest.mocked(reportError).mockClear();
+});
+
+function brokenState() {
+  const base = makeState({ generators: { fluctuation: 1 } });
+  return { ...base, resources: { ...base.resources, energy: D(NaN) } };
+}
+
+describe('game store', () => {
+  it('tap adds energy', () => {
+    useGameStore.getState().tap();
+    expect(useGameStore.getState().game.resources.energy.toNumber()).toBe(1);
+  });
+
+  it('buyGenerator delegates to the engine', () => {
+    resetGameStore(makeState({ resources: { energy: 10 } }));
+    useGameStore.getState().buyGenerator('fluctuation');
+    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(1);
+  });
+
+  it('invalid actions do not notify subscribers', () => {
+    const listener = jest.fn();
+    const unsubscribe = useGameStore.subscribe(listener);
+    useGameStore.getState().buyGenerator('fluctuation');
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('advance runs the tick', () => {
+    resetGameStore(makeState({ generators: { fluctuation: 2 } }));
+    useGameStore.getState().advance(1);
+    expect(useGameStore.getState().game.resources.energy.toNumber()).toBeCloseTo(2);
+  });
+
+  it('advance reports and keeps the state when the tick is discarded', () => {
+    const broken = brokenState();
+    resetGameStore(broken);
+    useGameStore.getState().advance(1);
+    expect(useGameStore.getState().game).toBe(broken);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a discarded streak only once', () => {
+    resetGameStore(brokenState());
+    useGameStore.getState().advance(1);
+    useGameStore.getState().advance(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports again after a valid tick breaks the streak', () => {
+    resetGameStore(brokenState());
+    useGameStore.getState().advance(1);
+    useGameStore.setState({ game: makeState({ generators: { fluctuation: 1 } }) });
+    useGameStore.getState().advance(1);
+    useGameStore.setState({ game: brokenState() });
+    useGameStore.getState().advance(1);
+    expect(reportError).toHaveBeenCalledTimes(2);
+  });
+
+  it('advance(0) does not notify subscribers', () => {
+    resetGameStore(makeState({ generators: { fluctuation: 2 } }));
+    const listener = jest.fn();
+    const unsubscribe = useGameStore.subscribe(listener);
+    useGameStore.getState().advance(0);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('advance(0) on a broken state does not reset the streak', () => {
+    resetGameStore(brokenState());
+    useGameStore.getState().advance(1);
+    useGameStore.getState().advance(0);
+    useGameStore.getState().advance(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('resetGameStore clears the streak flag', () => {
+    resetGameStore(brokenState());
+    useGameStore.getState().advance(1);
+    resetGameStore(brokenState());
+    useGameStore.getState().advance(1);
+    expect(reportError).toHaveBeenCalledTimes(2);
+  });
+
+  it('resetGameStore defaults to a fresh state', () => {
+    useGameStore.getState().tap();
+    resetGameStore();
+    expect(
+      useGameStore.getState().game.resources.energy.eq(createInitialState().resources.energy),
+    ).toBe(true);
+  });
+});

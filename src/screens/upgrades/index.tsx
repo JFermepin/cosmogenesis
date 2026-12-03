@@ -1,0 +1,38 @@
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useShallow } from 'zustand/react/shallow';
+import { UPGRADE_IDS } from '@/engine';
+import { ResourceBar } from '@/components/resource-bar';
+import { useGameStore } from '@/store/game-store';
+import { colors, spacing } from '@/theme';
+import { UpgradeRow } from './upgrade-row';
+
+export function UpgradesScreen() {
+  const { t } = useTranslation();
+  const ids = useGameStore(
+    useShallow((s) =>
+      UPGRADE_IDS.filter(
+        (id) => s.game.unlocked.upgrades.includes(id) && !s.game.upgrades.includes(id),
+      ),
+    ),
+  );
+
+  return (
+    <View style={styles.container}>
+      <ResourceBar />
+      <ScrollView contentContainerStyle={styles.content}>
+        {ids.length === 0 ? (
+          <Text style={styles.empty}>{t('upgrades.empty')}</Text>
+        ) : (
+          ids.map((id) => <UpgradeRow key={id} id={id} />)
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  content: { padding: spacing.md },
+  empty: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xl },
+});

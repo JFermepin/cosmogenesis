@@ -1,0 +1,62 @@
+{
+  "tabs": {
+    "universe": "Universe",
+    "upgrades": "Upgrades"
+  },
+  "resource": {
+    "energy": "Energy",
+    "quark": "Quarks",
+    "hadron": "Hadrons"
+  },
+  "generator": {
+    "fluctuation": {
+      "name": "Quantum fluctuation",
+      "description": "The vacuum is never truly empty: particle pairs pop in and out of existence, releasing energy."
+    },
+    "quarkField": {
+      "name": "Quark field",
+      "description": "The energy of the early universe condenses into free quarks."
+    },
+    "confinement": {
+      "name": "Confinement",
+      "description": "The strong force binds quarks in threes: protons and neutrons are born."
+    }
+  },
+  "upgrade": {
+    "strongerFluctuations": {
+      "name": "Amplified fluctuations",
+      "description": "Quantum fluctuations produce twice as much."
+    },
+    "vacuumResonance": {
+      "name": "Vacuum resonance",
+      "description": "Each tap generates three times as much energy."
+    },
+    "quarkCondensation": {
+      "name": "Quark condensation",
+      "description": "Quark fields produce twice as much."
+    },
+    "gluonBinding": {
+      "name": "Gluon binding",
+      "description": "Confinement produces twice as much."
+    }
+  },
+  "universe": {
+    "tap": "Disturb the vacuum",
+    "tapHint": "+{{value}} energy"
+  },
+  "generators": {
+    "owned": "x{{value}}",
+    "rate": "+{{value}} {{resource}}/s",
+    "buy": "Buy · {{cost}} {{resource}}",
+    "buyA11y": "Buy {{name}} for {{cost}} {{resource}}"
+  },
+  "upgrades": {
+    "empty": "No upgrades available yet.",
+    "buy": "Buy · {{cost}} {{resource}}",
+    "buyA11y": "Buy {{name}} for {{cost}} {{resource}}"
+  },
+  "resourceBar": {
+    "rate": "+{{value}}/s",
+    "a11y": "{{resource}}: {{amount}}, +{{rate}} per second"
+  }
+}

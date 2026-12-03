@@ -1,0 +1,64 @@
+import {
+  ERAS,
+  ERA_IDS,
+  GENERATORS,
+  GENERATOR_IDS,
+  RESOURCE_IDS,
+  UPGRADES,
+  UPGRADE_IDS,
+  type Condition,
+  type ResourceId,
+} from './content';
+import type { GameState } from './state';
+
+export function isConditionMet(state: GameState, condition: Condition): boolean {
+  switch (condition.type) {
+    case 'always':
+      return true;
+    case 'resourceAtLeast':
+      return state.resources[condition.resource].gte(condition.amount);
+    case 'generatorAtLeast':
+      return state.generators[condition.generator].gte(condition.count);
+  }
+}
+
+function addMet<T extends string>(
+  current: readonly T[],
+  all: readonly T[],
+  met: (id: T) => boolean,
+): readonly T[] {
+  const added = all.filter((id) => !current.includes(id) && met(id));
+  return added.length === 0 ? current : [...current, ...added];
+}
+
+/** Agrega los ids cuyas condiciones se cumplen. Misma referencia si no cambia nada. */
+export function updateUnlocks(state: GameState): GameState {
+  const { unlocked } = state;
+  const eras = addMet(unlocked.eras, ERA_IDS, (id) => isConditionMet(state, ERAS[id].unlock));
+  const generators = addMet(unlocked.generators, GENERATOR_IDS, (id) =>
+    isConditionMet(state, GENERATORS[id].unlock),
+  );
+  const upgrades = addMet(unlocked.upgrades, UPGRADE_IDS, (id) =>
+    isConditionMet(state, UPGRADES[id].unlock),
+  );
+  if (
+    eras === unlocked.eras &&
+    generators === unlocked.generators &&
+    upgrades === unlocked.upgrades
+  ) {
+    return state;
+  }
+  return { ...state, unlocked: { eras, generators, upgrades } };
+}
+
+/**
+ * Recursos que la UI debe mostrar, en orden de contenido.
+ * Devuelve un array nuevo en cada llamada: en selectores de Zustand usar useShallow.
+ */
+export function visibleResources(state: GameState): ResourceId[] {
+  return RESOURCE_IDS.filter(
+    (id) =>
+      state.resources[id].gt(0) ||
+      state.unlocked.generators.some((g) => GENERATORS[g].produces.resource === id),
+  );
+}

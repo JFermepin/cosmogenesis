@@ -1,0 +1,91 @@
+import {
+  GENERATOR_IDS,
+  UPGRADE_IDS,
+  buyGenerator,
+  buyUpgrade,
+  createInitialState,
+  isStateValid,
+  tap,
+  tick,
+  type GameState,
+} from './index';
+import { makeState } from './testing';
+
+/** PRNG determinístico (mulberry32) para que los fallos sean reproducibles. */
+function rng(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface Step {
+  state: GameState;
+  discarded: boolean;
+}
+
+function randomStep(state: GameState, random: () => number, maxDt: number): Step {
+  const roll = random();
+  if (roll < 0.3) return { state: tap(state), discarded: false };
+  if (roll < 0.6) {
+    const id = GENERATOR_IDS[Math.floor(random() * GENERATOR_IDS.length)];
+    return { state: buyGenerator(state, id), discarded: false };
+  }
+  if (roll < 0.7) {
+    const id = UPGRADE_IDS[Math.floor(random() * UPGRADE_IDS.length)];
+    return { state: buyUpgrade(state, id), discarded: false };
+  }
+  return tick(state, random() * maxDt);
+}
+
+function isPrefix<T>(prefix: readonly T[], list: readonly T[]): boolean {
+  return prefix.length <= list.length && prefix.every((v, i) => list[i] === v);
+}
+
+function check(prev: GameState, next: GameState, discarded: boolean, i: number, seed: number) {
+  const where = `step ${i} (seed ${seed})`;
+  if (discarded) throw new Error(`tick discarded at ${where}`);
+  if (!isStateValid(next)) throw new Error(`Invalid state at ${where}`);
+  for (const key of ['eras', 'generators', 'upgrades'] as const) {
+    if (!isPrefix<string>(prev.unlocked[key], next.unlocked[key])) {
+      throw new Error(`unlocked.${key} not a prefix at ${where}`);
+    }
+  }
+  if (!next.upgrades.every((u) => next.unlocked.upgrades.includes(u))) {
+    throw new Error(`owned upgrade not unlocked at ${where}`);
+  }
+  if (new Set(next.upgrades).size !== next.upgrades.length) {
+    throw new Error(`duplicate upgrades at ${where}`);
+  }
+}
+
+function run(start: GameState, seed: number, steps: number, maxDt: number): GameState {
+  const random = rng(seed);
+  let state = start;
+  for (let i = 0; i < steps; i++) {
+    const step = randomStep(state, random, maxDt);
+    check(state, step.state, step.discarded, i, seed);
+    state = step.state;
+  }
+  return state;
+}
+
+describe('engine invariants', () => {
+  it.each([1, 2, 3, 42, 1337])('random play with seed %i keeps the state valid', (seed) => {
+    const state = run(createInitialState(), seed, 3000, 5);
+    for (const id of GENERATOR_IDS) expect(state.generators[id].gt(0)).toBe(true);
+    expect(state.upgrades.length).toBe(UPGRADE_IDS.length);
+  });
+
+  it.each([1, 2, 3])('large numbers with seed %i keep the state valid', (seed) => {
+    const start = makeState({
+      resources: { energy: '1e300', quark: '1e300', hadron: '1e300' },
+      generators: { fluctuation: 1000, quarkField: 1000, confinement: 1000 },
+    });
+    run(start, seed, 500, 1e9);
+  });
+});

@@ -1,0 +1,62 @@
+{
+  "tabs": {
+    "universe": "Universo",
+    "upgrades": "Mejoras"
+  },
+  "resource": {
+    "energy": "Energía",
+    "quark": "Quarks",
+    "hadron": "Hadrones"
+  },
+  "generator": {
+    "fluctuation": {
+      "name": "Fluctuación cuántica",
+      "description": "El vacío nunca está del todo vacío: pares de partículas surgen y se aniquilan, liberando energía."
+    },
+    "quarkField": {
+      "name": "Campo de quarks",
+      "description": "La energía del universo temprano se condensa en quarks libres."
+    },
+    "confinement": {
+      "name": "Confinamiento",
+      "description": "La fuerza fuerte une quarks de a tres: nacen protones y neutrones."
+    }
+  },
+  "upgrade": {
+    "strongerFluctuations": {
+      "name": "Fluctuaciones amplificadas",
+      "description": "Las fluctuaciones cuánticas producen el doble."
+    },
+    "vacuumResonance": {
+      "name": "Resonancia del vacío",
+      "description": "Cada toque genera el triple de energía."
+    },
+    "quarkCondensation": {
+      "name": "Condensación de quarks",
+      "description": "Los campos de quarks producen el doble."
+    },
+    "gluonBinding": {
+      "name": "Ligadura de gluones",
+      "description": "El confinamiento produce el doble."
+    }
+  },
+  "universe": {
+    "tap": "Perturbar el vacío",
+    "tapHint": "+{{value}} de energía"
+  },
+  "generators": {
+    "owned": "x{{value}}",
+    "rate": "+{{value}} {{resource}}/s",
+    "buy": "Comprar · {{cost}} {{resource}}",
+    "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}"
+  },
+  "upgrades": {
+    "empty": "Todavía no hay mejoras disponibles.",
+    "buy": "Comprar · {{cost}} {{resource}}",
+    "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}"
+  },
+  "resourceBar": {
+    "rate": "+{{value}}/s",
+    "a11y": "{{resource}}: {{amount}}, +{{rate}} por segundo"
+  }
+}

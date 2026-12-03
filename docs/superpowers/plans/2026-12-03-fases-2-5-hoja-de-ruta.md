@@ -40,6 +40,10 @@ Cada era suma 3–5 mejoras (multiplicadores ×2/×3 por generador y alguna glob
 9. **Progreso de era en la UI** — indicador de era actual en la pantalla Universo, generadores agrupados por era, aviso (toast) al alcanzar un hito o desbloquear una era, modal de Recombinación y pantalla de fin de MVP al completar el planeta.
 10. **Cierre** — tests + typecheck, prueba en celular (⚠️ usuario: jugar hasta Era 2 con valores acelerados vía un flag de desarrollo `__DEV__`), `superpowers:requesting-code-review`.
 
+**Pendientes de la revisión de Fase 1** (incorporar en las tareas que correspondan):
+- **Compra con saldo "igual" al costo:** `formatNumber` floor tolera `EPSILON`, así que un saldo de 99.99999999 (ruido de coma flotante tras restar costos no enteros) se muestra "100" con el botón de costo 100 deshabilitado. Arreglar en el engine, no en el formato: `canBuyGenerator`/`canBuyUpgrade` aceptan con tolerancia relativa ~1e-9 y la resta se limita a ≥ 0. Test con saldo = costo − 1e-12.
+- **Pantalla Mejoras vacía:** `upgrades.empty` ("Todavía no hay…") también aparece cuando ya se compraron todas; usar una clave aparte (p. ej. `upgrades.allBought`) cuando no quedan mejoras sin comprar en las eras desbloqueadas (tarea 9).
+
 **Paralelizable** (CLAUDE.md): las traducciones del Diario (tarea 6) pueden ir en un worktree aparte mientras se hace contenido de eras 3–4, porque no comparten archivos si las claves se acuerdan antes.
 
 ---
@@ -64,7 +68,7 @@ Cada era suma 3–5 mejoras (multiplicadores ×2/×3 por generador y alguna glob
 2. **Fórmulas con constantes y permanentes** — `formulas.ts`: `generatorMultiplier` y `generatorCost` incorporan `constantFactor(state, gen, kind)` y permanentes. Tests por constante (nivel −3, 0, +3) y de que `pending` no afecta hasta el crunch.
 3. **Big Crunch** — `src/engine/prestige.ts`: `canBigCrunch`, `singularityGain`, `bigCrunch`. Tests: no disponible antes de la primera estrella; resetea la partida; conserva prestige; suma singularidades; `pending → active`; invariantes.
 4. **Acciones de prestige** — `unlockConstant`, `setPendingConstant` (clamp a rango, solo desbloqueadas), `buyPermanentUpgrade`. Tests de inválidos → misma referencia.
-5. **Simulador** — `src/engine/sim/simulate.ts` (puro): estrategia codiciosa (tocar N veces/s los primeros minutos, comprar lo más barato que aumente producción, crunchear cuando la ganancia ≥ umbral) y reporte `{ eraReachedAt, firstCrunchAvailableAt, crunches[], planetAt }`. `scripts/balance.ts` corrido con `npx tsx` imprime tabla y escribe `docs/balance/report.json`. Tests del simulador con contenido real y semilla fija.
+5. **Simulador** — `src/engine/sim/simulate.ts` (puro): estrategia codiciosa (tocar N veces/s los primeros minutos, comprar lo más barato que aumente producción, crunchear cuando la ganancia ≥ umbral) y reporte `{ eraReachedAt, firstCrunchAvailableAt, crunches[], planetAt }`. `scripts/balance.ts` corrido con `npx tsx` (como ESM: en Node CommonJS `require('break_eternity.js')` devuelve `{}`; si hace falta, `tsconfig.sim.json` propio con `"types": ["node"]` y `@types/node` explícito) imprime tabla y escribe `docs/balance/report.json`. Tests del simulador con contenido real y semilla fija.
 6. **Ajuste de balance** — iterar valores de `content/` hasta: Era 2 en 10–15 min, primer Big Crunch disponible en 1–2 h activas, planeta tras varios crunches. Gráfico de progreso (skill `dataviz`) en `docs/balance/report.html`. Commit con los números finales.
 7. **Guardia de balance** — `src/engine/sim/balance.test.ts` con cotas amplias (Era 2 entre 5 y 25 min) para que un cambio de contenido que rompa el ritmo falle en CI.
 8. **UI** — tab Constantes (`src/app/constants.tsx` + `src/screens/constants/`): constantes con stepper −/+ mostrando efectos positivos y negativos del nivel elegido, mejoras permanentes, botón Big Crunch con modal de confirmación que muestra la ganancia. Consultar `expo:expo-ui` antes de elegir controles.
@@ -87,13 +91,13 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 - **Offline:** `simulateOffline(state, seconds)` en el engine: ignora negativos, tope 8 h, multiplica por la eficiencia offline (base 1.0 × efecto de Λ), simula en ≤ 200 pasos y devuelve `{ state, summary: { seconds, gains: Partial<Record<ResourceId, Decimal>> } }`.
 
 ### Tareas
-1. **Serialización** — `src/persistence/serialize.ts`: `serialize(state)`, `deserialize(json) → GameState | null` con validación estructural y de números (reusa `isStateValid`). Tests: round-trip exacto, números gigantes, JSON roto, campos faltantes, NaN.
+1. **Serialización** — `src/persistence/serialize.ts`: `serialize(state)`, `deserialize(json) → GameState | null` con validación estructural y de números (reusa `isStateValid`). **Ojo:** `new Decimal('abc')` devuelve 0 sin error, así que cada string se valida antes (formato numérico o round-trip `D(s).toString()`), no solo con `isValidDecimal`. Tests: round-trip exacto, números gigantes, JSON roto, campos faltantes, NaN, strings basura. **Contenido nuevo vs. guardado viejo:** el engine asume `Record` completos (un id faltante tira TypeError en el hot path), así que al cargar se mergea sobre `createInitialState()` (ids faltantes → `D(0)`) y se filtran ids desconocidos de `upgrades`/`unlocked`; test con un save "viejo" al que le falta un recurso. `isStateValid` solo valida números (no ids ni Records completos) y las acciones no validan su entrada (`tap` sobre NaN da NaN), así que `deserialize` es la única barrera: la validación estructural vive ahí.
 2. **Migraciones** — `src/persistence/migrations.ts`: `CURRENT_SAVE_VERSION`, lista de migraciones vN → vN+1, `migrate(envelope)`. Tests con un save v1 de ejemplo fijo (fixture).
 3. **Slots** — `src/persistence/save-slots.ts`: `saveGame(storage, state, now)`, `loadGame(storage) → { state, source: 'a' | 'b' | 'new', corrupted: boolean }`. Tests con storage en memoria: alternancia, slot corrupto, ambos corruptos.
 4. **Offline** — `src/engine/offline.ts` con TDD: segundos negativos → sin cambios; tope 8 h; resultado ≈ ticks repetidos; eficiencia de Λ; resumen correcto.
 5. **⚠️ ACCIÓN DEL USUARIO — development build.** Seguir la skill `expo:expo-dev-client`. Decidir con el usuario el `android.package` definitivo (no se puede cambiar después de publicar). Usuario: crear cuenta en expo.dev, `npm i -g eas-cli`, `eas login`; luego `eas init`, `eas build --profile development --platform android`, instalar el APK en el celular.
 6. **Adaptador MMKV + arranque** — `npx expo install react-native-mmkv`; `src/persistence/mmkv-storage.ts`; `src/store/bootstrap.ts`: cargar → migrar → offline → poner en el store; modal "Mientras no estabas…"; aviso de guardado corrupto. Idioma elegido persistido.
-7. **Autoguardado** — cada 15 s y al pasar a background (`AppState`); al volver a foreground, aplicar offline por el tiempo ausente.
+7. **Autoguardado** — cada 15 s y al pasar a background (`AppState`); al volver a foreground, aplicar offline por el tiempo ausente (medido con el reloj de pared persistido, `Date.now`) y **reiniciar la marca `last` del game loop** (que usa `performance.now`) para no acreditar dos veces el primer segundo.
 8. **⚠️ ACCIÓN DEL USUARIO — Sentry.** Usuario crea cuenta y proyecto (plan gratuito) y pasa el DSN. `npx expo install @sentry/react-native`, config plugin, `reportError` → Sentry, error boundary en el layout. Rebuild del development build.
 9. **Cierre** — tests, typecheck, prueba manual (⚠️ usuario: cerrar la app, esperar, reabrir; poner la hora del teléfono hacia atrás; verificar que nada crashea), code review.
 
@@ -109,13 +113,13 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 - **Presupuesto de rendimiento:** 60 fps en un Android de gama media; animación en el hilo de UI (Reanimated / Skia), cantidad de partículas acotada.
 
 ### Tareas
-1. **Dirección visual** — propuesta con `frontend-design` → aprobación del usuario → tokens en `src/theme.ts`, fuente con `expo-font`, restyle de componentes existentes, íconos de tabs.
+1. **Dirección visual** — propuesta con `frontend-design` → aprobación del usuario → tokens en `src/theme.ts`, fuente con `expo-font`, restyle de componentes existentes, íconos de tabs (hoy los tabs no tienen `tabBarIcon`). Pendientes de la revisión de Fase 1: `backgroundColor` oscuro en `app.json` (con `expo-system-ui`), splash y fondo del ícono adaptativo siguen con los colores claros de la plantilla, y tipado de claves i18n (`src/i18n/i18next.d.ts` con `resources: { translation: typeof es }`).
 2. **Etapas del cosmos** — `src/visuals/cosmos-stage.ts` con tests (cada era/hito → etapa correcta, intensidad monotónica).
 3. **Fondo Skia** — `npx expo install @shopify/react-native-skia react-native-reanimated` (si no vienen con la plantilla); `src/visuals/cosmos-background.tsx` con partículas → niebla de plasma → transparencia → nebulosas → estrellas → planeta. Consultar `expo:expo-animation`.
 4. **Momento de Recombinación** — transición animada de "niebla" a "transparente" que reemplaza el modal simple de la Fase 2.
-5. **Micro-interacciones** — feedback al tocar (escala + partículas), `expo-haptics`, animación al comprar y al desbloquear.
+5. **Micro-interacciones** — feedback al tocar (escala + partículas), `expo-haptics`, animación al comprar y al desbloquear. El botón de toque hoy usa `onPress` (se dispara al soltar; `onPressIn` daría toques falsos al empezar un scroll): evaluar `Gesture.Tap()` de react-native-gesture-handler + `android_ripple` + "+N" flotante con Reanimated.
 6. **Sonido mínimo** — `expo-audio`; sonidos de toque, compra y era (assets CC0, fuente y licencia anotadas en `assets/sounds/CREDITS.md`); interruptor de sonido en Ajustes, persistido.
 7. **Ícono y splash** — ícono adaptativo de Android (foreground + background), splash con `expo-splash-screen` vía `app.json`. ⚠️ Requiere rebuild del development build.
-8. **Cierre** — perfil de rendimiento en el celular (⚠️ usuario: probar en su Android y, si puede, en uno más viejo), tests, typecheck, code review final del MVP.
+8. **Cierre** — perfil de rendimiento en el celular (ojo: `freezeOnBlur` evita renders en tabs ocultas pero sus selectores de Zustand siguen corriendo a 10 Hz; mantenerlos baratos o suscribir solo la tab visible si las listas crecen) (⚠️ usuario: probar en su Android y, si puede, en uno más viejo), tests, typecheck, code review final del MVP.
 
 **Paralelizable:** sonido (tarea 6) ∥ fondo Skia (tareas 2–4), en worktrees separados.
