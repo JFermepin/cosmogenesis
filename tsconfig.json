@@ -2,6 +2,7 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    // TS 6: "types" defaults to []. __DEV__ comes from react-native types, process.env from expo.
     "types": ["jest"],
     "paths": {
       "@/*": [

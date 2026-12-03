@@ -15,7 +15,13 @@ describe('decimal', () => {
   it('flags NaN and Infinity as invalid', () => {
     expect(isValidDecimal(D(NaN))).toBe(false);
     expect(isValidDecimal(D(Infinity))).toBe(false);
+    expect(isValidDecimal(D(-Infinity))).toBe(false);
+    expect(isValidDecimal(D(1).div(0))).toBe(false);
     expect(isValidDecimal(D(0))).toBe(true);
     expect(isValidDecimal(D('1e9999'))).toBe(true);
+  });
+
+  it('turns garbage strings into zero (callers must validate strings first)', () => {
+    expect(D('abc').eq(0)).toBe(true);
   });
 });

@@ -1,9 +1,11 @@
 import Decimal from 'break_eternity.js';
+import type { DecimalSource } from 'break_eternity.js';
 
 export { Decimal };
 
-/** Cualquier valor aceptado para construir un Decimal. */
-export type DecimalSource = Decimal | number | string;
+/** Cualquier valor aceptado para construir un Decimal (tipo de break_eternity). */
+export type { DecimalSource } from 'break_eternity.js';
+
 
 export const D = (value: DecimalSource): Decimal => new Decimal(value);
 
