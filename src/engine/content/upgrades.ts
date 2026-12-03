@@ -1,7 +1,7 @@
 import type { UpgradeId } from './ids';
 import type { UpgradeDef } from './types';
 
-export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
+export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   strongerFluctuations: {
     id: 'strongerFluctuations',
     era: 'quantum',

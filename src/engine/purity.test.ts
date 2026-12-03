@@ -25,11 +25,15 @@ describe('engine purity', () => {
     '%s only imports relative modules or allowed packages',
     (_name, file) => {
       const source = fs.readFileSync(file, 'utf8');
-      const specifiers = [...source.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)].map(
-        (m) => m[1],
-      );
+      const specifiers = [
+        ...source.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g),
+        ...source.matchAll(/(?:import|require)\s*\(\s*['"]([^'"]+)['"]/g),
+      ].map((m) => m[1]);
       for (const spec of specifiers) {
-        const ok = spec.startsWith('.') || ALLOWED_PACKAGES.includes(spec);
+        const ok =
+          ALLOWED_PACKAGES.includes(spec) ||
+          (spec.startsWith('.') &&
+            !path.relative(ENGINE_DIR, path.resolve(path.dirname(file), spec)).startsWith('..'));
         expect({ file: path.relative(ENGINE_DIR, file), spec, ok }).toEqual({
           file: path.relative(ENGINE_DIR, file),
           spec,

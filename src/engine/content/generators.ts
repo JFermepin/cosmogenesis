@@ -1,7 +1,7 @@
 import type { GeneratorId } from './ids';
 import type { GeneratorDef } from './types';
 
-export const GENERATORS: Record<GeneratorId, GeneratorDef> = {
+export const GENERATORS: Readonly<Record<GeneratorId, Readonly<GeneratorDef>>> = {
   fluctuation: {
     id: 'fluctuation',
     era: 'quantum',
