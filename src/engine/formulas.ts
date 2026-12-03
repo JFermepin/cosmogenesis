@@ -1,4 +1,4 @@
-import { D, type Decimal } from './decimal';
+import { D, snapDecimal, type Decimal } from './decimal';
 import {
   GENERATORS,
   GENERATOR_IDS,
@@ -11,7 +11,7 @@ import type { GameState } from './state';
 
 export function generatorCost(state: GameState, id: GeneratorId): Decimal {
   const { base, growth } = GENERATORS[id].cost;
-  return D(base).mul(D(growth).pow(state.generators[id]));
+  return snapDecimal(D(base).mul(D(growth).pow(state.generators[id])));
 }
 
 export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal {

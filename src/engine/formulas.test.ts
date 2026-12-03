@@ -5,6 +5,7 @@ import {
   resourceRatePerSecond,
   tapValue,
 } from './formulas';
+import { D, isValidDecimal } from './decimal';
 import { makeState } from './testing';
 
 describe('generatorCost', () => {
@@ -14,6 +15,20 @@ describe('generatorCost', () => {
       generatorCost(makeState({ generators: { fluctuation: 2 } }), 'fluctuation').toNumber(),
     ).toBeCloseTo(13.225);
     expect(generatorCost(makeState(), 'quarkField').toNumber()).toBeCloseTo(100);
+  });
+});
+
+describe('generatorCost robustness', () => {
+  it('cost grows strictly and stays finite for large counts', () => {
+    const at = (n: number) => generatorCost(makeState({ generators: { fluctuation: n } }), 'fluctuation');
+    expect(isValidDecimal(at(1000))).toBe(true);
+    expect(at(1000).gt(at(999))).toBe(true);
+  });
+
+  it('generatorCost has no pow noise', () => {
+    expect(
+      generatorCost(makeState({ generators: { fluctuation: 2 } }), 'fluctuation').eq(D(13.225)),
+    ).toBe(true);
   });
 });
 
@@ -52,6 +67,13 @@ describe('resourceRatePerSecond', () => {
     expect(resourceRatePerSecond(s, 'energy').toNumber()).toBeCloseTo(2);
     expect(resourceRatePerSecond(s, 'hadron').toNumber()).toBeCloseTo(1);
     expect(resourceRatePerSecond(s, 'quark').toNumber()).toBe(0);
+  });
+});
+
+describe('resourceRatePerSecond with upgrades', () => {
+  it('resourceRatePerSecond includes upgrade multipliers', () => {
+    const s = makeState({ generators: { fluctuation: 3 }, upgrades: ['strongerFluctuations'] });
+    expect(resourceRatePerSecond(s, 'energy').toNumber()).toBeCloseTo(6);
   });
 });
 

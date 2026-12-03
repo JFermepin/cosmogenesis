@@ -17,3 +17,9 @@ export function isValidDecimal(value: Decimal): boolean {
     Number.isFinite(value.mag)
   );
 }
+
+/** Redondea a 15 cifras significativas los valores que entran en un double, para borrar el ruido de pow (2^10 = 1024.0000000000002). Valores fuera de rango de double se devuelven igual. */
+export function snapDecimal(value: Decimal): Decimal {
+  if (value.layer !== 0 || !isValidDecimal(value)) return value;
+  return D(Number(value.toNumber().toPrecision(15)));
+}

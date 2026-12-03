@@ -1,4 +1,4 @@
-import { D, Decimal, isValidDecimal } from './decimal';
+import { D, Decimal, isValidDecimal, snapDecimal } from './decimal';
 
 describe('decimal', () => {
   it('builds Decimals from numbers and strings', () => {
@@ -23,5 +23,18 @@ describe('decimal', () => {
 
   it('turns garbage strings into zero (callers must validate strings first)', () => {
     expect(D('abc').eq(0)).toBe(true);
+  });
+});
+
+describe('snapDecimal', () => {
+  it('removes pow noise', () => {
+    expect(snapDecimal(D(2).pow(10)).eq(1024)).toBe(true);
+    expect(snapDecimal(D(2).pow(5)).eq(32)).toBe(true);
+    expect(snapDecimal(D(10).mul(D(1.15).pow(2))).eq(D(13.225))).toBe(true);
+  });
+
+  it('passes through huge and invalid values', () => {
+    expect(snapDecimal(D('1e500')).eq(D('1e500'))).toBe(true);
+    expect(isValidDecimal(snapDecimal(D(NaN)))).toBe(false);
   });
 });
