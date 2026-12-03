@@ -1,0 +1,121 @@
+# Fases 2–5 — Hoja de ruta de implementación
+
+> **Para agentes:** este documento **no se ejecuta directamente**. Antes de arrancar cada fase, se expande con `superpowers:writing-plans` a un plan con código completo (mismo formato que `2026-12-03-fase-1-fundaciones.md`), partiendo del código real que dejó la fase anterior. Lo que está acá es vinculante: alcance, archivos, interfaces, tests y criterios de cierre.
+
+**Por qué en dos niveles:** escribir hoy el código exacto de las Fases 2–5 sería adivinar sobre una API que todavía no existe (la Fase 1 puede cambiar firmas) y sobre números de balance que va a fijar el simulador en la Fase 3. Se planifica con detalle lo que es estable y se deja el código para el momento en que se puede escribir sin inventar.
+
+**Base:** API del engine definida en la Fase 1 (`GameState`, `Condition`, `tick`, `formulas.ts`, `updateUnlocks`, contenido en `Record<Id, Def>` con ids `as const`).
+
+---
+
+## Fase 2 — Contenido: 4 eras, Diario cósmico, i18n completo
+
+**Objetivo:** el juego completo del MVP sin prestige: Era Cuántica → Nucleosíntesis y Recombinación → Era Estelar → Primer planeta rocoso, con Diario cósmico y selector de idioma.
+
+### Decisiones de diseño
+- **Gating por era:** un generador o mejora solo se desbloquea si su era está desbloqueada **y** su `unlock` se cumple. La era se desbloquea con un hito de la anterior.
+- **Costos de un solo recurso** (como en Fase 1). Sin consumo de insumos en la producción: los generadores producen, no transforman. Mantiene el modelo idle simple y balanceable.
+- **Planeta rocoso = "proyecto"**: compra única muy cara en elementos pesados que marca el fin del MVP (pantalla de logro). Pensado para ser alcanzable recién tras varios Big Crunches (Fase 3).
+- **Hitos (milestones):** condición → se registran una sola vez → desbloquean una entrada del Diario. La Recombinación es un hito especial que dispara el momento visual "el universo se vuelve transparente" (en esta fase, un modal simple; la animación llega en Fase 5).
+- **Ajustes:** pantalla modal `src/app/settings.tsx`, abierta desde un ícono en el header (no es tab: el spec fija 4 tabs). El idioma elegido queda en memoria hasta la Fase 4, que lo persiste.
+
+### Contenido inicial (valores a ajustar con el simulador en Fase 3)
+| Era | Recursos nuevos | Generadores (cuesta → produce) | Desbloqueo de la era |
+|---|---|---|---|
+| Nucleosíntesis y Recombinación | hydrogen, helium, atom | `protonCapture` (hadron → hydrogen), `heliumSynthesis` (hydrogen → helium), `recombination` (helium → atom) | hadron ≥ 100 |
+| Estelar | gas, star, carbon, oxygen, heavyElement | `gasCloud` (atom → gas), `stellarCollapse` (gas → star), `tripleAlpha` (star → carbon), `oxygenFusion` (carbon → oxygen), `supernova` (star → heavyElement) | atom ≥ 1e3 |
+| Primer planeta rocoso | — | proyecto `rockyPlanet` (heavyElement, compra única) | heavyElement ≥ 1 |
+
+Cada era suma 3–5 mejoras (multiplicadores ×2/×3 por generador y alguna global por era).
+
+### Tareas
+1. **Gating por era y nuevo tipo de condición** — `content/types.ts`: `Condition` suma `{ type: 'eraUnlocked'; era: EraId }`; `conditions.ts`: `updateUnlocks` exige era desbloqueada para generadores/mejoras. Tests: un generador de la era 2 no se desbloquea aunque se cumpla su condición si la era está bloqueada.
+2. **Contenido Era 2** — ids, recursos, generadores, mejoras, traducciones ES/EN. Tests de integridad (los de Fase 1 se aplican solos) + test de desbloqueo de la era.
+3. **Contenido Era 3** — ídem.
+4. **Era 4 y proyectos** — `content/projects.ts` con `ProjectDef { id, era, cost, unlock }`; `state.projects: ProjectId[]`; `buyProject` en `actions.ts`. Tests: compra única, costo, gating.
+5. **Hitos** — `content/milestones.ts` con `MilestoneDef { id, condition, journal: boolean, event?: 'recombination' }`; `state.milestones: MilestoneId[]`; `updateMilestones(state)` dentro de `tick` y de las acciones; `TickResult` suma `reachedMilestones: MilestoneId[]` para que la UI muestre avisos. Tests: se registra una sola vez, en orden, también vía acción.
+6. **i18n completo** — todo el contenido nuevo; claves `journal.<milestoneId>.title/body` con datos reales de física revisados (fuente citada en un comentario del PR, no en el JSON); el test de cobertura de Fase 1 se extiende a eras, proyectos e hitos.
+7. **Selector de idioma** — `src/app/settings.tsx` + `src/screens/settings/`; `src/i18n/index.ts` exporta `setLanguage(lang)`. Test: `setLanguage` cambia `i18n.language`.
+8. **Tab Diario** — `src/app/journal.tsx` + `src/screens/journal/`: lista de entradas desbloqueadas, las bloqueadas como "???".
+9. **Progreso de era en la UI** — indicador de era actual en la pantalla Universo, generadores agrupados por era, aviso (toast) al alcanzar un hito o desbloquear una era, modal de Recombinación y pantalla de fin de MVP al completar el planeta.
+10. **Cierre** — tests + typecheck, prueba en celular (⚠️ usuario: jugar hasta Era 2 con valores acelerados vía un flag de desarrollo `__DEV__`), `superpowers:requesting-code-review`.
+
+**Paralelizable** (CLAUDE.md): las traducciones del Diario (tarea 6) pueden ir en un worktree aparte mientras se hace contenido de eras 3–4, porque no comparten archivos si las claves se acuerdan antes.
+
+---
+
+## Fase 3 — Prestige: Big Crunch, constantes, simulador de balance
+
+**Objetivo:** Big Crunch disponible desde la primera estrella, Singularidades, 3 constantes con trade-offs, mejoras permanentes, y un simulador que fije los números contra los objetivos del spec.
+
+### Decisiones de diseño
+- **Estado de prestige** separado de la partida: `GameState.prestige = { singularities, totalSingularities, crunches, constants: { active, pending }, unlockedConstants, permanentUpgrades }`. `bigCrunch` reconstruye la partida con `createInitialState()` y conserva `prestige`.
+- **Ganancia:** `singularityGain = floor(k · starsThisUniverse ^ p)` con `k`, `p` en `content/prestige.ts` (arranque: `k = 1`, `p = 0.5`). Requiere `stats.starsProduced` (Decimal) acumulado en el tick.
+- **Constantes:** nivel entero entre `minLevel` y `maxLevel` (arranque −3…+3). Se eligen en `pending` en cualquier momento y pasan a `active` al hacer Big Crunch ("aplican a todo el universo siguiente"). Desbloqueo progresivo con costo en Singularidades (G primero, luego α, luego Λ).
+- **Efectos como datos:** `ConstantEffect = { type: 'generatorRate' | 'generatorCost'; generators: GeneratorId[]; perLevel: number } | { type: 'offlineEfficiency'; perLevel: number }`; efecto = `perLevel ^ nivel`.
+  - **G:** `stellarCollapse` y `supernova` rate ×1.25^L; `tripleAlpha` y `oxygenFusion` rate ×0.85^L.
+  - **α:** `tripleAlpha` y `oxygenFusion` rate ×1.2^L; `recombination` costo ×1.3^L.
+  - **Λ:** eficiencia offline ×1.25^L; `gasCloud` y `stellarCollapse` rate ×0.88^L.
+- **Mejoras permanentes:** compra única en Singularidades, multiplicadores globales o por era que sobreviven al Big Crunch.
+- **Excepción a "todo es Decimal":** los niveles de constantes son enteros chicos (`number`), igual que `playTimeSeconds`.
+
+### Tareas
+1. **Estado y contenido de prestige** — `content/constants.ts`, `content/permanent-upgrades.ts`, `content/prestige.ts`; `state.ts` suma `prestige` y `stats.starsProduced`. Tests de integridad.
+2. **Fórmulas con constantes y permanentes** — `formulas.ts`: `generatorMultiplier` y `generatorCost` incorporan `constantFactor(state, gen, kind)` y permanentes. Tests por constante (nivel −3, 0, +3) y de que `pending` no afecta hasta el crunch.
+3. **Big Crunch** — `src/engine/prestige.ts`: `canBigCrunch`, `singularityGain`, `bigCrunch`. Tests: no disponible antes de la primera estrella; resetea la partida; conserva prestige; suma singularidades; `pending → active`; invariantes.
+4. **Acciones de prestige** — `unlockConstant`, `setPendingConstant` (clamp a rango, solo desbloqueadas), `buyPermanentUpgrade`. Tests de inválidos → misma referencia.
+5. **Simulador** — `src/engine/sim/simulate.ts` (puro): estrategia codiciosa (tocar N veces/s los primeros minutos, comprar lo más barato que aumente producción, crunchear cuando la ganancia ≥ umbral) y reporte `{ eraReachedAt, firstCrunchAvailableAt, crunches[], planetAt }`. `scripts/balance.ts` corrido con `npx tsx` imprime tabla y escribe `docs/balance/report.json`. Tests del simulador con contenido real y semilla fija.
+6. **Ajuste de balance** — iterar valores de `content/` hasta: Era 2 en 10–15 min, primer Big Crunch disponible en 1–2 h activas, planeta tras varios crunches. Gráfico de progreso (skill `dataviz`) en `docs/balance/report.html`. Commit con los números finales.
+7. **Guardia de balance** — `src/engine/sim/balance.test.ts` con cotas amplias (Era 2 entre 5 y 25 min) para que un cambio de contenido que rompa el ritmo falle en CI.
+8. **UI** — tab Constantes (`src/app/constants.tsx` + `src/screens/constants/`): constantes con stepper −/+ mostrando efectos positivos y negativos del nivel elegido, mejoras permanentes, botón Big Crunch con modal de confirmación que muestra la ganancia. Consultar `expo:expo-ui` antes de elegir controles.
+9. **i18n** de todo lo anterior + cierre (tests, typecheck, prueba en celular, code review).
+
+**Paralelizable:** simulador (tareas 5–7) ∥ UI de constantes (tarea 8), en worktrees separados, después de las tareas 1–4.
+
+---
+
+## Fase 4 — Persistencia, offline y reporte de errores
+
+**Objetivo:** el progreso sobrevive a cerrar la app, se calcula el progreso offline (tope 8 h) y los errores llegan a Sentry.
+
+Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede cargar módulos nativos que no trae de fábrica**. Desde esta fase se usa un **development build**: una versión propia de "Expo Go" con nuestras librerías nativas, compilada en la nube con EAS Build e instalada en el celular como APK. El flujo de desarrollo sigue igual (`npx expo start`, recarga en caliente); solo hay que recompilar cuando se agrega una librería nativa.
+
+### Decisiones de diseño
+- **Persistencia testeable sin nativo:** `src/persistence` depende de una interfaz `KeyValueStorage { getString(key): string | undefined; set(key, value): void }`. MMKV la implementa en producción; los tests usan una implementación en memoria.
+- **Formato:** `SaveEnvelope = { saveVersion: number; savedAt: number; state: SerializedState }`, todos los Decimal como string.
+- **Slots rotativos** `save_a` / `save_b`: se escribe en el slot más viejo; al cargar se usan los que parsean y validan, el más nuevo gana; si fallan ambos, partida nueva + aviso.
+- **Offline:** `simulateOffline(state, seconds)` en el engine: ignora negativos, tope 8 h, multiplica por la eficiencia offline (base 1.0 × efecto de Λ), simula en ≤ 200 pasos y devuelve `{ state, summary: { seconds, gains: Partial<Record<ResourceId, Decimal>> } }`.
+
+### Tareas
+1. **Serialización** — `src/persistence/serialize.ts`: `serialize(state)`, `deserialize(json) → GameState | null` con validación estructural y de números (reusa `isStateValid`). Tests: round-trip exacto, números gigantes, JSON roto, campos faltantes, NaN.
+2. **Migraciones** — `src/persistence/migrations.ts`: `CURRENT_SAVE_VERSION`, lista de migraciones vN → vN+1, `migrate(envelope)`. Tests con un save v1 de ejemplo fijo (fixture).
+3. **Slots** — `src/persistence/save-slots.ts`: `saveGame(storage, state, now)`, `loadGame(storage) → { state, source: 'a' | 'b' | 'new', corrupted: boolean }`. Tests con storage en memoria: alternancia, slot corrupto, ambos corruptos.
+4. **Offline** — `src/engine/offline.ts` con TDD: segundos negativos → sin cambios; tope 8 h; resultado ≈ ticks repetidos; eficiencia de Λ; resumen correcto.
+5. **⚠️ ACCIÓN DEL USUARIO — development build.** Seguir la skill `expo:expo-dev-client`. Decidir con el usuario el `android.package` definitivo (no se puede cambiar después de publicar). Usuario: crear cuenta en expo.dev, `npm i -g eas-cli`, `eas login`; luego `eas init`, `eas build --profile development --platform android`, instalar el APK en el celular.
+6. **Adaptador MMKV + arranque** — `npx expo install react-native-mmkv`; `src/persistence/mmkv-storage.ts`; `src/store/bootstrap.ts`: cargar → migrar → offline → poner en el store; modal "Mientras no estabas…"; aviso de guardado corrupto. Idioma elegido persistido.
+7. **Autoguardado** — cada 15 s y al pasar a background (`AppState`); al volver a foreground, aplicar offline por el tiempo ausente.
+8. **⚠️ ACCIÓN DEL USUARIO — Sentry.** Usuario crea cuenta y proyecto (plan gratuito) y pasa el DSN. `npx expo install @sentry/react-native`, config plugin, `reportError` → Sentry, error boundary en el layout. Rebuild del development build.
+9. **Cierre** — tests, typecheck, prueba manual (⚠️ usuario: cerrar la app, esperar, reabrir; poner la hora del teléfono hacia atrás; verificar que nada crashea), code review.
+
+---
+
+## Fase 5 — Pulido visual y sonido
+
+**Objetivo:** que se vea y se sienta como un juego terminado: cosmos animado que evoluciona, identidad visual, ícono, splash y sonido mínimo.
+
+### Decisiones de diseño
+- **Dirección visual primero:** sesión con `frontend-design:frontend-design` (paleta, tipografía, tono) y `expo:expo-design-system` para convertirla en tokens de `src/theme.ts`. Se le muestran opciones al usuario antes de implementar.
+- **El fondo no lee el estado completo:** `src/visuals/cosmos-stage.ts` (función pura y testeada) traduce el estado a parámetros visuales (`{ stage: 'plasma' | 'transparent' | 'nebula' | 'stellar' | 'planet', intensity: 0..1 }`); el componente Skia solo consume eso, así no se re-renderiza a 10 Hz.
+- **Presupuesto de rendimiento:** 60 fps en un Android de gama media; animación en el hilo de UI (Reanimated / Skia), cantidad de partículas acotada.
+
+### Tareas
+1. **Dirección visual** — propuesta con `frontend-design` → aprobación del usuario → tokens en `src/theme.ts`, fuente con `expo-font`, restyle de componentes existentes, íconos de tabs.
+2. **Etapas del cosmos** — `src/visuals/cosmos-stage.ts` con tests (cada era/hito → etapa correcta, intensidad monotónica).
+3. **Fondo Skia** — `npx expo install @shopify/react-native-skia react-native-reanimated` (si no vienen con la plantilla); `src/visuals/cosmos-background.tsx` con partículas → niebla de plasma → transparencia → nebulosas → estrellas → planeta. Consultar `expo:expo-animation`.
+4. **Momento de Recombinación** — transición animada de "niebla" a "transparente" que reemplaza el modal simple de la Fase 2.
+5. **Micro-interacciones** — feedback al tocar (escala + partículas), `expo-haptics`, animación al comprar y al desbloquear.
+6. **Sonido mínimo** — `expo-audio`; sonidos de toque, compra y era (assets CC0, fuente y licencia anotadas en `assets/sounds/CREDITS.md`); interruptor de sonido en Ajustes, persistido.
+7. **Ícono y splash** — ícono adaptativo de Android (foreground + background), splash con `expo-splash-screen` vía `app.json`. ⚠️ Requiere rebuild del development build.
+8. **Cierre** — perfil de rendimiento en el celular (⚠️ usuario: probar en su Android y, si puede, en uno más viejo), tests, typecheck, code review final del MVP.
+
+**Paralelizable:** sonido (tarea 6) ∥ fondo Skia (tareas 2–4), en worktrees separados.
