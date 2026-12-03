@@ -1,15 +1,15 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import {
   GENERATORS,
   canBuyGenerator,
   generatorCost,
   productionPerSecond,
   type GeneratorId,
-} from "@/engine";
-import { useFormat } from "@/hooks/use-format";
-import { useGameStore } from "@/store/game-store";
-import { colors, radius, spacing } from "@/theme";
+} from '@/engine';
+import { useFormat } from '@/hooks/use-format';
+import { useGameStore } from '@/store/game-store';
+import { colors, radius, spacing } from '@/theme';
 
 export function GeneratorRow({ id }: { id: GeneratorId }) {
   const { t } = useTranslation();
@@ -17,7 +17,7 @@ export function GeneratorRow({ id }: { id: GeneratorId }) {
   const def = GENERATORS[id];
   const owned = useGameStore((s) => format(s.game.generators[id]));
   const rate = useGameStore((s) => format(productionPerSecond(s.game, id)));
-  const cost = useGameStore((s) => format(generatorCost(s.game, id), "ceil"));
+  const cost = useGameStore((s) => format(generatorCost(s.game, id), 'ceil'));
   const affordable = useGameStore((s) => canBuyGenerator(s.game, id));
   const buy = useGameStore((s) => s.buyGenerator);
 
@@ -25,20 +25,18 @@ export function GeneratorRow({ id }: { id: GeneratorId }) {
     <View style={styles.row}>
       <View style={styles.header}>
         <Text style={styles.name}>{t(`generator.${id}.name`)}</Text>
-        <Text style={styles.owned}>
-          {t("generators.owned", { value: owned })}
-        </Text>
+        <Text style={styles.owned}>{t('generators.owned', { value: owned })}</Text>
       </View>
       <Text style={styles.description}>{t(`generator.${id}.description`)}</Text>
       <Text style={styles.rate}>
-        {t("generators.rate", {
+        {t('generators.rate', {
           value: rate,
           resource: t(`resource.${def.produces.resource}`),
         })}
       </Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t("generators.buyA11y", {
+        accessibilityLabel={t('generators.buyA11y', {
           name: t(`generator.${id}.name`),
           cost,
           resource: t(`resource.${def.cost.resource}`),
@@ -53,7 +51,7 @@ export function GeneratorRow({ id }: { id: GeneratorId }) {
         ]}
       >
         <Text style={[styles.buyText, !affordable && styles.buyTextDisabled]}>
-          {t("generators.buy", {
+          {t('generators.buy', {
             cost,
             resource: t(`resource.${def.cost.resource}`),
           })}
@@ -71,29 +69,29 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "baseline",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
   },
-  name: { color: colors.text, fontSize: 16, fontWeight: "700", flexShrink: 1 },
+  name: { color: colors.text, fontSize: 16, fontWeight: '700', flexShrink: 1 },
   owned: {
     marginLeft: spacing.sm,
     color: colors.accent,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   description: { color: colors.textMuted, fontSize: 13, marginTop: spacing.xs },
   rate: {
     color: colors.text,
     fontSize: 13,
     marginTop: spacing.sm,
-    fontVariant: ["tabular-nums"],
+    fontVariant: ['tabular-nums'],
   },
   buy: {
     backgroundColor: colors.accent,
     borderRadius: radius.md,
     paddingVertical: spacing.sm,
-    alignItems: "center",
+    alignItems: 'center',
     marginTop: spacing.md,
   },
   buyDisabled: { backgroundColor: colors.accentDisabled },
@@ -101,7 +99,7 @@ const styles = StyleSheet.create({
   buyTextDisabled: { color: colors.textMuted },
   buyText: {
     color: colors.background,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });
