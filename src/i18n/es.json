@@ -47,7 +47,8 @@
   "generators": {
     "owned": "x{{value}}",
     "rate": "+{{value}} {{resource}}/s",
-    "buy": "Comprar · {{cost}} {{resource}}"
+    "buy": "Comprar · {{cost}} {{resource}}",
+    "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}"
   },
   "upgrades": {
     "empty": "Todavía no hay mejoras disponibles.",
