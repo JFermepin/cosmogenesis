@@ -93,7 +93,7 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 4. **Offline** — `src/engine/offline.ts` con TDD: segundos negativos → sin cambios; tope 8 h; resultado ≈ ticks repetidos; eficiencia de Λ; resumen correcto.
 5. **⚠️ ACCIÓN DEL USUARIO — development build.** Seguir la skill `expo:expo-dev-client`. Decidir con el usuario el `android.package` definitivo (no se puede cambiar después de publicar). Usuario: crear cuenta en expo.dev, `npm i -g eas-cli`, `eas login`; luego `eas init`, `eas build --profile development --platform android`, instalar el APK en el celular.
 6. **Adaptador MMKV + arranque** — `npx expo install react-native-mmkv`; `src/persistence/mmkv-storage.ts`; `src/store/bootstrap.ts`: cargar → migrar → offline → poner en el store; modal "Mientras no estabas…"; aviso de guardado corrupto. Idioma elegido persistido.
-7. **Autoguardado** — cada 15 s y al pasar a background (`AppState`); al volver a foreground, aplicar offline por el tiempo ausente.
+7. **Autoguardado** — cada 15 s y al pasar a background (`AppState`); al volver a foreground, aplicar offline por el tiempo ausente (medido con el reloj de pared persistido, `Date.now`) y **reiniciar la marca `last` del game loop** (que usa `performance.now`) para no acreditar dos veces el primer segundo.
 8. **⚠️ ACCIÓN DEL USUARIO — Sentry.** Usuario crea cuenta y proyecto (plan gratuito) y pasa el DSN. `npx expo install @sentry/react-native`, config plugin, `reportError` → Sentry, error boundary en el layout. Rebuild del development build.
 9. **Cierre** — tests, typecheck, prueba manual (⚠️ usuario: cerrar la app, esperar, reabrir; poner la hora del teléfono hacia atrás; verificar que nada crashea), code review.
 
