@@ -40,6 +40,10 @@ Cada era suma 3–5 mejoras (multiplicadores ×2/×3 por generador y alguna glob
 9. **Progreso de era en la UI** — indicador de era actual en la pantalla Universo, generadores agrupados por era, aviso (toast) al alcanzar un hito o desbloquear una era, modal de Recombinación y pantalla de fin de MVP al completar el planeta.
 10. **Cierre** — tests + typecheck, prueba en celular (⚠️ usuario: jugar hasta Era 2 con valores acelerados vía un flag de desarrollo `__DEV__`), `superpowers:requesting-code-review`.
 
+**Pendientes de la revisión de Fase 1** (incorporar en las tareas que correspondan):
+- **Compra con saldo "igual" al costo:** `formatNumber` floor tolera `EPSILON`, así que un saldo de 99.99999999 (ruido de coma flotante tras restar costos no enteros) se muestra "100" con el botón de costo 100 deshabilitado. Arreglar en el engine, no en el formato: `canBuyGenerator`/`canBuyUpgrade` aceptan con tolerancia relativa ~1e-9 y la resta se limita a ≥ 0. Test con saldo = costo − 1e-12.
+- **Pantalla Mejoras vacía:** `upgrades.empty` ("Todavía no hay…") también aparece cuando ya se compraron todas; usar una clave aparte (p. ej. `upgrades.allBought`) cuando no quedan mejoras sin comprar en las eras desbloqueadas (tarea 9).
+
 **Paralelizable** (CLAUDE.md): las traducciones del Diario (tarea 6) pueden ir en un worktree aparte mientras se hace contenido de eras 3–4, porque no comparten archivos si las claves se acuerdan antes.
 
 ---
@@ -87,7 +91,7 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 - **Offline:** `simulateOffline(state, seconds)` en el engine: ignora negativos, tope 8 h, multiplica por la eficiencia offline (base 1.0 × efecto de Λ), simula en ≤ 200 pasos y devuelve `{ state, summary: { seconds, gains: Partial<Record<ResourceId, Decimal>> } }`.
 
 ### Tareas
-1. **Serialización** — `src/persistence/serialize.ts`: `serialize(state)`, `deserialize(json) → GameState | null` con validación estructural y de números (reusa `isStateValid`). **Ojo:** `new Decimal('abc')` devuelve 0 sin error, así que cada string se valida antes (formato numérico o round-trip `D(s).toString()`), no solo con `isValidDecimal`. Tests: round-trip exacto, números gigantes, JSON roto, campos faltantes, NaN, strings basura. **Contenido nuevo vs. guardado viejo:** el engine asume `Record` completos (un id faltante tira TypeError en el hot path), así que al cargar se mergea sobre `createInitialState()` (ids faltantes → `D(0)`) y se filtran ids desconocidos de `upgrades`/`unlocked`; test con un save "viejo" al que le falta un recurso.
+1. **Serialización** — `src/persistence/serialize.ts`: `serialize(state)`, `deserialize(json) → GameState | null` con validación estructural y de números (reusa `isStateValid`). **Ojo:** `new Decimal('abc')` devuelve 0 sin error, así que cada string se valida antes (formato numérico o round-trip `D(s).toString()`), no solo con `isValidDecimal`. Tests: round-trip exacto, números gigantes, JSON roto, campos faltantes, NaN, strings basura. **Contenido nuevo vs. guardado viejo:** el engine asume `Record` completos (un id faltante tira TypeError en el hot path), así que al cargar se mergea sobre `createInitialState()` (ids faltantes → `D(0)`) y se filtran ids desconocidos de `upgrades`/`unlocked`; test con un save "viejo" al que le falta un recurso. `isStateValid` solo valida números (no ids ni Records completos) y las acciones no validan su entrada (`tap` sobre NaN da NaN), así que `deserialize` es la única barrera: la validación estructural vive ahí.
 2. **Migraciones** — `src/persistence/migrations.ts`: `CURRENT_SAVE_VERSION`, lista de migraciones vN → vN+1, `migrate(envelope)`. Tests con un save v1 de ejemplo fijo (fixture).
 3. **Slots** — `src/persistence/save-slots.ts`: `saveGame(storage, state, now)`, `loadGame(storage) → { state, source: 'a' | 'b' | 'new', corrupted: boolean }`. Tests con storage en memoria: alternancia, slot corrupto, ambos corruptos.
 4. **Offline** — `src/engine/offline.ts` con TDD: segundos negativos → sin cambios; tope 8 h; resultado ≈ ticks repetidos; eficiencia de Λ; resumen correcto.
@@ -116,6 +120,6 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 5. **Micro-interacciones** — feedback al tocar (escala + partículas), `expo-haptics`, animación al comprar y al desbloquear. El botón de toque hoy usa `onPress` (se dispara al soltar; `onPressIn` daría toques falsos al empezar un scroll): evaluar `Gesture.Tap()` de react-native-gesture-handler + `android_ripple` + "+N" flotante con Reanimated.
 6. **Sonido mínimo** — `expo-audio`; sonidos de toque, compra y era (assets CC0, fuente y licencia anotadas en `assets/sounds/CREDITS.md`); interruptor de sonido en Ajustes, persistido.
 7. **Ícono y splash** — ícono adaptativo de Android (foreground + background), splash con `expo-splash-screen` vía `app.json`. ⚠️ Requiere rebuild del development build.
-8. **Cierre** — perfil de rendimiento en el celular (⚠️ usuario: probar en su Android y, si puede, en uno más viejo), tests, typecheck, code review final del MVP.
+8. **Cierre** — perfil de rendimiento en el celular (ojo: `freezeOnBlur` evita renders en tabs ocultas pero sus selectores de Zustand siguen corriendo a 10 Hz; mantenerlos baratos o suscribir solo la tab visible si las listas crecen) (⚠️ usuario: probar en su Android y, si puede, en uno más viejo), tests, typecheck, code review final del MVP.
 
 **Paralelizable:** sonido (tarea 6) ∥ fondo Skia (tareas 2–4), en worktrees separados.
