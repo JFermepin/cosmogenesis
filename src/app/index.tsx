@@ -1,5 +1,5 @@
-import { ResourceBar } from '@/components/resource-bar';
+import { UniverseScreen } from '@/screens/universe';
 
 export default function UniverseRoute() {
-  return <ResourceBar />;
+  return <UniverseScreen />;
 }
