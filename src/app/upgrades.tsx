@@ -1,5 +1,5 @@
-import { ResourceBar } from '@/components/resource-bar';
+import { UpgradesScreen } from '@/screens/upgrades';
 
 export default function UpgradesRoute() {
-  return <ResourceBar />;
+  return <UpgradesScreen />;
 }
