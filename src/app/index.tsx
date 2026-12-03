@@ -1,17 +1,5 @@
-import { Text, View, StyleSheet } from "react-native";
+import { ResourceBar } from '@/components/resource-bar';
 
-export default function Index() {
-  return (
-    <View style={styles.container}>
-      <Text>Edit src/app/index.tsx to edit this screen.</Text>
-    </View>
-  );
+export default function UniverseRoute() {
+  return <ResourceBar />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
