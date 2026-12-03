@@ -4,7 +4,7 @@ const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'D
 /** Tolerancia para errores de coma flotante (p. ej. 0.29 * 100 = 28.999999999999996). */
 const EPSILON = 1e-6;
 /** Desde acá (1e36, tras el sufijo Dc) se usa notación científica. */
-const SCI_THRESHOLD = new Decimal('1e36');
+const SCI_THRESHOLD = 1e36;
 
 export type RoundingMode = 'floor' | 'ceil';
 
@@ -23,7 +23,7 @@ function fixed(n: number, decimals: number, limit: number, mode: RoundingMode): 
 
 /** Con sufijo K..Dc, o undefined si el redondeo llega a 1e36 (pasa a científica). */
 function suffixed(n: number, mode: RoundingMode): string | undefined {
-  if (n >= 1e36) return undefined;
+  if (n >= SCI_THRESHOLD) return undefined;
   let tier = Math.max(1, Math.floor(Math.log10(n) / 3));
   if (n / 10 ** (tier * 3) >= 1000) tier += 1;
   if (tier > 1 && n / 10 ** (tier * 3) < 1) tier -= 1;
