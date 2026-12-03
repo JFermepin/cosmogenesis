@@ -22,10 +22,17 @@ function ResourceItem({ id }: { id: ResourceId }) {
   const format = useFormat();
   const amount = useGameStore((s) => format(s.game.resources[id]));
   const rate = useGameStore((s) => format(resourceRatePerSecond(s.game, id)));
+  const name = t(`resource.${id}`);
   return (
-    <View style={styles.item}>
-      <Text style={styles.label}>{t(`resource.${id}`)}</Text>
-      <Text style={styles.amount}>{amount}</Text>
+    <View
+      style={styles.item}
+      accessible
+      accessibilityLabel={t('resourceBar.a11y', { resource: name, amount, rate })}
+    >
+      <Text style={styles.label}>{name}</Text>
+      <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
+        {amount}
+      </Text>
       <Text style={styles.rate}>{t('resourceBar.rate', { value: rate })}</Text>
     </View>
   );

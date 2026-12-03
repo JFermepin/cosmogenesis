@@ -54,6 +54,7 @@
     "buy": "Buy · {{cost}} {{resource}}"
   },
   "resourceBar": {
-    "rate": "+{{value}}/s"
+    "rate": "+{{value}}/s",
+    "a11y": "{{resource}}: {{amount}}, +{{rate}} per second"
   }
 }
