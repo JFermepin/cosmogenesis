@@ -37,6 +37,15 @@ describe('formatNumber', () => {
     expect(formatNumber(D(NaN))).toBe('—');
   });
 
+  it('handles edge cases', () => {
+    expect(formatNumber(D(Infinity))).toBe('—');
+    expect(formatNumber(D('999.999999999e33'))).toBe('1e36');
+    expect(formatNumber(D('9.999999999e40'))).toBe('1e41');
+    expect(formatNumber(D(150), ',')).toBe('150');
+    expect(formatNumber(D(-1234))).toBe('-1.23K');
+    expect(formatNumber(D('1e20000000000')).startsWith('1e')).toBe(true);
+  });
+
   describe('ceil rounding (costs)', () => {
     it.each([
       [13.225, '13.23'],
