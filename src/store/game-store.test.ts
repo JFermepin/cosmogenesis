@@ -94,6 +94,8 @@ describe('game store', () => {
   it('resetGameStore defaults to a fresh state', () => {
     useGameStore.getState().tap();
     resetGameStore();
-    expect(useGameStore.getState().game.resources.energy.eq(createInitialState().resources.energy)).toBe(true);
+    expect(
+      useGameStore.getState().game.resources.energy.eq(createInitialState().resources.energy),
+    ).toBe(true);
   });
 });

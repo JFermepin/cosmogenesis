@@ -10,19 +10,27 @@ describe('isStateValid', () => {
   it('rejects NaN, Infinity and negative resources', () => {
     const base = createInitialState();
     expect(isStateValid({ ...base, resources: { ...base.resources, energy: D(NaN) } })).toBe(false);
-    expect(isStateValid({ ...base, resources: { ...base.resources, energy: D(Infinity) } })).toBe(false);
+    expect(isStateValid({ ...base, resources: { ...base.resources, energy: D(Infinity) } })).toBe(
+      false,
+    );
     expect(isStateValid({ ...base, resources: { ...base.resources, energy: D(-1) } })).toBe(false);
   });
 
   it('rejects invalid generator counts', () => {
     const base = createInitialState();
-    expect(isStateValid({ ...base, generators: { ...base.generators, fluctuation: D(NaN) } })).toBe(false);
+    expect(isStateValid({ ...base, generators: { ...base.generators, fluctuation: D(NaN) } })).toBe(
+      false,
+    );
   });
 
   it('rejects negative and infinite generator counts', () => {
     const base = createInitialState();
-    expect(isStateValid({ ...base, generators: { ...base.generators, fluctuation: D(-1) } })).toBe(false);
-    expect(isStateValid({ ...base, generators: { ...base.generators, fluctuation: D(Infinity) } })).toBe(false);
+    expect(isStateValid({ ...base, generators: { ...base.generators, fluctuation: D(-1) } })).toBe(
+      false,
+    );
+    expect(
+      isStateValid({ ...base, generators: { ...base.generators, fluctuation: D(Infinity) } }),
+    ).toBe(false);
   });
 
   it('rejects invalid play time', () => {

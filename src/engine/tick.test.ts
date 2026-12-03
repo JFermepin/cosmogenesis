@@ -54,7 +54,10 @@ describe('tick', () => {
   });
 
   it('applies upgrade multipliers', () => {
-    const { state } = tick(makeState({ generators: { fluctuation: 3 }, upgrades: ['strongerFluctuations'] }), 1);
+    const { state } = tick(
+      makeState({ generators: { fluctuation: 3 }, upgrades: ['strongerFluctuations'] }),
+      1,
+    );
     expect(state.resources.energy.toNumber()).toBeCloseTo(6);
   });
 

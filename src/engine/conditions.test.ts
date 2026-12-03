@@ -38,13 +38,21 @@ describe('isConditionMet', () => {
   });
 
   it('resourceAtLeast', () => {
-    expect(isConditionMet(s, { type: 'resourceAtLeast', resource: 'energy', amount: 60 })).toBe(true);
-    expect(isConditionMet(s, { type: 'resourceAtLeast', resource: 'energy', amount: 61 })).toBe(false);
+    expect(isConditionMet(s, { type: 'resourceAtLeast', resource: 'energy', amount: 60 })).toBe(
+      true,
+    );
+    expect(isConditionMet(s, { type: 'resourceAtLeast', resource: 'energy', amount: 61 })).toBe(
+      false,
+    );
   });
 
   it('generatorAtLeast', () => {
-    expect(isConditionMet(s, { type: 'generatorAtLeast', generator: 'fluctuation', count: 5 })).toBe(true);
-    expect(isConditionMet(s, { type: 'generatorAtLeast', generator: 'fluctuation', count: 6 })).toBe(false);
+    expect(
+      isConditionMet(s, { type: 'generatorAtLeast', generator: 'fluctuation', count: 5 }),
+    ).toBe(true);
+    expect(
+      isConditionMet(s, { type: 'generatorAtLeast', generator: 'fluctuation', count: 6 }),
+    ).toBe(false);
   });
 });
 

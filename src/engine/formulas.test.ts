@@ -20,7 +20,8 @@ describe('generatorCost', () => {
 
 describe('generatorCost robustness', () => {
   it('cost grows strictly and stays finite for large counts', () => {
-    const at = (n: number) => generatorCost(makeState({ generators: { fluctuation: n } }), 'fluctuation');
+    const at = (n: number) =>
+      generatorCost(makeState({ generators: { fluctuation: n } }), 'fluctuation');
     expect(isValidDecimal(at(1000))).toBe(true);
     expect(at(1000).gt(at(999))).toBe(true);
   });
