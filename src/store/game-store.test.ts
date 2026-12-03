@@ -66,6 +66,23 @@ describe('game store', () => {
     expect(reportError).toHaveBeenCalledTimes(2);
   });
 
+  it('advance(0) does not notify subscribers', () => {
+    resetGameStore(makeState({ generators: { fluctuation: 2 } }));
+    const listener = jest.fn();
+    const unsubscribe = useGameStore.subscribe(listener);
+    useGameStore.getState().advance(0);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('advance(0) on a broken state does not reset the streak', () => {
+    resetGameStore(brokenState());
+    useGameStore.getState().advance(1);
+    useGameStore.getState().advance(0);
+    useGameStore.getState().advance(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
   it('resetGameStore clears the streak flag', () => {
     resetGameStore(brokenState());
     useGameStore.getState().advance(1);

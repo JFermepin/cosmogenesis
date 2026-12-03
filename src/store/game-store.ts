@@ -26,28 +26,31 @@ interface GameStore {
  */
 let lastTickDiscarded = false;
 
-export const useGameStore = create<GameStore>()((set) => {
+export const useGameStore = create<GameStore>()((set, get) => {
   /** Aplica una transición del engine; si devuelve la misma referencia, no notifica. */
-  const apply = (fn: (game: GameState) => GameState) =>
-    set((store) => {
-      const next = fn(store.game);
-      return next === store.game ? store : { game: next };
-    });
+  const apply = (fn: (game: GameState) => GameState) => {
+    const prev = get().game;
+    const next = fn(prev);
+    if (next !== prev) set({ game: next });
+  };
 
   return {
     game: createInitialState(),
     tap: () => apply(tap),
     buyGenerator: (id) => apply((game) => buyGenerator(game, id)),
     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
-    advance: (dtSeconds) =>
-      apply((game) => {
-        const result = tick(game, dtSeconds);
+    advance: (dtSeconds) => {
+      const prev = get().game;
+      const result = tick(prev, dtSeconds);
+      // dt = 0 es un tick vacío: no cuenta para la racha de descartes.
+      if (dtSeconds > 0) {
         if (result.discarded && !lastTickDiscarded) {
           reportError('Discarded invalid tick', { dtSeconds });
         }
         lastTickDiscarded = result.discarded;
-        return result.state;
-      }),
+      }
+      if (result.state !== prev) set({ game: result.state });
+    },
   };
 });
 

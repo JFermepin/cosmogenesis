@@ -4,15 +4,15 @@ import { useGameStore } from './game-store';
 
 /** Corre el game loop mientras el componente que lo llama esté montado. */
 export function useGameLoop(): void {
-  const advance = useGameStore((s) => s.advance);
   useEffect(() => {
-    let last = Date.now();
+    // Reloj monotónico: no se ve afectado por cambios de hora del sistema.
+    let last = performance.now();
     const id = setInterval(() => {
-      const now = Date.now();
+      const now = performance.now();
       const dt = computeDt(last, now);
       last = now;
-      advance(dt);
+      useGameStore.getState().advance(dt);
     }, TICK_MS);
     return () => clearInterval(id);
-  }, [advance]);
+  }, []);
 }
