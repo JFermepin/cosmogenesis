@@ -108,7 +108,7 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 **Objetivo:** que se vea y se sienta como un juego terminado: cosmos animado que evoluciona, identidad visual, ícono, splash y sonido mínimo.
 
 ### Decisiones de diseño
-- **Dirección visual primero:** sesión con `frontend-design:frontend-design` (paleta, tipografía, tono) y `expo:expo-design-system` para convertirla en tokens de `src/theme.ts`. Se le muestran opciones al usuario antes de implementar.
+- **Dirección visual y sonora primero, antes de escribir código de la fase:** sesión con `superpowers:brainstorming` + `frontend-design:frontend-design` (paleta, tipografía, tono, cómo se ve cada etapa del cosmos) y `expo:expo-design-system` para convertirla en tokens de `src/theme.ts`; en la misma sesión se define el sonido (estilo, qué eventos suenan, volumen por defecto, fuentes CC0 candidatas). Se le muestran opciones al usuario y se aprueban antes de implementar.
 - **El fondo no lee el estado completo:** `src/visuals/cosmos-stage.ts` (función pura y testeada) traduce el estado a parámetros visuales (`{ stage: 'plasma' | 'transparent' | 'nebula' | 'stellar' | 'planet', intensity: 0..1 }`); el componente Skia solo consume eso, así no se re-renderiza a 10 Hz.
 - **Presupuesto de rendimiento:** 60 fps en un Android de gama media; animación en el hilo de UI (Reanimated / Skia), cantidad de partículas acotada.
 
