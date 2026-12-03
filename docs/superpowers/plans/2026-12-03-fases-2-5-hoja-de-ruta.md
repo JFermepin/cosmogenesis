@@ -113,7 +113,7 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 2. **Etapas del cosmos** — `src/visuals/cosmos-stage.ts` con tests (cada era/hito → etapa correcta, intensidad monotónica).
 3. **Fondo Skia** — `npx expo install @shopify/react-native-skia react-native-reanimated` (si no vienen con la plantilla); `src/visuals/cosmos-background.tsx` con partículas → niebla de plasma → transparencia → nebulosas → estrellas → planeta. Consultar `expo:expo-animation`.
 4. **Momento de Recombinación** — transición animada de "niebla" a "transparente" que reemplaza el modal simple de la Fase 2.
-5. **Micro-interacciones** — feedback al tocar (escala + partículas), `expo-haptics`, animación al comprar y al desbloquear.
+5. **Micro-interacciones** — feedback al tocar (escala + partículas), `expo-haptics`, animación al comprar y al desbloquear. El botón de toque hoy usa `onPress` (se dispara al soltar; `onPressIn` daría toques falsos al empezar un scroll): evaluar `Gesture.Tap()` de react-native-gesture-handler + `android_ripple` + "+N" flotante con Reanimated.
 6. **Sonido mínimo** — `expo-audio`; sonidos de toque, compra y era (assets CC0, fuente y licencia anotadas en `assets/sounds/CREDITS.md`); interruptor de sonido en Ajustes, persistido.
 7. **Ícono y splash** — ícono adaptativo de Android (foreground + background), splash con `expo-splash-screen` vía `app.json`. ⚠️ Requiere rebuild del development build.
 8. **Cierre** — perfil de rendimiento en el celular (⚠️ usuario: probar en su Android y, si puede, en uno más viejo), tests, typecheck, code review final del MVP.
