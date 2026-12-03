@@ -2,6 +2,7 @@ import { D } from './decimal';
 import { buyGenerator, buyUpgrade, canBuyGenerator, canBuyUpgrade, tap } from './actions';
 import { createInitialState } from './state';
 import { makeState } from './testing';
+import { isStateValid } from './validate';
 
 describe('tap', () => {
   it('adds tapValue energy', () => {
@@ -19,7 +20,7 @@ describe('buyGenerator', () => {
   it('spends the cost and adds one generator', () => {
     const s = buyGenerator(makeState({ resources: { energy: 10 } }), 'fluctuation');
     expect(s.generators.fluctuation.toNumber()).toBe(1);
-    expect(s.resources.energy.toNumber()).toBeCloseTo(0);
+    expect(s.resources.energy.eq(0)).toBe(true);
   });
 
   it('returns the same state when unaffordable', () => {
@@ -52,6 +53,32 @@ describe('buyGenerator', () => {
   });
 });
 
+describe('buyGenerator (extra)', () => {
+  it("pays with the generator's own cost resource", () => {
+    const s = buyGenerator(makeState({ resources: { quark: 25, energy: 7 } }), 'confinement');
+    expect(s.resources.quark.eq(0)).toBe(true);
+    expect(s.resources.energy.eq(7)).toBe(true);
+    expect(s.generators.confinement.eq(1)).toBe(true);
+  });
+
+  it('buys at the exact grown cost and leaves exactly zero', () => {
+    const s = makeState({ resources: { energy: 13.225 }, generators: { fluctuation: 2 } });
+    expect(canBuyGenerator(s, 'fluctuation')).toBe(true);
+    const r = buyGenerator(s, 'fluctuation');
+    expect(r.resources.energy.eq(0)).toBe(true);
+    expect(isStateValid(r)).toBe(true);
+  });
+
+  it('does not mutate the input', () => {
+    const before = makeState({ resources: { energy: 100 }, generators: { fluctuation: 5 } });
+    buyGenerator(before, 'fluctuation');
+    buyUpgrade(before, 'strongerFluctuations');
+    expect(before.resources.energy.eq(100)).toBe(true);
+    expect(before.generators.fluctuation.eq(5)).toBe(true);
+    expect(before.upgrades).toEqual([]);
+  });
+});
+
 describe('buyUpgrade', () => {
   const ready = makeState({ resources: { energy: 100 }, generators: { fluctuation: 5 } });
 
@@ -59,7 +86,7 @@ describe('buyUpgrade', () => {
     expect(canBuyUpgrade(ready, 'strongerFluctuations')).toBe(true);
     const s = buyUpgrade(ready, 'strongerFluctuations');
     expect(s.upgrades).toEqual(['strongerFluctuations']);
-    expect(s.resources.energy.toNumber()).toBeCloseTo(0);
+    expect(s.resources.energy.eq(0)).toBe(true);
   });
 
   it('cannot be bought twice', () => {

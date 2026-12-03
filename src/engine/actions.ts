@@ -1,15 +1,27 @@
 import { GENERATORS, TAP_RESOURCE, UPGRADES, type GeneratorId, type UpgradeId } from './content';
 import { updateUnlocks } from './conditions';
 import { generatorCost, tapValue } from './formulas';
+import type { Decimal } from './decimal';
 import type { GameState } from './state';
+
+function withEntry<K extends string>(
+  record: Record<K, Decimal>,
+  key: K,
+  value: Decimal,
+): Record<K, Decimal> {
+  const next = { ...record };
+  next[key] = value;
+  return next;
+}
 
 export function tap(state: GameState): GameState {
   return updateUnlocks({
     ...state,
-    resources: {
-      ...state.resources,
-      [TAP_RESOURCE]: state.resources[TAP_RESOURCE].add(tapValue(state)),
-    },
+    resources: withEntry(
+      state.resources,
+      TAP_RESOURCE,
+      state.resources[TAP_RESOURCE].add(tapValue(state)),
+    ),
   });
 }
 
@@ -23,11 +35,12 @@ export function buyGenerator(state: GameState, id: GeneratorId): GameState {
   const costResource = GENERATORS[id].cost.resource;
   return updateUnlocks({
     ...state,
-    resources: {
-      ...state.resources,
-      [costResource]: state.resources[costResource].sub(generatorCost(state, id)),
-    },
-    generators: { ...state.generators, [id]: state.generators[id].add(1) },
+    resources: withEntry(
+      state.resources,
+      costResource,
+      state.resources[costResource].sub(generatorCost(state, id)),
+    ),
+    generators: withEntry(state.generators, id, state.generators[id].add(1)),
   });
 }
 
@@ -43,7 +56,7 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
   const { resource, amount } = UPGRADES[id].cost;
   return updateUnlocks({
     ...state,
-    resources: { ...state.resources, [resource]: state.resources[resource].sub(amount) },
+    resources: withEntry(state.resources, resource, state.resources[resource].sub(amount)),
     upgrades: [...state.upgrades, id],
   });
 }
