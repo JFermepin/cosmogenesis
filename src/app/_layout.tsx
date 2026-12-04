@@ -18,6 +18,9 @@ const navigationTheme = {
   },
 };
 
+/** Si se abre directo en /settings (deep link), las tabs quedan debajo del modal. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   useGameLoop();
   const { t } = useTranslation();
@@ -32,7 +35,8 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* freezeOnBlur: las tabs no re-renderizan a 10 Hz detrás del modal. */}
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, freezeOnBlur: true }} />
         <Stack.Screen
           name="settings"
           options={{ presentation: 'modal', title: t('settings.title') }}

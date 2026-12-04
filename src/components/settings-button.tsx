@@ -25,6 +25,7 @@ export function SettingsButton() {
 }
 
 const styles = StyleSheet.create({
-  button: { paddingHorizontal: spacing.md },
+  // 22 + 2·13 = 48dp de alto: el mínimo táctil de Android.
+  button: { paddingHorizontal: spacing.md, paddingVertical: 13 },
   pressed: { opacity: 0.6 },
 });

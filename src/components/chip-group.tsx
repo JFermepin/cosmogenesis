@@ -19,14 +19,15 @@ export function ChipGroup<K extends string>({ options, selected, onSelect }: Chi
       showsHorizontalScrollIndicator={false}
       style={styles.scroll}
       contentContainerStyle={styles.row}
+      accessibilityRole="radiogroup"
     >
       {options.map((option) => {
         const active = option.key === selected;
         return (
           <Pressable
             key={option.key}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active }}
             onPress={() => onSelect(option.key)}
             style={({ pressed }) => [
               styles.chip,
@@ -52,6 +53,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
+    minHeight: 48,
+    justifyContent: 'center',
   },
   chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   pressed: { opacity: 0.8 },
