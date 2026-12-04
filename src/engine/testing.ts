@@ -20,6 +20,19 @@ export interface StateOverrides {
   prestige?: Partial<PrestigeState>;
 }
 
+/** Copia los arrays y registros de prestige para que el estado no comparta referencias. */
+function copyPrestige(prestige: PrestigeState): PrestigeState {
+  return {
+    ...prestige,
+    constants: {
+      active: { ...prestige.constants.active },
+      pending: { ...prestige.constants.pending },
+    },
+    unlockedConstants: [...prestige.unlockedConstants],
+    permanentUpgrades: [...prestige.permanentUpgrades],
+  };
+}
+
 /** Estado inicial con overrides, y desbloqueos recalculados. */
 export function makeState(overrides: StateOverrides = {}): GameState {
   const base = createInitialState();
@@ -41,7 +54,7 @@ export function makeState(overrides: StateOverrides = {}): GameState {
       ...base.stats,
       starsProduced: D(overrides.starsProduced ?? base.stats.starsProduced),
     },
-    prestige: { ...base.prestige, ...overrides.prestige },
+    prestige: copyPrestige({ ...base.prestige, ...overrides.prestige }),
   });
 }
 

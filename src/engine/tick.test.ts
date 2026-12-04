@@ -67,10 +67,18 @@ describe('tick', () => {
     expect(state.resources.energy.toNumber()).toBeCloseTo(1440);
   });
 
-  it('accumulates the stars produced in this universe', () => {
-    const { state } = tick(makeState({ generators: { stellarCollapse: 10 } }), 2);
-    expect(state.stats.starsProduced.toNumber()).toBeCloseTo(state.resources.star.toNumber());
-    expect(state.stats.starsProduced.gt(0)).toBe(true);
+  it('accumulates the stars produced in this universe, not the star balance', () => {
+    const s = makeState({ resources: { star: 100 }, generators: { stellarCollapse: 10 } });
+    const { state } = tick(s, 2);
+    const produced = state.resources.star.sub(100).toNumber();
+    expect(produced).toBeGreaterThan(0);
+    expect(state.stats.starsProduced.toNumber()).toBeCloseTo(produced);
+  });
+
+  it('does not count production of other resources as stars', () => {
+    const { state } = tick(makeState({ generators: { fluctuation: 10 } }), 2);
+    expect(state.resources.energy.gt(0)).toBe(true);
+    expect(state.stats.starsProduced.eq(0)).toBe(true);
   });
 
   it('keeps counting stars that were spent', () => {

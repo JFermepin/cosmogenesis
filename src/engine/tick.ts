@@ -28,6 +28,7 @@ export function tick(state: GameState, dtSeconds: number): TickResult {
     ...state,
     resources,
     stats: {
+      ...state.stats,
       playTimeSeconds: state.stats.playTimeSeconds + dtSeconds,
       starsProduced,
     },

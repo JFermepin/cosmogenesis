@@ -9,6 +9,26 @@ import type { Condition } from './content';
 import { createInitialState } from './state';
 import { eraResources, makeState } from './testing';
 
+describe('makeState', () => {
+  it('copies the prestige overrides instead of sharing them', () => {
+    const permanentUpgrades: ('quantumFoam' | 'baryonSea')[] = ['quantumFoam'];
+    const unlockedConstants: 'gravity'[] = ['gravity'];
+    const active = { gravity: 1, fineStructure: 0, darkEnergy: 0 };
+    const pending = { gravity: 2, fineStructure: 0, darkEnergy: 0 };
+    const s = makeState({
+      prestige: { permanentUpgrades, unlockedConstants, constants: { active, pending } },
+    });
+    expect(s.prestige.permanentUpgrades).not.toBe(permanentUpgrades);
+    expect(s.prestige.unlockedConstants).not.toBe(unlockedConstants);
+    expect(s.prestige.constants.active).not.toBe(active);
+    expect(s.prestige.constants.pending).not.toBe(pending);
+    expect(s.prestige.permanentUpgrades).toEqual(['quantumFoam']);
+    expect(s.prestige.unlockedConstants).toEqual(['gravity']);
+    expect(s.prestige.constants.active).toEqual(active);
+    expect(s.prestige.constants.pending).toEqual(pending);
+  });
+});
+
 describe('createInitialState', () => {
   it('starts with zero resources and generators', () => {
     const s = createInitialState();

@@ -69,6 +69,86 @@ describe('isStateValid', () => {
     expect(isStateValid(withActive(NaN))).toBe(false);
   });
 
+  it('rejects a constants record with a missing or undefined level', () => {
+    const base = createInitialState();
+    const { gravity: _omitted, ...withoutGravity } = base.prestige.constants.active;
+    const missing = {
+      ...base,
+      prestige: {
+        ...base.prestige,
+        constants: { ...base.prestige.constants, active: withoutGravity },
+      },
+    } as unknown as typeof base;
+    expect(isStateValid(missing)).toBe(false);
+    const undefinedLevel = {
+      ...base,
+      prestige: {
+        ...base.prestige,
+        constants: {
+          ...base.prestige.constants,
+          active: { ...base.prestige.constants.active, gravity: undefined },
+        },
+      },
+    } as unknown as typeof base;
+    expect(isStateValid(undefinedLevel)).toBe(false);
+  });
+
+  it('rejects an invalid pending level', () => {
+    const base = createInitialState();
+    const withPending = (gravity: number) => ({
+      ...base,
+      prestige: {
+        ...base.prestige,
+        constants: {
+          ...base.prestige.constants,
+          pending: { ...base.prestige.constants.pending, gravity },
+        },
+      },
+    });
+    expect(isStateValid(withPending(-3))).toBe(true);
+    expect(isStateValid(withPending(-4))).toBe(false);
+    expect(isStateValid(withPending(1.5))).toBe(false);
+  });
+
+  it('accepts only known, unique permanent upgrades', () => {
+    const base = createInitialState();
+    const withUpgrades = (permanentUpgrades: string[]) =>
+      ({
+        ...base,
+        prestige: { ...base.prestige, permanentUpgrades },
+      }) as unknown as typeof base;
+    expect(isStateValid(withUpgrades(['quantumFoam', 'baryonSea']))).toBe(true);
+    expect(isStateValid(withUpgrades(['bogus']))).toBe(false);
+    expect(isStateValid(withUpgrades(['quantumFoam', 'quantumFoam']))).toBe(false);
+  });
+
+  it('accepts only known, unique unlocked constants', () => {
+    const base = createInitialState();
+    const withUnlocked = (unlockedConstants: string[]) =>
+      ({
+        ...base,
+        prestige: { ...base.prestige, unlockedConstants },
+      }) as unknown as typeof base;
+    expect(isStateValid(withUnlocked(['gravity', 'fineStructure']))).toBe(true);
+    expect(isStateValid(withUnlocked(['bogus']))).toBe(false);
+    expect(isStateValid(withUnlocked(['gravity', 'gravity']))).toBe(false);
+  });
+
+  it('rejects having more singularities than were ever earned', () => {
+    const base = createInitialState();
+    const withSingularities = (singularities: number, totalSingularities: number) => ({
+      ...base,
+      prestige: {
+        ...base.prestige,
+        singularities: D(singularities),
+        totalSingularities: D(totalSingularities),
+      },
+    });
+    expect(isStateValid(withSingularities(5, 5))).toBe(true);
+    expect(isStateValid(withSingularities(3, 10))).toBe(true);
+    expect(isStateValid(withSingularities(6, 5))).toBe(false);
+  });
+
   it('rejects an invalid starsProduced', () => {
     const base = createInitialState();
     expect(isStateValid({ ...base, stats: { ...base.stats, starsProduced: D(-1) } })).toBe(false);
