@@ -75,8 +75,8 @@ export const GENERATORS: Readonly<Record<GeneratorId, Readonly<GeneratorDef>>> =
   supernova: {
     id: 'supernova',
     era: 'stellar',
-    cost: { resource: 'star', base: 20, growth: 1.25 },
+    cost: { resource: 'oxygen', base: 20, growth: 1.25 },
     produces: { resource: 'heavyElement', perSecond: 0.05 },
-    unlock: { type: 'resourceAtLeast', resource: 'star', amount: 10 },
+    unlock: { type: 'resourceAtLeast', resource: 'oxygen', amount: 10 },
   },
 };

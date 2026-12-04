@@ -15,6 +15,14 @@ import {
 } from './index';
 
 describe('content integrity', () => {
+  it('every resource is spent by some generator or project (no dead-end resources)', () => {
+    const spent = new Set([
+      ...GENERATOR_IDS.map((id) => GENERATORS[id].cost.resource),
+      ...PROJECT_IDS.map((id) => PROJECTS[id].cost.resource),
+    ]);
+    expect(RESOURCE_IDS.filter((id) => !spent.has(id))).toEqual([]);
+  });
+
   it('ERA_IDS is listed in era order (updateUnlocks relies on it)', () => {
     const orders = ERA_IDS.map((id) => ERAS[id].order);
     orders.forEach((order, i) => {

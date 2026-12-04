@@ -219,13 +219,13 @@ describe('era gating', () => {
     expect(s.unlocked.generators).not.toContain('supernova');
   });
 
-  it('unlocks supernovae at 10 stars inside the stellar era', () => {
+  it('unlocks supernovae at 10 oxygen inside the stellar era', () => {
     const stellar = eraResources('stellar');
-    const s = makeState({ resources: { ...stellar, gas: 50, star: 10 } });
+    const s = makeState({ resources: { ...stellar, gas: 50, star: 2, oxygen: 10 } });
     expect(s.unlocked.generators).toEqual(
       expect.arrayContaining(['stellarCollapse', 'tripleAlpha', 'supernova']),
     );
-    expect(makeState({ resources: { ...stellar, star: 9 } }).unlocked.generators).not.toContain(
+    expect(makeState({ resources: { ...stellar, oxygen: 9 } }).unlocked.generators).not.toContain(
       'supernova',
     );
   });
