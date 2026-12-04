@@ -10,6 +10,7 @@ describe('createInitialState', () => {
     expect(s.resources.hadron.eq(0)).toBe(true);
     expect(s.generators.fluctuation.eq(0)).toBe(true);
     expect(s.upgrades).toEqual([]);
+    expect(s.projects).toEqual([]);
     expect(s.stats.playTimeSeconds).toBe(0);
   });
 
@@ -31,6 +32,18 @@ describe('createInitialState sharing', () => {
 });
 
 describe('isConditionMet', () => {
+  it('projectOwned', () => {
+    expect(isConditionMet(makeState(), { type: 'projectOwned', project: 'rockyPlanet' })).toBe(
+      false,
+    );
+    expect(
+      isConditionMet(makeState({ projects: ['rockyPlanet'] }), {
+        type: 'projectOwned',
+        project: 'rockyPlanet',
+      }),
+    ).toBe(true);
+  });
+
   it('eraUnlocked', () => {
     expect(isConditionMet(makeState(), { type: 'eraUnlocked', era: 'nucleosynthesis' })).toBe(
       false,
@@ -125,6 +138,14 @@ describe('visibleResources', () => {
 });
 
 describe('era gating', () => {
+  it('unlocks the planet era and its project with the first heavy element', () => {
+    expect(makeState({ resources: { heavyElement: 0.5 } }).unlocked.projects).toEqual([]);
+    const s = makeState({ resources: { heavyElement: 1 } });
+    expect(s.unlocked.eras).toContain('planet');
+    expect(s.unlocked.projects).toEqual(['rockyPlanet']);
+    expect(s.unlocked.upgrades).toContain('rProcess');
+  });
+
   it('unlocks the nucleosynthesis era at 100 hadrons', () => {
     expect(makeState({ resources: { hadron: 99 } }).unlocked.eras).toEqual(['quantum']);
     expect(makeState({ resources: { hadron: 100 } }).unlocked.eras).toEqual([

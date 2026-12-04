@@ -1,4 +1,4 @@
-export const ERA_IDS = ['quantum', 'nucleosynthesis', 'stellar'] as const;
+export const ERA_IDS = ['quantum', 'nucleosynthesis', 'stellar', 'planet'] as const;
 export type EraId = (typeof ERA_IDS)[number];
 
 export const RESOURCE_IDS = [
@@ -45,5 +45,10 @@ export const UPGRADE_IDS = [
   'hoyleResonance',
   'heliumShellBurning',
   'metallicity',
+  'rProcess',
+  'kilonova',
 ] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
+
+export const PROJECT_IDS = ['rockyPlanet'] as const;
+export type ProjectId = (typeof PROJECT_IDS)[number];

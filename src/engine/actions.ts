@@ -1,4 +1,12 @@
-import { GENERATORS, TAP_RESOURCE, UPGRADES, type GeneratorId, type UpgradeId } from './content';
+import {
+  GENERATORS,
+  PROJECTS,
+  TAP_RESOURCE,
+  UPGRADES,
+  type GeneratorId,
+  type ProjectId,
+  type UpgradeId,
+} from './content';
 import { canAfford, spend } from './afford';
 import { updateUnlocks } from './conditions';
 import { generatorCost, tapValue } from './formulas';
@@ -59,5 +67,22 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
     ...state,
     resources: withEntry(state.resources, resource, spend(state.resources[resource], amount)),
     upgrades: [...state.upgrades, id],
+  });
+}
+
+export function canBuyProject(state: GameState, id: ProjectId): boolean {
+  if (!state.unlocked.projects.includes(id)) return false;
+  if (state.projects.includes(id)) return false;
+  const { resource, amount } = PROJECTS[id].cost;
+  return canAfford(state.resources[resource], amount);
+}
+
+export function buyProject(state: GameState, id: ProjectId): GameState {
+  if (!canBuyProject(state, id)) return state;
+  const { resource, amount } = PROJECTS[id].cost;
+  return updateUnlocks({
+    ...state,
+    resources: withEntry(state.resources, resource, spend(state.resources[resource], amount)),
+    projects: [...state.projects, id],
   });
 }

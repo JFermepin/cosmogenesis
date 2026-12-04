@@ -1,10 +1,12 @@
 import {
   GENERATORS,
   GENERATOR_IDS,
+  PROJECT_IDS,
   RESOURCE_IDS,
   UPGRADES,
   UPGRADE_IDS,
   buyGenerator,
+  buyProject,
   buyUpgrade,
   createInitialState,
   isStateValid,
@@ -41,9 +43,13 @@ function randomStep(state: GameState, random: () => number, maxDt: number): Step
     const id = GENERATOR_IDS[Math.floor(random() * GENERATOR_IDS.length)];
     return { state: buyGenerator(state, id), discarded: false };
   }
-  if (roll < 0.7) {
+  if (roll < 0.65) {
     const id = UPGRADE_IDS[Math.floor(random() * UPGRADE_IDS.length)];
     return { state: buyUpgrade(state, id), discarded: false };
+  }
+  if (roll < 0.7) {
+    const id = PROJECT_IDS[Math.floor(random() * PROJECT_IDS.length)];
+    return { state: buyProject(state, id), discarded: false };
   }
   return tick(state, random() * maxDt);
 }
@@ -56,7 +62,7 @@ function check(prev: GameState, next: GameState, discarded: boolean, i: number, 
   const where = `step ${i} (seed ${seed})`;
   if (discarded) throw new Error(`tick discarded at ${where}`);
   if (!isStateValid(next)) throw new Error(`Invalid state at ${where}`);
-  for (const key of ['eras', 'generators', 'upgrades'] as const) {
+  for (const key of ['eras', 'generators', 'upgrades', 'projects'] as const) {
     if (!isPrefix<string>(prev.unlocked[key], next.unlocked[key])) {
       throw new Error(`unlocked.${key} not a prefix at ${where}`);
     }
@@ -66,6 +72,12 @@ function check(prev: GameState, next: GameState, discarded: boolean, i: number, 
   }
   if (new Set(next.upgrades).size !== next.upgrades.length) {
     throw new Error(`duplicate upgrades at ${where}`);
+  }
+  if (new Set(next.projects).size !== next.projects.length) {
+    throw new Error(`duplicate projects at ${where}`);
+  }
+  if (!next.projects.every((p) => next.unlocked.projects.includes(p))) {
+    throw new Error(`owned project not unlocked at ${where}`);
   }
 }
 

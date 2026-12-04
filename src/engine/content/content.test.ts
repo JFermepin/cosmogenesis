@@ -4,6 +4,8 @@ import {
   ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  PROJECTS,
+  PROJECT_IDS,
   RESOURCES,
   RESOURCE_IDS,
   UPGRADES,
@@ -11,6 +13,15 @@ import {
 } from './index';
 
 describe('content integrity', () => {
+  it('projects are keyed by id, cost something and are payable', () => {
+    const produced = new Set(GENERATOR_IDS.map((id) => GENERATORS[id].produces.resource));
+    for (const id of PROJECT_IDS) {
+      expect(PROJECTS[id].id).toBe(id);
+      expect(D(PROJECTS[id].cost.amount).gt(0)).toBe(true);
+      expect(produced.has(PROJECTS[id].cost.resource)).toBe(true);
+    }
+  });
+
   it('every cost is payable: its resource is produced by some generator', () => {
     const produced = new Set(GENERATOR_IDS.map((id) => GENERATORS[id].produces.resource));
     for (const id of GENERATOR_IDS) expect(produced.has(GENERATORS[id].cost.resource)).toBe(true);

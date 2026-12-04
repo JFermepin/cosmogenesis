@@ -6,7 +6,8 @@
   "era": {
     "quantum": { "name": "Era cuántica" },
     "nucleosynthesis": { "name": "Nucleosíntesis y recombinación" },
-    "stellar": { "name": "Era estelar" }
+    "stellar": { "name": "Era estelar" },
+    "planet": { "name": "Primer planeta rocoso" }
   },
   "resource": {
     "energy": "Energía",
@@ -119,6 +120,20 @@
     "metallicity": {
       "name": "Metalicidad",
       "description": "Todos los generadores de esta era producen el doble."
+    },
+    "rProcess": {
+      "name": "Proceso r",
+      "description": "Las supernovas producen el doble."
+    },
+    "kilonova": {
+      "name": "Kilonova",
+      "description": "Las supernovas producen el triple."
+    }
+  },
+  "project": {
+    "rockyPlanet": {
+      "name": "Planeta rocoso",
+      "description": "Reuní elementos pesados en un disco de polvo y formá el primer mundo rocoso."
     }
   },
   "universe": {

@@ -1,5 +1,5 @@
 import type { DecimalSource } from '../decimal';
-import type { EraId, GeneratorId, ResourceId, UpgradeId } from './ids';
+import type { EraId, GeneratorId, ProjectId, ResourceId, UpgradeId } from './ids';
 
 export type Condition =
   | { type: 'always' }
@@ -10,7 +10,8 @@ export type Condition =
    * evalúan después de updateUnlocks). En el `unlock` de eras, generadores o mejoras vería las
    * eras previas a la pasada (un tick de atraso) y además es redundante con el gating: no usar ahí.
    */
-  | { type: 'eraUnlocked'; era: EraId };
+  | { type: 'eraUnlocked'; era: EraId }
+  | { type: 'projectOwned'; project: ProjectId };
 
 export interface EraDef {
   id: EraId;
@@ -43,5 +44,13 @@ export interface UpgradeDef {
   era: EraId;
   cost: { resource: ResourceId; amount: DecimalSource };
   effect: UpgradeEffect;
+  unlock: Condition;
+}
+
+/** Compra única de costo fijo (sin crecimiento). */
+export interface ProjectDef {
+  id: ProjectId;
+  era: EraId;
+  cost: { resource: ResourceId; amount: DecimalSource };
   unlock: Condition;
 }

@@ -3,6 +3,8 @@ import {
   ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  PROJECTS,
+  PROJECT_IDS,
   RESOURCE_IDS,
   UPGRADES,
   UPGRADE_IDS,
@@ -22,6 +24,8 @@ export function isConditionMet(state: GameState, condition: Condition): boolean 
       return state.generators[condition.generator].gte(condition.count);
     case 'eraUnlocked':
       return state.unlocked.eras.includes(condition.era);
+    case 'projectOwned':
+      return state.projects.includes(condition.project);
   }
 }
 
@@ -53,14 +57,20 @@ export function updateUnlocks(state: GameState): GameState {
     UPGRADE_IDS,
     (id) => eraOpen(UPGRADES[id].era) && isConditionMet(state, UPGRADES[id].unlock),
   );
+  const projects = addMet(
+    unlocked.projects,
+    PROJECT_IDS,
+    (id) => eraOpen(PROJECTS[id].era) && isConditionMet(state, PROJECTS[id].unlock),
+  );
   if (
     eras === unlocked.eras &&
     generators === unlocked.generators &&
-    upgrades === unlocked.upgrades
+    upgrades === unlocked.upgrades &&
+    projects === unlocked.projects
   ) {
     return state;
   }
-  return { ...state, unlocked: { eras, generators, upgrades } };
+  return { ...state, unlocked: { eras, generators, upgrades, projects } };
 }
 
 /**

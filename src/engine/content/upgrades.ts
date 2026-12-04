@@ -93,4 +93,18 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     effect: { type: 'eraMultiplier', era: 'stellar', factor: 2 },
     unlock: { type: 'resourceAtLeast', resource: 'oxygen', amount: 150 },
   },
+  rProcess: {
+    id: 'rProcess',
+    era: 'planet',
+    cost: { resource: 'heavyElement', amount: 10 },
+    effect: { type: 'generatorMultiplier', generator: 'supernova', factor: 2 },
+    unlock: { type: 'always' },
+  },
+  kilonova: {
+    id: 'kilonova',
+    era: 'planet',
+    cost: { resource: 'heavyElement', amount: 100 },
+    effect: { type: 'generatorMultiplier', generator: 'supernova', factor: 3 },
+    unlock: { type: 'resourceAtLeast', resource: 'heavyElement', amount: 50 },
+  },
 };

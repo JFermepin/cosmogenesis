@@ -11,4 +11,12 @@ export {
 } from './formulas';
 export { isStateValid } from './validate';
 export { tick, type TickResult } from './tick';
-export { buyGenerator, buyUpgrade, canBuyGenerator, canBuyUpgrade, tap } from './actions';
+export {
+  buyGenerator,
+  buyProject,
+  buyUpgrade,
+  canBuyGenerator,
+  canBuyProject,
+  canBuyUpgrade,
+  tap,
+} from './actions';

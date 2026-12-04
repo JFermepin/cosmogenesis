@@ -13,4 +13,9 @@ export const ERAS: Readonly<Record<EraId, Readonly<EraDef>>> = {
     order: 3,
     unlock: { type: 'resourceAtLeast', resource: 'atom', amount: 1000 },
   },
+  planet: {
+    id: 'planet',
+    order: 4,
+    unlock: { type: 'resourceAtLeast', resource: 'heavyElement', amount: 1 },
+  },
 };

@@ -4,6 +4,7 @@ import {
   RESOURCE_IDS,
   type EraId,
   type GeneratorId,
+  type ProjectId,
   type ResourceId,
   type UpgradeId,
 } from './content';
@@ -15,6 +16,8 @@ export interface GameState {
   generators: Record<GeneratorId, Decimal>;
   /** Mejoras compradas (de una sola compra). */
   upgrades: readonly UpgradeId[];
+  /** Proyectos completados (de una sola compra). */
+  projects: readonly ProjectId[];
   /**
    * Ids ya revelados al jugador; nunca se quitan dentro de una partida.
    * Orden de descubrimiento, no de contenido: la UI debe iterar los *_IDS y filtrar con includes.
@@ -23,6 +26,7 @@ export interface GameState {
     eras: readonly EraId[];
     generators: readonly GeneratorId[];
     upgrades: readonly UpgradeId[];
+    projects: readonly ProjectId[];
   };
   /** Metadatos: number a propósito, no son valores del juego. */
   stats: { playTimeSeconds: number };
@@ -37,7 +41,8 @@ export function createInitialState(): GameState {
     resources: zeroRecord(RESOURCE_IDS),
     generators: zeroRecord(GENERATOR_IDS),
     upgrades: [],
-    unlocked: { eras: [], generators: [], upgrades: [] },
+    projects: [],
+    unlocked: { eras: [], generators: [], upgrades: [], projects: [] },
     stats: { playTimeSeconds: 0 },
   });
 }

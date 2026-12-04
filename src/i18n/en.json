@@ -6,7 +6,8 @@
   "era": {
     "quantum": { "name": "Quantum Era" },
     "nucleosynthesis": { "name": "Nucleosynthesis and Recombination" },
-    "stellar": { "name": "Stellar Era" }
+    "stellar": { "name": "Stellar Era" },
+    "planet": { "name": "First rocky planet" }
   },
   "resource": {
     "energy": "Energy",
@@ -119,6 +120,20 @@
     "metallicity": {
       "name": "Metallicity",
       "description": "All generators of this era produce twice as much."
+    },
+    "rProcess": {
+      "name": "r-process",
+      "description": "Supernovae produce twice as much."
+    },
+    "kilonova": {
+      "name": "Kilonova",
+      "description": "Supernovae produce three times as much."
+    }
+  },
+  "project": {
+    "rockyPlanet": {
+      "name": "Rocky planet",
+      "description": "Gather heavy elements into a dust disk and form the first rocky world."
     }
   },
   "universe": {
