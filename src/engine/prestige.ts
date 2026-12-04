@@ -1,5 +1,5 @@
 import { PERMANENT_UPGRADES, SINGULARITY_GAIN } from './content';
-import { snapDecimal, type Decimal } from './decimal';
+import { isValidDecimal, snapDecimal, type Decimal } from './decimal';
 import { permanentFactor } from './formulas';
 import { updateProgress } from './progress';
 import { createInitialState, type GameState, type PrestigeState } from './state';
@@ -18,9 +18,15 @@ export function singularityGain(state: GameState): Decimal {
   return snapDecimal(singularityGainExact(state)).floor();
 }
 
-/** Disponible desde la primera estrella, si la ganancia llega a 1. */
+/**
+ * Disponible desde la primera estrella, si la ganancia llega a 1. Exige valores finitos:
+ * en break_eternity `D(NaN).gte(1)` es true.
+ */
 export function canBigCrunch(state: GameState): boolean {
-  return state.stats.starsProduced.gte(1) && singularityGain(state).gte(1);
+  const stars = state.stats.starsProduced;
+  if (!isValidDecimal(stars) || !stars.gte(1)) return false;
+  const gain = singularityGain(state);
+  return isValidDecimal(gain) && gain.gte(1);
 }
 
 /**
@@ -36,7 +42,7 @@ export function bigCrunch(state: GameState): GameState {
     singularities: prestige.singularities.add(gain),
     totalSingularities: prestige.totalSingularities.add(gain),
     crunches: prestige.crunches + 1,
-    constants: { active: prestige.constants.pending, pending: prestige.constants.pending },
+    constants: { active: { ...prestige.constants.pending }, pending: prestige.constants.pending },
   };
   const fresh = createInitialState();
   const generators = { ...fresh.generators };

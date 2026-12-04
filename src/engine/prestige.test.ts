@@ -1,5 +1,6 @@
 import { D } from './decimal';
-import { PERMANENT_UPGRADES, SINGULARITY_GAIN } from './content';
+import { ERA_IDS, PERMANENT_UPGRADES, SINGULARITY_GAIN } from './content';
+import { progressEvents, updateProgress } from './progress';
 import { bigCrunch, canBigCrunch, singularityGain } from './prestige';
 import { constantLevels, createInitialState } from './state';
 import { eraResources, makeState } from './testing';
@@ -50,6 +51,19 @@ describe('canBigCrunch', () => {
     expect(canBigCrunch(makeState({ starsProduced: 0.5 }))).toBe(false);
   });
 
+  it('requires a first star even if the multiplied gain already reaches 1', () => {
+    const s = makeState({
+      starsProduced: 0.5,
+      prestige: { permanentUpgrades: ['singularityResonance'] },
+    });
+    expect(singularityGain(s).gte(1)).toBe(true);
+    expect(canBigCrunch(s)).toBe(false);
+  });
+
+  it.each([NaN, Infinity])('is false when the stars produced are %p', (stars) => {
+    expect(canBigCrunch(makeState({ starsProduced: stars }))).toBe(false);
+  });
+
   it('is true once the gain reaches 1', () => {
     expect(canBigCrunch(makeState({ starsProduced: 1e6 }))).toBe(true);
   });
@@ -58,6 +72,11 @@ describe('canBigCrunch', () => {
 describe('bigCrunch', () => {
   it('returns the same state when it is not available', () => {
     const s = createInitialState();
+    expect(bigCrunch(s)).toBe(s);
+  });
+
+  it.each([NaN, Infinity])('returns the same state when the stars produced are %p', (stars) => {
+    const s = makeState({ starsProduced: stars });
     expect(bigCrunch(s)).toBe(s);
   });
 
@@ -103,6 +122,7 @@ describe('bigCrunch', () => {
     expect(next.prestige.constants.active).toEqual(constantLevels({ gravity: 2 }));
     expect(next.prestige.constants.pending).toEqual(constantLevels({ gravity: 2 }));
     expect(next.prestige.unlockedConstants).toEqual(['gravity']);
+    expect(next.prestige.constants.active).not.toBe(next.prestige.constants.pending);
   });
 
   it('keeps the permanent upgrades and applies the starting generators', () => {
@@ -115,6 +135,20 @@ describe('bigCrunch', () => {
     const next = bigCrunch(before);
     expect(next.prestige.permanentUpgrades).toEqual(['cosmicInheritance']);
     expect(next.generators[effect.generator].eq(effect.count)).toBe(true);
+    expect(isStateValid(next)).toBe(true);
+  });
+
+  it('emits no progress events across the crunch, and re-emits an era unlocked again', () => {
+    const before = advanced();
+    const next = bigCrunch(before);
+    expect(progressEvents(before, next)).toEqual({ eras: [], milestones: [] });
+
+    const era = ERA_IDS[1];
+    const regrown = updateProgress({
+      ...next,
+      resources: { ...next.resources, ...makeState({ resources: eraResources(era) }).resources },
+    });
+    expect(progressEvents(next, regrown)).toEqual({ eras: [era], milestones: [] });
   });
 
   it('leaves a valid state and does not mutate the input', () => {

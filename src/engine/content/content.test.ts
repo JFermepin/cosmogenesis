@@ -127,6 +127,15 @@ describe('prestige content', () => {
     }
   });
 
+  it('starting generators belong to the first era (available right after a Big Crunch)', () => {
+    for (const id of PERMANENT_UPGRADE_IDS) {
+      const effect = PERMANENT_UPGRADES[id].effect;
+      if (effect.type === 'startingGenerators') {
+        expect(GENERATORS[effect.generator].era).toBe(ERA_IDS[0]);
+      }
+    }
+  });
+
   it('constant levels are a symmetric-ish integer range around 0', () => {
     expect(Number.isInteger(CONSTANT_LEVELS.min)).toBe(true);
     expect(Number.isInteger(CONSTANT_LEVELS.max)).toBe(true);
