@@ -200,5 +200,17 @@
   "resourceBar": {
     "rate": "+{{value}}/s",
     "a11y": "{{resource}}: {{amount}}, +{{rate}} por segundo"
+  },
+  "settings": {
+    "title": "Ajustes",
+    "open": "Abrir ajustes",
+    "language": "Idioma",
+    "languages": {
+      "es": "Español",
+      "en": "English"
+    },
+    "devSpeed": "Velocidad (solo desarrollo)",
+    "devSpeedValue": "×{{value}}",
+    "devSpeedHint": "Multiplica el tiempo de juego para probar más rápido."
   }
 }
