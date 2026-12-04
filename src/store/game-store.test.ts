@@ -2,11 +2,13 @@ import { D, createInitialState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from './game-store';
 import { reportError } from './report';
+import { resetUiStore, useUiStore } from './ui-store';
 
 jest.mock('./report', () => ({ reportError: jest.fn() }));
 
 beforeEach(() => {
   resetGameStore();
+  resetUiStore();
   jest.mocked(reportError).mockClear();
 });
 
@@ -97,5 +99,61 @@ describe('game store', () => {
     expect(
       useGameStore.getState().game.resources.energy.eq(createInitialState().resources.energy),
     ).toBe(true);
+  });
+});
+
+describe('notices', () => {
+  it('a milestone reached by an action queues one notice', () => {
+    resetGameStore(makeState({ resources: { energy: 10 } }));
+    useGameStore.getState().buyGenerator('fluctuation');
+    expect(useGameStore.getState().notices).toEqual([{ kind: 'milestone', id: 'quantumVacuum' }]);
+  });
+
+  it('a tick queues new eras first, then milestones in order, without repeating', () => {
+    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    useGameStore.getState().advance(1);
+    const expected = [
+      { kind: 'era', id: 'nucleosynthesis' },
+      { kind: 'milestone', id: 'firstHadron' },
+      { kind: 'milestone', id: 'firstThreeMinutes' },
+    ];
+    expect(useGameStore.getState().notices).toEqual(expected);
+    useGameStore.getState().advance(1);
+    expect(useGameStore.getState().notices).toEqual(expected);
+  });
+
+  it('a new era makes the UI follow the newest era again', () => {
+    useUiStore.getState().selectEra('quantum');
+    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    useGameStore.getState().advance(1);
+    expect(useUiStore.getState().selectedEra).toBeNull();
+  });
+
+  it('dismissNotice removes the first notice', () => {
+    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    useGameStore.getState().advance(1);
+    useGameStore.getState().dismissNotice();
+    expect(useGameStore.getState().notices[0]).toEqual({ kind: 'milestone', id: 'firstHadron' });
+  });
+
+  it('dismissNotice with no notices does not notify subscribers', () => {
+    const listener = jest.fn();
+    const unsubscribe = useGameStore.subscribe(listener);
+    useGameStore.getState().dismissNotice();
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('resetGameStore clears the notices', () => {
+    resetGameStore(makeState({ resources: { energy: 10 } }));
+    useGameStore.getState().buyGenerator('fluctuation');
+    resetGameStore();
+    expect(useGameStore.getState().notices).toEqual([]);
+  });
+
+  it('buyProject delegates to the engine', () => {
+    resetGameStore(makeState({ resources: { heavyElement: 1e5 } }));
+    useGameStore.getState().buyProject('rockyPlanet');
+    expect(useGameStore.getState().game.projects).toEqual(['rockyPlanet']);
   });
 });
