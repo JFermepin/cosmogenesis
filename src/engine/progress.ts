@@ -24,12 +24,13 @@ export interface ProgressEvents {
 }
 
 /**
- * Eras e hitos nuevos de `next` respecto de `prev`. Asume que `next` desciende de `prev`:
- * como esas listas solo crecen al final, lo nuevo es el sufijo.
+ * Eras e hitos de `next` que no estaban en `prev`, en el orden de `next`. Diferencia de
+ * conjuntos (no sufijo) para que también sea correcta entre estados que no descienden uno
+ * del otro (carga de guardado, Big Crunch).
  */
 export function progressEvents(prev: GameState, next: GameState): ProgressEvents {
   return {
-    eras: next.unlocked.eras.slice(prev.unlocked.eras.length),
-    milestones: next.milestones.slice(prev.milestones.length),
+    eras: next.unlocked.eras.filter((id) => !prev.unlocked.eras.includes(id)),
+    milestones: next.milestones.filter((id) => !prev.milestones.includes(id)),
   };
 }

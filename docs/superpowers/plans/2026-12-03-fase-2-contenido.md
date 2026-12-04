@@ -1614,13 +1614,13 @@ export interface ProgressEvents {
 }
 
 /**
- * Eras e hitos nuevos de `next` respecto de `prev`. Asume que `next` desciende de `prev`:
- * como esas listas solo crecen al final, lo nuevo es el sufijo.
+ * Eras e hitos de `next` que no estaban en `prev`, en el orden de `next` (diferencia de conjuntos,
+ * correcta también entre estados que no descienden uno del otro: carga de guardado, Big Crunch).
  */
 export function progressEvents(prev: GameState, next: GameState): ProgressEvents {
   return {
-    eras: next.unlocked.eras.slice(prev.unlocked.eras.length),
-    milestones: next.milestones.slice(prev.milestones.length),
+    eras: next.unlocked.eras.filter((id) => !prev.unlocked.eras.includes(id)),
+    milestones: next.milestones.filter((id) => !prev.milestones.includes(id)),
   };
 }
 ```
@@ -1679,11 +1679,11 @@ Agregar a `src/i18n/es.json` (con Edit), después de `"project"`:
     },
     "firstQuark": {
       "title": "Sopa de quarks",
-      "body": "Durante su primera millonésima de segundo, el universo fue un plasma de quarks y gluones a más de dos billones de grados. Los colisionadores RHIC y LHC lograron recrearlo por instantes chocando núcleos pesados."
+      "body": "Durante sus primeras millonésimas de segundo, el universo fue un plasma de quarks y gluones a más de dos billones de grados. Los colisionadores RHIC y LHC lograron recrearlo por instantes chocando núcleos pesados."
     },
     "firstHadron": {
       "title": "Confinamiento",
-      "body": "Alrededor de un microsegundo después del Big Bang, el universo se enfrió lo bastante para que la fuerza fuerte encerrara a los quarks de a tres. Así nacieron protones y neutrones; desde entonces, nadie vio jamás un quark aislado."
+      "body": "Unas pocas millonésimas de segundo después del Big Bang, el universo se enfrió lo bastante para que la fuerza fuerte encerrara a los quarks de a tres. Así nacieron protones y neutrones; nunca se observó un quark aislado."
     },
     "firstThreeMinutes": {
       "title": "Los primeros tres minutos",
@@ -1691,7 +1691,7 @@ Agregar a `src/i18n/es.json` (con Edit), después de `"project"`:
     },
     "firstHelium": {
       "title": "Helio primordial",
-      "body": "Casi todos los neutrones libres terminaron dentro de núcleos de helio-4. Esa proporción, cerca de un cuarto de la masa, coincide con la que se mide hoy en las galaxias más pobres en metales y es una de las pruebas más sólidas del Big Bang."
+      "body": "Casi todos los neutrones que sobrevivían terminaron dentro de núcleos de helio-4. Esa proporción, cerca de un cuarto de la masa, coincide con la que se mide hoy en las galaxias más pobres en metales y es una de las pruebas más sólidas del Big Bang."
     },
     "lastScattering": {
       "title": "El universo se vuelve transparente",
@@ -1699,7 +1699,7 @@ Agregar a `src/i18n/es.json` (con Edit), después de `"project"`:
     },
     "darkAges": {
       "title": "La edad oscura",
-      "body": "Tras la recombinación no había estrellas: solo gas neutro y frío, a oscuras, durante unos cien millones de años. Mientras tanto, la gravedad fue juntando la materia en los pozos de la materia oscura."
+      "body": "Tras la recombinación no había estrellas: solo gas neutro y frío, sin ninguna fuente de luz, durante unos cien millones de años. Mientras tanto, la gravedad fue juntando la materia en los grumos de materia oscura."
     },
     "firstLight": {
       "title": "Primera luz",
@@ -1711,7 +1711,7 @@ Agregar a `src/i18n/es.json` (con Edit), después de `"project"`:
     },
     "stardust": {
       "title": "Polvo de estrellas",
-      "body": "Las estrellas fusionan elementos hasta el hierro. Al morir, las más masivas estallan como supernovas y esparcen esos elementos por el espacio. El calcio de tus huesos y el hierro de tu sangre vienen de estrellas que murieron antes de que naciera el Sol."
+      "body": "Las estrellas más masivas fusionan elementos hasta llegar al hierro. Al morir, estallan como supernovas y esparcen esos elementos por el espacio. El calcio de tus huesos y el hierro de tu sangre vienen de estrellas que murieron antes de que naciera el Sol."
     },
     "firstWorld": {
       "title": "Un mundo rocoso",
@@ -1730,11 +1730,11 @@ Y a `src/i18n/en.json`:
     },
     "firstQuark": {
       "title": "Quark soup",
-      "body": "For its first millionth of a second, the universe was a plasma of quarks and gluons hotter than two trillion degrees. The RHIC and LHC colliders have recreated it for brief instants by smashing heavy nuclei together."
+      "body": "For its first few millionths of a second, the universe was a plasma of quarks and gluons hotter than two trillion degrees. The RHIC and LHC colliders have recreated it for brief instants by smashing heavy nuclei together."
     },
     "firstHadron": {
       "title": "Confinement",
-      "body": "About a microsecond after the Big Bang, the universe cooled enough for the strong force to lock quarks together in threes. Protons and neutrons were born; no one has ever seen an isolated quark since."
+      "body": "A few millionths of a second after the Big Bang, the universe cooled enough for the strong force to lock quarks together in threes. Protons and neutrons were born, and no isolated quark has ever been observed."
     },
     "firstThreeMinutes": {
       "title": "The first three minutes",
@@ -1742,7 +1742,7 @@ Y a `src/i18n/en.json`:
     },
     "firstHelium": {
       "title": "Primordial helium",
-      "body": "Almost every free neutron ended up inside a helium-4 nucleus. That share, about a quarter of the mass, matches what we measure today in the most metal-poor galaxies, and it is one of the strongest pieces of evidence for the Big Bang."
+      "body": "Almost every neutron still around ended up inside a helium-4 nucleus. That share, about a quarter of the mass, matches what we measure today in the most metal-poor galaxies, and it is one of the strongest pieces of evidence for the Big Bang."
     },
     "lastScattering": {
       "title": "The universe becomes transparent",
@@ -1750,7 +1750,7 @@ Y a `src/i18n/en.json`:
     },
     "darkAges": {
       "title": "The dark ages",
-      "body": "After recombination there were no stars: only cold, neutral gas in total darkness for about a hundred million years. Meanwhile, gravity slowly pulled matter into the wells of dark matter."
+      "body": "After recombination there were no stars: only cold, neutral gas with no source of light, for about a hundred million years. Meanwhile, gravity slowly gathered matter into clumps of dark matter."
     },
     "firstLight": {
       "title": "First light",
@@ -1762,7 +1762,7 @@ Y a `src/i18n/en.json`:
     },
     "stardust": {
       "title": "Stardust",
-      "body": "Stars fuse elements up to iron. When the most massive ones die, they explode as supernovae and scatter those elements across space. The calcium in your bones and the iron in your blood come from stars that died before the Sun was born."
+      "body": "The most massive stars fuse elements all the way up to iron. When they die, they explode as supernovae and scatter those elements across space. The calcium in your bones and the iron in your blood come from stars that died before the Sun was born."
     },
     "firstWorld": {
       "title": "A rocky world",

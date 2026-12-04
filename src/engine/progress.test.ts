@@ -77,4 +77,17 @@ describe('progressEvents', () => {
       milestones: ['firstHadron', 'firstThreeMinutes'],
     });
   });
+
+  it('works between states that do not descend from each other (e.g. a loaded save)', () => {
+    const prev = makeState({ resources: { quark: 1 } });
+    const next = makeState({ generators: { fluctuation: 1 } });
+    expect(prev.milestones).toEqual(['firstQuark']);
+    expect(progressEvents(prev, next)).toEqual({ eras: [], milestones: ['quantumVacuum'] });
+  });
+
+  it('reports the event milestones', () => {
+    const prev = makeState({ resources: { hadron: 100 } });
+    const next = updateProgress({ ...prev, resources: { ...prev.resources, atom: D(1) } });
+    expect(progressEvents(prev, next).milestones).toEqual(['lastScattering']);
+  });
 });

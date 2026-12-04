@@ -143,11 +143,11 @@
     },
     "firstQuark": {
       "title": "Quark soup",
-      "body": "For its first millionth of a second, the universe was a plasma of quarks and gluons hotter than two trillion degrees. The RHIC and LHC colliders have recreated it for brief instants by smashing heavy nuclei together."
+      "body": "For its first few millionths of a second, the universe was a plasma of quarks and gluons hotter than two trillion degrees. The RHIC and LHC colliders have recreated it for brief instants by smashing heavy nuclei together."
     },
     "firstHadron": {
       "title": "Confinement",
-      "body": "About a microsecond after the Big Bang, the universe cooled enough for the strong force to lock quarks together in threes. Protons and neutrons were born; no one has ever seen an isolated quark since."
+      "body": "A few millionths of a second after the Big Bang, the universe cooled enough for the strong force to lock quarks together in threes. Protons and neutrons were born, and no isolated quark has ever been observed."
     },
     "firstThreeMinutes": {
       "title": "The first three minutes",
@@ -155,7 +155,7 @@
     },
     "firstHelium": {
       "title": "Primordial helium",
-      "body": "Almost every free neutron ended up inside a helium-4 nucleus. That share, about a quarter of the mass, matches what we measure today in the most metal-poor galaxies, and it is one of the strongest pieces of evidence for the Big Bang."
+      "body": "Almost every neutron still around ended up inside a helium-4 nucleus. That share, about a quarter of the mass, matches what we measure today in the most metal-poor galaxies, and it is one of the strongest pieces of evidence for the Big Bang."
     },
     "lastScattering": {
       "title": "The universe becomes transparent",
@@ -163,7 +163,7 @@
     },
     "darkAges": {
       "title": "The dark ages",
-      "body": "After recombination there were no stars: only cold, neutral gas in total darkness for about a hundred million years. Meanwhile, gravity slowly pulled matter into the wells of dark matter."
+      "body": "After recombination there were no stars: only cold, neutral gas with no source of light, for about a hundred million years. Meanwhile, gravity slowly gathered matter into clumps of dark matter."
     },
     "firstLight": {
       "title": "First light",
@@ -175,7 +175,7 @@
     },
     "stardust": {
       "title": "Stardust",
-      "body": "Stars fuse elements up to iron. When the most massive ones die, they explode as supernovae and scatter those elements across space. The calcium in your bones and the iron in your blood come from stars that died before the Sun was born."
+      "body": "The most massive stars fuse elements all the way up to iron. When they die, they explode as supernovae and scatter those elements across space. The calcium in your bones and the iron in your blood come from stars that died before the Sun was born."
     },
     "firstWorld": {
       "title": "A rocky world",
