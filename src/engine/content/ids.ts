@@ -43,7 +43,7 @@ export const UPGRADE_IDS = [
   'jeansInstability',
   'protostellarAccretion',
   'hoyleResonance',
-  'cnoCycle',
+  'heliumShellBurning',
   'metallicity',
 ] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];

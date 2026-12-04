@@ -785,7 +785,7 @@ export const RESOURCE_IDS = [
 ```
 
 Agregar al final de `GENERATOR_IDS`: `'gasCloud', 'stellarCollapse', 'tripleAlpha', 'oxygenFusion', 'supernova'`.
-Agregar al final de `UPGRADE_IDS`: `'jeansInstability', 'protostellarAccretion', 'hoyleResonance', 'cnoCycle', 'metallicity'`.
+Agregar al final de `UPGRADE_IDS`: `'jeansInstability', 'protostellarAccretion', 'hoyleResonance', 'heliumShellBurning', 'metallicity'`.
 
 - [ ] **Step 3: Contenido**
 
@@ -873,8 +873,8 @@ Agregar al final de `UPGRADE_IDS`: `'jeansInstability', 'protostellarAccretion',
     effect: { type: 'generatorMultiplier', generator: 'tripleAlpha', factor: 3 },
     unlock: { type: 'generatorAtLeast', generator: 'tripleAlpha', count: 5 },
   },
-  cnoCycle: {
-    id: 'cnoCycle',
+  heliumShellBurning: {
+    id: 'heliumShellBurning',
     era: 'stellar',
     cost: { resource: 'oxygen', amount: 100 },
     effect: { type: 'generatorMultiplier', generator: 'oxygenFusion', factor: 2 },
@@ -909,7 +909,7 @@ Run: `npx jest src/i18n` → FAIL (faltan claves).
       "description": "La gravedad junta los átomos en nubes frías de hidrógeno y helio."
     },
     "stellarCollapse": {
-      "name": "Colapso estelar",
+      "name": "Formación estelar",
       "description": "Una nube colapsa bajo su propio peso hasta encender la fusión nuclear en su núcleo."
     },
     "tripleAlpha": {
@@ -917,7 +917,7 @@ Run: `npx jest src/i18n` → FAIL (faltan claves).
       "description": "Tres núcleos de helio se fusionan en uno de carbono en el corazón de las estrellas."
     },
     "oxygenFusion": {
-      "name": "Fusión de oxígeno",
+      "name": "Captura alfa",
       "description": "Un núcleo de carbono captura uno de helio y se convierte en oxígeno."
     },
     "supernova": {
@@ -935,15 +935,15 @@ Run: `npx jest src/i18n` → FAIL (faltan claves).
     },
     "protostellarAccretion": {
       "name": "Acreción protoestelar",
-      "description": "El colapso estelar produce el doble."
+      "description": "La formación estelar produce el doble."
     },
     "hoyleResonance": {
       "name": "Resonancia de Hoyle",
       "description": "El proceso triple alfa produce el triple."
     },
-    "cnoCycle": {
-      "name": "Ciclo CNO",
-      "description": "La fusión de oxígeno produce el doble."
+    "heliumShellBurning": {
+      "name": "Combustión de helio en capa",
+      "description": "La captura alfa produce el doble."
     },
     "metallicity": {
       "name": "Metalicidad",
@@ -961,15 +961,15 @@ Run: `npx jest src/i18n` → FAIL (faltan claves).
       "description": "Gravity gathers atoms into cold clouds of hydrogen and helium."
     },
     "stellarCollapse": {
-      "name": "Stellar collapse",
+      "name": "Star formation",
       "description": "A cloud collapses under its own weight until nuclear fusion ignites in its core."
     },
     "tripleAlpha": {
       "name": "Triple-alpha process",
-      "description": "Three helium nuclei fuse into one of carbon in the hearts of stars."
+      "description": "Three helium nuclei fuse into a carbon nucleus in the hearts of stars."
     },
     "oxygenFusion": {
-      "name": "Oxygen fusion",
+      "name": "Alpha capture",
       "description": "A carbon nucleus captures a helium nucleus and becomes oxygen."
     },
     "supernova": {
@@ -985,15 +985,15 @@ Run: `npx jest src/i18n` → FAIL (faltan claves).
     },
     "protostellarAccretion": {
       "name": "Protostellar accretion",
-      "description": "Stellar collapse produces twice as much."
+      "description": "Star formation produces twice as much."
     },
     "hoyleResonance": {
       "name": "Hoyle resonance",
       "description": "The triple-alpha process produces three times as much."
     },
-    "cnoCycle": {
-      "name": "CNO cycle",
-      "description": "Oxygen fusion produces twice as much."
+    "heliumShellBurning": {
+      "name": "Helium shell burning",
+      "description": "Alpha capture produces twice as much."
     },
     "metallicity": {
       "name": "Metallicity",

@@ -51,15 +51,15 @@
       "description": "Gravity gathers atoms into cold clouds of hydrogen and helium."
     },
     "stellarCollapse": {
-      "name": "Stellar collapse",
+      "name": "Star formation",
       "description": "A cloud collapses under its own weight until nuclear fusion ignites in its core."
     },
     "tripleAlpha": {
       "name": "Triple-alpha process",
-      "description": "Three helium nuclei fuse into one of carbon in the hearts of stars."
+      "description": "Three helium nuclei fuse into a carbon nucleus in the hearts of stars."
     },
     "oxygenFusion": {
-      "name": "Oxygen fusion",
+      "name": "Alpha capture",
       "description": "A carbon nucleus captures a helium nucleus and becomes oxygen."
     },
     "supernova": {
@@ -106,15 +106,15 @@
     },
     "protostellarAccretion": {
       "name": "Protostellar accretion",
-      "description": "Stellar collapse produces twice as much."
+      "description": "Star formation produces twice as much."
     },
     "hoyleResonance": {
       "name": "Hoyle resonance",
       "description": "The triple-alpha process produces three times as much."
     },
-    "cnoCycle": {
-      "name": "CNO cycle",
-      "description": "Oxygen fusion produces twice as much."
+    "heliumShellBurning": {
+      "name": "Helium shell burning",
+      "description": "Alpha capture produces twice as much."
     },
     "metallicity": {
       "name": "Metallicity",

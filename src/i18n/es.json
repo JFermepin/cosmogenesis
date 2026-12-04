@@ -51,7 +51,7 @@
       "description": "La gravedad junta los átomos en nubes frías de hidrógeno y helio."
     },
     "stellarCollapse": {
-      "name": "Colapso estelar",
+      "name": "Formación estelar",
       "description": "Una nube colapsa bajo su propio peso hasta encender la fusión nuclear en su núcleo."
     },
     "tripleAlpha": {
@@ -59,7 +59,7 @@
       "description": "Tres núcleos de helio se fusionan en uno de carbono en el corazón de las estrellas."
     },
     "oxygenFusion": {
-      "name": "Fusión de oxígeno",
+      "name": "Captura alfa",
       "description": "Un núcleo de carbono captura uno de helio y se convierte en oxígeno."
     },
     "supernova": {
@@ -106,15 +106,15 @@
     },
     "protostellarAccretion": {
       "name": "Acreción protoestelar",
-      "description": "El colapso estelar produce el doble."
+      "description": "La formación estelar produce el doble."
     },
     "hoyleResonance": {
       "name": "Resonancia de Hoyle",
       "description": "El proceso triple alfa produce el triple."
     },
-    "cnoCycle": {
-      "name": "Ciclo CNO",
-      "description": "La fusión de oxígeno produce el doble."
+    "heliumShellBurning": {
+      "name": "Combustión de helio en capa",
+      "description": "La captura alfa produce el doble."
     },
     "metallicity": {
       "name": "Metalicidad",

@@ -79,8 +79,8 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     effect: { type: 'generatorMultiplier', generator: 'tripleAlpha', factor: 3 },
     unlock: { type: 'generatorAtLeast', generator: 'tripleAlpha', count: 5 },
   },
-  cnoCycle: {
-    id: 'cnoCycle',
+  heliumShellBurning: {
+    id: 'heliumShellBurning',
     era: 'stellar',
     cost: { resource: 'oxygen', amount: 100 },
     effect: { type: 'generatorMultiplier', generator: 'oxygenFusion', factor: 2 },

@@ -170,5 +170,17 @@ describe('era gating', () => {
     expect(s.unlocked.generators).toEqual(
       expect.arrayContaining(['stellarCollapse', 'tripleAlpha', 'supernova']),
     );
+    expect(makeState({ resources: { atom: 1000, star: 9 } }).unlocked.generators).not.toContain(
+      'supernova',
+    );
+  });
+
+  it('gates stellar upgrades by era and generator count', () => {
+    expect(makeState({ generators: { gasCloud: 5 } }).unlocked.upgrades).not.toContain(
+      'jeansInstability',
+    );
+    expect(
+      makeState({ resources: { atom: 1000 }, generators: { gasCloud: 5 } }).unlocked.upgrades,
+    ).toContain('jeansInstability');
   });
 });
