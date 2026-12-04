@@ -1,6 +1,7 @@
 import {
   CONSTANT_IDS,
   D,
+  ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
   PERMANENT_UPGRADE_IDS,
@@ -43,7 +44,12 @@ interface Step {
   discarded: boolean;
 }
 
-function randomStep(state: GameState, random: () => number, maxDt: number): Step {
+function randomStep(
+  state: GameState,
+  random: () => number,
+  maxDt: number,
+  prestigeActions: boolean,
+): Step {
   const roll = random();
   if (roll < 0.3) return { state: tap(state), discarded: false };
   if (roll < 0.6) {
@@ -58,6 +64,7 @@ function randomStep(state: GameState, random: () => number, maxDt: number): Step
     const id = PROJECT_IDS[Math.floor(random() * PROJECT_IDS.length)];
     return { state: buyProject(state, id), discarded: false };
   }
+  if (!prestigeActions) return tick(state, random() * maxDt);
   if (roll < 0.72) return { state: bigCrunch(state), discarded: false };
   if (roll < 0.74) {
     const id = CONSTANT_IDS[Math.floor(random() * CONSTANT_IDS.length)];
@@ -100,6 +107,29 @@ function check(prev: GameState, next: GameState, discarded: boolean, i: number, 
       throw new Error(`prestige.${key} not a prefix at ${where}`);
     }
   }
+  if (next.prestige.totalSingularities.lt(prev.prestige.totalSingularities)) {
+    throw new Error(`total singularities decreased at ${where}`);
+  }
+  if (crunched) {
+    if (next.prestige.crunches !== prev.prestige.crunches + 1) {
+      throw new Error(`crunch counted more than once at ${where}`);
+    }
+    for (const id of CONSTANT_IDS) {
+      if (next.prestige.constants.active[id] !== prev.prestige.constants.pending[id]) {
+        throw new Error(`active constants differ from the previous pending ones at ${where}`);
+      }
+    }
+  } else if (next.prestige.singularities.gt(prev.prestige.singularities)) {
+    throw new Error(`singularities grew without a crunch at ${where}`);
+  }
+  for (const id of CONSTANT_IDS) {
+    if (
+      !next.prestige.unlockedConstants.includes(id) &&
+      next.prestige.constants.pending[id] !== 0
+    ) {
+      throw new Error(`locked constant ${id} has a pending level at ${where}`);
+    }
+  }
   if (!next.upgrades.every((u) => next.unlocked.upgrades.includes(u))) {
     throw new Error(`owned upgrade not unlocked at ${where}`);
   }
@@ -120,11 +150,17 @@ function check(prev: GameState, next: GameState, discarded: boolean, i: number, 
   }
 }
 
-function run(start: GameState, seed: number, steps: number, maxDt: number): GameState {
+function run(
+  start: GameState,
+  seed: number,
+  steps: number,
+  maxDt: number,
+  prestigeActions = true,
+): GameState {
   const random = rng(seed);
   let state = start;
   for (let i = 0; i < steps; i++) {
-    const step = randomStep(state, random, maxDt);
+    const step = randomStep(state, random, maxDt, prestigeActions);
     check(state, step.state, step.discarded, i, seed);
     state = step.state;
   }
@@ -132,11 +168,20 @@ function run(start: GameState, seed: number, steps: number, maxDt: number): Game
 }
 
 describe('engine invariants', () => {
+  // El Big Crunch tiene un 2% por paso pero solo se habilita con la primera estrella, así que
+  // ocurre ~1 vez por semilla y vuelve al inicio: estas corridas casi no compran prestige.
+  // Las compras de prestige las cubre el test de números grandes (arranca con 1e300
+  // Singularidades) y las eras posteriores, la corrida larga sin acciones de prestige.
   it.each([1, 2, 3, 42, 1337])('random play with seed %i keeps the state valid', (seed) => {
     const state = run(createInitialState(), seed, 3000, 5);
     const quantumGenerators = GENERATOR_IDS.filter((id) => GENERATORS[id].era === 'quantum');
     for (const id of quantumGenerators) expect(state.generators[id].gt(0)).toBe(true);
     expect(state.upgrades.some((id) => UPGRADES[id].era === 'quantum')).toBe(true);
+  });
+
+  it('a long run without prestige actions reaches every era and keeps the state valid', () => {
+    const state = run(createInitialState(), 2, 5000, 5, false);
+    expect(state.unlocked.eras).toEqual([...ERA_IDS]);
   });
 
   it.each([1, 2, 3])('large numbers with seed %i keep the state valid', (seed) => {

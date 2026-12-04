@@ -249,6 +249,13 @@ describe('setPendingConstant', () => {
     expect(setPendingConstant(unlocked, 'gravity', 1.6).prestige.constants.pending.gravity).toBe(2);
   });
 
+  it('normalizes -0 to 0', () => {
+    const atOne = setPendingConstant(unlocked, 'gravity', 1);
+    expect(
+      Object.is(setPendingConstant(atOne, 'gravity', -0.4).prestige.constants.pending.gravity, 0),
+    ).toBe(true);
+  });
+
   it('returns the same state for locked constants, NaN, Infinity or no change', () => {
     expect(setPendingConstant(unlocked, 'fineStructure', 1)).toBe(unlocked);
     expect(setPendingConstant(unlocked, 'gravity', NaN)).toBe(unlocked);

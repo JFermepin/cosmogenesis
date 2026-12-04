@@ -94,7 +94,9 @@ export function unlockConstant(state: GameState, id: ConstantId): GameState {
 /** Elige el nivel del próximo universo (entero, dentro del rango); solo constantes desbloqueadas. */
 export function setPendingConstant(state: GameState, id: ConstantId, level: number): GameState {
   if (!state.prestige.unlockedConstants.includes(id) || !Number.isFinite(level)) return state;
-  const clamped = Math.min(CONSTANT_LEVELS.max, Math.max(CONSTANT_LEVELS.min, Math.round(level)));
+  // `|| 0` normaliza -0 (Math.round(-0.4)) a 0.
+  const rounded = Math.round(level) || 0;
+  const clamped = Math.min(CONSTANT_LEVELS.max, Math.max(CONSTANT_LEVELS.min, rounded));
   const { constants } = state.prestige;
   if (constants.pending[id] === clamped) return state;
   return withPrestige(state, {
