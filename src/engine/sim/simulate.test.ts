@@ -102,17 +102,23 @@ describe('crunchChanges', () => {
 });
 
 describe('simulate', () => {
-  // Perfil base con el tope por defecto: termina por el planeta o por estancamiento, mucho
-  // antes de 24 h, y cruza varios crunches reales.
+  // Corrida corta compartida: alcanza justo para cruzar dos crunches reales (con el balance de
+  // la Task 11 caen a ~4,0 h y ~5,0 h). La corrida completa hasta el planeta la cubre la guardia
+  // de balance. dt = 10 desvía los tiempos (ver SimOptions.dt) pero no la estructura que se
+  // verifica acá, y ahorra algo de tiempo (el costo lo domina tocar mientras el toque rinde,
+  // que es proporcional a las horas simuladas). G = 2 ejercita las constantes activas desde el
+  // segundo universo.
+  const OPTIONS = { dt: 10, maxHours: 5.5, profile: { gravity: 2 } } as const;
   let report: SimReport;
   beforeAll(() => {
-    report = simulate();
+    report = simulate(OPTIONS);
   });
   const closedUniverses = () => report.universes.filter((u) => u.endedAt !== null);
 
-  it('ends early: it reaches the planet or detects a stall', () => {
-    expect(report.stalled || report.planetAt !== null).toBe(true);
-    expect(report.totalSeconds).toBeLessThan(24 * 3600);
+  it('stops at the horizon without reaching the planet or stalling', () => {
+    expect(report.totalSeconds).toBe(OPTIONS.maxHours * 3600);
+    expect(report.planetAt).toBeNull();
+    expect(report.stalled).toBe(false);
   });
 
   it('crosses at least two real crunches', () => {
@@ -195,12 +201,20 @@ describe('simulate', () => {
   });
 
   it('is deterministic across a crunch and reports the full profile', () => {
-    const hours = (report.universes[1].startedAt + 60) / 3600;
-    const a = simulate({ maxHours: hours, profile: { gravity: 2 } });
-    const b = simulate({ maxHours: hours, profile: { gravity: 2 } });
-    expect(a.crunches).toBeGreaterThanOrEqual(1);
-    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
-    expect(a.profile).toEqual(constantLevels({ gravity: 2 }));
+    // Una segunda corrida hasta poco después del primer crunch tiene que repetir, en lo que se
+    // superponen, lo mismo que la compartida (más corta que repetir la corrida entera).
+    const cut = report.universes[1].startedAt + 600;
+    const short = simulate({ ...OPTIONS, maxHours: cut / 3600 });
+    expect(short.crunches).toBe(1);
+    expect(JSON.stringify(short.universes[0])).toBe(JSON.stringify(report.universes[0]));
+    expect(short.universes[1].startedAt).toBe(report.universes[1].startedAt);
+    const milestonesUntilCut = Object.fromEntries(
+      Object.entries(report.milestoneAt).filter(([, t]) => t! <= cut),
+    );
+    expect(short.milestoneAt).toEqual(milestonesUntilCut);
+    const gridSamples = short.samples.slice(0, -1);
+    expect(gridSamples).toEqual(report.samples.slice(0, gridSamples.length));
+    expect(report.profile).toEqual(constantLevels({ gravity: 2 }));
   });
 
   it('rejects a dt that is not positive', () => {

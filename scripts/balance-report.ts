@@ -78,9 +78,16 @@ function singularitiesChart(base: SimReport): string {
   const yMax = ys[ys.length - 1];
   const x = (h: number) => L + (h / xMax) * iw;
   const y = (v: number) => T + ih - (v / yMax) * ih;
-  const d = base.samples
-    .map((s, i) => `${i ? 'L' : 'M'}${x(s.t / 3600)},${y(s.totalSingularities)}`)
-    .join('');
+  // Las Singularidades solo cambian en un crunch: la línea se arma en escalones exactos desde
+  // los universos, así no depende de cada cuánto se muestreó la serie (que usa el tooltip).
+  let total = 0;
+  let d = `M${x(0)},${y(0)}`;
+  for (const u of base.universes) {
+    if (u.endedAt === null || u.gain === null) continue;
+    total += u.gain;
+    d += `H${x(u.endedAt / 3600)}V${y(total)}`;
+  }
+  d += `H${x(base.totalSeconds / 3600)}`;
   let cumulative = 0;
   const dots = base.universes
     .filter((u) => u.endedAt !== null)

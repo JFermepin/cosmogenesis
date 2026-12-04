@@ -15,13 +15,20 @@ import { renderReportHtml } from './balance-report';
 const MAX_HOURS = 30;
 /** Segundos por paso: el default del simulador; con dt ≥ 10 los resultados se desvían > 20%. */
 const DT = 5;
+/** Cada cuánto se guarda una muestra de la serie: 5 min alcanza para el tooltip y achica el JSON. */
+const SAMPLE_EVERY_SECONDS = 300;
 /** Relativa al script, no al directorio desde donde se lo corre. */
 const OUT_DIR = fileURLToPath(new URL('../docs/balance/', import.meta.url));
 
 const startedAt = Date.now();
 const results: BalanceResult[] = BALANCE_PROFILES.map(({ name, profile }) => ({
   name,
-  report: simulate({ profile, dt: DT, maxHours: MAX_HOURS }),
+  report: simulate({
+    profile,
+    dt: DT,
+    maxHours: MAX_HOURS,
+    sampleEverySeconds: SAMPLE_EVERY_SECONDS,
+  }),
 }));
 
 const fixed = (v: number | null, digits: number) => (v === null ? '—' : v.toFixed(digits));
