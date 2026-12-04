@@ -1,22 +1,78 @@
 import { D, snapDecimal, type Decimal } from './decimal';
 import {
+  CONSTANTS,
+  CONSTANT_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  OFFLINE_EFFICIENCY_BASE,
+  PERMANENT_UPGRADES,
   TAP_BASE,
   UPGRADES,
+  type ConstantEffect,
+  type ConstantId,
   type GeneratorId,
   type ResourceId,
 } from './content';
 import type { GameState } from './state';
 
+/** perLevel^level, sin ruido de pow; 1 exacto en el nivel 0. */
+export function levelFactor(perLevel: number, level: number): Decimal {
+  return level === 0 ? D(1) : snapDecimal(D(perLevel).pow(level));
+}
+
+/** Producto de los efectos `kind` de las constantes ACTIVAS sobre un generador. */
+export function constantFactor(
+  state: GameState,
+  generator: GeneratorId,
+  kind: 'generatorRate' | 'generatorCost',
+): Decimal {
+  let acc = D(1);
+  for (const id of CONSTANT_IDS) {
+    const level = state.prestige.constants.active[id];
+    if (level === 0) continue;
+    for (const effect of CONSTANTS[id].effects) {
+      if (effect.type === kind && effect.generators.includes(generator)) {
+        acc = acc.mul(levelFactor(effect.perLevel, level));
+      }
+    }
+  }
+  return acc;
+}
+
+/** Multiplicador de las mejoras permanentes sobre un generador (por era y global). */
+export function permanentGeneratorMultiplier(state: GameState, id: GeneratorId): Decimal {
+  const era = GENERATORS[id].era;
+  return state.prestige.permanentUpgrades.reduce((acc, upgradeId) => {
+    const effect = PERMANENT_UPGRADES[upgradeId].effect;
+    if (effect.type === 'globalMultiplier') return acc.mul(effect.factor);
+    if (effect.type === 'eraMultiplier' && effect.era === era) return acc.mul(effect.factor);
+    return acc;
+  }, D(1));
+}
+
+/** Producto de los factores permanentes de un tipo que no depende del generador. */
+export function permanentFactor(
+  state: GameState,
+  type: 'tapMultiplier' | 'singularityMultiplier',
+): Decimal {
+  return state.prestige.permanentUpgrades.reduce((acc, upgradeId) => {
+    const effect = PERMANENT_UPGRADES[upgradeId].effect;
+    return effect.type === type ? acc.mul(effect.factor) : acc;
+  }, D(1));
+}
+
 export function generatorCost(state: GameState, id: GeneratorId): Decimal {
   const { base, growth } = GENERATORS[id].cost;
-  return snapDecimal(D(base).mul(D(growth).pow(state.generators[id])));
+  return snapDecimal(
+    D(base)
+      .mul(D(growth).pow(state.generators[id]))
+      .mul(constantFactor(state, id, 'generatorCost')),
+  );
 }
 
 export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal {
   const era = GENERATORS[id].era;
-  return state.upgrades.reduce((acc, upgradeId) => {
+  const fromUpgrades = state.upgrades.reduce((acc, upgradeId) => {
     const effect = UPGRADES[upgradeId].effect;
     if (effect.type === 'generatorMultiplier' && effect.generator === id) {
       return acc.mul(effect.factor);
@@ -24,6 +80,9 @@ export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal 
     if (effect.type === 'eraMultiplier' && effect.era === era) return acc.mul(effect.factor);
     return acc;
   }, D(1));
+  return fromUpgrades
+    .mul(permanentGeneratorMultiplier(state, id))
+    .mul(constantFactor(state, id, 'generatorRate'));
 }
 
 export function productionPerSecond(state: GameState, id: GeneratorId): Decimal {
@@ -40,8 +99,46 @@ export function resourceRatePerSecond(state: GameState, resource: ResourceId): D
 }
 
 export function tapValue(state: GameState): Decimal {
-  return state.upgrades.reduce((acc, upgradeId) => {
-    const effect = UPGRADES[upgradeId].effect;
-    return effect.type === 'tapMultiplier' ? acc.mul(effect.factor) : acc;
-  }, D(TAP_BASE));
+  return state.upgrades
+    .reduce((acc, upgradeId) => {
+      const effect = UPGRADES[upgradeId].effect;
+      return effect.type === 'tapMultiplier' ? acc.mul(effect.factor) : acc;
+    }, D(TAP_BASE))
+    .mul(permanentFactor(state, 'tapMultiplier'));
+}
+
+/** Eficiencia del progreso offline (Fase 4): base × efectos `offlineEfficiency` activos. */
+export function offlineEfficiency(state: GameState): Decimal {
+  let acc = D(OFFLINE_EFFICIENCY_BASE);
+  for (const id of CONSTANT_IDS) {
+    const level = state.prestige.constants.active[id];
+    for (const effect of CONSTANTS[id].effects) {
+      if (effect.type === 'offlineEfficiency') acc = acc.mul(levelFactor(effect.perLevel, level));
+    }
+  }
+  return acc;
+}
+
+/** Un efecto de constante evaluado en un nivel, para mostrarlo en la UI. */
+export interface ConstantEffectView {
+  type: ConstantEffect['type'];
+  generators: readonly GeneratorId[];
+  factor: Decimal;
+  /** true si ayuda al jugador (sube una tasa o la eficiencia, o baja un costo). */
+  beneficial: boolean;
+  /** true si el factor es 1 (nivel 0). */
+  neutral: boolean;
+}
+
+export function constantEffects(id: ConstantId, level: number): ConstantEffectView[] {
+  return CONSTANTS[id].effects.map((effect) => {
+    const factor = levelFactor(effect.perLevel, level);
+    return {
+      type: effect.type,
+      generators: effect.type === 'offlineEfficiency' ? [] : effect.generators,
+      factor,
+      beneficial: effect.type === 'generatorCost' ? factor.lt(1) : factor.gt(1),
+      neutral: factor.eq(1),
+    };
+  });
 }

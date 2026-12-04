@@ -1,11 +1,25 @@
 import {
+  constantEffects,
+  constantFactor,
   generatorCost,
   generatorMultiplier,
+  levelFactor,
+  offlineEfficiency,
   productionPerSecond,
   resourceRatePerSecond,
   tapValue,
 } from './formulas';
+import {
+  CONSTANTS,
+  CONSTANT_IDS,
+  GENERATORS,
+  GENERATOR_IDS,
+  PERMANENT_UPGRADES,
+  type ConstantId,
+  type PermanentUpgradeId,
+} from './content';
 import { D, isValidDecimal } from './decimal';
+import { constantLevels } from './state';
 import { makeState } from './testing';
 
 describe('generatorCost', () => {
@@ -101,5 +115,139 @@ describe('tapValue', () => {
   it('is TAP_BASE times tap multipliers', () => {
     expect(tapValue(makeState()).toNumber()).toBe(1);
     expect(tapValue(makeState({ upgrades: ['vacuumResonance'] })).toNumber()).toBe(3);
+  });
+});
+
+const withActive = (levels: Partial<Record<ConstantId, number>>) =>
+  makeState({
+    prestige: { constants: { active: constantLevels(levels), pending: constantLevels() } },
+  });
+
+describe('levelFactor', () => {
+  it('is perLevel^level, exactly 1 at level 0 and without pow noise', () => {
+    expect(levelFactor(1.25, 0).eq(1)).toBe(true);
+    expect(levelFactor(1.25, 3).toNumber()).toBe(1.953125);
+    expect(levelFactor(2, -3).toNumber()).toBe(0.125);
+  });
+});
+
+describe('constants', () => {
+  const cases = CONSTANT_IDS.flatMap((id) => [-3, 0, 3].map((level) => [id, level] as const));
+
+  it.each(cases)('%s at level %i applies perLevel^level to each effect', (id, level) => {
+    const s = withActive({ [id]: level });
+    const base = makeState();
+    for (const e of CONSTANTS[id].effects) {
+      const expected = e.perLevel ** level;
+      if (e.type === 'offlineEfficiency') {
+        expect(offlineEfficiency(s).toNumber()).toBeCloseTo(expected, 10);
+        continue;
+      }
+      for (const g of e.generators) {
+        const value =
+          e.type === 'generatorRate'
+            ? generatorMultiplier(s, g)
+            : generatorCost(s, g).div(generatorCost(base, g));
+        expect(value.toNumber()).toBeCloseTo(expected, 10);
+      }
+    }
+  });
+
+  it('only touches the generators its effects name', () => {
+    const s = withActive({ gravity: 3 });
+    const touched = new Set(
+      CONSTANTS.gravity.effects.flatMap((e) =>
+        e.type === 'offlineEfficiency' ? [] : e.generators,
+      ),
+    );
+    for (const g of GENERATOR_IDS.filter((id) => !touched.has(id))) {
+      expect(constantFactor(s, g, 'generatorRate').eq(1)).toBe(true);
+    }
+  });
+
+  it('gravity +3 speeds up star formation and slows down fusion', () => {
+    const s = withActive({ gravity: 3 });
+    expect(generatorMultiplier(s, 'stellarCollapse').gt(1)).toBe(true);
+    expect(generatorMultiplier(s, 'tripleAlpha').lt(1)).toBe(true);
+  });
+
+  it('fine structure +3 makes recombination more expensive', () => {
+    const s = withActive({ fineStructure: 3 });
+    expect(generatorCost(s, 'recombination').gt(generatorCost(makeState(), 'recombination'))).toBe(
+      true,
+    );
+  });
+
+  it('pending levels do not affect the current universe', () => {
+    const s = makeState({
+      prestige: {
+        constants: { active: constantLevels(), pending: constantLevels({ gravity: 3 }) },
+      },
+    });
+    expect(generatorMultiplier(s, 'stellarCollapse').eq(1)).toBe(true);
+  });
+
+  it('offline efficiency is the base without dark energy', () => {
+    expect(offlineEfficiency(makeState()).eq(1)).toBe(true);
+  });
+});
+
+describe('constantEffects', () => {
+  it('lists every effect with its factor and whether it helps', () => {
+    const effects = constantEffects('fineStructure', 2);
+    expect(effects).toHaveLength(CONSTANTS.fineStructure.effects.length);
+    const rate = effects.find((e) => e.type === 'generatorRate')!;
+    const cost = effects.find((e) => e.type === 'generatorCost')!;
+    expect(rate.beneficial).toBe(true);
+    expect(cost.beneficial).toBe(false);
+    expect(rate.neutral).toBe(false);
+  });
+
+  it('flips at negative levels and is neutral at 0', () => {
+    expect(
+      constantEffects('fineStructure', -2).find((e) => e.type === 'generatorCost')!.beneficial,
+    ).toBe(true);
+    expect(constantEffects('gravity', 0).every((e) => e.neutral && !e.beneficial)).toBe(true);
+  });
+});
+
+describe('permanent upgrades', () => {
+  const factorOf = (id: PermanentUpgradeId): number => {
+    const effect = PERMANENT_UPGRADES[id].effect;
+    if (!('factor' in effect)) throw new Error(`${id} has no factor`);
+    return D(effect.factor).toNumber();
+  };
+  const owning = (...ids: PermanentUpgradeId[]) =>
+    makeState({ prestige: { permanentUpgrades: ids } });
+
+  it('an era multiplier affects only the generators of that era', () => {
+    const s = owning('quantumFoam');
+    for (const id of GENERATOR_IDS) {
+      const expected = GENERATORS[id].era === 'quantum' ? factorOf('quantumFoam') : 1;
+      expect(generatorMultiplier(s, id).toNumber()).toBeCloseTo(expected);
+    }
+  });
+
+  it('the global multiplier affects every generator', () => {
+    const s = owning('eternalInflation');
+    for (const id of GENERATOR_IDS) {
+      expect(generatorMultiplier(s, id).toNumber()).toBeCloseTo(factorOf('eternalInflation'));
+    }
+  });
+
+  it('stacks with upgrades and constants', () => {
+    const s = makeState({
+      upgrades: ['strongerFluctuations'],
+      prestige: { permanentUpgrades: ['quantumFoam', 'eternalInflation'] },
+    });
+    expect(generatorMultiplier(s, 'fluctuation').toNumber()).toBeCloseTo(
+      2 * factorOf('quantumFoam') * factorOf('eternalInflation'),
+    );
+  });
+
+  it('multiplies the tap', () => {
+    expect(tapValue(owning('primordialEchoes')).toNumber()).toBeCloseTo(
+      factorOf('primordialEchoes'),
+    );
   });
 });

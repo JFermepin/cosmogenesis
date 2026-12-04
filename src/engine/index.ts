@@ -15,11 +15,18 @@ export {
 } from './conditions';
 export { progressEvents, updateMilestones, updateProgress, type ProgressEvents } from './progress';
 export {
+  constantEffects,
+  constantFactor,
   generatorCost,
   generatorMultiplier,
+  levelFactor,
+  offlineEfficiency,
+  permanentFactor,
+  permanentGeneratorMultiplier,
   productionPerSecond,
   resourceRatePerSecond,
   tapValue,
+  type ConstantEffectView,
 } from './formulas';
 export { isStateValid } from './validate';
 export { tick, type TickResult } from './tick';
