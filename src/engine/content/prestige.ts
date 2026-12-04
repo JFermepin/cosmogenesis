@@ -1,10 +1,14 @@
 import type { DecimalSource } from '../decimal';
 import type { ResourceId } from './ids';
 
-/** Ganancia del Big Crunch: floor(k · producido^p · multiplicadores permanentes). */
+/**
+ * Ganancia del Big Crunch: floor(k · producido^p · multiplicadores permanentes). `p` decide
+ * cuánto dura un universo con la regla del pico: con p = 0,5 la tasa ✦/s queda casi plana y el
+ * primer universo se estira; con 0,3 cae antes y los universos siguientes duran ~1 h.
+ */
 export const SINGULARITY_GAIN: { readonly k: DecimalSource; readonly p: DecimalSource } = {
   k: 1,
-  p: 0.5,
+  p: 0.3,
 };
 
 /** Recurso cuya producción en el universo actual da Singularidades (stats.starsProduced). */

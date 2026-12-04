@@ -27,7 +27,7 @@ import {
 
 describe('buyEverything', () => {
   it('buys until nothing else is affordable', () => {
-    const s = buyEverything(makeState({ resources: { energy: 1000 } }));
+    const s = buyEverything(makeState({ resources: { energy: 4000 } }));
     expect(s.generators.fluctuation.gt(0)).toBe(true);
     expect(GENERATOR_IDS.some((id) => canBuyGenerator(s, id))).toBe(false);
   });

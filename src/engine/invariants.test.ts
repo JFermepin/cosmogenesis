@@ -180,7 +180,7 @@ describe('engine invariants', () => {
   });
 
   it('a long run without prestige actions reaches every era and keeps the state valid', () => {
-    const state = run(createInitialState(), 2, 5000, 5, false);
+    const state = run(createInitialState(), 2, 5000, 20, false);
     expect(state.unlocked.eras).toEqual([...ERA_IDS]);
   });
 

@@ -25,11 +25,11 @@ import { makeState } from './testing';
 
 describe('generatorCost', () => {
   it('is base * growth^owned', () => {
-    expect(generatorCost(makeState(), 'fluctuation').toNumber()).toBeCloseTo(10);
+    expect(generatorCost(makeState(), 'fluctuation').toNumber()).toBeCloseTo(40);
     expect(
       generatorCost(makeState({ generators: { fluctuation: 2 } }), 'fluctuation').toNumber(),
-    ).toBeCloseTo(13.225);
-    expect(generatorCost(makeState(), 'quarkField').toNumber()).toBeCloseTo(100);
+    ).toBeCloseTo(52.9);
+    expect(generatorCost(makeState(), 'quarkField').toNumber()).toBeCloseTo(400);
   });
 });
 
@@ -43,7 +43,7 @@ describe('generatorCost robustness', () => {
 
   it('generatorCost has no pow noise', () => {
     expect(
-      generatorCost(makeState({ generators: { fluctuation: 2 } }), 'fluctuation').eq(D(13.225)),
+      generatorCost(makeState({ generators: { fluctuation: 2 } }), 'fluctuation').eq(D(52.9)),
     ).toBe(true);
   });
 });

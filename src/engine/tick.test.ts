@@ -22,7 +22,7 @@ describe('tick', () => {
   });
 
   it('applies unlocks reached during the tick', () => {
-    const { state } = tick(makeState({ generators: { fluctuation: 50 } }), 1);
+    const { state } = tick(makeState({ generators: { fluctuation: 200 } }), 1);
     expect(state.unlocked.generators).toContain('quarkField');
   });
 

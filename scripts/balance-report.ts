@@ -135,7 +135,8 @@ function planetChart(results: readonly BalanceResult[]): string {
   const xMax = xs[xs.length - 1];
   const x = (h: number) => L + (h / xMax) * iw;
   // Las líneas del objetivo cruzan solo las filas con barra (van primero): el estado de las
-  // filas sin planeta nunca queda debajo de una línea, sea cual sea la escala.
+  // filas sin planeta nunca queda debajo de una línea, sea cual sea la escala. Si ningún perfil
+  // llega al planeta no se dibujan: queda solo el texto del objetivo.
   const withBar = rows.filter((r) => r.hours !== null).length;
   const refBottom = T + withBar * ROW;
   const bars = rows
@@ -154,7 +155,7 @@ function planetChart(results: readonly BalanceResult[]): string {
     })
     .join('');
   return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Horas hasta comprar el planeta rocoso por perfil de constantes">
-    ${[lo, hi].map((h) => `<line class="reference" x1="${x(h)}" x2="${x(h)}" y1="${T - 8}" y2="${refBottom}"/>`).join('')}
+    ${withBar === 0 ? '' : [lo, hi].map((h) => `<line class="reference" x1="${x(h)}" x2="${x(h)}" y1="${T - 8}" y2="${refBottom}"/>`).join('')}
     <text class="tick" x="${(x(lo) + x(hi)) / 2}" y="${T - 12}" text-anchor="middle">objetivo ${lo}–${hi} h</text>
     ${bars}
     <line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H - B}"/>
@@ -285,6 +286,8 @@ section > svg { width: 100%; height: auto; display: block; overflow: visible; }
 .hit, .dot-hit { fill: transparent; outline: none; } .bar { fill: var(--series-1); }
 .row:has(.hit:hover, .hit:focus) .bar, .seg-g:has(.hit:hover, .hit:focus) .seg { opacity: 0.8; }
 .crunch:has(.dot-hit:hover, .dot-hit:focus) .dot { r: 6; }
+.hit:focus-visible, .dot-hit:focus-visible { stroke: var(--text-primary); stroke-width: 1.5; }
+.row:has(.hit:hover, .hit:focus) .row-label { fill: var(--text-primary); }
 .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
 .legend span { display: inline-flex; gap: 6px; align-items: center; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }

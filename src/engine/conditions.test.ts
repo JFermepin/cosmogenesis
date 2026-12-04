@@ -111,7 +111,7 @@ describe('isMilestoneConditionMet', () => {
   it('eraUnlocked reads the unlocked eras', () => {
     const condition = { type: 'eraUnlocked', era: 'nucleosynthesis' } as const;
     expect(isMilestoneConditionMet(makeState(), condition)).toBe(false);
-    expect(isMilestoneConditionMet(makeState({ resources: { hadron: 100 } }), condition)).toBe(
+    expect(isMilestoneConditionMet(makeState({ resources: { hadron: 400 } }), condition)).toBe(
       true,
     );
   });
@@ -132,28 +132,28 @@ describe('isMilestoneConditionMet', () => {
 describe('updateUnlocks', () => {
   it('unlocks several things in one call', () => {
     const base = createInitialState();
-    const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(150) } });
+    const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(600) } });
     expect(s.unlocked.generators).toContain('quarkField');
     expect(s.unlocked.upgrades).toContain('vacuumResonance');
   });
 
   it('keeps references of unchanged categories and does not mutate the input', () => {
     const base = createInitialState();
-    const next = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(50) } });
+    const next = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(200) } });
     expect(next.unlocked.eras).toBe(base.unlocked.eras);
     expect(next.unlocked.upgrades).toBe(base.unlocked.upgrades);
     expect(base.unlocked.generators).toEqual(['fluctuation']);
   });
 
-  it('unlocks quarkField at 50 energy', () => {
+  it('unlocks quarkField at 200 energy', () => {
     const base = createInitialState();
-    const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(50) } });
+    const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(200) } });
     expect(s.unlocked.generators).toContain('quarkField');
   });
 
   it('keeps unlocks after the condition stops holding', () => {
     const base = createInitialState();
-    const unlocked = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(50) } });
+    const unlocked = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(200) } });
     const poorer = { ...unlocked, resources: { ...unlocked.resources, energy: D(0) } };
     expect(updateUnlocks(poorer).unlocked.generators).toContain('quarkField');
   });
@@ -175,7 +175,10 @@ describe('visibleResources', () => {
   });
 
   it('shows quarks once quarkField is unlocked', () => {
-    expect(visibleResources(makeState({ resources: { energy: 50 } }))).toEqual(['energy', 'quark']);
+    expect(visibleResources(makeState({ resources: { energy: 200 } }))).toEqual([
+      'energy',
+      'quark',
+    ]);
   });
 
   it('shows a resource with a positive amount even if no generator produces it yet', () => {
@@ -211,9 +214,9 @@ describe('era gating', () => {
     expect(s.unlocked.upgrades).toContain('rProcess');
   });
 
-  it('unlocks the nucleosynthesis era at 100 hadrons', () => {
-    expect(makeState({ resources: { hadron: 99 } }).unlocked.eras).toEqual(['quantum']);
-    expect(makeState({ resources: { hadron: 100 } }).unlocked.eras).toEqual([
+  it('unlocks the nucleosynthesis era at 400 hadrons', () => {
+    expect(makeState({ resources: { hadron: 399 } }).unlocked.eras).toEqual(['quantum']);
+    expect(makeState({ resources: { hadron: 400 } }).unlocked.eras).toEqual([
       'quantum',
       'nucleosynthesis',
     ]);
@@ -227,7 +230,7 @@ describe('era gating', () => {
   });
 
   it('unlocks the era and its generators in the same pass', () => {
-    const s = makeState({ resources: { hadron: 100, hydrogen: 1000 } });
+    const s = makeState({ resources: { hadron: 400, hydrogen: 1000 } });
     expect(s.unlocked.generators).toEqual(
       expect.arrayContaining(['protonCapture', 'heliumSynthesis']),
     );
@@ -238,26 +241,26 @@ describe('era gating', () => {
       'deuteriumBottleneck',
     );
     expect(
-      makeState({ resources: { hadron: 100 }, generators: { protonCapture: 5 } }).unlocked.upgrades,
+      makeState({ resources: { hadron: 400 }, generators: { protonCapture: 5 } }).unlocked.upgrades,
     ).toContain('deuteriumBottleneck');
   });
 
-  it('unlocks the stellar era at 1000 atoms, with gas clouds available', () => {
-    const before = makeState({ resources: { hadron: 100, atom: 999 } });
+  it('unlocks the stellar era at 15000 atoms, with gas clouds available', () => {
+    const before = makeState({ resources: { hadron: 400, atom: 14999 } });
     expect(before.unlocked.eras).not.toContain('stellar');
-    const s = makeState({ resources: { hadron: 100, atom: 1000 } });
+    const s = makeState({ resources: { hadron: 400, atom: 15000 } });
     expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar']);
     expect(s.unlocked.generators).toContain('gasCloud');
     expect(s.unlocked.generators).not.toContain('supernova');
   });
 
-  it('unlocks supernovae at 10 oxygen inside the stellar era', () => {
+  it('unlocks supernovae at 60 oxygen inside the stellar era', () => {
     const stellar = eraResources('stellar');
-    const s = makeState({ resources: { ...stellar, gas: 50, star: 2, oxygen: 10 } });
+    const s = makeState({ resources: { ...stellar, gas: 300, star: 12, oxygen: 60 } });
     expect(s.unlocked.generators).toEqual(
       expect.arrayContaining(['stellarCollapse', 'tripleAlpha', 'supernova']),
     );
-    expect(makeState({ resources: { ...stellar, oxygen: 9 } }).unlocked.generators).not.toContain(
+    expect(makeState({ resources: { ...stellar, oxygen: 59 } }).unlocked.generators).not.toContain(
       'supernova',
     );
   });

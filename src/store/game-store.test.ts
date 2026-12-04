@@ -24,7 +24,7 @@ describe('game store', () => {
   });
 
   it('buyGenerator delegates to the engine', () => {
-    resetGameStore(makeState({ resources: { energy: 10 } }));
+    resetGameStore(makeState({ resources: { energy: 40 } }));
     useGameStore.getState().buyGenerator('fluctuation');
     expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(1);
   });
@@ -104,13 +104,13 @@ describe('game store', () => {
 
 describe('notices', () => {
   it('a milestone reached by an action queues one notice', () => {
-    resetGameStore(makeState({ resources: { energy: 10 } }));
+    resetGameStore(makeState({ resources: { energy: 40 } }));
     useGameStore.getState().buyGenerator('fluctuation');
     expect(useGameStore.getState().notices).toEqual([{ kind: 'milestone', id: 'quantumVacuum' }]);
   });
 
   it('a tick queues new eras first, then milestones in order, without repeating', () => {
-    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    resetGameStore(makeState({ generators: { confinement: 4000 } }));
     useGameStore.getState().advance(1);
     const expected = [
       { kind: 'era', id: 'nucleosynthesis' },
@@ -124,28 +124,28 @@ describe('notices', () => {
 
   it('a new era makes the UI follow the newest era again', () => {
     useUiStore.getState().selectEra('quantum');
-    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    resetGameStore(makeState({ generators: { confinement: 4000 } }));
     useGameStore.getState().advance(1);
     expect(useUiStore.getState().selectedEra).toBeNull();
   });
 
   it('a milestone without a new era keeps the selected era', () => {
     useUiStore.getState().selectEra('quantum');
-    resetGameStore(makeState({ resources: { energy: 10 } }));
+    resetGameStore(makeState({ resources: { energy: 40 } }));
     useGameStore.getState().buyGenerator('fluctuation');
     expect(useGameStore.getState().notices).toEqual([{ kind: 'milestone', id: 'quantumVacuum' }]);
     expect(useUiStore.getState().selectedEra).toBe('quantum');
   });
 
   it('dismissNotice removes the first notice', () => {
-    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    resetGameStore(makeState({ generators: { confinement: 4000 } }));
     useGameStore.getState().advance(1);
     useGameStore.getState().dismissNotice(useGameStore.getState().notices[0]);
     expect(useGameStore.getState().notices[0]).toEqual({ kind: 'milestone', id: 'firstHadron' });
   });
 
   it('dismissing the same notice twice does not drop the next one', () => {
-    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    resetGameStore(makeState({ generators: { confinement: 4000 } }));
     useGameStore.getState().advance(1);
     const first = useGameStore.getState().notices[0];
     useGameStore.getState().dismissNotice(first);
@@ -162,7 +162,7 @@ describe('notices', () => {
   });
 
   it('resetGameStore clears the notices', () => {
-    resetGameStore(makeState({ resources: { energy: 10 } }));
+    resetGameStore(makeState({ resources: { energy: 40 } }));
     useGameStore.getState().buyGenerator('fluctuation');
     resetGameStore();
     expect(useGameStore.getState().notices).toEqual([]);
