@@ -112,6 +112,7 @@ export function offlineEfficiency(state: GameState): Decimal {
   let acc = D(OFFLINE_EFFICIENCY_BASE);
   for (const id of CONSTANT_IDS) {
     const level = state.prestige.constants.active[id];
+    if (level === 0) continue;
     for (const effect of CONSTANTS[id].effects) {
       if (effect.type === 'offlineEfficiency') acc = acc.mul(levelFactor(effect.perLevel, level));
     }

@@ -16,6 +16,7 @@ import {
   GENERATOR_IDS,
   PERMANENT_UPGRADES,
   type ConstantId,
+  type GeneratorId,
   type PermanentUpgradeId,
 } from './content';
 import { D, isValidDecimal } from './decimal';
@@ -123,6 +124,15 @@ const withActive = (levels: Partial<Record<ConstantId, number>>) =>
     prestige: { constants: { active: constantLevels(levels), pending: constantLevels() } },
   });
 
+/** perLevel del efecto `generatorRate` de una constante sobre un generador, leído del contenido. */
+const ratePerLevel = (id: ConstantId, generator: GeneratorId): number => {
+  const effect = CONSTANTS[id].effects.find(
+    (e) => e.type === 'generatorRate' && e.generators.includes(generator),
+  );
+  if (!effect) throw new Error(`${id} has no rate effect on ${generator}`);
+  return effect.perLevel;
+};
+
 describe('levelFactor', () => {
   it('is perLevel^level, exactly 1 at level 0 and without pow noise', () => {
     expect(levelFactor(1.25, 0).eq(1)).toBe(true);
@@ -185,6 +195,30 @@ describe('constants', () => {
       },
     });
     expect(generatorMultiplier(s, 'stellarCollapse').eq(1)).toBe(true);
+
+    const pendingCost = makeState({
+      prestige: {
+        constants: { active: constantLevels(), pending: constantLevels({ fineStructure: 3 }) },
+      },
+    });
+    expect(
+      generatorCost(pendingCost, 'recombination').eq(generatorCost(makeState(), 'recombination')),
+    ).toBe(true);
+
+    const pendingOffline = makeState({
+      prestige: {
+        constants: { active: constantLevels(), pending: constantLevels({ darkEnergy: 3 }) },
+      },
+    });
+    expect(offlineEfficiency(pendingOffline).eq(1)).toBe(true);
+  });
+
+  it('two constants on the same generator multiply their factors', () => {
+    const s = withActive({ gravity: 3, fineStructure: 3 });
+    const expected =
+      ratePerLevel('gravity', 'tripleAlpha') ** 3 *
+      ratePerLevel('fineStructure', 'tripleAlpha') ** 3;
+    expect(generatorMultiplier(s, 'tripleAlpha').toNumber()).toBeCloseTo(expected, 10);
   });
 
   it('offline efficiency is the base without dark energy', () => {
@@ -237,11 +271,18 @@ describe('permanent upgrades', () => {
 
   it('stacks with upgrades and constants', () => {
     const s = makeState({
-      upgrades: ['strongerFluctuations'],
-      prestige: { permanentUpgrades: ['quantumFoam', 'eternalInflation'] },
+      upgrades: ['metallicity'],
+      prestige: {
+        permanentUpgrades: ['stellarNurseries', 'eternalInflation'],
+        constants: { active: constantLevels({ darkEnergy: 1 }), pending: constantLevels() },
+      },
     });
-    expect(generatorMultiplier(s, 'fluctuation').toNumber()).toBeCloseTo(
-      2 * factorOf('quantumFoam') * factorOf('eternalInflation'),
+    expect(generatorMultiplier(s, 'gasCloud').toNumber()).toBeCloseTo(
+      2 *
+        factorOf('stellarNurseries') *
+        factorOf('eternalInflation') *
+        ratePerLevel('darkEnergy', 'gasCloud'),
+      10,
     );
   });
 
