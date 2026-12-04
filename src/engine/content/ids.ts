@@ -51,6 +51,10 @@ export const UPGRADE_IDS = [
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
 
 export const PROJECT_IDS = ['rockyPlanet'] as const;
+
+/** Momentos especiales que la UI muestra con un modal en lugar de un aviso simple. */
+export const MILESTONE_EVENTS = ['recombination', 'mvpComplete'] as const;
+export type MilestoneEvent = (typeof MILESTONE_EVENTS)[number];
 export type ProjectId = (typeof PROJECT_IDS)[number];
 
 export const MILESTONE_IDS = [
