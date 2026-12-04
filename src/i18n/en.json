@@ -5,7 +5,8 @@
   },
   "era": {
     "quantum": { "name": "Quantum Era" },
-    "nucleosynthesis": { "name": "Nucleosynthesis and Recombination" }
+    "nucleosynthesis": { "name": "Nucleosynthesis and Recombination" },
+    "stellar": { "name": "Stellar Era" }
   },
   "resource": {
     "energy": "Energy",
@@ -13,7 +14,12 @@
     "hadron": "Hadrons",
     "hydrogen": "Hydrogen",
     "helium": "Helium",
-    "atom": "Atoms"
+    "atom": "Atoms",
+    "gas": "Gas",
+    "star": "Stars",
+    "carbon": "Carbon",
+    "oxygen": "Oxygen",
+    "heavyElement": "Heavy elements"
   },
   "generator": {
     "fluctuation": {
@@ -39,6 +45,26 @@
     "recombination": {
       "name": "Recombination",
       "description": "The universe cools and nuclei capture electrons: the first atoms are born."
+    },
+    "gasCloud": {
+      "name": "Gas cloud",
+      "description": "Gravity gathers atoms into cold clouds of hydrogen and helium."
+    },
+    "stellarCollapse": {
+      "name": "Stellar collapse",
+      "description": "A cloud collapses under its own weight until nuclear fusion ignites in its core."
+    },
+    "tripleAlpha": {
+      "name": "Triple-alpha process",
+      "description": "Three helium nuclei fuse into one of carbon in the hearts of stars."
+    },
+    "oxygenFusion": {
+      "name": "Oxygen fusion",
+      "description": "A carbon nucleus captures a helium nucleus and becomes oxygen."
+    },
+    "supernova": {
+      "name": "Supernova",
+      "description": "A massive star explodes and seeds space with heavy elements."
     }
   },
   "upgrade": {
@@ -72,6 +98,26 @@
     },
     "cosmicCooling": {
       "name": "Cosmic cooling",
+      "description": "All generators of this era produce twice as much."
+    },
+    "jeansInstability": {
+      "name": "Jeans instability",
+      "description": "Gas clouds produce twice as much."
+    },
+    "protostellarAccretion": {
+      "name": "Protostellar accretion",
+      "description": "Stellar collapse produces twice as much."
+    },
+    "hoyleResonance": {
+      "name": "Hoyle resonance",
+      "description": "The triple-alpha process produces three times as much."
+    },
+    "cnoCycle": {
+      "name": "CNO cycle",
+      "description": "Oxygen fusion produces twice as much."
+    },
+    "metallicity": {
+      "name": "Metallicity",
       "description": "All generators of this era produce twice as much."
     }
   },

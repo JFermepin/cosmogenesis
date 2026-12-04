@@ -5,7 +5,8 @@
   },
   "era": {
     "quantum": { "name": "Era cuántica" },
-    "nucleosynthesis": { "name": "Nucleosíntesis y recombinación" }
+    "nucleosynthesis": { "name": "Nucleosíntesis y recombinación" },
+    "stellar": { "name": "Era estelar" }
   },
   "resource": {
     "energy": "Energía",
@@ -13,7 +14,12 @@
     "hadron": "Hadrones",
     "hydrogen": "Hidrógeno",
     "helium": "Helio",
-    "atom": "Átomos"
+    "atom": "Átomos",
+    "gas": "Gas",
+    "star": "Estrellas",
+    "carbon": "Carbono",
+    "oxygen": "Oxígeno",
+    "heavyElement": "Elementos pesados"
   },
   "generator": {
     "fluctuation": {
@@ -39,6 +45,26 @@
     "recombination": {
       "name": "Recombinación",
       "description": "El universo se enfría y los núcleos atrapan electrones: nacen los primeros átomos."
+    },
+    "gasCloud": {
+      "name": "Nube de gas",
+      "description": "La gravedad junta los átomos en nubes frías de hidrógeno y helio."
+    },
+    "stellarCollapse": {
+      "name": "Colapso estelar",
+      "description": "Una nube colapsa bajo su propio peso hasta encender la fusión nuclear en su núcleo."
+    },
+    "tripleAlpha": {
+      "name": "Proceso triple alfa",
+      "description": "Tres núcleos de helio se fusionan en uno de carbono en el corazón de las estrellas."
+    },
+    "oxygenFusion": {
+      "name": "Fusión de oxígeno",
+      "description": "Un núcleo de carbono captura uno de helio y se convierte en oxígeno."
+    },
+    "supernova": {
+      "name": "Supernova",
+      "description": "Una estrella masiva explota y siembra el espacio de elementos pesados."
     }
   },
   "upgrade": {
@@ -72,6 +98,26 @@
     },
     "cosmicCooling": {
       "name": "Enfriamiento cósmico",
+      "description": "Todos los generadores de esta era producen el doble."
+    },
+    "jeansInstability": {
+      "name": "Inestabilidad de Jeans",
+      "description": "Las nubes de gas producen el doble."
+    },
+    "protostellarAccretion": {
+      "name": "Acreción protoestelar",
+      "description": "El colapso estelar produce el doble."
+    },
+    "hoyleResonance": {
+      "name": "Resonancia de Hoyle",
+      "description": "El proceso triple alfa produce el triple."
+    },
+    "cnoCycle": {
+      "name": "Ciclo CNO",
+      "description": "La fusión de oxígeno produce el doble."
+    },
+    "metallicity": {
+      "name": "Metalicidad",
       "description": "Todos los generadores de esta era producen el doble."
     }
   },

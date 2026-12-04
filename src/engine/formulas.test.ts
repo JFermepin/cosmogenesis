@@ -55,6 +55,13 @@ describe('generatorMultiplier', () => {
     expect(generatorMultiplier(s, 'fluctuation').toNumber()).toBe(2);
     expect(generatorMultiplier(s, 'quarkField').toNumber()).toBe(1);
   });
+
+  it('metallicity doubles every stellar generator', () => {
+    const s = makeState({ upgrades: ['metallicity', 'hoyleResonance'] });
+    expect(generatorMultiplier(s, 'gasCloud').toNumber()).toBe(2);
+    expect(generatorMultiplier(s, 'tripleAlpha').toNumber()).toBe(6);
+    expect(generatorMultiplier(s, 'recombination').toNumber()).toBe(1);
+  });
 });
 
 describe('productionPerSecond', () => {

@@ -155,4 +155,20 @@ describe('era gating', () => {
       makeState({ resources: { hadron: 100 }, generators: { protonCapture: 5 } }).unlocked.upgrades,
     ).toContain('deuteriumBottleneck');
   });
+
+  it('unlocks the stellar era at 1000 atoms, with gas clouds available', () => {
+    const before = makeState({ resources: { hadron: 100, atom: 999 } });
+    expect(before.unlocked.eras).not.toContain('stellar');
+    const s = makeState({ resources: { hadron: 100, atom: 1000 } });
+    expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar']);
+    expect(s.unlocked.generators).toContain('gasCloud');
+    expect(s.unlocked.generators).not.toContain('supernova');
+  });
+
+  it('unlocks supernovae at 10 stars inside the stellar era', () => {
+    const s = makeState({ resources: { atom: 1000, gas: 50, star: 10 } });
+    expect(s.unlocked.generators).toEqual(
+      expect.arrayContaining(['stellarCollapse', 'tripleAlpha', 'supernova']),
+    );
+  });
 });

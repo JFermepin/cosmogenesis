@@ -8,4 +8,9 @@ export const RESOURCES: Readonly<Record<ResourceId, Readonly<ResourceDef>>> = {
   hydrogen: { id: 'hydrogen', era: 'nucleosynthesis' },
   helium: { id: 'helium', era: 'nucleosynthesis' },
   atom: { id: 'atom', era: 'nucleosynthesis' },
+  gas: { id: 'gas', era: 'stellar' },
+  star: { id: 'star', era: 'stellar' },
+  carbon: { id: 'carbon', era: 'stellar' },
+  oxygen: { id: 'oxygen', era: 'stellar' },
+  heavyElement: { id: 'heavyElement', era: 'stellar' },
 };

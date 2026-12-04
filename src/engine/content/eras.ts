@@ -8,4 +8,9 @@ export const ERAS: Readonly<Record<EraId, Readonly<EraDef>>> = {
     order: 2,
     unlock: { type: 'resourceAtLeast', resource: 'hadron', amount: 100 },
   },
+  stellar: {
+    id: 'stellar',
+    order: 3,
+    unlock: { type: 'resourceAtLeast', resource: 'atom', amount: 1000 },
+  },
 };
