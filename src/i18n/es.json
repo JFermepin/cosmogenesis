@@ -193,9 +193,15 @@
     "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}"
   },
   "upgrades": {
-    "empty": "Todavía no hay mejoras disponibles.",
+    "empty": "Todavía no hay mejoras disponibles en esta era.",
+    "allBought": "Ya compraste todas las mejoras de esta era.",
     "buy": "Comprar · {{cost}} {{resource}}",
     "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}"
+  },
+  "projects": {
+    "buy": "Completar · {{cost}} {{resource}}",
+    "buyA11y": "Completar {{name}} por {{cost}} {{resource}}",
+    "completed": "Completado"
   },
   "resourceBar": {
     "rate": "+{{value}}/s",

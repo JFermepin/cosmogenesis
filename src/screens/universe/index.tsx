@@ -1,24 +1,40 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { GENERATOR_IDS } from '@/engine';
+import { GENERATORS_BY_ERA, PROJECTS_BY_ERA, RESOURCES, TAP_RESOURCE } from '@/engine';
+import { EraSelector } from '@/components/era-selector';
 import { ResourceBar } from '@/components/resource-bar';
+import { useSelectedEra } from '@/hooks/use-selected-era';
 import { useGameStore } from '@/store/game-store';
 import { spacing } from '@/theme';
 import { GeneratorRow } from './generator-row';
+import { ProjectRow } from './project-row';
 import { TapButton } from './tap-button';
 
+/** El toque produce un recurso de una era concreta; el botón solo aparece en esa era. */
+const TAP_ERA = RESOURCES[TAP_RESOURCE].era;
+
 export function UniverseScreen() {
-  const ids = useGameStore(
-    useShallow((s) => GENERATOR_IDS.filter((id) => s.game.unlocked.generators.includes(id))),
+  const era = useSelectedEra();
+  const generators = useGameStore(
+    useShallow((s) =>
+      GENERATORS_BY_ERA[era].filter((id) => s.game.unlocked.generators.includes(id)),
+    ),
+  );
+  const projects = useGameStore(
+    useShallow((s) => PROJECTS_BY_ERA[era].filter((id) => s.game.unlocked.projects.includes(id))),
   );
 
   return (
     <View style={styles.container}>
-      <ResourceBar />
+      <EraSelector />
+      <ResourceBar era={era} />
       <ScrollView contentContainerStyle={styles.content}>
-        <TapButton />
-        {ids.map((id) => (
+        {era === TAP_ERA && <TapButton />}
+        {generators.map((id) => (
           <GeneratorRow key={id} id={id} />
+        ))}
+        {projects.map((id) => (
+          <ProjectRow key={id} id={id} />
         ))}
       </ScrollView>
     </View>

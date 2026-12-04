@@ -1,13 +1,22 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
-import { resourceRatePerSecond, visibleResources, type ResourceId } from '@/engine';
+import {
+  ERA_RESOURCES,
+  resourceRatePerSecond,
+  visibleResources,
+  type EraId,
+  type ResourceId,
+} from '@/engine';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing } from '@/theme';
 
-export function ResourceBar() {
-  const ids = useGameStore(useShallow((s) => visibleResources(s.game)));
+/** Recursos visibles de la era, en orden de contenido (la Era estelar usa dos filas). */
+export function ResourceBar({ era }: { era: EraId }) {
+  const ids = useGameStore(
+    useShallow((s) => visibleResources(s.game).filter((id) => ERA_RESOURCES[era].includes(id))),
+  );
   return (
     <View style={styles.bar}>
       {ids.map((id) => (
@@ -41,11 +50,13 @@ function ResourceItem({ id }: { id: ResourceId }) {
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
     padding: spacing.md,
   },
   item: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '30%',
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     padding: spacing.sm,
