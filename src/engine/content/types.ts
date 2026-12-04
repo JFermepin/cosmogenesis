@@ -1,10 +1,25 @@
 import type { DecimalSource } from '../decimal';
-import type { EraId, GeneratorId, ResourceId, UpgradeId } from './ids';
+import type {
+  EraId,
+  GeneratorId,
+  MilestoneEvent,
+  MilestoneId,
+  ProjectId,
+  ResourceId,
+  UpgradeId,
+} from './ids';
 
 export type Condition =
   | { type: 'always' }
   | { type: 'resourceAtLeast'; resource: ResourceId; amount: DecimalSource }
-  | { type: 'generatorAtLeast'; generator: GeneratorId; count: DecimalSource };
+  | { type: 'generatorAtLeast'; generator: GeneratorId; count: DecimalSource }
+  /**
+   * Lee `state.unlocked.eras` tal como está al evaluar la condición. Pensada para hitos (se
+   * evalúan después de updateUnlocks). En el `unlock` de eras, generadores o mejoras vería las
+   * eras previas a la pasada (un tick de atraso) y además es redundante con el gating: no usar ahí.
+   */
+  | { type: 'eraUnlocked'; era: EraId }
+  | { type: 'projectOwned'; project: ProjectId };
 
 export interface EraDef {
   id: EraId;
@@ -28,6 +43,8 @@ export interface GeneratorDef {
 
 export type UpgradeEffect =
   | { type: 'generatorMultiplier'; generator: GeneratorId; factor: DecimalSource }
+  /** Multiplica la producción de todos los generadores de la era. */
+  | { type: 'eraMultiplier'; era: EraId; factor: DecimalSource }
   | { type: 'tapMultiplier'; factor: DecimalSource };
 
 export interface UpgradeDef {
@@ -36,4 +53,20 @@ export interface UpgradeDef {
   cost: { resource: ResourceId; amount: DecimalSource };
   effect: UpgradeEffect;
   unlock: Condition;
+}
+
+/** Compra única de costo fijo (sin crecimiento). */
+export interface ProjectDef {
+  id: ProjectId;
+  era: EraId;
+  cost: { resource: ResourceId; amount: DecimalSource };
+  unlock: Condition;
+}
+
+/** Se registra una sola vez, al cumplirse la condición, y desbloquea su entrada del Diario. */
+export interface MilestoneDef {
+  id: MilestoneId;
+  era: EraId;
+  condition: Condition;
+  event?: MilestoneEvent;
 }

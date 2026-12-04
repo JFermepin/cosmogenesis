@@ -4,6 +4,10 @@ import {
   ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  MILESTONES,
+  MILESTONE_IDS,
+  PROJECTS,
+  PROJECT_IDS,
   RESOURCES,
   RESOURCE_IDS,
   UPGRADES,
@@ -11,6 +15,21 @@ import {
 } from './index';
 
 describe('content integrity', () => {
+  it('projects are keyed by id, cost something and are payable', () => {
+    const produced = new Set(GENERATOR_IDS.map((id) => GENERATORS[id].produces.resource));
+    for (const id of PROJECT_IDS) {
+      expect(PROJECTS[id].id).toBe(id);
+      expect(D(PROJECTS[id].cost.amount).gt(0)).toBe(true);
+      expect(produced.has(PROJECTS[id].cost.resource)).toBe(true);
+    }
+  });
+
+  it('every cost is payable: its resource is produced by some generator', () => {
+    const produced = new Set(GENERATOR_IDS.map((id) => GENERATORS[id].produces.resource));
+    for (const id of GENERATOR_IDS) expect(produced.has(GENERATORS[id].cost.resource)).toBe(true);
+    for (const id of UPGRADE_IDS) expect(produced.has(UPGRADES[id].cost.resource)).toBe(true);
+  });
+
   it('every definition is keyed by its own id', () => {
     for (const id of ERA_IDS) expect(ERAS[id].id).toBe(id);
     for (const id of RESOURCE_IDS) expect(RESOURCES[id].id).toBe(id);
@@ -33,6 +52,12 @@ describe('content integrity', () => {
       expect(D(def.cost.amount).gt(0)).toBe(true);
       expect(D(def.effect.factor).gt(1)).toBe(true);
     }
+  });
+
+  it('milestones are keyed by id, with exactly one recombination and one mvpComplete event', () => {
+    for (const id of MILESTONE_IDS) expect(MILESTONES[id].id).toBe(id);
+    const events = MILESTONE_IDS.map((id) => MILESTONES[id].event).filter(Boolean);
+    expect(events.sort()).toEqual(['mvpComplete', 'recombination']);
   });
 
   it('era order values are unique', () => {

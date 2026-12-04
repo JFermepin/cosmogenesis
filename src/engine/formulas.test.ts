@@ -34,6 +34,18 @@ describe('generatorCost robustness', () => {
 });
 
 describe('generatorMultiplier', () => {
+  it('applies era multipliers to every generator of that era only', () => {
+    const s = makeState({ upgrades: ['cosmicCooling'] });
+    expect(generatorMultiplier(s, 'protonCapture').toNumber()).toBe(2);
+    expect(generatorMultiplier(s, 'recombination').toNumber()).toBe(2);
+    expect(generatorMultiplier(s, 'fluctuation').toNumber()).toBe(1);
+  });
+
+  it('stacks generator and era multipliers', () => {
+    const s = makeState({ upgrades: ['deuteriumBottleneck', 'cosmicCooling'] });
+    expect(generatorMultiplier(s, 'protonCapture').toNumber()).toBe(4);
+  });
+
   it('is 1 without upgrades', () => {
     expect(generatorMultiplier(makeState(), 'fluctuation').toNumber()).toBe(1);
   });
@@ -42,6 +54,13 @@ describe('generatorMultiplier', () => {
     const s = makeState({ upgrades: ['strongerFluctuations'] });
     expect(generatorMultiplier(s, 'fluctuation').toNumber()).toBe(2);
     expect(generatorMultiplier(s, 'quarkField').toNumber()).toBe(1);
+  });
+
+  it('metallicity doubles every stellar generator', () => {
+    const s = makeState({ upgrades: ['metallicity', 'hoyleResonance'] });
+    expect(generatorMultiplier(s, 'gasCloud').toNumber()).toBe(2);
+    expect(generatorMultiplier(s, 'tripleAlpha').toNumber()).toBe(6);
+    expect(generatorMultiplier(s, 'recombination').toNumber()).toBe(1);
   });
 });
 

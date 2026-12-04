@@ -1,4 +1,12 @@
-import { GENERATOR_IDS, RESOURCE_IDS, UPGRADE_IDS } from '../engine';
+import {
+  ERA_IDS,
+  GENERATOR_IDS,
+  MILESTONE_EVENTS,
+  MILESTONE_IDS,
+  PROJECT_IDS,
+  RESOURCE_IDS,
+  UPGRADE_IDS,
+} from '../engine';
 import en from './en.json';
 import es from './es.json';
 
@@ -17,9 +25,17 @@ const flatEs = flatten(es);
 const flatEn = flatten(en);
 
 const contentKeys = [
+  ...ERA_IDS.map((id) => `era.${id}.name`),
   ...RESOURCE_IDS.map((id) => `resource.${id}`),
   ...GENERATOR_IDS.flatMap((id) => [`generator.${id}.name`, `generator.${id}.description`]),
   ...UPGRADE_IDS.flatMap((id) => [`upgrade.${id}.name`, `upgrade.${id}.description`]),
+  ...PROJECT_IDS.flatMap((id) => [`project.${id}.name`, `project.${id}.description`]),
+  ...MILESTONE_IDS.flatMap((id) => [`journal.${id}.title`, `journal.${id}.body`]),
+  ...MILESTONE_EVENTS.flatMap((e) => [
+    `notices.${e}.title`,
+    `notices.${e}.body`,
+    `notices.${e}.action`,
+  ]),
 ];
 
 describe('translations', () => {

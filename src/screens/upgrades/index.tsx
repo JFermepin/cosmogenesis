@@ -1,28 +1,37 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
-import { UPGRADE_IDS } from '@/engine';
+import { UPGRADES_BY_ERA } from '@/engine';
+import { EraSelector } from '@/components/era-selector';
 import { ResourceBar } from '@/components/resource-bar';
+import { useSelectedEra } from '@/hooks/use-selected-era';
 import { useGameStore } from '@/store/game-store';
 import { colors, spacing } from '@/theme';
 import { UpgradeRow } from './upgrade-row';
 
 export function UpgradesScreen() {
   const { t } = useTranslation();
+  const era = useSelectedEra();
   const ids = useGameStore(
     useShallow((s) =>
-      UPGRADE_IDS.filter(
+      UPGRADES_BY_ERA[era].filter(
         (id) => s.game.unlocked.upgrades.includes(id) && !s.game.upgrades.includes(id),
       ),
     ),
   );
+  const allBought = useGameStore(
+    (s) =>
+      UPGRADES_BY_ERA[era].length > 0 &&
+      UPGRADES_BY_ERA[era].every((id) => s.game.upgrades.includes(id)),
+  );
 
   return (
     <View style={styles.container}>
-      <ResourceBar />
+      <EraSelector />
+      <ResourceBar era={era} />
       <ScrollView contentContainerStyle={styles.content}>
         {ids.length === 0 ? (
-          <Text style={styles.empty}>{t('upgrades.empty')}</Text>
+          <Text style={styles.empty}>{t(allBought ? 'upgrades.allBought' : 'upgrades.empty')}</Text>
         ) : (
           ids.map((id) => <UpgradeRow key={id} id={id} />)
         )}

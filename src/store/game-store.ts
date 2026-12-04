@@ -1,22 +1,36 @@
 import { create } from 'zustand';
 import {
   buyGenerator,
+  buyProject,
   buyUpgrade,
   createInitialState,
+  progressEvents,
   tap,
   tick,
+  type EraId,
   type GameState,
   type GeneratorId,
+  type MilestoneId,
+  type ProjectId,
   type UpgradeId,
 } from '@/engine';
 import { reportError } from './report';
+import { useUiStore } from './ui-store';
+
+/** Algo nuevo para mostrarle al jugador: una era desbloqueada o un hito alcanzado. */
+export type Notice = { kind: 'era'; id: EraId } | { kind: 'milestone'; id: MilestoneId };
 
 interface GameStore {
   game: GameState;
+  /** Avisos pendientes, en orden; la UI muestra el primero y lo descarta con dismissNotice. */
+  notices: readonly Notice[];
   tap: () => void;
   buyGenerator: (id: GeneratorId) => void;
   buyUpgrade: (id: UpgradeId) => void;
+  buyProject: (id: ProjectId) => void;
   advance: (dtSeconds: number) => void;
+  /** Descarta `notice` solo si sigue primero: un doble toque no se lleva el aviso siguiente. */
+  dismissNotice: (notice: Notice) => void;
 }
 
 /**
@@ -26,19 +40,40 @@ interface GameStore {
  */
 let lastTickDiscarded = false;
 
+function noticesBetween(prev: GameState, next: GameState): Notice[] {
+  const events = progressEvents(prev, next);
+  return [
+    ...events.eras.map((id): Notice => ({ kind: 'era', id })),
+    ...events.milestones.map((id): Notice => ({ kind: 'milestone', id })),
+  ];
+}
+
 export const useGameStore = create<GameStore>()((set, get) => {
+  /** Guarda el nuevo estado (si cambió) y encola los avisos de lo que se alcanzó. */
+  const commit = (prev: GameState, next: GameState) => {
+    if (next === prev) return;
+    const added = noticesBetween(prev, next);
+    if (added.length === 0) {
+      set({ game: next });
+      return;
+    }
+    set({ game: next, notices: [...get().notices, ...added] });
+    if (added.some((n) => n.kind === 'era')) useUiStore.getState().followNewestEra();
+  };
+
   /** Aplica una transición del engine; si devuelve la misma referencia, no notifica. */
   const apply = (fn: (game: GameState) => GameState) => {
     const prev = get().game;
-    const next = fn(prev);
-    if (next !== prev) set({ game: next });
+    commit(prev, fn(prev));
   };
 
   return {
     game: createInitialState(),
+    notices: [],
     tap: () => apply(tap),
     buyGenerator: (id) => apply((game) => buyGenerator(game, id)),
     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
+    buyProject: (id) => apply((game) => buyProject(game, id)),
     advance: (dtSeconds) => {
       const prev = get().game;
       const result = tick(prev, dtSeconds);
@@ -49,7 +84,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
         }
         lastTickDiscarded = result.discarded;
       }
-      if (result.state !== prev) set({ game: result.state });
+      commit(prev, result.state);
+    },
+    dismissNotice: (notice) => {
+      const { notices } = get();
+      if (notices[0] !== notice) return;
+      set({ notices: notices.slice(1) });
     },
   };
 });
@@ -57,5 +97,5 @@ export const useGameStore = create<GameStore>()((set, get) => {
 /** Reemplaza la partida actual (tests; en Fase 4, carga de guardado). */
 export function resetGameStore(game: GameState = createInitialState()): void {
   lastTickDiscarded = false;
-  useGameStore.setState({ game });
+  useGameStore.setState({ game, notices: [] });
 }

@@ -1,12 +1,27 @@
 {
   "tabs": {
     "universe": "Universo",
-    "upgrades": "Mejoras"
+    "upgrades": "Mejoras",
+    "journal": "Diario"
+  },
+  "era": {
+    "quantum": { "name": "Era cuántica" },
+    "nucleosynthesis": { "name": "Nucleosíntesis y recombinación" },
+    "stellar": { "name": "Era estelar" },
+    "planet": { "name": "Primer planeta rocoso" }
   },
   "resource": {
     "energy": "Energía",
     "quark": "Quarks",
-    "hadron": "Hadrones"
+    "hadron": "Hadrones",
+    "hydrogen": "Hidrógeno",
+    "helium": "Helio",
+    "atom": "Átomos",
+    "gas": "Gas",
+    "star": "Estrellas",
+    "carbon": "Carbono",
+    "oxygen": "Oxígeno",
+    "heavyElement": "Elementos pesados"
   },
   "generator": {
     "fluctuation": {
@@ -20,6 +35,38 @@
     "confinement": {
       "name": "Confinamiento",
       "description": "La fuerza fuerte une quarks de a tres: nacen protones y neutrones."
+    },
+    "protonCapture": {
+      "name": "Captura de protones",
+      "description": "Los protones libres son núcleos de hidrógeno: el ingrediente más abundante del cosmos."
+    },
+    "heliumSynthesis": {
+      "name": "Síntesis de helio",
+      "description": "Protones y neutrones se fusionan en núcleos de helio-4 en apenas unos minutos."
+    },
+    "recombination": {
+      "name": "Recombinación",
+      "description": "El universo se enfría y los núcleos atrapan electrones: nacen los primeros átomos."
+    },
+    "gasCloud": {
+      "name": "Nube de gas",
+      "description": "La gravedad junta los átomos en nubes frías de hidrógeno y helio."
+    },
+    "stellarCollapse": {
+      "name": "Formación estelar",
+      "description": "Una nube colapsa bajo su propio peso hasta encender la fusión nuclear en su núcleo."
+    },
+    "tripleAlpha": {
+      "name": "Proceso triple alfa",
+      "description": "Tres núcleos de helio se fusionan en uno de carbono en el corazón de las estrellas."
+    },
+    "oxygenFusion": {
+      "name": "Captura alfa",
+      "description": "Un núcleo de carbono captura uno de helio y se convierte en oxígeno."
+    },
+    "supernova": {
+      "name": "Supernova",
+      "description": "Una estrella masiva explota y siembra el espacio de elementos pesados."
     }
   },
   "upgrade": {
@@ -38,6 +85,102 @@
     "gluonBinding": {
       "name": "Ligadura de gluones",
       "description": "El confinamiento produce el doble."
+    },
+    "deuteriumBottleneck": {
+      "name": "Cuello de botella del deuterio",
+      "description": "La captura de protones produce el doble."
+    },
+    "neutronFreezeOut": {
+      "name": "Congelamiento de neutrones",
+      "description": "La síntesis de helio produce el doble."
+    },
+    "photonDecoupling": {
+      "name": "Desacople de fotones",
+      "description": "La recombinación produce el doble."
+    },
+    "cosmicCooling": {
+      "name": "Enfriamiento cósmico",
+      "description": "Todos los generadores de esta era producen el doble."
+    },
+    "jeansInstability": {
+      "name": "Inestabilidad de Jeans",
+      "description": "Las nubes de gas producen el doble."
+    },
+    "protostellarAccretion": {
+      "name": "Acreción protoestelar",
+      "description": "La formación estelar produce el doble."
+    },
+    "hoyleResonance": {
+      "name": "Resonancia de Hoyle",
+      "description": "El proceso triple alfa produce el triple."
+    },
+    "heliumShellBurning": {
+      "name": "Combustión de helio en capa",
+      "description": "La captura alfa produce el doble."
+    },
+    "metallicity": {
+      "name": "Metalicidad",
+      "description": "Todos los generadores de esta era producen el doble."
+    },
+    "rProcess": {
+      "name": "Proceso r",
+      "description": "Las supernovas producen el doble."
+    },
+    "kilonova": {
+      "name": "Kilonova",
+      "description": "Los choques de estrellas de neutrones suman elementos pesados: las supernovas rinden el triple."
+    }
+  },
+  "project": {
+    "rockyPlanet": {
+      "name": "Planeta rocoso",
+      "description": "Reuní elementos pesados en un disco de polvo y formá el primer mundo rocoso."
+    }
+  },
+  "journal": {
+    "quantumVacuum": {
+      "title": "El vacío cuántico",
+      "body": "Por el principio de incertidumbre de Heisenberg, el vacío nunca está del todo quieto: su energía fluctúa sin cesar. Según la teoría de la inflación, fluctuaciones así, estiradas a escala cósmica, fueron las semillas de todas las galaxias."
+    },
+    "firstQuark": {
+      "title": "Sopa de quarks",
+      "body": "Durante sus primeras millonésimas de segundo, el universo fue un plasma de quarks y gluones a más de dos billones de grados. Los colisionadores RHIC y LHC lograron recrearlo por instantes chocando núcleos pesados."
+    },
+    "firstHadron": {
+      "title": "Confinamiento",
+      "body": "Unas pocas millonésimas de segundo después del Big Bang, el universo se enfrió lo bastante para que la fuerza fuerte encerrara a los quarks de a tres. Así nacieron protones y neutrones; nunca se observó un quark aislado."
+    },
+    "firstThreeMinutes": {
+      "title": "Los primeros tres minutos",
+      "body": "Entre unos segundos y unos veinte minutos después del Big Bang, protones y neutrones se fusionaron en los primeros núcleos atómicos. Esta nucleosíntesis primordial dejó un universo de cerca de 75 % de hidrógeno y 25 % de helio, en masa."
+    },
+    "firstHelium": {
+      "title": "Helio primordial",
+      "body": "Casi todos los neutrones que sobrevivían terminaron dentro de núcleos de helio-4. Esa proporción, cerca de un cuarto de la masa, coincide con la que se mide hoy en las galaxias más pobres en metales y es una de las pruebas más sólidas del Big Bang."
+    },
+    "lastScattering": {
+      "title": "El universo se vuelve transparente",
+      "body": "Unos 380.000 años después del Big Bang, el universo se enfrió a unos 3.000 kelvin y los electrones se unieron a los núcleos. La luz por fin pudo viajar libre: hoy la vemos como el fondo cósmico de microondas."
+    },
+    "darkAges": {
+      "title": "La edad oscura",
+      "body": "Tras la recombinación no había estrellas: solo gas neutro y frío, sin ninguna fuente de luz, durante unos cien millones de años. Mientras tanto, la gravedad fue juntando la materia en los grumos de materia oscura."
+    },
+    "firstLight": {
+      "title": "Primera luz",
+      "body": "Las primeras estrellas se encendieron entre 100 y 200 millones de años después del Big Bang. Hechas solo de hidrógeno y helio, se cree que eran enormes y muy calientes, y que vivieron apenas unos millones de años."
+    },
+    "hoyleState": {
+      "title": "La resonancia de Hoyle",
+      "body": "Para formar carbono, tres núcleos de helio tienen que unirse casi a la vez, algo muy improbable. En 1953 Fred Hoyle predijo un estado excitado del carbono-12 que lo hace posible, y los experimentos pronto lo confirmaron."
+    },
+    "stardust": {
+      "title": "Polvo de estrellas",
+      "body": "Las estrellas más masivas fusionan elementos hasta llegar al hierro. Al morir, estallan como supernovas y esparcen esos elementos por el espacio. El calcio de tus huesos y el hierro de tu sangre vienen de estrellas que murieron antes de que naciera el Sol."
+    },
+    "firstWorld": {
+      "title": "Un mundo rocoso",
+      "body": "La Tierra se formó hace unos 4.540 millones de años, a partir del disco de gas y polvo que rodeaba al joven Sol. Granos de polvo chocaron y se pegaron hasta formar planetesimales y, después, planetas."
     }
   },
   "universe": {
@@ -51,12 +194,52 @@
     "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}"
   },
   "upgrades": {
-    "empty": "Todavía no hay mejoras disponibles.",
+    "empty": "Todavía no hay mejoras disponibles en esta era.",
+    "allBought": "Ya compraste todas las mejoras de esta era.",
     "buy": "Comprar · {{cost}} {{resource}}",
     "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}"
+  },
+  "journalScreen": {
+    "progress": "{{value}} de {{total}} entradas",
+    "locked": "???",
+    "lockedA11y": "Entrada bloqueada",
+    "lockedHint": "Seguí avanzando para descubrir esta entrada.",
+    "expandHint": "Tocá para leer la entrada completa."
+  },
+  "projects": {
+    "buy": "Completar · {{cost}} {{resource}}",
+    "buyA11y": "Completar {{name}} por {{cost}} {{resource}}",
+    "completed": "Completado"
   },
   "resourceBar": {
     "rate": "+{{value}}/s",
     "a11y": "{{resource}}: {{amount}}, +{{rate}} por segundo"
+  },
+  "notices": {
+    "era": "Nueva era: {{value}}",
+    "milestone": "Diario: {{value}}",
+    "dismissHint": "Tocá para cerrar el aviso.",
+    "recombination": {
+      "title": "El universo se vuelve transparente",
+      "body": "Los electrones se unieron a los núcleos y la luz viaja libre por primera vez. Encontrás la historia completa en la pestaña Diario.",
+      "action": "Continuar"
+    },
+    "mvpComplete": {
+      "title": "¡Primer planeta rocoso!",
+      "body": "Llevaste el universo desde el vacío cuántico hasta un mundo donde algún día podría surgir la vida. El universo sigue en marcha.",
+      "action": "Seguir jugando"
+    }
+  },
+  "settings": {
+    "title": "Ajustes",
+    "open": "Abrir ajustes",
+    "language": "Idioma",
+    "languages": {
+      "es": "Español",
+      "en": "English"
+    },
+    "devSpeed": "Velocidad (solo desarrollo)",
+    "devSpeedValue": "×{{value}}",
+    "devSpeedHint": "Multiplica el tiempo de juego para probar más rápido."
   }
 }

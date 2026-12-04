@@ -1,12 +1,27 @@
 {
   "tabs": {
     "universe": "Universe",
-    "upgrades": "Upgrades"
+    "upgrades": "Upgrades",
+    "journal": "Journal"
+  },
+  "era": {
+    "quantum": { "name": "Quantum Era" },
+    "nucleosynthesis": { "name": "Nucleosynthesis and Recombination" },
+    "stellar": { "name": "Stellar Era" },
+    "planet": { "name": "First Rocky Planet" }
   },
   "resource": {
     "energy": "Energy",
     "quark": "Quarks",
-    "hadron": "Hadrons"
+    "hadron": "Hadrons",
+    "hydrogen": "Hydrogen",
+    "helium": "Helium",
+    "atom": "Atoms",
+    "gas": "Gas",
+    "star": "Stars",
+    "carbon": "Carbon",
+    "oxygen": "Oxygen",
+    "heavyElement": "Heavy elements"
   },
   "generator": {
     "fluctuation": {
@@ -20,6 +35,38 @@
     "confinement": {
       "name": "Confinement",
       "description": "The strong force binds quarks in threes: protons and neutrons are born."
+    },
+    "protonCapture": {
+      "name": "Proton capture",
+      "description": "Free protons are hydrogen nuclei: the most abundant ingredient in the cosmos."
+    },
+    "heliumSynthesis": {
+      "name": "Helium synthesis",
+      "description": "Protons and neutrons fuse into helium-4 nuclei in just a few minutes."
+    },
+    "recombination": {
+      "name": "Recombination",
+      "description": "The universe cools and nuclei capture electrons: the first atoms are born."
+    },
+    "gasCloud": {
+      "name": "Gas cloud",
+      "description": "Gravity gathers atoms into cold clouds of hydrogen and helium."
+    },
+    "stellarCollapse": {
+      "name": "Star formation",
+      "description": "A cloud collapses under its own weight until nuclear fusion ignites in its core."
+    },
+    "tripleAlpha": {
+      "name": "Triple-alpha process",
+      "description": "Three helium nuclei fuse into a carbon nucleus in the hearts of stars."
+    },
+    "oxygenFusion": {
+      "name": "Alpha capture",
+      "description": "A carbon nucleus captures a helium nucleus and becomes oxygen."
+    },
+    "supernova": {
+      "name": "Supernova",
+      "description": "A massive star explodes and seeds space with heavy elements."
     }
   },
   "upgrade": {
@@ -38,6 +85,102 @@
     "gluonBinding": {
       "name": "Gluon binding",
       "description": "Confinement produces twice as much."
+    },
+    "deuteriumBottleneck": {
+      "name": "Deuterium bottleneck",
+      "description": "Proton capture produces twice as much."
+    },
+    "neutronFreezeOut": {
+      "name": "Neutron freeze-out",
+      "description": "Helium synthesis produces twice as much."
+    },
+    "photonDecoupling": {
+      "name": "Photon decoupling",
+      "description": "Recombination produces twice as much."
+    },
+    "cosmicCooling": {
+      "name": "Cosmic cooling",
+      "description": "All generators of this era produce twice as much."
+    },
+    "jeansInstability": {
+      "name": "Jeans instability",
+      "description": "Gas clouds produce twice as much."
+    },
+    "protostellarAccretion": {
+      "name": "Protostellar accretion",
+      "description": "Star formation produces twice as much."
+    },
+    "hoyleResonance": {
+      "name": "Hoyle resonance",
+      "description": "The triple-alpha process produces three times as much."
+    },
+    "heliumShellBurning": {
+      "name": "Helium shell burning",
+      "description": "Alpha capture produces twice as much."
+    },
+    "metallicity": {
+      "name": "Metallicity",
+      "description": "All generators of this era produce twice as much."
+    },
+    "rProcess": {
+      "name": "r-process",
+      "description": "Supernovae produce twice as much."
+    },
+    "kilonova": {
+      "name": "Kilonova",
+      "description": "Neutron-star mergers add heavy elements: supernovae yield three times as much."
+    }
+  },
+  "project": {
+    "rockyPlanet": {
+      "name": "Rocky planet",
+      "description": "Gather heavy elements into a dust disk and form the first rocky world."
+    }
+  },
+  "journal": {
+    "quantumVacuum": {
+      "title": "The quantum vacuum",
+      "body": "Because of Heisenberg's uncertainty principle, the vacuum is never perfectly still: its energy keeps fluctuating. According to the theory of inflation, fluctuations like these, stretched to cosmic scales, became the seeds of every galaxy."
+    },
+    "firstQuark": {
+      "title": "Quark soup",
+      "body": "For its first few millionths of a second, the universe was a plasma of quarks and gluons hotter than two trillion degrees. The RHIC and LHC colliders have recreated it for brief instants by smashing heavy nuclei together."
+    },
+    "firstHadron": {
+      "title": "Confinement",
+      "body": "A few millionths of a second after the Big Bang, the universe cooled enough for the strong force to lock quarks together in threes. Protons and neutrons were born, and no isolated quark has ever been observed."
+    },
+    "firstThreeMinutes": {
+      "title": "The first three minutes",
+      "body": "Between a few seconds and about twenty minutes after the Big Bang, protons and neutrons fused into the first atomic nuclei. This primordial nucleosynthesis left a universe of roughly 75% hydrogen and 25% helium by mass."
+    },
+    "firstHelium": {
+      "title": "Primordial helium",
+      "body": "Almost every neutron still around ended up inside a helium-4 nucleus. That share, about a quarter of the mass, matches what we measure today in the most metal-poor galaxies, and it is one of the strongest pieces of evidence for the Big Bang."
+    },
+    "lastScattering": {
+      "title": "The universe becomes transparent",
+      "body": "About 380,000 years after the Big Bang, the universe cooled to around 3,000 kelvin and electrons joined the nuclei. Light could finally travel freely: today we see it as the cosmic microwave background."
+    },
+    "darkAges": {
+      "title": "The dark ages",
+      "body": "After recombination there were no stars: only cold, neutral gas with no source of light, for about a hundred million years. Meanwhile, gravity slowly gathered matter into clumps of dark matter."
+    },
+    "firstLight": {
+      "title": "First light",
+      "body": "The first stars ignited between 100 and 200 million years after the Big Bang. Made only of hydrogen and helium, they are thought to have been huge and extremely hot, living just a few million years."
+    },
+    "hoyleState": {
+      "title": "The Hoyle resonance",
+      "body": "To make carbon, three helium nuclei must come together almost at once, which is very unlikely. In 1953 Fred Hoyle predicted an excited state of carbon-12 that makes it possible, and experiments soon confirmed it."
+    },
+    "stardust": {
+      "title": "Stardust",
+      "body": "The most massive stars fuse elements all the way up to iron. When they die, they explode as supernovae and scatter those elements across space. The calcium in your bones and the iron in your blood come from stars that died before the Sun was born."
+    },
+    "firstWorld": {
+      "title": "A rocky world",
+      "body": "Earth formed about 4.54 billion years ago from the disk of gas and dust around the young Sun. Dust grains collided and stuck together into planetesimals, and then into planets."
     }
   },
   "universe": {
@@ -51,12 +194,52 @@
     "buyA11y": "Buy {{name}} for {{cost}} {{resource}}"
   },
   "upgrades": {
-    "empty": "No upgrades available yet.",
+    "empty": "No upgrades available in this era yet.",
+    "allBought": "You've bought every upgrade in this era.",
     "buy": "Buy · {{cost}} {{resource}}",
     "buyA11y": "Buy {{name}} for {{cost}} {{resource}}"
+  },
+  "journalScreen": {
+    "progress": "{{value}} of {{total}} entries",
+    "locked": "???",
+    "lockedA11y": "Locked entry",
+    "lockedHint": "Keep going to discover this entry.",
+    "expandHint": "Tap to read the full entry."
+  },
+  "projects": {
+    "buy": "Complete · {{cost}} {{resource}}",
+    "buyA11y": "Complete {{name}} for {{cost}} {{resource}}",
+    "completed": "Completed"
   },
   "resourceBar": {
     "rate": "+{{value}}/s",
     "a11y": "{{resource}}: {{amount}}, +{{rate}} per second"
+  },
+  "notices": {
+    "era": "New era: {{value}}",
+    "milestone": "Journal: {{value}}",
+    "dismissHint": "Tap to dismiss the notice.",
+    "recombination": {
+      "title": "The universe becomes transparent",
+      "body": "Electrons joined the nuclei and light travels freely for the first time. You'll find the full story in the Journal tab.",
+      "action": "Continue"
+    },
+    "mvpComplete": {
+      "title": "First rocky planet!",
+      "body": "You took the universe from the quantum vacuum to a world where life might one day arise. The universe keeps going.",
+      "action": "Keep playing"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "open": "Open settings",
+    "language": "Language",
+    "languages": {
+      "es": "Español",
+      "en": "English"
+    },
+    "devSpeed": "Speed (development only)",
+    "devSpeedValue": "×{{value}}",
+    "devSpeedHint": "Multiplies game time to test faster."
   }
 }

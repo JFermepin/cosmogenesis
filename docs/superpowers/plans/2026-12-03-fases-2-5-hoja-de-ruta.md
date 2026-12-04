@@ -46,6 +46,23 @@ Cada era suma 3–5 mejoras (multiplicadores ×2/×3 por generador y alguna glob
 
 **Paralelizable** (CLAUDE.md): las traducciones del Diario (tarea 6) pueden ir en un worktree aparte mientras se hace contenido de eras 3–4, porque no comparten archivos si las claves se acuerdan antes.
 
+**Pendientes de la revisión de Fase 2** (incorporar en la fase indicada):
+- **Fase 3:**
+  - **Eras en secuencia:** `updateUnlocks` no exige la era anterior; un estado armado a mano con `heavyElement` abre `planet` sin pasar por `stellar`. La UI ya toma la era más nueva por orden. Antes de simular escenarios que arranquen a mitad de partida, exigir en el engine la era previa (ajustando los tests que arman estados salteando eras).
+  - **Simulador:** extraer la política codiciosa de `playthrough.test.ts` (`buyEverything`, `step`) a un módulo puro reutilizable; registrar el momento de cada hito con `progressEvents` entre pasos.
+  - **Tipos de condición:** cerrar por tipos que `eraUnlocked` solo se use en hitos (hoy lo dice un comentario en `content/types.ts`).
+  - **Big Crunch:** resetear `unlocked.eras` rompe la regla "solo se agregan" dentro de una partida; documentarlo como excepción del crunch y llamar a `followNewestEra` al hacerlo.
+  - **Balance:** el oxígeno solo se gasta en dos mejoras; el planeta llega en ~2,2 h sin prestigio (objetivo: tras varios crunches).
+- **Fase 4:**
+  - Al cargar, sanitizar y migrar `unlocked.projects`, `projects`, `milestones` (filtrar ids desconocidos; `isStateValid` no revisa arrays) y no restaurar un `selectedEra` bloqueado; correr `updateProgress` sobre el estado cargado.
+  - Persistir los avisos con evento pendientes (si la app se cierra con el modal `mvpComplete` en cola, hoy no se ve nunca) o guardar los hitos ya vistos.
+  - Tras el catch-up offline, agrupar o acortar los toasts (hoy 3,5 s cada uno, eras antes que hitos) y evitar dos `<Modal>` seguidos en iOS (un solo Modal montado que cambia de contenido).
+  - Persistir el idioma y centralizar `i18n.language.startsWith('es')` (ajustes y `use-format`) en un `currentLanguage()` de `@/i18n`.
+- **Fase 5:**
+  - Nombre accesible del selector de era (radiogroup) y llevar el chip elegido a la vista; espacio vertical en teléfonos chicos (chips + barra de recursos en dos filas).
+  - Indicador visual de que las entradas del Diario se expanden; tokens de tema para el acento de la tarjeta del proyecto; alto del header para el toast medido en vez de 44/56 fijos.
+  - Tests de componentes (instalar React Native Testing Library): NoticeHost (cola, pausa en Ajustes, timers) y el fallback de era elegida.
+
 ---
 
 ## Fase 3 — Prestige: Big Crunch, constantes, simulador de balance

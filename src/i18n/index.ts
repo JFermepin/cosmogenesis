@@ -18,4 +18,9 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
+/** Cambia el idioma de toda la app. En memoria hasta la Fase 4, que lo persiste. */
+export function setLanguage(language: Language): Promise<unknown> {
+  return i18n.changeLanguage(language);
+}
+
 export default i18n;

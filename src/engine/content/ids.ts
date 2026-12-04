@@ -1,10 +1,34 @@
-export const ERA_IDS = ['quantum'] as const;
+export const ERA_IDS = ['quantum', 'nucleosynthesis', 'stellar', 'planet'] as const;
 export type EraId = (typeof ERA_IDS)[number];
 
-export const RESOURCE_IDS = ['energy', 'quark', 'hadron'] as const;
+export const RESOURCE_IDS = [
+  'energy',
+  'quark',
+  'hadron',
+  'hydrogen',
+  'helium',
+  'atom',
+  'gas',
+  'star',
+  'carbon',
+  'oxygen',
+  'heavyElement',
+] as const;
 export type ResourceId = (typeof RESOURCE_IDS)[number];
 
-export const GENERATOR_IDS = ['fluctuation', 'quarkField', 'confinement'] as const;
+export const GENERATOR_IDS = [
+  'fluctuation',
+  'quarkField',
+  'confinement',
+  'protonCapture',
+  'heliumSynthesis',
+  'recombination',
+  'gasCloud',
+  'stellarCollapse',
+  'tripleAlpha',
+  'oxygenFusion',
+  'supernova',
+] as const;
 export type GeneratorId = (typeof GENERATOR_IDS)[number];
 
 export const UPGRADE_IDS = [
@@ -12,5 +36,38 @@ export const UPGRADE_IDS = [
   'vacuumResonance',
   'quarkCondensation',
   'gluonBinding',
+  'deuteriumBottleneck',
+  'neutronFreezeOut',
+  'photonDecoupling',
+  'cosmicCooling',
+  'jeansInstability',
+  'protostellarAccretion',
+  'hoyleResonance',
+  'heliumShellBurning',
+  'metallicity',
+  'rProcess',
+  'kilonova',
 ] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
+
+export const PROJECT_IDS = ['rockyPlanet'] as const;
+
+/** Momentos especiales que la UI muestra con un modal en lugar de un aviso simple. */
+export const MILESTONE_EVENTS = ['recombination', 'mvpComplete'] as const;
+export type MilestoneEvent = (typeof MILESTONE_EVENTS)[number];
+export type ProjectId = (typeof PROJECT_IDS)[number];
+
+export const MILESTONE_IDS = [
+  'quantumVacuum',
+  'firstQuark',
+  'firstHadron',
+  'firstThreeMinutes',
+  'firstHelium',
+  'lastScattering',
+  'darkAges',
+  'firstLight',
+  'hoyleState',
+  'stardust',
+  'firstWorld',
+] as const;
+export type MilestoneId = (typeof MILESTONE_IDS)[number];
