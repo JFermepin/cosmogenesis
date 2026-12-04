@@ -13,13 +13,14 @@ export type Condition =
   | { type: 'always' }
   | { type: 'resourceAtLeast'; resource: ResourceId; amount: DecimalSource }
   | { type: 'generatorAtLeast'; generator: GeneratorId; count: DecimalSource }
-  /**
-   * Lee `state.unlocked.eras` tal como está al evaluar la condición. Pensada para hitos (se
-   * evalúan después de updateUnlocks). En el `unlock` de eras, generadores o mejoras vería las
-   * eras previas a la pasada (un tick de atraso) y además es redundante con el gating: no usar ahí.
-   */
-  | { type: 'eraUnlocked'; era: EraId }
   | { type: 'projectOwned'; project: ProjectId };
+
+/**
+ * Condición de un hito. Suma `eraUnlocked`, que lee `state.unlocked.eras` ya actualizado
+ * (los hitos se evalúan después de updateUnlocks). No es parte de `Condition`, así que el
+ * compilador impide usarla en el `unlock` de eras, generadores, mejoras o proyectos.
+ */
+export type MilestoneCondition = Condition | { type: 'eraUnlocked'; era: EraId };
 
 export interface EraDef {
   id: EraId;
@@ -67,6 +68,6 @@ export interface ProjectDef {
 export interface MilestoneDef {
   id: MilestoneId;
   era: EraId;
-  condition: Condition;
+  condition: MilestoneCondition;
   event?: MilestoneEvent;
 }

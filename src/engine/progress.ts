@@ -1,11 +1,12 @@
 import { MILESTONES, MILESTONE_IDS, type EraId, type MilestoneId } from './content';
-import { isConditionMet, updateUnlocks } from './conditions';
+import { isMilestoneConditionMet, updateUnlocks } from './conditions';
 import type { GameState } from './state';
 
 /** Registra los hitos cuya condición se cumple, en orden de contenido. Misma referencia si no hay nuevos. */
 export function updateMilestones(state: GameState): GameState {
   const added = MILESTONE_IDS.filter(
-    (id) => !state.milestones.includes(id) && isConditionMet(state, MILESTONES[id].condition),
+    (id) =>
+      !state.milestones.includes(id) && isMilestoneConditionMet(state, MILESTONES[id].condition),
   );
   return added.length === 0 ? state : { ...state, milestones: [...state.milestones, ...added] };
 }

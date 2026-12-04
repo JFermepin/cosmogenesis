@@ -17,7 +17,9 @@ import {
 describe('content integrity', () => {
   it('ERA_IDS is listed in era order (updateUnlocks relies on it)', () => {
     const orders = ERA_IDS.map((id) => ERAS[id].order);
-    expect(orders).toEqual([...orders].sort((a, b) => a - b));
+    orders.forEach((order, i) => {
+      if (i > 0) expect(order).toBeGreaterThan(orders[i - 1]);
+    });
   });
 
   it('projects are keyed by id, cost something and are payable', () => {

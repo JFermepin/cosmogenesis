@@ -1,5 +1,11 @@
 import { D } from './decimal';
-import { isConditionMet, updateUnlocks, visibleResources } from './conditions';
+import {
+  isConditionMet,
+  isMilestoneConditionMet,
+  updateUnlocks,
+  visibleResources,
+} from './conditions';
+import type { Condition } from './content';
 import { createInitialState } from './state';
 import { eraResources, makeState } from './testing';
 
@@ -44,18 +50,6 @@ describe('isConditionMet', () => {
     ).toBe(true);
   });
 
-  it('eraUnlocked', () => {
-    expect(isConditionMet(makeState(), { type: 'eraUnlocked', era: 'nucleosynthesis' })).toBe(
-      false,
-    );
-    expect(
-      isConditionMet(makeState({ resources: { hadron: 100 } }), {
-        type: 'eraUnlocked',
-        era: 'nucleosynthesis',
-      }),
-    ).toBe(true);
-  });
-
   const s = makeState({ resources: { energy: 60 }, generators: { fluctuation: 5 } });
 
   it('always', () => {
@@ -78,6 +72,28 @@ describe('isConditionMet', () => {
     expect(
       isConditionMet(s, { type: 'generatorAtLeast', generator: 'fluctuation', count: 6 }),
     ).toBe(false);
+  });
+});
+
+describe('isMilestoneConditionMet', () => {
+  it('eraUnlocked reads the unlocked eras', () => {
+    const condition = { type: 'eraUnlocked', era: 'nucleosynthesis' } as const;
+    expect(isMilestoneConditionMet(makeState(), condition)).toBe(false);
+    expect(isMilestoneConditionMet(makeState({ resources: { hadron: 100 } }), condition)).toBe(
+      true,
+    );
+  });
+
+  it('delegates the common conditions to isConditionMet', () => {
+    const s = makeState({ resources: { energy: 60 } });
+    const condition = { type: 'resourceAtLeast', resource: 'energy', amount: 60 } as const;
+    expect(isMilestoneConditionMet(s, condition)).toBe(isConditionMet(s, condition));
+  });
+
+  it('eraUnlocked is not a Condition: only milestones may use it', () => {
+    // @ts-expect-error eraUnlocked solo existe en MilestoneCondition
+    const invalid: Condition = { type: 'eraUnlocked', era: 'stellar' };
+    expect(invalid.type).toBe('eraUnlocked');
   });
 });
 
