@@ -12,7 +12,13 @@ export function JournalEntry({ id }: { id: MilestoneId }) {
 
   if (!reached) {
     return (
-      <View style={[styles.card, styles.locked]}>
+      // Un solo nodo para el lector de pantalla: "???" leído en voz alta no dice nada.
+      <View
+        style={[styles.card, styles.locked]}
+        accessible
+        accessibilityLabel={t('journalScreen.lockedA11y')}
+        accessibilityHint={t('journalScreen.lockedHint')}
+      >
         <Text style={styles.lockedTitle}>{t('journalScreen.locked')}</Text>
         <Text style={styles.hint}>{t('journalScreen.lockedHint')}</Text>
       </View>
@@ -23,7 +29,7 @@ export function JournalEntry({ id }: { id: MilestoneId }) {
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded }}
-      accessibilityHint={t('journalScreen.expandHint')}
+      accessibilityHint={expanded ? undefined : t('journalScreen.expandHint')}
       onPress={() => setExpanded((value) => !value)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >

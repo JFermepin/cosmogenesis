@@ -202,6 +202,7 @@
   "journalScreen": {
     "progress": "{{value}} of {{total}} entries",
     "locked": "???",
+    "lockedA11y": "Locked entry",
     "lockedHint": "Keep going to discover this entry.",
     "expandHint": "Tap to read the full entry."
   },

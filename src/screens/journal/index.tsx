@@ -11,7 +11,7 @@ export function JournalScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.progress}>
+      <Text style={styles.progress} accessibilityRole="header">
         {t('journalScreen.progress', { value: reached, total: MILESTONE_IDS.length })}
       </Text>
       {MILESTONE_IDS.map((id) => (
