@@ -215,6 +215,20 @@
     "rate": "+{{value}}/s",
     "a11y": "{{resource}}: {{amount}}, +{{rate}} per second"
   },
+  "notices": {
+    "era": "New era: {{value}}",
+    "milestone": "Cosmic journal: {{value}}",
+    "recombination": {
+      "title": "The universe becomes transparent",
+      "body": "Electrons joined the nuclei and light travels freely for the first time. You'll find the full story in the cosmic journal.",
+      "action": "Continue"
+    },
+    "mvpComplete": {
+      "title": "First rocky planet!",
+      "body": "You took the universe from the quantum vacuum to a world where life might one day arise. The universe keeps going.",
+      "action": "Keep playing"
+    }
+  },
   "settings": {
     "title": "Settings",
     "open": "Open settings",

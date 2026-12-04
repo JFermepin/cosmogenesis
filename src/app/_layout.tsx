@@ -2,7 +2,9 @@ import '@/i18n';
 import { Stack } from 'expo-router/stack';
 import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { NoticeHost } from '@/components/notice-host';
 import { useGameLoop } from '@/store/use-game-loop';
 import { colors } from '@/theme';
 
@@ -28,20 +30,27 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.text,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        {/* freezeOnBlur: las tabs no re-renderizan a 10 Hz detrás del modal. */}
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, freezeOnBlur: true }} />
-        <Stack.Screen
-          name="settings"
-          options={{ presentation: 'modal', title: t('settings.title') }}
-        />
-      </Stack>
+      <View style={styles.root}>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.text,
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          {/* freezeOnBlur: las tabs no re-renderizan a 10 Hz detrás del modal. */}
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, freezeOnBlur: true }} />
+          <Stack.Screen
+            name="settings"
+            options={{ presentation: 'modal', title: t('settings.title') }}
+          />
+        </Stack>
+        <NoticeHost />
+      </View>
     </ThemeProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+});

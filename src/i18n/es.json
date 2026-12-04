@@ -215,6 +215,20 @@
     "rate": "+{{value}}/s",
     "a11y": "{{resource}}: {{amount}}, +{{rate}} por segundo"
   },
+  "notices": {
+    "era": "Nueva era: {{value}}",
+    "milestone": "Diario cósmico: {{value}}",
+    "recombination": {
+      "title": "El universo se vuelve transparente",
+      "body": "Los electrones se unieron a los núcleos y la luz viaja libre por primera vez. Encontrás la historia completa en el Diario cósmico.",
+      "action": "Continuar"
+    },
+    "mvpComplete": {
+      "title": "¡Primer planeta rocoso!",
+      "body": "Llevaste el universo desde el vacío cuántico hasta un mundo donde algún día podría surgir la vida. El universo sigue en marcha.",
+      "action": "Seguir jugando"
+    }
+  },
   "settings": {
     "title": "Ajustes",
     "open": "Abrir ajustes",
