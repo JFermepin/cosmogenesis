@@ -27,7 +27,7 @@ function playedUniverses(report: SimReport) {
 /** Estado corto de un perfil: planeta, estancamiento o tope de tiempo. */
 function profileStatus(report: SimReport): string {
   const s = summarize(report);
-  if (s.planetHours !== null) return `Planeta a las ${fixed(s.planetHours, 2)} h`;
+  if (s.planetHours !== null) return `Planeta rocoso comprado a las ${fixed(s.planetHours, 2)} h`;
   if (s.stalledHours !== null) {
     return `Se estanca a las ${fixed(s.stalledHours, 2)} h tras ${s.crunches} crunches`;
   }
@@ -79,17 +79,18 @@ function singularitiesChart(base: SimReport): string {
   const x = (h: number) => L + (h / xMax) * iw;
   const y = (v: number) => T + ih - (v / yMax) * ih;
   const d = base.samples
-    .map(
-      (s, i) => `${i ? 'L' : 'M'}${x(s.t / 3600).toFixed(1)},${y(s.totalSingularities).toFixed(1)}`,
-    )
+    .map((s, i) => `${i ? 'L' : 'M'}${x(s.t / 3600)},${y(s.totalSingularities)}`)
     .join('');
   let cumulative = 0;
   const dots = base.universes
     .filter((u) => u.endedAt !== null)
     .map((u, i) => {
       cumulative += u.gain ?? 0;
+      const cx = x(u.endedAt! / 3600);
+      const cy = y(cumulative);
       const label = `Crunch ${i + 1} · ${fixed(u.endedAt! / 3600, 2)} h`;
-      return `<circle class="dot" cx="${x(u.endedAt! / 3600)}" cy="${y(cumulative)}" r="4" tabindex="0" data-value="+${u.gain} ✦" data-label="${esc(label)}"/>`;
+      // El punto visible es chico; el círculo transparente de r=10 recibe el hover y el foco.
+      return `<g class="crunch"><circle class="dot" cx="${cx}" cy="${cy}" r="4"/><circle class="dot-hit" cx="${cx}" cy="${cy}" r="10" tabindex="0" data-value="+${u.gain} ✦" data-label="${esc(label)}"/></g>`;
     })
     .join('');
   const series = JSON.stringify(
@@ -105,15 +106,22 @@ function singularitiesChart(base: SimReport): string {
     <path class="line" d="${d}"/>
     <line class="crosshair" x1="0" x2="0" y1="${T}" y2="${T + ih}"/>
     <circle class="hover-dot" r="4" cx="0" cy="0"/>
-    <rect class="hit" x="${L}" y="${T}" width="${iw}" height="${ih}"/>
     ${dots}
   </svg>`;
+}
+
+/** Nulos al final; el resto, de menor a mayor. */
+function byHours(a: number | null, b: number | null): number {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a - b;
 }
 
 function planetChart(results: readonly BalanceResult[]): string {
   const rows = results
     .map((r) => ({ name: r.name, hours: summarize(r.report).planetHours, report: r.report }))
-    .sort((a, b) => (a.hours ?? Infinity) - (b.hours ?? Infinity));
+    .sort((a, b) => byHours(a.hours, b.hours));
   const L = 128,
     R = 64,
     T = 24,
@@ -126,26 +134,37 @@ function planetChart(results: readonly BalanceResult[]): string {
   const xs = ticks(Math.max(hi, ...rows.map((r) => r.hours ?? 0)));
   const xMax = xs[xs.length - 1];
   const x = (h: number) => L + (h / xMax) * iw;
+  // Las líneas del objetivo cruzan solo las filas con barra (van primero): el estado de las
+  // filas sin planeta nunca queda debajo de una línea, sea cual sea la escala.
+  const withBar = rows.filter((r) => r.hours !== null).length;
+  const refBottom = T + withBar * ROW;
   const bars = rows
     .map((r, i) => {
       const yRow = T + i * ROW + (ROW - BAR) / 2;
-      const label = `<text class="row-label" x="${L - 8}" y="${yRow + BAR / 2 + 4}" text-anchor="end">${esc(r.name)}</text>`;
+      const textY = yRow + BAR / 2 + 4;
+      const label = `<text class="row-label" x="${L - 8}" y="${textY}" text-anchor="end">${esc(r.name)}</text>`;
+      const hit = (value: string, detail: string) =>
+        `<rect class="hit" x="${L}" y="${T + i * ROW}" width="${iw}" height="${ROW}" tabindex="0" data-value="${esc(value)}" data-label="${esc(detail)}"/>`;
       if (r.hours === null) {
-        return `${label}<text class="tick" x="${L + 4}" y="${yRow + BAR / 2 + 4}">${esc(profileStatus(r.report))}</text>`;
+        const status = profileStatus(r.report);
+        return `<g class="row">${label}<text class="tick" x="${L + 4}" y="${textY}">${esc(status)}</text>${hit('sin planeta', `${r.name} · ${status}`)}</g>`;
       }
       const w = Math.max(1, x(r.hours) - L);
-      return `${label}<path class="bar" d="${barPath(L, yRow, w, BAR)}" tabindex="0" data-value="${fixed(r.hours, 2)} h" data-label="${esc(r.name)}"/><text class="value" x="${L + w + 6}" y="${yRow + BAR / 2 + 4}">${fixed(r.hours)} h</text>`;
+      return `<g class="row">${label}<path class="bar" d="${barPath(L, yRow, w, BAR)}"/><text class="value" x="${L + w + 6}" y="${textY}">${fixed(r.hours)} h</text>${hit(`${fixed(r.hours, 2)} h`, r.name)}</g>`;
     })
     .join('');
-  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Horas hasta el planeta por perfil de constantes">
-    ${[lo, hi].map((h) => `<line class="reference" x1="${x(h)}" x2="${x(h)}" y1="${T - 8}" y2="${H - B}"/>`).join('')}
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Horas hasta comprar el planeta rocoso por perfil de constantes">
+    ${[lo, hi].map((h) => `<line class="reference" x1="${x(h)}" x2="${x(h)}" y1="${T - 8}" y2="${refBottom}"/>`).join('')}
     <text class="tick" x="${(x(lo) + x(hi)) / 2}" y="${T - 12}" text-anchor="middle">objetivo ${lo}–${hi} h</text>
     ${bars}
     <line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H - B}"/>
     ${xs.map((h) => `<text class="tick" x="${x(h)}" y="${H - B + 18}" text-anchor="middle">${h}</text>`).join('')}
-    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas hasta el planeta</text>
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas hasta comprar el planeta rocoso</text>
   </svg>`;
 }
+
+/** Zona de hover de al menos `HIT_MIN` px de ancho, centrada en la marca si esta es más chica. */
+const HIT_MIN = 12;
 
 function erasChart(base: SimReport): string {
   const L = 48,
@@ -185,7 +204,10 @@ function erasChart(base: SimReport): string {
             w >= 44
               ? `<text class="inside" style="fill: var(--on-series-${slot})" x="${x0 + 6}" y="${yRow + BAR / 2 + 4}">${fixed(minutes, 0)} min</text>`
               : '';
-          return `<rect class="seg" x="${x0}" y="${yRow}" width="${w}" height="${BAR}" rx="4" style="fill: var(--series-${slot})" tabindex="0" data-value="${fixed(minutes, 0)} min" data-label="${esc(`U${i + 1} · ${ERA_NAMES[era]}`)}"/>${inside}`;
+          const hitW = Math.max(HIT_MIN, w);
+          const hitX = w >= HIT_MIN ? x0 : x0 + w / 2 - HIT_MIN / 2;
+          const label = `U${i + 1} · era ${ERA_NAMES[era]}`;
+          return `<g class="seg-g"><rect class="seg" x="${x0}" y="${yRow}" width="${w}" height="${BAR}" rx="4" style="fill: var(--series-${slot})"/>${inside}<rect class="hit" x="${hitX}" y="${T + i * ROW}" width="${hitW}" height="${ROW}" tabindex="0" data-value="${fixed(minutes, 0)} min" data-label="${esc(label)}"/></g>`;
         })
         .join('');
       return `<text class="row-label" x="${L - 8}" y="${yRow + BAR / 2 + 4}" text-anchor="end">U${i + 1}</text>${segments}`;
@@ -201,7 +223,7 @@ function erasChart(base: SimReport): string {
 function eraLegend(): string {
   return `<div class="legend">${ERA_IDS.map(
     (era, i) =>
-      `<span><svg width="12" height="12"><rect width="12" height="12" rx="2" style="fill: var(--series-${i + 1})"/></svg>${ERA_NAMES[era]}</span>`,
+      `<span><svg width="12" height="12" aria-hidden="true"><rect width="12" height="12" rx="2" style="fill: var(--series-${i + 1})"/></svg>Era ${ERA_NAMES[era]}</span>`,
   ).join('')}</div>`;
 }
 
@@ -212,7 +234,7 @@ function profilesTable(results: readonly BalanceResult[]): string {
       return `<tr><th scope="row">${esc(r.name)}</th><td>${fixed(s.era2Minutes)}</td><td>${fixed(s.firstCrunchHours, 2)}</td><td>${s.crunches}</td><td>${fixed(s.planetHours, 2)}</td><td>${esc(profileStatus(r.report))}</td></tr>`;
     })
     .join('');
-  return `<table><thead><tr><th scope="col">Perfil</th><th scope="col">Era 2 (min)</th><th scope="col">1er crunch (h)</th><th scope="col">Crunches</th><th scope="col">Planeta (h)</th><th scope="col">Estado</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table><thead><tr><th scope="col">Perfil</th><th scope="col">Era 2 (min)</th><th scope="col">1er crunch (h)</th><th scope="col">Crunches</th><th scope="col">Planeta rocoso (h)</th><th scope="col">Estado</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function universesTable(base: SimReport): string {
@@ -226,7 +248,9 @@ function universesTable(base: SimReport): string {
       return `<tr><th scope="row">U${i + 1}</th><td>${fixed(u.startedAt / 3600, 2)}</td><td>${fixed((end - u.startedAt) / 60, 0)}</td>${eras}<td>${u.gain ?? '—'}</td></tr>`;
     })
     .join('');
-  const eraHeads = ERA_IDS.map((era) => `<th scope="col">${ERA_NAMES[era]} (min)</th>`).join('');
+  const eraHeads = ERA_IDS.map((era) => `<th scope="col">Era ${ERA_NAMES[era]} (min)</th>`).join(
+    '',
+  );
   return `<table><thead><tr><th scope="col">Universo</th><th scope="col">Inicio (h)</th><th scope="col">Duración (min)</th>${eraHeads}<th scope="col">✦ ganadas</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
@@ -249,15 +273,18 @@ body { margin: 0; }
 section { background: var(--surface-1); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; }
 h1 { font-size: 22px; } h2 { font-size: 16px; margin: 0 0 4px; }
 p.sub { color: var(--text-secondary); margin: 0 0 12px; font-size: 13px; }
-svg { width: 100%; height: auto; display: block; overflow: visible; }
+section > svg { width: 100%; height: auto; display: block; overflow: visible; }
+.legend svg { width: 12px; height: 12px; flex: none; }
 .grid { stroke: var(--grid); stroke-width: 1; } .axis, .reference { stroke: var(--axis); stroke-width: 1; }
 .tick, .axis-title, .row-label { fill: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .value { fill: var(--text-primary); font-size: 12px; } .inside { font-size: 12px; font-weight: 600; pointer-events: none; }
 .line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .dot, .hover-dot { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
+.dot, .seg, .bar, .line { pointer-events: none; }
 .hover-dot, .crosshair { visibility: hidden; pointer-events: none; } .crosshair { stroke: var(--axis); stroke-width: 1; }
-.hit { fill: transparent; } .bar { fill: var(--series-1); }
-.bar:hover, .bar:focus, .seg:hover, .seg:focus, .dot:hover, .dot:focus { opacity: 0.8; outline: none; }
+.hit, .dot-hit { fill: transparent; outline: none; } .bar { fill: var(--series-1); }
+.row:has(.hit:hover, .hit:focus) .bar, .seg-g:has(.hit:hover, .hit:focus) .seg { opacity: 0.8; }
+.crunch:has(.dot-hit:hover, .dot-hit:focus) .dot { r: 6; }
 .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
 .legend span { display: inline-flex; gap: 6px; align-items: center; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -265,8 +292,21 @@ th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--gri
 th:first-child { text-align: left; } thead th { color: var(--text-secondary); font-weight: 600; }
 #tip { position: absolute; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--grid);
   border-radius: 8px; padding: 6px 10px; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; }
+#tip[hidden] { display: none; }
 #tip strong { font-size: 14px; } #tip span { color: var(--text-secondary); }
 .failures { color: var(--text-primary); } .failures li { margin: 2px 0; }`;
+
+/**
+ * Redondea a 1 decimal los números de los atributos geométricos del SVG: diffs más chicos y
+ * estables entre corridas. No toca `data-series` (necesita más precisión para el crosshair).
+ */
+function roundCoordinates(html: string): string {
+  return html.replace(
+    /\b(x|y|x1|x2|y1|y2|cx|cy|width|height|d)="([^"]*)"/g,
+    (_, attr: string, value: string) =>
+      `${attr}="${value.replace(/-?\d+\.\d+/g, (n) => String(+Number(n).toFixed(1)))}"`,
+  );
+}
 
 const SCRIPT = `
 const tip = document.getElementById('tip');
@@ -287,25 +327,31 @@ document.querySelectorAll('svg[data-series]').forEach((svg) => {
   const pts = JSON.parse(svg.dataset.series);
   const [L, iw, xMax, T, ih, yMax] = JSON.parse(svg.dataset.frame);
   const hair = svg.querySelector('.crosshair'); const dot = svg.querySelector('.hover-dot');
-  const hit = svg.querySelector('.hit');
-  hit.addEventListener('pointermove', (e) => {
+  const off = () => { hair.style.visibility = 'hidden'; dot.style.visibility = 'hidden'; };
+  // Un solo manejador en el svg: pasar sobre un punto de crunch no apaga el crosshair.
+  svg.addEventListener('pointermove', (e) => {
     const box = svg.getBoundingClientRect();
-    const sx = (e.clientX - box.left) * (svg.viewBox.baseVal.width / box.width);
+    const scale = svg.viewBox.baseVal.width / box.width;
+    const sx = (e.clientX - box.left) * scale; const sy = (e.clientY - box.top) * scale;
+    const onMark = e.target.closest('[data-value]');
+    if (!onMark && (sx < L || sx > L + iw || sy < T || sy > T + ih)) { off(); hide(); return; }
     const h = ((sx - L) / iw) * xMax;
     let best = pts[0];
     for (const p of pts) if (Math.abs(p[0] - h) < Math.abs(best[0] - h)) best = p;
     const px = L + (best[0] / xMax) * iw; const py = T + ih - (best[1] / yMax) * ih;
     hair.setAttribute('x1', px); hair.setAttribute('x2', px); hair.style.visibility = 'visible';
     dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.style.visibility = 'visible';
-    showAt(e.clientX, e.clientY, best[1].toLocaleString('es') + ' ✦', best[0].toFixed(2) + ' h');
+    // Sobre un punto de crunch, el tooltip es el del punto (lo pone su propio manejador).
+    if (!onMark) showAt(e.clientX, e.clientY, best[1].toLocaleString('es') + ' ✦', best[0].toFixed(2) + ' h');
   });
-  hit.addEventListener('pointerleave', () => { hair.style.visibility = 'hidden'; dot.style.visibility = 'hidden'; hide(); });
+  svg.addEventListener('pointerleave', () => { off(); hide(); });
 });`;
 
 export function renderReportHtml(
   results: readonly BalanceResult[],
   failures: readonly string[],
-  generatedAt: string,
+  /** Fecha a mostrar; se omite por defecto para que regenerar sin cambios no deje diff. */
+  generatedAt?: string,
 ): string {
   const base = results.find((r) => r.name === 'base');
   if (!base) throw new Error('missing base profile');
@@ -313,19 +359,19 @@ export function renderReportHtml(
     failures.length === 0
       ? '<p>Todos los objetivos se cumplen.</p>'
       : `<ul class="failures">${failures.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`;
-  return `<!DOCTYPE html>
+  return roundCoordinates(`<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cosmogenesis — reporte de balance</title><style>${STYLE}</style></head>
 <body><main class="viz-root">
 <h1>Reporte de balance</h1>
-<p class="sub">Jugador simulado (estrategia codiciosa, crunch al pico de Singularidades por hora). Generado ${esc(generatedAt)}.</p>
+<p class="sub">Jugador simulado (estrategia codiciosa, crunch al pico de Singularidades por hora).${generatedAt ? ` Generado ${esc(generatedAt)}.` : ''}</p>
 <section><h2>Objetivos</h2>${status}</section>
 <section><h2>Singularidades acumuladas · perfil base</h2><p class="sub">Cada punto es un Big Crunch. ${esc(profileStatus(base.report))}.</p>${singularitiesChart(base.report)}</section>
-<section><h2>Horas hasta el planeta por perfil de constantes</h2><p class="sub">Cada perfil lleva una constante a −3 o +3; el resto queda en 0.</p>${planetChart(results)}</section>
-<section><h2>Tiempo en cada era por universo · perfil base</h2>${eraLegend()}${erasChart(base.report)}</section>
+<section><h2>Horas hasta comprar el planeta rocoso por perfil de constantes</h2><p class="sub">Cada perfil lleva una constante a −3 o +3; el resto queda en 0.</p>${planetChart(results)}</section>
+<section><h2>Tiempo en cada era por universo · perfil base</h2><p class="sub">Llegar a la era Planeta no es comprar el planeta rocoso: ese proyecto es el final del recorrido.</p>${eraLegend()}${erasChart(base.report)}</section>
 <section><h2>Tabla por perfil</h2>${profilesTable(results)}</section>
 <section><h2>Tabla por universo · perfil base</h2>${universesTable(base.report)}</section>
 <div id="tip" hidden></div>
 </main><script>${SCRIPT}</script></body></html>
-`;
+`);
 }

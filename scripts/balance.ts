@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { simulate } from '../src/engine/sim/simulate';
 import {
   BALANCE_PROFILES,
@@ -14,7 +15,8 @@ import { renderReportHtml } from './balance-report';
 const MAX_HOURS = 30;
 /** Segundos por paso: el default del simulador; con dt ≥ 10 los resultados se desvían > 20%. */
 const DT = 5;
-const OUT_DIR = path.resolve('docs/balance');
+/** Relativa al script, no al directorio desde donde se lo corre. */
+const OUT_DIR = fileURLToPath(new URL('../docs/balance/', import.meta.url));
 
 const startedAt = Date.now();
 const results: BalanceResult[] = BALANCE_PROFILES.map(({ name, profile }) => ({
@@ -46,10 +48,7 @@ fs.writeFileSync(
   path.join(OUT_DIR, 'report.json'),
   `${JSON.stringify({ failures, results }, null, 2)}\n`,
 );
-fs.writeFileSync(
-  path.join(OUT_DIR, 'report.html'),
-  renderReportHtml(results, failures, new Date().toISOString().slice(0, 10)),
-);
+fs.writeFileSync(path.join(OUT_DIR, 'report.html'), renderReportHtml(results, failures));
 console.log(`Simulated in ${((Date.now() - startedAt) / 1000).toFixed(1)} s.`);
 console.log(
   `Wrote ${path.relative(process.cwd(), OUT_DIR).split(path.sep).join('/')}/report.{json,html}`,

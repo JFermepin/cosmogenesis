@@ -8,7 +8,8 @@
     "fineStructure-3: stalls at 1.45 h after 4 crunches, planet never reached",
     "fineStructure+3: stalls at 1.42 h after 4 crunches, planet never reached",
     "darkEnergy-3: stalls at 1.39 h after 4 crunches, planet never reached",
-    "darkEnergy+3: stalls at 1.44 h after 4 crunches, planet never reached"
+    "darkEnergy+3: stalls at 1.44 h after 4 crunches, planet never reached",
+    "profile ratios not checked: the base profile never reached the planet"
   ],
   "results": [
     {

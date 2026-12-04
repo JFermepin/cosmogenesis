@@ -1,6 +1,6 @@
 import { constantLevels } from '../state';
 import type { SimReport } from './simulate';
-import { BALANCE_PROFILES, checkTargets, summarize } from './targets';
+import { BALANCE_PROFILES, checkTargets, inRange, summarize } from './targets';
 
 function fakeReport(patch: Partial<SimReport> = {}): SimReport {
   return {
@@ -47,6 +47,20 @@ describe('BALANCE_PROFILES', () => {
       'darkEnergy-3',
       'darkEnergy+3',
     ]);
+  });
+});
+
+describe('inRange', () => {
+  it('includes both ends', () => {
+    expect(inRange(10, [10, 15])).toBe(true);
+    expect(inRange(15, [10, 15])).toBe(true);
+    expect(inRange(12, [10, 15])).toBe(true);
+  });
+
+  it('rejects values outside and null', () => {
+    expect(inRange(9.99, [10, 15])).toBe(false);
+    expect(inRange(15.01, [10, 15])).toBe(false);
+    expect(inRange(null, [10, 15])).toBe(false);
   });
 });
 
@@ -117,5 +131,31 @@ describe('checkTargets', () => {
       { name: 'gravity+3', report: fakeReport({ planetAt: null, totalSeconds: 30 * 3600 }) },
     ]);
     expect(failures).toEqual(['gravity+3: planet not reached in 30.00 h']);
+  });
+
+  it('accepts values exactly on the target edges', () => {
+    const base = fakeReport({
+      universes: [
+        { ...fakeReport().universes[0], eraReachedAt: { quantum: 0, nucleosynthesis: 10 * 60 } },
+      ],
+    });
+    expect(
+      checkTargets([
+        { name: 'base', report: base },
+        { name: 'gravity-3', report: fakeReport({ planetAt: 0.6 * 8 * 3600 }) },
+        { name: 'gravity+3', report: fakeReport({ planetAt: 1.6 * 8 * 3600 }) },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('says the profile ratios were not checked when the base never reaches the planet', () => {
+    const failures = checkTargets([
+      { name: 'base', report: stalledReport(1.4, 4) },
+      { name: 'gravity+3', report: fakeReport() },
+    ]);
+    expect(failures).toEqual([
+      'base: stalls at 1.40 h after 4 crunches, planet never reached',
+      'profile ratios not checked: the base profile never reached the planet',
+    ]);
   });
 });

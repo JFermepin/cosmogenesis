@@ -1,7 +1,12 @@
+import { PERMANENT_UPGRADES } from '../content';
+import { D } from '../decimal';
+import { buyPermanentUpgrade } from '../prestige';
 import { constantLevels } from '../state';
+import { makeState } from '../testing';
 import {
   CRUNCH_RATE_DROP,
   STALL_TOLERANCE,
+  crunchChanges,
   crunchCheck,
   isStalled,
   simulate,
@@ -57,6 +62,42 @@ describe('isStalled', () => {
     const open: UniverseReport = { ...closed(500, 0, 0), endedAt: null, gain: null };
     expect(isStalled(prev, open, false)).toBe(false);
     expect(isStalled(open, prev, false)).toBe(false);
+  });
+});
+
+describe('crunchChanges', () => {
+  const before = makeState({
+    prestige: { singularities: D(PERMANENT_UPGRADES.quantumFoam.cost) },
+  });
+  const bought = buyPermanentUpgrade(before, 'quantumFoam');
+  const flags = { changedSinceStart: false, leftToBuy: false };
+
+  it('marks the next universe as changed when the purchase happened before the crunch', () => {
+    expect(bought).not.toBe(before);
+    const r = crunchChanges({ before, ready: bought, crunched: bought, next: bought, ...flags });
+    expect(r).toEqual({ changed: true, nextStartsChanged: true });
+  });
+
+  it('marks the next universe as changed when the purchase happened after the crunch', () => {
+    const r = crunchChanges({ before, ready: before, crunched: before, next: bought, ...flags });
+    expect(r).toEqual({ changed: true, nextStartsChanged: true });
+  });
+
+  it('reports no change when nothing was bought and nothing is left to buy', () => {
+    const r = crunchChanges({ before, ready: before, crunched: before, next: before, ...flags });
+    expect(r).toEqual({ changed: false, nextStartsChanged: false });
+  });
+
+  it('carries changes from inside the universe and pending purchases into `changed` only', () => {
+    const same = { before, ready: before, crunched: before, next: before };
+    expect(crunchChanges({ ...same, changedSinceStart: true, leftToBuy: false })).toEqual({
+      changed: true,
+      nextStartsChanged: false,
+    });
+    expect(crunchChanges({ ...same, changedSinceStart: false, leftToBuy: true })).toEqual({
+      changed: true,
+      nextStartsChanged: false,
+    });
   });
 });
 

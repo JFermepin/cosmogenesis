@@ -106,5 +106,8 @@ export function checkTargets(results: readonly BalanceResult[]): string[] {
       }
     }
   }
+  if (b.planetHours === null && results.length > 1) {
+    failures.push('profile ratios not checked: the base profile never reached the planet');
+  }
   return failures;
 }
