@@ -11,16 +11,28 @@ const MAX_STEPS = 6000;
 /** Primero los generadores de más arriba en la cadena, para que no los ahoguen los de abajo. */
 const BUY_ORDER = [...GENERATOR_IDS].reverse();
 
+/** Tope de pasadas de compra por paso: el test tiene que fallar, no colgarse, si el contenido se rompe. */
+const MAX_BUY_PASSES = 10_000;
+
 /** Compra todo lo que alcance, repitiendo hasta que no se pueda comprar nada más. */
 function buyEverything(state: GameState): GameState {
   let s = state;
-  for (;;) {
+  for (let pass = 0; pass < MAX_BUY_PASSES; pass++) {
     const before = s;
     for (const id of UPGRADE_IDS) s = buyUpgrade(s, id);
     for (const id of PROJECT_IDS) s = buyProject(s, id);
     for (const id of BUY_ORDER) s = buyGenerator(s, id);
     if (s === before) return s;
   }
+  throw new Error('buyEverything did not settle');
+}
+
+/** Dónde quedó trabado el recorrido, para que el fallo se entienda sin agregar logs. */
+function describeStuck(s: GameState, steps: number): string {
+  const resources = Object.entries(s.resources)
+    .filter(([, v]) => v.gt(0))
+    .map(([id, v]) => `${id}=${v.toExponential(2)}`);
+  return `stuck after ${steps} steps; eras=${s.unlocked.eras.join(',')}; resources: ${resources.join(' ')}`;
 }
 
 /** Jugador codicioso: toca 5 veces por segundo mientras la energía automática sea baja. */
@@ -43,6 +55,7 @@ describe('full playthrough', () => {
       s = step(s);
       steps += 1;
     }
+    if (!s.projects.includes('rockyPlanet')) throw new Error(describeStuck(s, steps));
     expect(s.projects).toEqual(['rockyPlanet']);
     expect(s.unlocked.eras).toEqual([...ERA_IDS]);
     expect([...s.milestones].sort()).toEqual([...MILESTONE_IDS].sort());
