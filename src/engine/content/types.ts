@@ -15,7 +15,9 @@ export type Condition =
   | { type: 'always' }
   | { type: 'resourceAtLeast'; resource: ResourceId; amount: DecimalSource }
   | { type: 'generatorAtLeast'; generator: GeneratorId; count: DecimalSource }
-  | { type: 'projectOwned'; project: ProjectId };
+  | { type: 'projectOwned'; project: ProjectId }
+  /** Una mejora permanente comprada (sobrevive al Big Crunch). */
+  | { type: 'permanentOwned'; upgrade: PermanentUpgradeId };
 
 /**
  * Condición de un hito. Suma `eraUnlocked`, que lee `state.unlocked.eras` ya actualizado
@@ -96,7 +98,12 @@ export type PermanentEffect =
   | { type: 'tapMultiplier'; factor: DecimalSource }
   | { type: 'singularityMultiplier'; factor: DecimalSource }
   /** Cada universo nuevo (después de un Big Crunch) arranca con estos generadores. */
-  | { type: 'startingGenerators'; generator: GeneratorId; count: DecimalSource };
+  | { type: 'startingGenerators'; generator: GeneratorId; count: DecimalSource }
+  /**
+   * Solo habilita contenido: el proyecto tiene `unlock: permanentOwned` de esta permanente
+   * (lo verifica content.test.ts). Las fórmulas lo ignoran.
+   */
+  | { type: 'unlocksProject'; project: ProjectId };
 
 /** Compra única en Singularidades; sobrevive al Big Crunch. */
 export interface PermanentUpgradeDef {

@@ -225,6 +225,10 @@
     "singularityResonance": {
       "name": "Singularity resonance",
       "description": "Each Big Crunch yields 50% more Singularities."
+    },
+    "protoplanetaryDisk": {
+      "name": "Protoplanetary disk",
+      "description": "Young stars are surrounded by a disk of gas and dust where planets form. Unlocks the rocky planet."
     }
   },
   "universe": {

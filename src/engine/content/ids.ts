@@ -84,5 +84,6 @@ export const PERMANENT_UPGRADE_IDS = [
   'stellarNurseries',
   'eternalInflation',
   'singularityResonance',
+  'protoplanetaryDisk',
 ] as const;
 export type PermanentUpgradeId = (typeof PERMANENT_UPGRADE_IDS)[number];

@@ -11,6 +11,6 @@ export const PROJECTS: Readonly<Record<ProjectId, Readonly<ProjectDef>>> = {
     id: 'rockyPlanet',
     era: 'planet',
     cost: { resource: 'heavyElement', amount: 1.4e5 },
-    unlock: { type: 'always' },
+    unlock: { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' },
   },
 };

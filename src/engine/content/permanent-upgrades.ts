@@ -45,4 +45,10 @@ export const PERMANENT_UPGRADES: Readonly<
     cost: 30,
     effect: { type: 'singularityMultiplier', factor: 1.5 },
   },
+  /** Sin el disco no hay planeta: un solo universo no alcanza para terminar el MVP. */
+  protoplanetaryDisk: {
+    id: 'protoplanetaryDisk',
+    cost: 100,
+    effect: { type: 'unlocksProject', project: 'rockyPlanet' },
+  },
 };

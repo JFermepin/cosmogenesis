@@ -59,6 +59,7 @@ describe('milestones', () => {
   it('buying the planet reaches the final milestone', () => {
     const s = makeState({
       resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
+      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
     });
     expect(s.milestones).toContain('stardust');
     expect(s.milestones).not.toContain('firstWorld');

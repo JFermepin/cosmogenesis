@@ -137,7 +137,10 @@ describe('buying with floating-point noise', () => {
 describe('buyProject', () => {
   const cost = D(PROJECTS.rockyPlanet.cost.amount);
   const withHeavy = (amount: Decimal) =>
-    makeState({ resources: { ...eraResources('planet'), heavyElement: amount } });
+    makeState({
+      resources: { ...eraResources('planet'), heavyElement: amount },
+      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+    });
 
   it('spends the cost and records the project', () => {
     const s = withHeavy(cost);

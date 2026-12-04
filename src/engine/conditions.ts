@@ -25,6 +25,8 @@ export function isConditionMet(state: GameState, condition: Condition): boolean 
       return state.generators[condition.generator].gte(condition.count);
     case 'projectOwned':
       return state.projects.includes(condition.project);
+    case 'permanentOwned':
+      return state.prestige.permanentUpgrades.includes(condition.upgrade);
   }
 }
 

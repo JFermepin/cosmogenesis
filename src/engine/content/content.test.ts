@@ -123,7 +123,30 @@ describe('prestige content', () => {
       expect(D(def.cost).gt(0)).toBe(true);
       const effect = def.effect;
       if (effect.type === 'startingGenerators') expect(D(effect.count).gt(0)).toBe(true);
+      else if (effect.type === 'unlocksProject') expect(PROJECT_IDS).toContain(effect.project);
       else expect(D(effect.factor).gt(1)).toBe(true);
+    }
+  });
+
+  it('a project unlocked by a permanent upgrade is gated by owning exactly that upgrade', () => {
+    const unlockers = PERMANENT_UPGRADE_IDS.filter(
+      (id) => PERMANENT_UPGRADES[id].effect.type === 'unlocksProject',
+    );
+    expect(unlockers.length).toBeGreaterThan(0);
+    for (const id of unlockers) {
+      const effect = PERMANENT_UPGRADES[id].effect;
+      if (effect.type !== 'unlocksProject') continue;
+      expect(PROJECTS[effect.project]).toBeDefined();
+      expect(PROJECTS[effect.project].unlock).toEqual({ type: 'permanentOwned', upgrade: id });
+    }
+    // Y al revés: todo proyecto gateado por una permanente lo declara en esa permanente.
+    for (const id of PROJECT_IDS) {
+      const unlock = PROJECTS[id].unlock;
+      if (unlock.type !== 'permanentOwned') continue;
+      expect(PERMANENT_UPGRADES[unlock.upgrade].effect).toEqual({
+        type: 'unlocksProject',
+        project: id,
+      });
     }
   });
 

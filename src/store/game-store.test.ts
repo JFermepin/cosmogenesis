@@ -172,6 +172,7 @@ describe('notices', () => {
     resetGameStore(
       makeState({
         resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
+        prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
       }),
     );
     useGameStore.getState().buyProject('rockyPlanet');

@@ -37,13 +37,29 @@ describe('buyEverything', () => {
     expect(buyEverything(s)).toBe(s);
   });
 
+  it('cannot buy the rocky planet without the protoplanetary disk, however rich', () => {
+    const resources: Partial<Record<ResourceId, DecimalSource>> = { ...eraResources('planet') };
+    const { resource, amount } = PROJECTS.rockyPlanet.cost;
+    resources[resource] = D(amount).mul(1e6);
+    const s = buyEverything(makeState({ resources }));
+    expect(s.unlocked.eras).toContain('planet');
+    expect(s.unlocked.projects).not.toContain('rockyPlanet');
+    expect(s.projects).toEqual([]);
+  });
+
   it('buys available upgrades and projects', () => {
     const resources: Partial<Record<ResourceId, DecimalSource>> = { ...eraResources('planet') };
     const { resource, amount } = PROJECTS.rockyPlanet.cost;
     // El doble: las mejoras se compran antes que el proyecto y también gastan ese recurso.
     resources[resource] = D(resources[resource] ?? 0).max(D(amount).mul(2));
     resources.energy = D(resources.energy ?? 0).max(1e4);
-    const s = buyEverything(makeState({ resources, generators: { fluctuation: 5 } }));
+    const s = buyEverything(
+      makeState({
+        resources,
+        generators: { fluctuation: 5 },
+        prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+      }),
+    );
     expect(s.upgrades).toContain('strongerFluctuations');
     expect(s.projects).toEqual(['rockyPlanet']);
     expect(UPGRADE_IDS.some((id) => canBuyUpgrade(s, id))).toBe(false);
@@ -118,6 +134,11 @@ describe('spendPrestige', () => {
       prestige: { singularities: D(PERMANENT_UPGRADES[cheapest].cost) },
     });
     expect(spendPrestige(s, {}).prestige.permanentUpgrades).toEqual([cheapest]);
+  });
+
+  it('buys the protoplanetary disk once it can afford it', () => {
+    const s = makeState({ prestige: { singularities: D(1e12) } });
+    expect(spendPrestige(s, {}).prestige.permanentUpgrades).toContain('protoplanetaryDisk');
   });
 
   it('buys everything it can with plenty of singularities', () => {

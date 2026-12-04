@@ -82,6 +82,20 @@ describe('isConditionMet', () => {
     ).toBe(true);
   });
 
+  it('permanentOwned', () => {
+    const condition = { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' } as const;
+    expect(isConditionMet(makeState(), condition)).toBe(false);
+    expect(
+      isConditionMet(makeState({ prestige: { permanentUpgrades: ['quantumFoam'] } }), condition),
+    ).toBe(false);
+    expect(
+      isConditionMet(
+        makeState({ prestige: { permanentUpgrades: ['protoplanetaryDisk'] } }),
+        condition,
+      ),
+    ).toBe(true);
+  });
+
   const s = makeState({ resources: { energy: 60 }, generators: { fluctuation: 5 } });
 
   it('always', () => {
@@ -203,15 +217,23 @@ describe('era gating', () => {
     ]);
   });
 
-  it('unlocks the planet era and its project with the first heavy element', () => {
+  it('unlocks the planet era with the first heavy element, and its project with the disk', () => {
+    const prestige = { permanentUpgrades: ['protoplanetaryDisk' as const] };
     const stellar = eraResources('stellar');
-    expect(makeState({ resources: { ...stellar, heavyElement: 0.5 } }).unlocked.projects).toEqual(
-      [],
-    );
-    const s = makeState({ resources: eraResources('planet') });
+    expect(
+      makeState({ resources: { ...stellar, heavyElement: 0.5 }, prestige }).unlocked.projects,
+    ).toEqual([]);
+    const s = makeState({ resources: eraResources('planet'), prestige });
     expect(s.unlocked.eras).toContain('planet');
     expect(s.unlocked.projects).toEqual(['rockyPlanet']);
     expect(s.unlocked.upgrades).toContain('rProcess');
+  });
+
+  it('keeps the rocky planet locked in the planet era without the protoplanetary disk', () => {
+    const s = makeState({ resources: eraResources('planet') });
+    expect(s.unlocked.eras).toContain('planet');
+    expect(s.unlocked.upgrades).toContain('rProcess');
+    expect(s.unlocked.projects).toEqual([]);
   });
 
   it('unlocks the nucleosynthesis era at 400 hadrons', () => {

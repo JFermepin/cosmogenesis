@@ -5,6 +5,8 @@ import {
   generatorMultiplier,
   levelFactor,
   offlineEfficiency,
+  permanentFactor,
+  permanentGeneratorMultiplier,
   productionPerSecond,
   resourceRatePerSecond,
   tapValue,
@@ -284,6 +286,15 @@ describe('permanent upgrades', () => {
         ratePerLevel('darkEnergy', 'gasCloud'),
       10,
     );
+  });
+
+  it('an upgrade that only unlocks content multiplies nothing', () => {
+    const s = owning('protoplanetaryDisk');
+    for (const id of GENERATOR_IDS) {
+      expect(permanentGeneratorMultiplier(s, id).eq(1)).toBe(true);
+    }
+    expect(permanentFactor(s, 'tapMultiplier').eq(1)).toBe(true);
+    expect(permanentFactor(s, 'singularityMultiplier').eq(1)).toBe(true);
   });
 
   it('multiplies the tap', () => {

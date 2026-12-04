@@ -225,6 +225,10 @@
     "singularityResonance": {
       "name": "Resonancia de la singularidad",
       "description": "Cada Big Crunch da un 50 % más de Singularidades."
+    },
+    "protoplanetaryDisk": {
+      "name": "Disco protoplanetario",
+      "description": "Alrededor de las estrellas jóvenes gira un disco de gas y polvo donde se forman los planetas. Habilita el planeta rocoso."
     }
   },
   "universe": {
