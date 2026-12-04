@@ -11,6 +11,12 @@ import {
 } from './index';
 
 describe('content integrity', () => {
+  it('every cost is payable: its resource is produced by some generator', () => {
+    const produced = new Set(GENERATOR_IDS.map((id) => GENERATORS[id].produces.resource));
+    for (const id of GENERATOR_IDS) expect(produced.has(GENERATORS[id].cost.resource)).toBe(true);
+    for (const id of UPGRADE_IDS) expect(produced.has(UPGRADES[id].cost.resource)).toBe(true);
+  });
+
   it('every definition is keyed by its own id', () => {
     for (const id of ERA_IDS) expect(ERAS[id].id).toBe(id);
     for (const id of RESOURCE_IDS) expect(RESOURCES[id].id).toBe(id);

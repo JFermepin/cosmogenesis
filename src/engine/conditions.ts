@@ -7,6 +7,7 @@ import {
   UPGRADES,
   UPGRADE_IDS,
   type Condition,
+  type EraId,
   type ResourceId,
 } from './content';
 import type { GameState } from './state';
@@ -19,6 +20,8 @@ export function isConditionMet(state: GameState, condition: Condition): boolean 
       return state.resources[condition.resource].gte(condition.amount);
     case 'generatorAtLeast':
       return state.generators[condition.generator].gte(condition.count);
+    case 'eraUnlocked':
+      return state.unlocked.eras.includes(condition.era);
   }
 }
 
@@ -31,15 +34,24 @@ function addMet<T extends string>(
   return added.length === 0 ? current : [...current, ...added];
 }
 
-/** Agrega los ids cuyas condiciones se cumplen. Misma referencia si no cambia nada. */
+/**
+ * Agrega los ids cuyas condiciones se cumplen. Misma referencia si no cambia nada.
+ * Las eras se calculan primero: un generador o mejora solo se desbloquea si su era ya está
+ * desbloqueada (en esta misma pasada o antes) y además se cumple su `unlock`.
+ */
 export function updateUnlocks(state: GameState): GameState {
   const { unlocked } = state;
   const eras = addMet(unlocked.eras, ERA_IDS, (id) => isConditionMet(state, ERAS[id].unlock));
-  const generators = addMet(unlocked.generators, GENERATOR_IDS, (id) =>
-    isConditionMet(state, GENERATORS[id].unlock),
+  const eraOpen = (era: EraId) => eras.includes(era);
+  const generators = addMet(
+    unlocked.generators,
+    GENERATOR_IDS,
+    (id) => eraOpen(GENERATORS[id].era) && isConditionMet(state, GENERATORS[id].unlock),
   );
-  const upgrades = addMet(unlocked.upgrades, UPGRADE_IDS, (id) =>
-    isConditionMet(state, UPGRADES[id].unlock),
+  const upgrades = addMet(
+    unlocked.upgrades,
+    UPGRADE_IDS,
+    (id) => eraOpen(UPGRADES[id].era) && isConditionMet(state, UPGRADES[id].unlock),
   );
   if (
     eras === unlocked.eras &&

@@ -31,6 +31,18 @@ describe('createInitialState sharing', () => {
 });
 
 describe('isConditionMet', () => {
+  it('eraUnlocked', () => {
+    expect(isConditionMet(makeState(), { type: 'eraUnlocked', era: 'nucleosynthesis' })).toBe(
+      false,
+    );
+    expect(
+      isConditionMet(makeState({ resources: { hadron: 100 } }), {
+        type: 'eraUnlocked',
+        era: 'nucleosynthesis',
+      }),
+    ).toBe(true);
+  });
+
   const s = makeState({ resources: { energy: 60 }, generators: { fluctuation: 5 } });
 
   it('always', () => {
@@ -109,5 +121,38 @@ describe('visibleResources', () => {
     const base = createInitialState();
     const s = { ...base, resources: { ...base.resources, hadron: D(1) } };
     expect(visibleResources(s)).toEqual(['energy', 'hadron']);
+  });
+});
+
+describe('era gating', () => {
+  it('unlocks the nucleosynthesis era at 100 hadrons', () => {
+    expect(makeState({ resources: { hadron: 99 } }).unlocked.eras).toEqual(['quantum']);
+    expect(makeState({ resources: { hadron: 100 } }).unlocked.eras).toEqual([
+      'quantum',
+      'nucleosynthesis',
+    ]);
+  });
+
+  it('does not unlock a generator of a locked era even if its condition holds', () => {
+    const s = makeState({ resources: { hydrogen: 1000 } });
+    expect(s.unlocked.eras).not.toContain('nucleosynthesis');
+    expect(s.unlocked.generators).not.toContain('protonCapture');
+    expect(s.unlocked.generators).not.toContain('heliumSynthesis');
+  });
+
+  it('unlocks the era and its generators in the same pass', () => {
+    const s = makeState({ resources: { hadron: 100, hydrogen: 1000 } });
+    expect(s.unlocked.generators).toEqual(
+      expect.arrayContaining(['protonCapture', 'heliumSynthesis']),
+    );
+  });
+
+  it('gates upgrades too', () => {
+    expect(makeState({ generators: { protonCapture: 5 } }).unlocked.upgrades).not.toContain(
+      'deuteriumBottleneck',
+    );
+    expect(
+      makeState({ resources: { hadron: 100 }, generators: { protonCapture: 5 } }).unlocked.upgrades,
+    ).toContain('deuteriumBottleneck');
   });
 });

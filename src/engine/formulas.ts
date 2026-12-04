@@ -15,11 +15,14 @@ export function generatorCost(state: GameState, id: GeneratorId): Decimal {
 }
 
 export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal {
+  const era = GENERATORS[id].era;
   return state.upgrades.reduce((acc, upgradeId) => {
     const effect = UPGRADES[upgradeId].effect;
-    return effect.type === 'generatorMultiplier' && effect.generator === id
-      ? acc.mul(effect.factor)
-      : acc;
+    if (effect.type === 'generatorMultiplier' && effect.generator === id) {
+      return acc.mul(effect.factor);
+    }
+    if (effect.type === 'eraMultiplier' && effect.era === era) return acc.mul(effect.factor);
+    return acc;
   }, D(1));
 }
 

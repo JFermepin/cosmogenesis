@@ -23,4 +23,25 @@ export const GENERATORS: Readonly<Record<GeneratorId, Readonly<GeneratorDef>>> =
     produces: { resource: 'hadron', perSecond: 0.2 },
     unlock: { type: 'resourceAtLeast', resource: 'quark', amount: 10 },
   },
+  protonCapture: {
+    id: 'protonCapture',
+    era: 'nucleosynthesis',
+    cost: { resource: 'hadron', base: 20, growth: 1.15 },
+    produces: { resource: 'hydrogen', perSecond: 1 },
+    unlock: { type: 'always' },
+  },
+  heliumSynthesis: {
+    id: 'heliumSynthesis',
+    era: 'nucleosynthesis',
+    cost: { resource: 'hydrogen', base: 50, growth: 1.17 },
+    produces: { resource: 'helium', perSecond: 0.5 },
+    unlock: { type: 'resourceAtLeast', resource: 'hydrogen', amount: 25 },
+  },
+  recombination: {
+    id: 'recombination',
+    era: 'nucleosynthesis',
+    cost: { resource: 'helium', base: 25, growth: 1.2 },
+    produces: { resource: 'atom', perSecond: 0.2 },
+    unlock: { type: 'resourceAtLeast', resource: 'helium', amount: 10 },
+  },
 };

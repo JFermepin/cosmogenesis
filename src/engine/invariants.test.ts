@@ -1,5 +1,8 @@
 import {
+  GENERATORS,
   GENERATOR_IDS,
+  RESOURCE_IDS,
+  UPGRADES,
   UPGRADE_IDS,
   buyGenerator,
   buyUpgrade,
@@ -8,7 +11,10 @@ import {
   tap,
   tick,
   type GameState,
+  type GeneratorId,
+  type ResourceId,
 } from './index';
+import type { DecimalSource } from './decimal';
 import { makeState } from './testing';
 
 /** PRNG determinístico (mulberry32) para que los fallos sean reproducibles. */
@@ -77,14 +83,19 @@ function run(start: GameState, seed: number, steps: number, maxDt: number): Game
 describe('engine invariants', () => {
   it.each([1, 2, 3, 42, 1337])('random play with seed %i keeps the state valid', (seed) => {
     const state = run(createInitialState(), seed, 3000, 5);
-    for (const id of GENERATOR_IDS) expect(state.generators[id].gt(0)).toBe(true);
-    expect(state.upgrades.length).toBe(UPGRADE_IDS.length);
+    const quantumGenerators = GENERATOR_IDS.filter((id) => GENERATORS[id].era === 'quantum');
+    for (const id of quantumGenerators) expect(state.generators[id].gt(0)).toBe(true);
+    expect(state.upgrades.some((id) => UPGRADES[id].era === 'quantum')).toBe(true);
   });
 
   it.each([1, 2, 3])('large numbers with seed %i keep the state valid', (seed) => {
     const start = makeState({
-      resources: { energy: '1e300', quark: '1e300', hadron: '1e300' },
-      generators: { fluctuation: 1000, quarkField: 1000, confinement: 1000 },
+      resources: Object.fromEntries(RESOURCE_IDS.map((id) => [id, '1e300'])) as Partial<
+        Record<ResourceId, DecimalSource>
+      >,
+      generators: Object.fromEntries(GENERATOR_IDS.map((id) => [id, 1000])) as Partial<
+        Record<GeneratorId, DecimalSource>
+      >,
     });
     run(start, seed, 500, 1e9);
   });

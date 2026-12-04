@@ -1,4 +1,4 @@
-import { GENERATOR_IDS, RESOURCE_IDS, UPGRADE_IDS } from '../engine';
+import { ERA_IDS, GENERATOR_IDS, RESOURCE_IDS, UPGRADE_IDS } from '../engine';
 import en from './en.json';
 import es from './es.json';
 
@@ -17,6 +17,7 @@ const flatEs = flatten(es);
 const flatEn = flatten(en);
 
 const contentKeys = [
+  ...ERA_IDS.map((id) => `era.${id}.name`),
   ...RESOURCE_IDS.map((id) => `resource.${id}`),
   ...GENERATOR_IDS.flatMap((id) => [`generator.${id}.name`, `generator.${id}.description`]),
   ...UPGRADE_IDS.flatMap((id) => [`upgrade.${id}.name`, `upgrade.${id}.description`]),

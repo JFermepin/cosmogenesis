@@ -3,10 +3,17 @@
     "universe": "Universo",
     "upgrades": "Mejoras"
   },
+  "era": {
+    "quantum": { "name": "Era Cuántica" },
+    "nucleosynthesis": { "name": "Nucleosíntesis y Recombinación" }
+  },
   "resource": {
     "energy": "Energía",
     "quark": "Quarks",
-    "hadron": "Hadrones"
+    "hadron": "Hadrones",
+    "hydrogen": "Hidrógeno",
+    "helium": "Helio",
+    "atom": "Átomos"
   },
   "generator": {
     "fluctuation": {
@@ -20,6 +27,18 @@
     "confinement": {
       "name": "Confinamiento",
       "description": "La fuerza fuerte une quarks de a tres: nacen protones y neutrones."
+    },
+    "protonCapture": {
+      "name": "Captura de protones",
+      "description": "Los protones libres son núcleos de hidrógeno: el ingrediente más abundante del cosmos."
+    },
+    "heliumSynthesis": {
+      "name": "Síntesis de helio",
+      "description": "Protones y neutrones se fusionan en núcleos de helio-4 en apenas unos minutos."
+    },
+    "recombination": {
+      "name": "Recombinación",
+      "description": "El universo se enfría y los núcleos atrapan electrones: nacen los primeros átomos."
     }
   },
   "upgrade": {
@@ -38,6 +57,22 @@
     "gluonBinding": {
       "name": "Ligadura de gluones",
       "description": "El confinamiento produce el doble."
+    },
+    "deuteriumBottleneck": {
+      "name": "Cuello de botella del deuterio",
+      "description": "La captura de protones produce el doble."
+    },
+    "neutronFreezeOut": {
+      "name": "Congelamiento de neutrones",
+      "description": "La síntesis de helio produce el doble."
+    },
+    "electronCapture": {
+      "name": "Captura de electrones",
+      "description": "La recombinación produce el doble."
+    },
+    "cosmicCooling": {
+      "name": "Enfriamiento cósmico",
+      "description": "Todos los generadores de esta era producen el doble."
     }
   },
   "universe": {

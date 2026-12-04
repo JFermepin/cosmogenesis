@@ -3,10 +3,17 @@
     "universe": "Universe",
     "upgrades": "Upgrades"
   },
+  "era": {
+    "quantum": { "name": "Quantum Era" },
+    "nucleosynthesis": { "name": "Nucleosynthesis and Recombination" }
+  },
   "resource": {
     "energy": "Energy",
     "quark": "Quarks",
-    "hadron": "Hadrons"
+    "hadron": "Hadrons",
+    "hydrogen": "Hydrogen",
+    "helium": "Helium",
+    "atom": "Atoms"
   },
   "generator": {
     "fluctuation": {
@@ -20,6 +27,18 @@
     "confinement": {
       "name": "Confinement",
       "description": "The strong force binds quarks in threes: protons and neutrons are born."
+    },
+    "protonCapture": {
+      "name": "Proton capture",
+      "description": "Free protons are hydrogen nuclei: the most abundant ingredient in the cosmos."
+    },
+    "heliumSynthesis": {
+      "name": "Helium synthesis",
+      "description": "Protons and neutrons fuse into helium-4 nuclei in just a few minutes."
+    },
+    "recombination": {
+      "name": "Recombination",
+      "description": "The universe cools and nuclei capture electrons: the first atoms are born."
     }
   },
   "upgrade": {
@@ -38,6 +57,22 @@
     "gluonBinding": {
       "name": "Gluon binding",
       "description": "Confinement produces twice as much."
+    },
+    "deuteriumBottleneck": {
+      "name": "Deuterium bottleneck",
+      "description": "Proton capture produces twice as much."
+    },
+    "neutronFreezeOut": {
+      "name": "Neutron freeze-out",
+      "description": "Helium synthesis produces twice as much."
+    },
+    "electronCapture": {
+      "name": "Electron capture",
+      "description": "Recombination produces twice as much."
+    },
+    "cosmicCooling": {
+      "name": "Cosmic cooling",
+      "description": "All generators of this era produce twice as much."
     }
   },
   "universe": {

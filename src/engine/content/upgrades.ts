@@ -30,4 +30,32 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     effect: { type: 'generatorMultiplier', generator: 'confinement', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'confinement', count: 5 },
   },
+  deuteriumBottleneck: {
+    id: 'deuteriumBottleneck',
+    era: 'nucleosynthesis',
+    cost: { resource: 'hydrogen', amount: 200 },
+    effect: { type: 'generatorMultiplier', generator: 'protonCapture', factor: 2 },
+    unlock: { type: 'generatorAtLeast', generator: 'protonCapture', count: 5 },
+  },
+  neutronFreezeOut: {
+    id: 'neutronFreezeOut',
+    era: 'nucleosynthesis',
+    cost: { resource: 'helium', amount: 100 },
+    effect: { type: 'generatorMultiplier', generator: 'heliumSynthesis', factor: 2 },
+    unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 5 },
+  },
+  electronCapture: {
+    id: 'electronCapture',
+    era: 'nucleosynthesis',
+    cost: { resource: 'atom', amount: 50 },
+    effect: { type: 'generatorMultiplier', generator: 'recombination', factor: 2 },
+    unlock: { type: 'generatorAtLeast', generator: 'recombination', count: 5 },
+  },
+  cosmicCooling: {
+    id: 'cosmicCooling',
+    era: 'nucleosynthesis',
+    cost: { resource: 'atom', amount: 250 },
+    effect: { type: 'eraMultiplier', era: 'nucleosynthesis', factor: 2 },
+    unlock: { type: 'resourceAtLeast', resource: 'atom', amount: 100 },
+  },
 };
