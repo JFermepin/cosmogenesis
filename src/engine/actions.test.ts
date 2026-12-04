@@ -154,7 +154,7 @@ describe('buyProject', () => {
     expect(buyProject(s, 'rockyPlanet')).toBe(s);
   });
 
-  it('returns the same state when its era is locked', () => {
+  it('returns the same state when the project is not unlocked yet', () => {
     const base = createInitialState();
     const rich = { ...base, resources: { ...base.resources, heavyElement: D(1e6) } };
     expect(rich.unlocked.projects).toEqual([]);

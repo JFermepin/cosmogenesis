@@ -1174,7 +1174,7 @@ describe('buyProject', () => {
     expect(buyProject(s, 'rockyPlanet')).toBe(s);
   });
 
-  it('returns the same state when its era is locked', () => {
+  it('returns the same state when the project is not unlocked yet', () => {
     const base = createInitialState();
     const rich = { ...base, resources: { ...base.resources, heavyElement: D(1e6) } };
     expect(rich.unlocked.projects).toEqual([]);
@@ -1311,7 +1311,7 @@ Esperado: PASS.
     },
     "kilonova": {
       "name": "Kilonova",
-      "description": "Las supernovas producen el triple."
+      "description": "Los choques de estrellas de neutrones suman elementos pesados: las supernovas rinden el triple."
     }
 ```
 
@@ -1327,7 +1327,7 @@ Esperado: PASS.
 ```
 
 `src/i18n/en.json`:
-- `"planet": { "name": "First rocky planet" }`
+- `"planet": { "name": "First Rocky Planet" }`
 
 ```json
     "rProcess": {
@@ -1336,7 +1336,7 @@ Esperado: PASS.
     },
     "kilonova": {
       "name": "Kilonova",
-      "description": "Supernovae produce three times as much."
+      "description": "Neutron-star mergers add heavy elements: supernovae yield three times as much."
     }
 ```
 

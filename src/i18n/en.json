@@ -7,7 +7,7 @@
     "quantum": { "name": "Quantum Era" },
     "nucleosynthesis": { "name": "Nucleosynthesis and Recombination" },
     "stellar": { "name": "Stellar Era" },
-    "planet": { "name": "First rocky planet" }
+    "planet": { "name": "First Rocky Planet" }
   },
   "resource": {
     "energy": "Energy",
@@ -127,7 +127,7 @@
     },
     "kilonova": {
       "name": "Kilonova",
-      "description": "Supernovae produce three times as much."
+      "description": "Neutron-star mergers add heavy elements: supernovae yield three times as much."
     }
   },
   "project": {
