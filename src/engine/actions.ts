@@ -1,4 +1,5 @@
 import { GENERATORS, TAP_RESOURCE, UPGRADES, type GeneratorId, type UpgradeId } from './content';
+import { canAfford, spend } from './afford';
 import { updateUnlocks } from './conditions';
 import { generatorCost, tapValue } from './formulas';
 import type { Decimal } from './decimal';
@@ -27,7 +28,7 @@ export function tap(state: GameState): GameState {
 
 export function canBuyGenerator(state: GameState, id: GeneratorId): boolean {
   if (!state.unlocked.generators.includes(id)) return false;
-  return state.resources[GENERATORS[id].cost.resource].gte(generatorCost(state, id));
+  return canAfford(state.resources[GENERATORS[id].cost.resource], generatorCost(state, id));
 }
 
 export function buyGenerator(state: GameState, id: GeneratorId): GameState {
@@ -38,7 +39,7 @@ export function buyGenerator(state: GameState, id: GeneratorId): GameState {
     resources: withEntry(
       state.resources,
       costResource,
-      state.resources[costResource].sub(generatorCost(state, id)),
+      spend(state.resources[costResource], generatorCost(state, id)),
     ),
     generators: withEntry(state.generators, id, state.generators[id].add(1)),
   });
@@ -48,7 +49,7 @@ export function canBuyUpgrade(state: GameState, id: UpgradeId): boolean {
   if (!state.unlocked.upgrades.includes(id)) return false;
   if (state.upgrades.includes(id)) return false;
   const { resource, amount } = UPGRADES[id].cost;
-  return state.resources[resource].gte(amount);
+  return canAfford(state.resources[resource], amount);
 }
 
 export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
@@ -56,7 +57,7 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
   const { resource, amount } = UPGRADES[id].cost;
   return updateUnlocks({
     ...state,
-    resources: withEntry(state.resources, resource, state.resources[resource].sub(amount)),
+    resources: withEntry(state.resources, resource, spend(state.resources[resource], amount)),
     upgrades: [...state.upgrades, id],
   });
 }

@@ -105,3 +105,22 @@ describe('buyUpgrade', () => {
     expect(buyUpgrade(poor, 'strongerFluctuations')).toBe(poor);
   });
 });
+
+describe('buying with floating-point noise', () => {
+  it('buys a generator when the balance is the cost minus 1e-12 and leaves zero', () => {
+    const s = makeState({ resources: { energy: 10 - 1e-12 } });
+    expect(canBuyGenerator(s, 'fluctuation')).toBe(true);
+    const r = buyGenerator(s, 'fluctuation');
+    expect(r.generators.fluctuation.eq(1)).toBe(true);
+    expect(r.resources.energy.eq(0)).toBe(true);
+    expect(isStateValid(r)).toBe(true);
+  });
+
+  it('buys an upgrade when the balance is the cost minus 1e-12 and leaves zero', () => {
+    const s = makeState({ resources: { energy: 100 - 1e-12 }, generators: { fluctuation: 5 } });
+    expect(canBuyUpgrade(s, 'strongerFluctuations')).toBe(true);
+    const r = buyUpgrade(s, 'strongerFluctuations');
+    expect(r.upgrades).toEqual(['strongerFluctuations']);
+    expect(r.resources.energy.eq(0)).toBe(true);
+  });
+});
