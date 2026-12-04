@@ -28,7 +28,17 @@ export {
   tapValue,
   type ConstantEffectView,
 } from './formulas';
-export { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from './prestige';
+export {
+  bigCrunch,
+  buyPermanentUpgrade,
+  canBigCrunch,
+  canBuyPermanentUpgrade,
+  canUnlockConstant,
+  setPendingConstant,
+  singularityGain,
+  singularityGainExact,
+  unlockConstant,
+} from './prestige';
 export { isStateValid } from './validate';
 export { tick, type TickResult } from './tick';
 export {

@@ -1,17 +1,24 @@
 import {
+  CONSTANT_IDS,
+  D,
   GENERATORS,
   GENERATOR_IDS,
+  PERMANENT_UPGRADE_IDS,
   PROJECT_IDS,
   RESOURCE_IDS,
   UPGRADES,
   UPGRADE_IDS,
+  bigCrunch,
   buyGenerator,
+  buyPermanentUpgrade,
   buyProject,
   buyUpgrade,
   createInitialState,
   isStateValid,
+  setPendingConstant,
   tap,
   tick,
+  unlockConstant,
   type GameState,
   type GeneratorId,
   type ResourceId,
@@ -51,6 +58,20 @@ function randomStep(state: GameState, random: () => number, maxDt: number): Step
     const id = PROJECT_IDS[Math.floor(random() * PROJECT_IDS.length)];
     return { state: buyProject(state, id), discarded: false };
   }
+  if (roll < 0.72) return { state: bigCrunch(state), discarded: false };
+  if (roll < 0.74) {
+    const id = CONSTANT_IDS[Math.floor(random() * CONSTANT_IDS.length)];
+    return { state: unlockConstant(state, id), discarded: false };
+  }
+  if (roll < 0.76) {
+    const id = CONSTANT_IDS[Math.floor(random() * CONSTANT_IDS.length)];
+    // -4..4: incluye niveles fuera de rango para ejercitar el clamp.
+    return { state: setPendingConstant(state, id, Math.floor(random() * 9) - 4), discarded: false };
+  }
+  if (roll < 0.78) {
+    const id = PERMANENT_UPGRADE_IDS[Math.floor(random() * PERMANENT_UPGRADE_IDS.length)];
+    return { state: buyPermanentUpgrade(state, id), discarded: false };
+  }
   return tick(state, random() * maxDt);
 }
 
@@ -62,9 +83,21 @@ function check(prev: GameState, next: GameState, discarded: boolean, i: number, 
   const where = `step ${i} (seed ${seed})`;
   if (discarded) throw new Error(`tick discarded at ${where}`);
   if (!isStateValid(next)) throw new Error(`Invalid state at ${where}`);
-  for (const key of ['eras', 'generators', 'upgrades', 'projects'] as const) {
-    if (!isPrefix<string>(prev.unlocked[key], next.unlocked[key])) {
-      throw new Error(`unlocked.${key} not a prefix at ${where}`);
+  // El Big Crunch es la única excepción documentada a "los desbloqueos solo se agregan".
+  const crunched = next.prestige.crunches > prev.prestige.crunches;
+  if (!crunched) {
+    for (const key of ['eras', 'generators', 'upgrades', 'projects'] as const) {
+      if (!isPrefix<string>(prev.unlocked[key], next.unlocked[key])) {
+        throw new Error(`unlocked.${key} not a prefix at ${where}`);
+      }
+    }
+  }
+  if (next.prestige.totalSingularities.lt(next.prestige.singularities)) {
+    throw new Error(`more singularities than ever earned at ${where}`);
+  }
+  for (const key of ['unlockedConstants', 'permanentUpgrades'] as const) {
+    if (!isPrefix<string>(prev.prestige[key], next.prestige[key])) {
+      throw new Error(`prestige.${key} not a prefix at ${where}`);
     }
   }
   if (!next.upgrades.every((u) => next.unlocked.upgrades.includes(u))) {
@@ -114,6 +147,7 @@ describe('engine invariants', () => {
       generators: Object.fromEntries(GENERATOR_IDS.map((id) => [id, 1000])) as Partial<
         Record<GeneratorId, DecimalSource>
       >,
+      prestige: { singularities: D('1e300'), totalSingularities: D('1e300') },
     });
     run(start, seed, 500, 1e9);
   });

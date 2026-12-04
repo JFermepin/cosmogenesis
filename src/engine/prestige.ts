@@ -1,4 +1,13 @@
-import { PERMANENT_UPGRADES, SINGULARITY_GAIN } from './content';
+import { canAfford, spend } from './afford';
+import {
+  CONSTANTS,
+  CONSTANT_IDS,
+  CONSTANT_LEVELS,
+  PERMANENT_UPGRADES,
+  SINGULARITY_GAIN,
+  type ConstantId,
+  type PermanentUpgradeId,
+} from './content';
 import { isValidDecimal, snapDecimal, type Decimal } from './decimal';
 import { permanentFactor } from './formulas';
 import { updateProgress } from './progress';
@@ -57,5 +66,53 @@ export function bigCrunch(state: GameState): GameState {
     generators,
     milestones: state.milestones,
     prestige: nextPrestige,
+  });
+}
+
+function withPrestige(state: GameState, patch: Partial<PrestigeState>): GameState {
+  return { ...state, prestige: { ...state.prestige, ...patch } };
+}
+
+/** Las constantes se desbloquean en orden (G → α → Λ): cada una exige la anterior. */
+export function canUnlockConstant(state: GameState, id: ConstantId): boolean {
+  const { unlockedConstants, singularities } = state.prestige;
+  if (unlockedConstants.includes(id)) return false;
+  const index = CONSTANT_IDS.indexOf(id);
+  if (index > 0 && !unlockedConstants.includes(CONSTANT_IDS[index - 1])) return false;
+  return canAfford(singularities, CONSTANTS[id].unlockCost);
+}
+
+export function unlockConstant(state: GameState, id: ConstantId): GameState {
+  if (!canUnlockConstant(state, id)) return state;
+  const { singularities, unlockedConstants } = state.prestige;
+  return withPrestige(state, {
+    singularities: spend(singularities, CONSTANTS[id].unlockCost),
+    unlockedConstants: [...unlockedConstants, id],
+  });
+}
+
+/** Elige el nivel del próximo universo (entero, dentro del rango); solo constantes desbloqueadas. */
+export function setPendingConstant(state: GameState, id: ConstantId, level: number): GameState {
+  if (!state.prestige.unlockedConstants.includes(id) || !Number.isFinite(level)) return state;
+  const clamped = Math.min(CONSTANT_LEVELS.max, Math.max(CONSTANT_LEVELS.min, Math.round(level)));
+  const { constants } = state.prestige;
+  if (constants.pending[id] === clamped) return state;
+  return withPrestige(state, {
+    constants: { ...constants, pending: { ...constants.pending, [id]: clamped } },
+  });
+}
+
+export function canBuyPermanentUpgrade(state: GameState, id: PermanentUpgradeId): boolean {
+  const { permanentUpgrades, singularities } = state.prestige;
+  if (permanentUpgrades.includes(id)) return false;
+  return canAfford(singularities, PERMANENT_UPGRADES[id].cost);
+}
+
+export function buyPermanentUpgrade(state: GameState, id: PermanentUpgradeId): GameState {
+  if (!canBuyPermanentUpgrade(state, id)) return state;
+  const { singularities, permanentUpgrades } = state.prestige;
+  return withPrestige(state, {
+    singularities: spend(singularities, PERMANENT_UPGRADES[id].cost),
+    permanentUpgrades: [...permanentUpgrades, id],
   });
 }

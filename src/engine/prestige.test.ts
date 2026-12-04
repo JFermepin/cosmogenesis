@@ -1,8 +1,24 @@
 import { D } from './decimal';
-import { ERA_IDS, PERMANENT_UPGRADES, SINGULARITY_GAIN } from './content';
+import {
+  CONSTANTS,
+  CONSTANT_LEVELS,
+  ERA_IDS,
+  PERMANENT_UPGRADES,
+  SINGULARITY_GAIN,
+} from './content';
+import { generatorMultiplier } from './formulas';
 import { progressEvents, updateProgress } from './progress';
-import { bigCrunch, canBigCrunch, singularityGain } from './prestige';
-import { constantLevels, createInitialState } from './state';
+import {
+  bigCrunch,
+  buyPermanentUpgrade,
+  canBigCrunch,
+  canBuyPermanentUpgrade,
+  canUnlockConstant,
+  setPendingConstant,
+  singularityGain,
+  unlockConstant,
+} from './prestige';
+import { constantLevels, createInitialState, type PrestigeState } from './state';
 import { eraResources, makeState } from './testing';
 import { isStateValid } from './validate';
 
@@ -156,5 +172,111 @@ describe('bigCrunch', () => {
     const snapshot = JSON.stringify(before);
     expect(isStateValid(bigCrunch(before))).toBe(true);
     expect(JSON.stringify(before)).toBe(snapshot);
+  });
+});
+
+const rich = (singularities: number, extra: Partial<PrestigeState> = {}) =>
+  makeState({ prestige: { singularities: D(singularities), ...extra } });
+
+describe('unlockConstant', () => {
+  it('spends the unlock cost and records the constant', () => {
+    const cost = D(CONSTANTS.gravity.unlockCost);
+    const s = rich(cost.toNumber());
+    expect(canUnlockConstant(s, 'gravity')).toBe(true);
+    const next = unlockConstant(s, 'gravity');
+    expect(next.prestige.unlockedConstants).toEqual(['gravity']);
+    expect(next.prestige.singularities.eq(0)).toBe(true);
+  });
+
+  it('requires the previous constant', () => {
+    const s = rich(1e6);
+    expect(canUnlockConstant(s, 'fineStructure')).toBe(false);
+    expect(unlockConstant(s, 'fineStructure')).toBe(s);
+    const withGravity = unlockConstant(s, 'gravity');
+    expect(unlockConstant(withGravity, 'fineStructure').prestige.unlockedConstants).toEqual([
+      'gravity',
+      'fineStructure',
+    ]);
+  });
+
+  it('follows the order G -> alpha -> Lambda', () => {
+    const withGravity = unlockConstant(rich(1e6), 'gravity');
+    expect(canUnlockConstant(withGravity, 'darkEnergy')).toBe(false);
+    expect(unlockConstant(withGravity, 'darkEnergy')).toBe(withGravity);
+    const all = unlockConstant(unlockConstant(withGravity, 'fineStructure'), 'darkEnergy');
+    expect(all.prestige.unlockedConstants).toEqual(['gravity', 'fineStructure', 'darkEnergy']);
+  });
+
+  it('returns the same state when unaffordable or already unlocked', () => {
+    const poor = rich(D(CONSTANTS.gravity.unlockCost).toNumber() / 2);
+    expect(unlockConstant(poor, 'gravity')).toBe(poor);
+    const once = unlockConstant(rich(1e6), 'gravity');
+    expect(unlockConstant(once, 'gravity')).toBe(once);
+  });
+
+  it('does not mutate the input', () => {
+    const s = rich(1e6);
+    const snapshot = JSON.stringify(s);
+    unlockConstant(s, 'gravity');
+    expect(JSON.stringify(s)).toBe(snapshot);
+  });
+});
+
+describe('setPendingConstant', () => {
+  const unlocked = rich(0, { unlockedConstants: ['gravity'] });
+
+  it('sets the pending level without touching the active one', () => {
+    const next = setPendingConstant(unlocked, 'gravity', 2);
+    expect(next.prestige.constants.pending.gravity).toBe(2);
+    expect(next.prestige.constants.active.gravity).toBe(0);
+  });
+
+  it('returns a new pending object and does not mutate the input', () => {
+    const snapshot = JSON.stringify(unlocked);
+    const next = setPendingConstant(unlocked, 'gravity', 2);
+    expect(next.prestige.constants.pending).not.toBe(unlocked.prestige.constants.pending);
+    expect(next.prestige.constants.active).toBe(unlocked.prestige.constants.active);
+    expect(JSON.stringify(unlocked)).toBe(snapshot);
+  });
+
+  it('clamps to the level range and rounds to an integer', () => {
+    expect(setPendingConstant(unlocked, 'gravity', 99).prestige.constants.pending.gravity).toBe(
+      CONSTANT_LEVELS.max,
+    );
+    expect(setPendingConstant(unlocked, 'gravity', -99).prestige.constants.pending.gravity).toBe(
+      CONSTANT_LEVELS.min,
+    );
+    expect(setPendingConstant(unlocked, 'gravity', 1.6).prestige.constants.pending.gravity).toBe(2);
+  });
+
+  it('returns the same state for locked constants, NaN, Infinity or no change', () => {
+    expect(setPendingConstant(unlocked, 'fineStructure', 1)).toBe(unlocked);
+    expect(setPendingConstant(unlocked, 'gravity', NaN)).toBe(unlocked);
+    expect(setPendingConstant(unlocked, 'gravity', Infinity)).toBe(unlocked);
+    expect(setPendingConstant(unlocked, 'gravity', 0)).toBe(unlocked);
+  });
+});
+
+describe('buyPermanentUpgrade', () => {
+  it('spends the cost, records the upgrade and applies it right away', () => {
+    const cost = D(PERMANENT_UPGRADES.eternalInflation.cost);
+    const s = rich(cost.toNumber());
+    expect(canBuyPermanentUpgrade(s, 'eternalInflation')).toBe(true);
+    const next = buyPermanentUpgrade(s, 'eternalInflation');
+    expect(next.prestige.permanentUpgrades).toEqual(['eternalInflation']);
+    expect(next.prestige.singularities.eq(0)).toBe(true);
+    expect(generatorMultiplier(next, 'fluctuation').gt(1)).toBe(true);
+  });
+
+  it('can only be bought once and needs enough singularities', () => {
+    const once = buyPermanentUpgrade(rich(1e6), 'quantumFoam');
+    expect(buyPermanentUpgrade(once, 'quantumFoam')).toBe(once);
+    const poor = rich(0);
+    expect(buyPermanentUpgrade(poor, 'quantumFoam')).toBe(poor);
+  });
+
+  it('keeps the total singularities (it is a statistic)', () => {
+    const s = rich(1e6, { totalSingularities: D(1e6) });
+    expect(buyPermanentUpgrade(s, 'quantumFoam').prestige.totalSingularities.eq(1e6)).toBe(true);
   });
 });
