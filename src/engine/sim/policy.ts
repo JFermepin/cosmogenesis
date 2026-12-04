@@ -65,8 +65,8 @@ export function shouldTap(state: GameState): boolean {
 
 /**
  * Un paso de `dtSeconds`: toques (si `shouldTap`), compras y tick.
- * `dtSeconds` tiene que ser > 0 y `TAPS_PER_SECOND * dtSeconds` tiene que ser entero (tolerancia 1e-9) para que la cantidad de
- * toques sea exacta; si no, tira un Error.
+ * `dtSeconds` tiene que ser > 0, y `TAPS_PER_SECOND * dtSeconds` tiene que ser entero
+ * (tolerancia 1e-9) para que la cantidad de toques sea exacta; si no, tira un Error.
  */
 export function playStep(state: GameState, dtSeconds: number): GameState {
   if (!(dtSeconds > 0)) throw new Error(`playStep: dt=${dtSeconds} must be > 0`);
@@ -89,6 +89,18 @@ export function playStep(state: GameState, dtSeconds: number): GameState {
 function constantsNeeded(profile: ConstantProfile): readonly ConstantId[] {
   const last = CONSTANT_IDS.reduce((acc, id, i) => ((profile[id] ?? 0) !== 0 ? i : acc), -1);
   return CONSTANT_IDS.slice(0, last + 1);
+}
+
+/**
+ * Si al perfil le queda algo de prestige por comprar (permanentes o constantes que necesita).
+ * Mientras sea así, las Singularidades acumuladas todavía pueden cambiar la partida.
+ */
+export function prestigeLeftToBuy(state: GameState, profile: ConstantProfile): boolean {
+  const { permanentUpgrades, unlockedConstants } = state.prestige;
+  return (
+    PERMANENT_UPGRADE_IDS.some((id) => !permanentUpgrades.includes(id)) ||
+    constantsNeeded(profile).some((id) => !unlockedConstants.includes(id))
+  );
 }
 
 interface Purchase {

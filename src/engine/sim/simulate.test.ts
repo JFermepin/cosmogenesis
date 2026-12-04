@@ -1,5 +1,13 @@
 import { constantLevels } from '../state';
-import { CRUNCH_RATE_DROP, crunchCheck, simulate } from './simulate';
+import {
+  CRUNCH_RATE_DROP,
+  STALL_TOLERANCE,
+  crunchCheck,
+  isStalled,
+  simulate,
+  type SimReport,
+  type UniverseReport,
+} from './simulate';
 
 describe('crunchCheck', () => {
   it('raises the peak while the rate grows', () => {
@@ -16,33 +24,79 @@ describe('crunchCheck', () => {
   });
 });
 
+describe('isStalled', () => {
+  const closed = (startedAt: number, endedAt: number, gain: number): UniverseReport => ({
+    startedAt,
+    eraReachedAt: { quantum: startedAt },
+    crunchAvailableAt: startedAt,
+    endedAt,
+    gain,
+  });
+  const prev = closed(0, 500, 200);
+
+  it('is stalled when nothing changed and duration and gain repeat', () => {
+    expect(isStalled(prev, closed(500, 1000, 200), false)).toBe(true);
+  });
+
+  it('accepts differences within the tolerance', () => {
+    const almost = 1 - STALL_TOLERANCE / 2;
+    expect(isStalled(prev, closed(500, 500 + 500 * almost, 200 * almost), false)).toBe(true);
+  });
+
+  it('is not stalled when the prestige state changed', () => {
+    expect(isStalled(prev, closed(500, 1000, 200), true)).toBe(false);
+  });
+
+  it('is not stalled when the duration or the gain differ beyond the tolerance', () => {
+    const beyond = 1 + STALL_TOLERANCE * 2;
+    expect(isStalled(prev, closed(500, 500 + 500 * beyond, 200), false)).toBe(false);
+    expect(isStalled(prev, closed(500, 1000, 200 * beyond), false)).toBe(false);
+  });
+
+  it('is not stalled when a universe is still open', () => {
+    const open: UniverseReport = { ...closed(500, 0, 0), endedAt: null, gain: null };
+    expect(isStalled(prev, open, false)).toBe(false);
+    expect(isStalled(open, prev, false)).toBe(false);
+  });
+});
+
 describe('simulate', () => {
-  // Una hora con el contenido real: rápido y suficiente para las primeras eras.
-  const report = simulate({ maxHours: 1 });
+  // Perfil base con el tope por defecto: termina por el planeta o por estancamiento, mucho
+  // antes de 24 h, y cruza varios crunches reales.
+  let report: SimReport;
+  beforeAll(() => {
+    report = simulate();
+  });
+  const closedUniverses = () => report.universes.filter((u) => u.endedAt !== null);
+
+  it('ends early: it reaches the planet or detects a stall', () => {
+    expect(report.stalled || report.planetAt !== null).toBe(true);
+    expect(report.totalSeconds).toBeLessThan(24 * 3600);
+  });
+
+  it('crosses at least two real crunches', () => {
+    expect(report.crunches).toBeGreaterThanOrEqual(2);
+  });
 
   it('starts the first universe in the quantum era at t = 0', () => {
     expect(report.universes[0].startedAt).toBe(0);
     expect(report.universes[0].eraReachedAt.quantum).toBe(0);
-  });
-
-  it('reaches the second era within the first hour', () => {
     expect(report.universes[0].eraReachedAt.nucleosynthesis).toBeGreaterThan(0);
   });
 
-  it('records milestones in the order they happen', () => {
-    const { quantumVacuum, firstQuark } = report.milestoneAt;
-    expect(quantumVacuum).toBeDefined();
-    expect(firstQuark).toBeDefined();
-    expect(quantumVacuum!).toBeLessThanOrEqual(firstQuark!);
+  it('starts every later universe in the quantum era when it begins', () => {
+    for (const u of report.universes.slice(1)) {
+      expect(u.eraReachedAt.quantum).toBe(u.startedAt);
+    }
   });
 
-  it('samples in time order and total singularities never decrease', () => {
-    for (let i = 1; i < report.samples.length; i++) {
-      expect(report.samples[i].t).toBeGreaterThan(report.samples[i - 1].t);
-      expect(report.samples[i].totalSingularities).toBeGreaterThanOrEqual(
-        report.samples[i - 1].totalSingularities,
-      );
+  it('closes each universe with a gain, after the crunch became available', () => {
+    for (const u of closedUniverses()) {
+      expect(u.gain).toBeGreaterThanOrEqual(1);
+      expect(u.crunchAvailableAt).not.toBeNull();
+      expect(u.crunchAvailableAt!).toBeLessThanOrEqual(u.endedAt!);
     }
+    expect(report.universes[report.universes.length - 1].endedAt).toBeNull();
   });
 
   it('chains universes: each one starts where the previous one ended', () => {
@@ -52,13 +106,58 @@ describe('simulate', () => {
     expect(report.crunches).toBe(report.universes.length - 1);
   });
 
-  it('stops at maxHours', () => {
-    expect(report.totalSeconds).toBeLessThanOrEqual(3600);
+  it('records milestones in the order they happen', () => {
+    const { quantumVacuum, firstQuark } = report.milestoneAt;
+    expect(quantumVacuum).toBeDefined();
+    expect(firstQuark).toBeDefined();
+    expect(quantumVacuum!).toBeLessThanOrEqual(firstQuark!);
   });
 
-  it('is deterministic and reports the full profile', () => {
-    const a = simulate({ maxHours: 0.25, profile: { gravity: 2 } });
-    const b = simulate({ maxHours: 0.25, profile: { gravity: 2 } });
+  it('keeps the stall flag and the cut coherent', () => {
+    if (report.stalled) {
+      expect(report.stalledAt).toBe(report.totalSeconds);
+      expect(report.planetAt).toBeNull();
+      const closed = closedUniverses();
+      expect(closed.length).toBeGreaterThanOrEqual(2);
+      const [prev, curr] = closed.slice(-2);
+      expect(isStalled(prev, curr, false)).toBe(true);
+      expect(curr.endedAt).toBe(report.stalledAt);
+    } else {
+      expect(report.stalledAt).toBeNull();
+    }
+  });
+
+  it('samples from t = 0 to the end, in time order, with non-decreasing singularities', () => {
+    const { samples } = report;
+    expect(samples[0]).toEqual({ t: 0, universe: 0, totalSingularities: 0 });
+    expect(samples[samples.length - 1].t).toBe(report.totalSeconds);
+    expect(samples[samples.length - 1].universe).toBe(report.universes.length - 1);
+    for (let i = 1; i < samples.length; i++) {
+      expect(samples[i].t).toBeGreaterThan(samples[i - 1].t);
+      expect(samples[i].totalSingularities).toBeGreaterThanOrEqual(
+        samples[i - 1].totalSingularities,
+      );
+    }
+  });
+
+  it('samples every step when sampleEverySeconds is below dt', () => {
+    const r = simulate({ maxHours: 60 / 3600, dt: 5, sampleEverySeconds: 1 });
+    expect(r.samples.map((x) => x.t)).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
+  });
+
+  it('stops at maxHours and adds a final sample off the grid', () => {
+    const r = simulate({ maxHours: 100 / 3600, sampleEverySeconds: 60 });
+    expect(r.totalSeconds).toBe(100);
+    expect(r.stalled).toBe(false);
+    expect(r.stalledAt).toBeNull();
+    expect(r.samples.map((x) => x.t)).toEqual([0, 60, 100]);
+  });
+
+  it('is deterministic across a crunch and reports the full profile', () => {
+    const hours = (report.universes[1].startedAt + 60) / 3600;
+    const a = simulate({ maxHours: hours, profile: { gravity: 2 } });
+    const b = simulate({ maxHours: hours, profile: { gravity: 2 } });
+    expect(a.crunches).toBeGreaterThanOrEqual(1);
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
     expect(a.profile).toEqual(constantLevels({ gravity: 2 }));
   });

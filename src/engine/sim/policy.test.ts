@@ -20,6 +20,7 @@ import {
   buyEverything,
   describeStuck,
   playStep,
+  prestigeLeftToBuy,
   shouldTap,
   spendPrestige,
 } from './policy';
@@ -146,6 +147,25 @@ describe('spendPrestige', () => {
     const next = spendPrestige(s, { gravity: 2 });
     expect(next.prestige.unlockedConstants).toEqual([]);
     expect(next.prestige.constants.pending).toEqual(constantLevels());
+  });
+});
+
+describe('prestigeLeftToBuy', () => {
+  it('is true while some permanent upgrade is missing', () => {
+    expect(prestigeLeftToBuy(makeState(), {})).toBe(true);
+  });
+
+  it('is false for the base profile once every permanent upgrade is owned', () => {
+    const s = makeState({ prestige: { permanentUpgrades: [...PERMANENT_UPGRADE_IDS] } });
+    expect(prestigeLeftToBuy(s, {})).toBe(false);
+  });
+
+  it('is true while a constant the profile needs is still locked', () => {
+    const s = makeState({
+      prestige: { permanentUpgrades: [...PERMANENT_UPGRADE_IDS], unlockedConstants: ['gravity'] },
+    });
+    expect(prestigeLeftToBuy(s, { gravity: 1 })).toBe(false);
+    expect(prestigeLeftToBuy(s, { fineStructure: 1 })).toBe(true);
   });
 });
 

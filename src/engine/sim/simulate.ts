@@ -2,16 +2,22 @@ import type { ConstantId, EraId, MilestoneId, ProjectId } from '../content';
 import { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from '../prestige';
 import { progressEvents } from '../progress';
 import { constantLevels, createInitialState, type GameState } from '../state';
-import { playStep, spendPrestige, type ConstantProfile } from './policy';
+import { playStep, prestigeLeftToBuy, spendPrestige, type ConstantProfile } from './policy';
 
 /** El proyecto que termina el MVP (y la simulación). */
 const FINAL_PROJECT: ProjectId = 'rockyPlanet';
 /** Crunchea cuando la tasa de Singularidades/s cae por debajo de esta fracción de su pico. */
 export const CRUNCH_RATE_DROP = 0.95;
+/** Tolerancia relativa para considerar que dos universos duraron y dieron lo mismo. */
+export const STALL_TOLERANCE = 0.01;
 
 export interface SimOptions {
   profile?: ConstantProfile;
-  /** Segundos por paso (default 5). Mismas reglas que `playStep`: > 0 y toques enteros. */
+  /**
+   * Segundos por paso. Mismas reglas que `playStep`: > 0 y una cantidad entera de toques.
+   * El default (5) es el recomendado: con dt ≥ 10 los resultados se desvían más de un 20%
+   * (medido), así que no conviene subirlo para ganar velocidad.
+   */
   dt?: number;
   /** Tope de tiempo simulado (default 24 h). */
   maxHours?: number;
@@ -25,7 +31,7 @@ export interface UniverseReport {
   eraReachedAt: Partial<Record<EraId, number>>;
   /** Primer momento en que se podía crunchear en este universo. */
   crunchAvailableAt: number | null;
-  /** Cuándo se crunecheó (null si es el último universo). */
+  /** Cuándo se cruncheó (null si es el último universo). */
   endedAt: number | null;
   /** Singularidades que dio al cerrarse. */
   gain: number | null;
@@ -46,6 +52,14 @@ export interface SimReport {
   planetAt: number | null;
   crunches: number;
   totalSeconds: number;
+  /**
+   * La simulación se cortó porque los universos se repetían sin progreso posible
+   * (ver `isStalled`): el perfil nunca llegaría al planeta.
+   */
+  stalled: boolean;
+  /** Cuándo se cortó por estancamiento (null si no se estancó). */
+  stalledAt: number | null;
+  /** Desde t = 0 cada `sampleEverySeconds`, más una muestra final en `totalSeconds`. */
   samples: SimSample[];
 }
 
@@ -53,6 +67,30 @@ export interface SimReport {
 export function crunchCheck(peak: number, rate: number): { crunch: boolean; peak: number } {
   if (rate > peak) return { crunch: false, peak: rate };
   return { crunch: rate < peak * CRUNCH_RATE_DROP, peak };
+}
+
+function near(a: number, b: number): boolean {
+  return Math.abs(a - b) <= STALL_TOLERANCE * Math.max(Math.abs(a), Math.abs(b));
+}
+
+/**
+ * Dos universos cerrados seguidos con la misma duración y ganancia (tolerancia
+ * `STALL_TOLERANCE`) y sin cambios en el medio (`changed`: compras de prestige, hitos nuevos
+ * o compras todavía pendientes): el siguiente va a ser igual, la simulación no progresa.
+ */
+export function isStalled(prev: UniverseReport, curr: UniverseReport, changed: boolean): boolean {
+  if (changed) return false;
+  if (prev.endedAt === null || prev.gain === null) return false;
+  if (curr.endedAt === null || curr.gain === null) return false;
+  return (
+    near(prev.endedAt - prev.startedAt, curr.endedAt - curr.startedAt) && near(prev.gain, curr.gain)
+  );
+}
+
+/** Lo que el jugador eligió en prestige; si no cambia, no compró nada. */
+function prestigeChoices(state: GameState): string {
+  const { permanentUpgrades, unlockedConstants, constants } = state.prestige;
+  return JSON.stringify([permanentUpgrades, unlockedConstants, constants.pending]);
 }
 
 function newUniverse(t: number, state: GameState): UniverseReport {
@@ -65,7 +103,10 @@ function newUniverse(t: number, state: GameState): UniverseReport {
   };
 }
 
-/** Juega con la política codiciosa hasta el planeta o hasta `maxHours`. Puro y determinista. */
+/**
+ * Juega con la política codiciosa hasta el planeta, hasta `maxHours` o hasta detectar que se
+ * estancó (`stalled`). Puro y determinista.
+ */
 export function simulate(options: SimOptions = {}): SimReport {
   const profile = options.profile ?? {};
   const dt = options.dt ?? 5;
@@ -77,13 +118,25 @@ export function simulate(options: SimOptions = {}): SimReport {
   let s = createInitialState();
   let t = 0;
   let peak = 0;
-  let nextSample = 0;
   let current = newUniverse(0, s);
   const universes = [current];
   const milestoneAt: Partial<Record<MilestoneId, number>> = {};
   const samples: SimSample[] = [];
   let firstCrunchAvailableAt: number | null = null;
   let planetAt: number | null = null;
+  let stalledAt: number | null = null;
+  // Si el universo actual empezó con compras de prestige, o con hitos nuevos durante él.
+  let changedSinceStart = false;
+
+  const sample = () =>
+    samples.push({
+      t,
+      universe: universes.length - 1,
+      totalSingularities: s.prestige.totalSingularities.toNumber(),
+    });
+  sample();
+  // Siempre por delante de `t`, aunque sampleEvery < dt.
+  let nextSample = sampleEvery;
 
   while (t < maxSeconds) {
     const prev = s;
@@ -92,34 +145,52 @@ export function simulate(options: SimOptions = {}): SimReport {
     const events = progressEvents(prev, s);
     for (const era of events.eras) current.eraReachedAt[era] ??= t;
     for (const id of events.milestones) milestoneAt[id] ??= t;
-    if (t >= nextSample) {
-      samples.push({
-        t,
-        universe: universes.length - 1,
-        totalSingularities: s.prestige.totalSingularities.toNumber(),
-      });
-      nextSample += sampleEvery;
-    }
+    if (events.milestones.length > 0) changedSinceStart = true;
     if (s.projects.includes(FINAL_PROJECT)) {
       planetAt = t;
       break;
     }
-    if (!canBigCrunch(s)) continue;
-    current.crunchAvailableAt ??= t;
-    firstCrunchAvailableAt ??= t;
-    const rate = singularityGainExact(s).toNumber() / s.stats.playTimeSeconds;
-    const decision = crunchCheck(peak, rate);
-    peak = decision.peak;
-    if (!decision.crunch) continue;
-    // Antes del crunch: gastar y elegir constantes (pending se activa en el crunch).
-    const ready = spendPrestige(s, profile);
-    current.endedAt = t;
-    current.gain = singularityGain(ready).toNumber();
-    s = spendPrestige(bigCrunch(ready), profile);
-    current = newUniverse(t, s);
-    universes.push(current);
-    peak = 0;
+    if (canBigCrunch(s)) {
+      current.crunchAvailableAt ??= t;
+      firstCrunchAvailableAt ??= t;
+      // Singularidades por segundo de este universo. La unidad no importa: `crunchCheck` solo
+      // compara la tasa contra su propio pico, como proporción.
+      const rate = singularityGainExact(s).toNumber() / s.stats.playTimeSeconds;
+      const decision = crunchCheck(peak, rate);
+      peak = decision.peak;
+      if (decision.crunch) {
+        // Antes del crunch: gastar y elegir constantes (pending se activa en el crunch).
+        const ready = spendPrestige(s, profile);
+        current.endedAt = t;
+        current.gain = singularityGain(ready).toNumber();
+        const crunched = bigCrunch(ready);
+        // spendPrestige solo toca `prestige`, que no decide canBigCrunch: tiene que crunchear.
+        if (crunched === ready) throw new Error(`simulate: bigCrunch did not run at t=${t}`);
+        const next = spendPrestige(crunched, profile);
+        const nextBought = prestigeChoices(next) !== prestigeChoices(crunched);
+        const changed =
+          changedSinceStart ||
+          prestigeChoices(ready) !== prestigeChoices(s) ||
+          nextBought ||
+          prestigeLeftToBuy(next, profile);
+        const closed = current;
+        s = next;
+        current = newUniverse(t, s);
+        universes.push(current);
+        peak = 0;
+        changedSinceStart = nextBought;
+        if (universes.length >= 3 && isStalled(universes[universes.length - 3], closed, changed)) {
+          stalledAt = t;
+          break;
+        }
+      }
+    }
+    if (t >= nextSample) {
+      sample();
+      nextSample = (Math.floor(t / sampleEvery) + 1) * sampleEvery;
+    }
   }
+  if (samples[samples.length - 1].t !== t) sample();
 
   return {
     profile: constantLevels(profile),
@@ -129,6 +200,8 @@ export function simulate(options: SimOptions = {}): SimReport {
     planetAt,
     crunches: universes.length - 1,
     totalSeconds: t,
+    stalled: stalledAt !== null,
+    stalledAt,
     samples,
   };
 }
