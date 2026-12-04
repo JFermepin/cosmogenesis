@@ -77,6 +77,10 @@ function near(a: number, b: number): boolean {
  * Dos universos cerrados seguidos con la misma duración y ganancia (tolerancia
  * `STALL_TOLERANCE`) y sin cambios en el medio (`changed`: compras de prestige, hitos nuevos
  * o compras todavía pendientes): el siguiente va a ser igual, la simulación no progresa.
+ *
+ * Supuesto: el universo siguiente depende solo de las permanentes, las constantes y los hitos.
+ * Si se agrega contenido que dependa del historial de prestige (crunches, ✦ totales), hay que
+ * sumarlo a `prestigeChoices` o esta detección va a cortar recorridos que sí progresan.
  */
 export function isStalled(prev: UniverseReport, curr: UniverseReport, changed: boolean): boolean {
   if (changed) return false;
@@ -87,7 +91,10 @@ export function isStalled(prev: UniverseReport, curr: UniverseReport, changed: b
   );
 }
 
-/** Lo que el jugador eligió en prestige; si no cambia, no compró nada. */
+/**
+ * Lo que el jugador eligió en prestige; si no cambia, no compró nada. Mismo supuesto que
+ * `isStalled`: si un efecto pasa a depender de `crunches` o de las ✦ totales, sumarlo acá.
+ */
 function prestigeChoices(state: GameState): string {
   const { permanentUpgrades, unlockedConstants, constants } = state.prestige;
   return JSON.stringify([permanentUpgrades, unlockedConstants, constants.pending]);
@@ -167,18 +174,17 @@ export function simulate(options: SimOptions = {}): SimReport {
         // spendPrestige solo toca `prestige`, que no decide canBigCrunch: tiene que crunchear.
         if (crunched === ready) throw new Error(`simulate: bigCrunch did not run at t=${t}`);
         const next = spendPrestige(crunched, profile);
+        const boughtBefore = prestigeChoices(ready) !== prestigeChoices(s);
         const nextBought = prestigeChoices(next) !== prestigeChoices(crunched);
         const changed =
-          changedSinceStart ||
-          prestigeChoices(ready) !== prestigeChoices(s) ||
-          nextBought ||
-          prestigeLeftToBuy(next, profile);
+          changedSinceStart || boughtBefore || nextBought || prestigeLeftToBuy(next, profile);
         const closed = current;
         s = next;
         current = newUniverse(t, s);
         universes.push(current);
         peak = 0;
-        changedSinceStart = nextBought;
+        // Las compras de antes y de después del crunch definen cómo arranca el universo nuevo.
+        changedSinceStart = boughtBefore || nextBought;
         if (universes.length >= 3 && isStalled(universes[universes.length - 3], closed, changed)) {
           stalledAt = t;
           break;

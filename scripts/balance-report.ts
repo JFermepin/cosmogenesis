@@ -1,0 +1,331 @@
+import { ERA_IDS, type EraId } from '../src/engine/content';
+import type { SimReport } from '../src/engine/sim/simulate';
+import { BALANCE_TARGETS, summarize, type BalanceResult } from '../src/engine/sim/targets';
+
+const WIDTH = 720;
+const ERA_NAMES: Record<EraId, string> = {
+  quantum: 'Cuántica',
+  nucleosynthesis: 'Nucleosíntesis',
+  stellar: 'Estelar',
+  planet: 'Planeta',
+};
+
+function esc(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+const fixed = (value: number | null, digits = 1) => (value === null ? '—' : value.toFixed(digits));
+
+/**
+ * Universos jugados: si la simulación se cortó justo después de un crunch (por estancamiento),
+ * el último universo está vacío y no se muestra.
+ */
+function playedUniverses(report: SimReport) {
+  return report.universes.filter((u) => u.endedAt !== null || u.startedAt < report.totalSeconds);
+}
+
+/** Estado corto de un perfil: planeta, estancamiento o tope de tiempo. */
+function profileStatus(report: SimReport): string {
+  const s = summarize(report);
+  if (s.planetHours !== null) return `Planeta a las ${fixed(s.planetHours, 2)} h`;
+  if (s.stalledHours !== null) {
+    return `Se estanca a las ${fixed(s.stalledHours, 2)} h tras ${s.crunches} crunches`;
+  }
+  return `No llegó en ${fixed(report.totalSeconds / 3600, 1)} h`;
+}
+const compact = (v: number) =>
+  v >= 1e6
+    ? `${+(v / 1e6).toFixed(1)}M`
+    : v >= 1e4
+      ? `${+(v / 1e3).toFixed(1)}K`
+      : `${+v.toFixed(2)}`;
+
+/** Marcas "lindas" de 0 a un máximo que lo cubre. */
+function ticks(max: number): number[] {
+  const safe = max > 0 ? max : 1;
+  const raw = safe / 5;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const n = raw / p;
+  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+  const out: number[] = [];
+  for (let v = 0; v < safe + step; v += step) {
+    out.push(+v.toFixed(10));
+    if (v >= safe) break;
+  }
+  return out;
+}
+
+/** Barra horizontal: extremo de datos redondeado (4 px), cuadrada en la línea base. */
+function barPath(x0: number, y0: number, w: number, h: number, r = 4): string {
+  const rr = Math.min(r, w / 2, h / 2);
+  return (
+    `M${x0},${y0}H${x0 + w - rr}Q${x0 + w},${y0} ${x0 + w},${y0 + rr}` +
+    `V${y0 + h - rr}Q${x0 + w},${y0 + h} ${x0 + w - rr},${y0 + h}H${x0}Z`
+  );
+}
+
+function singularitiesChart(base: SimReport): string {
+  const L = 56,
+    R = 24,
+    T = 32,
+    B = 40,
+    H = 296;
+  const iw = WIDTH - L - R;
+  const ih = H - T - B;
+  const xs = ticks(base.totalSeconds / 3600);
+  const ys = ticks(Math.max(1, ...base.samples.map((s) => s.totalSingularities)));
+  const xMax = xs[xs.length - 1];
+  const yMax = ys[ys.length - 1];
+  const x = (h: number) => L + (h / xMax) * iw;
+  const y = (v: number) => T + ih - (v / yMax) * ih;
+  const d = base.samples
+    .map(
+      (s, i) => `${i ? 'L' : 'M'}${x(s.t / 3600).toFixed(1)},${y(s.totalSingularities).toFixed(1)}`,
+    )
+    .join('');
+  let cumulative = 0;
+  const dots = base.universes
+    .filter((u) => u.endedAt !== null)
+    .map((u, i) => {
+      cumulative += u.gain ?? 0;
+      const label = `Crunch ${i + 1} · ${fixed(u.endedAt! / 3600, 2)} h`;
+      return `<circle class="dot" cx="${x(u.endedAt! / 3600)}" cy="${y(cumulative)}" r="4" tabindex="0" data-value="+${u.gain} ✦" data-label="${esc(label)}"/>`;
+    })
+    .join('');
+  const series = JSON.stringify(
+    base.samples.map((s) => [+(s.t / 3600).toFixed(4), s.totalSingularities]),
+  );
+  const frame = JSON.stringify([L, iw, xMax, T, ih, yMax]);
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Singularidades acumuladas del perfil base" data-series="${esc(series)}" data-frame="${esc(frame)}">
+    ${ys.map((v) => `<line class="grid" x1="${L}" x2="${L + iw}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${compact(v)}</text>`).join('')}
+    ${xs.map((h) => `<text class="tick" x="${x(h)}" y="${T + ih + 18}" text-anchor="middle">${h}</text>`).join('')}
+    <line class="axis" x1="${L}" x2="${L + iw}" y1="${T + ih}" y2="${T + ih}"/>
+    <text class="axis-title" x="${L}" y="${T - 6}">Singularidades acumuladas (✦)</text>
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas de juego</text>
+    <path class="line" d="${d}"/>
+    <line class="crosshair" x1="0" x2="0" y1="${T}" y2="${T + ih}"/>
+    <circle class="hover-dot" r="4" cx="0" cy="0"/>
+    <rect class="hit" x="${L}" y="${T}" width="${iw}" height="${ih}"/>
+    ${dots}
+  </svg>`;
+}
+
+function planetChart(results: readonly BalanceResult[]): string {
+  const rows = results
+    .map((r) => ({ name: r.name, hours: summarize(r.report).planetHours, report: r.report }))
+    .sort((a, b) => (a.hours ?? Infinity) - (b.hours ?? Infinity));
+  const L = 128,
+    R = 64,
+    T = 24,
+    B = 36,
+    ROW = 32,
+    BAR = 20;
+  const iw = WIDTH - L - R;
+  const H = T + rows.length * ROW + B;
+  const [lo, hi] = BALANCE_TARGETS.planetHours;
+  const xs = ticks(Math.max(hi, ...rows.map((r) => r.hours ?? 0)));
+  const xMax = xs[xs.length - 1];
+  const x = (h: number) => L + (h / xMax) * iw;
+  const bars = rows
+    .map((r, i) => {
+      const yRow = T + i * ROW + (ROW - BAR) / 2;
+      const label = `<text class="row-label" x="${L - 8}" y="${yRow + BAR / 2 + 4}" text-anchor="end">${esc(r.name)}</text>`;
+      if (r.hours === null) {
+        return `${label}<text class="tick" x="${L + 4}" y="${yRow + BAR / 2 + 4}">${esc(profileStatus(r.report))}</text>`;
+      }
+      const w = Math.max(1, x(r.hours) - L);
+      return `${label}<path class="bar" d="${barPath(L, yRow, w, BAR)}" tabindex="0" data-value="${fixed(r.hours, 2)} h" data-label="${esc(r.name)}"/><text class="value" x="${L + w + 6}" y="${yRow + BAR / 2 + 4}">${fixed(r.hours)} h</text>`;
+    })
+    .join('');
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Horas hasta el planeta por perfil de constantes">
+    ${[lo, hi].map((h) => `<line class="reference" x1="${x(h)}" x2="${x(h)}" y1="${T - 8}" y2="${H - B}"/>`).join('')}
+    <text class="tick" x="${(x(lo) + x(hi)) / 2}" y="${T - 12}" text-anchor="middle">objetivo ${lo}–${hi} h</text>
+    ${bars}
+    <line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H - B}"/>
+    ${xs.map((h) => `<text class="tick" x="${x(h)}" y="${H - B + 18}" text-anchor="middle">${h}</text>`).join('')}
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas hasta el planeta</text>
+  </svg>`;
+}
+
+function erasChart(base: SimReport): string {
+  const L = 48,
+    R = 16,
+    T = 8,
+    ROW = 40,
+    BAR = 28,
+    B = 36;
+  const iw = WIDTH - L - R;
+  const spans = playedUniverses(base).map((u) => {
+    const end = u.endedAt ?? base.totalSeconds;
+    const reached = ERA_IDS.filter((era) => u.eraReachedAt[era] !== undefined);
+    return {
+      duration: end - u.startedAt,
+      parts: reached.map((era, j) => {
+        const next = reached[j + 1];
+        const from = u.eraReachedAt[era]! - u.startedAt;
+        const to = (next !== undefined ? u.eraReachedAt[next]! : end) - u.startedAt;
+        return { era, from, to };
+      }),
+    };
+  });
+  const xs = ticks(Math.max(...spans.map((s) => s.duration)) / 3600);
+  const xMax = xs[xs.length - 1];
+  const x = (seconds: number) => L + (seconds / 3600 / xMax) * iw;
+  const H = T + spans.length * ROW + B;
+  const rows = spans
+    .map((span, i) => {
+      const yRow = T + i * ROW + (ROW - BAR) / 2;
+      const segments = span.parts
+        .map(({ era, from, to }) => {
+          const slot = ERA_IDS.indexOf(era) + 1;
+          const x0 = x(from);
+          const w = Math.max(1, x(to) - x0 - 2);
+          const minutes = (to - from) / 60;
+          const inside =
+            w >= 44
+              ? `<text class="inside" style="fill: var(--on-series-${slot})" x="${x0 + 6}" y="${yRow + BAR / 2 + 4}">${fixed(minutes, 0)} min</text>`
+              : '';
+          return `<rect class="seg" x="${x0}" y="${yRow}" width="${w}" height="${BAR}" rx="4" style="fill: var(--series-${slot})" tabindex="0" data-value="${fixed(minutes, 0)} min" data-label="${esc(`U${i + 1} · ${ERA_NAMES[era]}`)}"/>${inside}`;
+        })
+        .join('');
+      return `<text class="row-label" x="${L - 8}" y="${yRow + BAR / 2 + 4}" text-anchor="end">U${i + 1}</text>${segments}`;
+    })
+    .join('');
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Tiempo en cada era por universo, perfil base">
+    ${rows}
+    ${xs.map((h) => `<text class="tick" x="${x(h * 3600)}" y="${H - B + 18}" text-anchor="middle">${h}</text>`).join('')}
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas dentro del universo</text>
+  </svg>`;
+}
+
+function eraLegend(): string {
+  return `<div class="legend">${ERA_IDS.map(
+    (era, i) =>
+      `<span><svg width="12" height="12"><rect width="12" height="12" rx="2" style="fill: var(--series-${i + 1})"/></svg>${ERA_NAMES[era]}</span>`,
+  ).join('')}</div>`;
+}
+
+function profilesTable(results: readonly BalanceResult[]): string {
+  const rows = results
+    .map((r) => {
+      const s = summarize(r.report);
+      return `<tr><th scope="row">${esc(r.name)}</th><td>${fixed(s.era2Minutes)}</td><td>${fixed(s.firstCrunchHours, 2)}</td><td>${s.crunches}</td><td>${fixed(s.planetHours, 2)}</td><td>${esc(profileStatus(r.report))}</td></tr>`;
+    })
+    .join('');
+  return `<table><thead><tr><th scope="col">Perfil</th><th scope="col">Era 2 (min)</th><th scope="col">1er crunch (h)</th><th scope="col">Crunches</th><th scope="col">Planeta (h)</th><th scope="col">Estado</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function universesTable(base: SimReport): string {
+  const rows = playedUniverses(base)
+    .map((u, i) => {
+      const end = u.endedAt ?? base.totalSeconds;
+      const eras = ERA_IDS.map((era) => {
+        const at = u.eraReachedAt[era];
+        return `<td>${at === undefined ? '—' : fixed((at - u.startedAt) / 60, 0)}</td>`;
+      }).join('');
+      return `<tr><th scope="row">U${i + 1}</th><td>${fixed(u.startedAt / 3600, 2)}</td><td>${fixed((end - u.startedAt) / 60, 0)}</td>${eras}<td>${u.gain ?? '—'}</td></tr>`;
+    })
+    .join('');
+  const eraHeads = ERA_IDS.map((era) => `<th scope="col">${ERA_NAMES[era]} (min)</th>`).join('');
+  return `<table><thead><tr><th scope="col">Universo</th><th scope="col">Inicio (h)</th><th scope="col">Duración (min)</th>${eraHeads}<th scope="col">✦ ganadas</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+const STYLE = `
+.viz-root { color-scheme: light; --surface-1: #ffffff; --page: #f9f9f9; --text-primary: #191919;
+  --text-secondary: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --on-series-1: #ffffff; --on-series-2: #ffffff; --on-series-3: #ffffff; --on-series-4: #0b0b0b; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .viz-root { color-scheme: dark;
+  --surface-1: #191919; --page: #0b0b0b; --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  --series-4: #d28e05; --on-series-4: #ffffff; } }
+:root[data-theme="dark"] .viz-root { color-scheme: dark; --surface-1: #191919; --page: #0b0b0b;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #303030; --axis: #474747;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --on-series-4: #ffffff; }
+body { margin: 0; }
+.viz-root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text-primary);
+  background: var(--page); padding: 24px; min-height: 100vh; box-sizing: border-box; display: block; }
+.viz-root > * { max-width: 720px; margin-inline: auto; }
+section { background: var(--surface-1); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; }
+h1 { font-size: 22px; } h2 { font-size: 16px; margin: 0 0 4px; }
+p.sub { color: var(--text-secondary); margin: 0 0 12px; font-size: 13px; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+.grid { stroke: var(--grid); stroke-width: 1; } .axis, .reference { stroke: var(--axis); stroke-width: 1; }
+.tick, .axis-title, .row-label { fill: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.value { fill: var(--text-primary); font-size: 12px; } .inside { font-size: 12px; font-weight: 600; pointer-events: none; }
+.line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dot, .hover-dot { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
+.hover-dot, .crosshair { visibility: hidden; pointer-events: none; } .crosshair { stroke: var(--axis); stroke-width: 1; }
+.hit { fill: transparent; } .bar { fill: var(--series-1); }
+.bar:hover, .bar:focus, .seg:hover, .seg:focus, .dot:hover, .dot:focus { opacity: 0.8; outline: none; }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+th:first-child { text-align: left; } thead th { color: var(--text-secondary); font-weight: 600; }
+#tip { position: absolute; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--grid);
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; }
+#tip strong { font-size: 14px; } #tip span { color: var(--text-secondary); }
+.failures { color: var(--text-primary); } .failures li { margin: 2px 0; }`;
+
+const SCRIPT = `
+const tip = document.getElementById('tip');
+function showAt(x, y, value, label) {
+  const v = document.createElement('strong'); v.textContent = value;
+  const l = document.createElement('span'); l.textContent = label;
+  tip.replaceChildren(v, l); tip.hidden = false;
+  tip.style.left = (x + 12 + window.scrollX) + 'px'; tip.style.top = (y + 12 + window.scrollY) + 'px';
+}
+function hide() { tip.hidden = true; }
+document.querySelectorAll('[data-value]').forEach((el) => {
+  el.addEventListener('pointermove', (e) => showAt(e.clientX, e.clientY, el.dataset.value, el.dataset.label));
+  el.addEventListener('pointerleave', hide);
+  el.addEventListener('focus', () => { const r = el.getBoundingClientRect(); showAt(r.right, r.top, el.dataset.value, el.dataset.label); });
+  el.addEventListener('blur', hide);
+});
+document.querySelectorAll('svg[data-series]').forEach((svg) => {
+  const pts = JSON.parse(svg.dataset.series);
+  const [L, iw, xMax, T, ih, yMax] = JSON.parse(svg.dataset.frame);
+  const hair = svg.querySelector('.crosshair'); const dot = svg.querySelector('.hover-dot');
+  const hit = svg.querySelector('.hit');
+  hit.addEventListener('pointermove', (e) => {
+    const box = svg.getBoundingClientRect();
+    const sx = (e.clientX - box.left) * (svg.viewBox.baseVal.width / box.width);
+    const h = ((sx - L) / iw) * xMax;
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(p[0] - h) < Math.abs(best[0] - h)) best = p;
+    const px = L + (best[0] / xMax) * iw; const py = T + ih - (best[1] / yMax) * ih;
+    hair.setAttribute('x1', px); hair.setAttribute('x2', px); hair.style.visibility = 'visible';
+    dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.style.visibility = 'visible';
+    showAt(e.clientX, e.clientY, best[1].toLocaleString('es') + ' ✦', best[0].toFixed(2) + ' h');
+  });
+  hit.addEventListener('pointerleave', () => { hair.style.visibility = 'hidden'; dot.style.visibility = 'hidden'; hide(); });
+});`;
+
+export function renderReportHtml(
+  results: readonly BalanceResult[],
+  failures: readonly string[],
+  generatedAt: string,
+): string {
+  const base = results.find((r) => r.name === 'base');
+  if (!base) throw new Error('missing base profile');
+  const status =
+    failures.length === 0
+      ? '<p>Todos los objetivos se cumplen.</p>'
+      : `<ul class="failures">${failures.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`;
+  return `<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosmogenesis — reporte de balance</title><style>${STYLE}</style></head>
+<body><main class="viz-root">
+<h1>Reporte de balance</h1>
+<p class="sub">Jugador simulado (estrategia codiciosa, crunch al pico de Singularidades por hora). Generado ${esc(generatedAt)}.</p>
+<section><h2>Objetivos</h2>${status}</section>
+<section><h2>Singularidades acumuladas · perfil base</h2><p class="sub">Cada punto es un Big Crunch. ${esc(profileStatus(base.report))}.</p>${singularitiesChart(base.report)}</section>
+<section><h2>Horas hasta el planeta por perfil de constantes</h2><p class="sub">Cada perfil lleva una constante a −3 o +3; el resto queda en 0.</p>${planetChart(results)}</section>
+<section><h2>Tiempo en cada era por universo · perfil base</h2>${eraLegend()}${erasChart(base.report)}</section>
+<section><h2>Tabla por perfil</h2>${profilesTable(results)}</section>
+<section><h2>Tabla por universo · perfil base</h2>${universesTable(base.report)}</section>
+<div id="tip" hidden></div>
+</main><script>${SCRIPT}</script></body></html>
+`;
+}
