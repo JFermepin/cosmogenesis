@@ -1,9 +1,28 @@
-import { D } from '../decimal';
-import { CONSTANTS, GENERATOR_IDS, PERMANENT_UPGRADES, PERMANENT_UPGRADE_IDS } from '../content';
-import { canBuyGenerator } from '../actions';
+import { D, type DecimalSource } from '../decimal';
+import {
+  CONSTANTS,
+  GENERATOR_IDS,
+  PERMANENT_UPGRADES,
+  PERMANENT_UPGRADE_IDS,
+  PROJECTS,
+  PROJECT_IDS,
+  TAP_RESOURCE,
+  UPGRADE_IDS,
+  type ResourceId,
+} from '../content';
+import { canBuyGenerator, canBuyProject, canBuyUpgrade } from '../actions';
+import { resourceRatePerSecond, tapValue } from '../formulas';
 import { constantLevels } from '../state';
-import { makeState } from '../testing';
-import { buyEverything, playStep, spendPrestige } from './policy';
+import { eraResources, makeState } from '../testing';
+import {
+  TAPS_PER_SECOND,
+  TAP_WORTHWHILE_FRACTION,
+  buyEverything,
+  describeStuck,
+  playStep,
+  shouldTap,
+  spendPrestige,
+} from './policy';
 
 describe('buyEverything', () => {
   it('buys until nothing else is affordable', () => {
@@ -16,6 +35,46 @@ describe('buyEverything', () => {
     const s = makeState();
     expect(buyEverything(s)).toBe(s);
   });
+
+  it('buys available upgrades and projects', () => {
+    const resources: Partial<Record<ResourceId, DecimalSource>> = { ...eraResources('planet') };
+    const { resource, amount } = PROJECTS.rockyPlanet.cost;
+    // El doble: las mejoras se compran antes que el proyecto y también gastan ese recurso.
+    resources[resource] = D(resources[resource] ?? 0).max(D(amount).mul(2));
+    resources.energy = D(resources.energy ?? 0).max(1e4);
+    const s = buyEverything(makeState({ resources, generators: { fluctuation: 5 } }));
+    expect(s.upgrades).toContain('strongerFluctuations');
+    expect(s.projects).toEqual(['rockyPlanet']);
+    expect(UPGRADE_IDS.some((id) => canBuyUpgrade(s, id))).toBe(false);
+    expect(PROJECT_IDS.some((id) => canBuyProject(s, id))).toBe(false);
+  });
+});
+
+describe('shouldTap', () => {
+  /** Fluctuaciones para quedar entre el umbral sin primordialEchoes y con ella. */
+  const between = 100;
+
+  it('taps at the start, with no automatic energy', () => {
+    expect(shouldTap(makeState())).toBe(true);
+  });
+
+  it('stops tapping when taps are a small fraction of automatic energy', () => {
+    const s = makeState({ generators: { fluctuation: 1e6 } });
+    expect(shouldTap(s)).toBe(false);
+  });
+
+  it('keeps tapping with primordialEchoes where it would not without it', () => {
+    const base = makeState({ generators: { fluctuation: between } });
+    const echoes = makeState({
+      generators: { fluctuation: between },
+      prestige: { permanentUpgrades: ['primordialEchoes'] },
+    });
+    const rate = resourceRatePerSecond(base, TAP_RESOURCE).mul(TAP_WORTHWHILE_FRACTION);
+    expect(tapValue(base).mul(TAPS_PER_SECOND).lt(rate)).toBe(true);
+    expect(tapValue(echoes).mul(TAPS_PER_SECOND).gte(rate)).toBe(true);
+    expect(shouldTap(base)).toBe(false);
+    expect(shouldTap(echoes)).toBe(true);
+  });
 });
 
 describe('playStep', () => {
@@ -23,6 +82,22 @@ describe('playStep', () => {
     const s = playStep(makeState(), 5);
     expect(s.stats.playTimeSeconds).toBe(5);
     expect(s.resources.energy.gt(0) || s.generators.fluctuation.gt(0)).toBe(true);
+  });
+
+  it('taps exactly TAPS_PER_SECOND times per second', () => {
+    const s = makeState();
+    const next = playStep(s, 1);
+    expect(next.resources.energy.eq(tapValue(s).mul(TAPS_PER_SECOND))).toBe(true);
+  });
+
+  it('rejects a dt that does not give a whole number of taps', () => {
+    expect(() => playStep(makeState(), 0.3)).toThrow();
+  });
+
+  it('does not tap with high automatic production: energy is only production', () => {
+    const s = makeState({ generators: { fluctuation: 1e6 } });
+    const next = playStep(s, 5);
+    expect(next.resources.energy.eq(resourceRatePerSecond(s, 'energy').mul(5))).toBe(true);
   });
 });
 
@@ -58,5 +133,31 @@ describe('spendPrestige', () => {
       prestige: { singularities: D(CONSTANTS.darkEnergy.unlockCost).mul(100) },
     });
     expect(spendPrestige(s, {}).prestige.unlockedConstants).toEqual([]);
+  });
+
+  it('leaves pending at 0 when it cannot afford the constant the profile needs', () => {
+    const s = makeState();
+    const next = spendPrestige(s, { gravity: 2 });
+    expect(next.prestige.unlockedConstants).toEqual([]);
+    expect(next.prestige.constants.pending).toEqual(constantLevels());
+  });
+});
+
+describe('describeStuck', () => {
+  it('reports generators, purchases, time and prestige', () => {
+    const s = {
+      ...makeState({
+        generators: { fluctuation: 3 },
+        upgrades: ['strongerFluctuations'],
+        prestige: { crunches: 2, singularities: D(7) },
+      }),
+    };
+    const text = describeStuck({ ...s, stats: { ...s.stats, playTimeSeconds: 42 } }, 9);
+    expect(text).toContain('stuck after 9 steps');
+    expect(text).toContain('fluctuation=3');
+    expect(text).toContain('strongerFluctuations');
+    expect(text).toContain('playTime=42s');
+    expect(text).toContain('crunches=2');
+    expect(text).toContain('singularities=7');
   });
 });

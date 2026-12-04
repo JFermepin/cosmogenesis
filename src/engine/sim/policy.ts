@@ -5,12 +5,13 @@ import {
   PERMANENT_UPGRADES,
   PERMANENT_UPGRADE_IDS,
   PROJECT_IDS,
+  TAP_RESOURCE,
   UPGRADE_IDS,
   type ConstantId,
 } from '../content';
 import { buyGenerator, buyProject, buyUpgrade, tap } from '../actions';
 import { D, type Decimal } from '../decimal';
-import { productionPerSecond } from '../formulas';
+import { resourceRatePerSecond, tapValue } from '../formulas';
 import {
   buyPermanentUpgrade,
   canBuyPermanentUpgrade,
@@ -30,8 +31,13 @@ import { tick } from '../tick';
 export const BUY_ORDER = [...GENERATOR_IDS].reverse();
 /** Toques por segundo mientras la energía automática es baja. */
 export const TAPS_PER_SECOND = 5;
-/** Deja de tocar cuando las fluctuaciones dan al menos esto por segundo. */
-export const TAP_UNTIL_ENERGY_RATE = 10;
+/**
+ * Un jugador activo sigue tocando mientras el toque aporte al menos esta fracción (10%) de la
+ * energía automática. Así las mejoras de toque (p. ej. primordialEchoes) siguen valiendo.
+ */
+export const TAP_WORTHWHILE_FRACTION = 0.1;
+/** Tolerancia para aceptar `TAPS_PER_SECOND * dtSeconds` como entero. */
+const TAP_COUNT_EPSILON = 1e-9;
 /** Tope de pasadas de compra por paso: tiene que fallar, no colgarse, si el contenido se rompe. */
 const MAX_BUY_PASSES = 10_000;
 
@@ -51,11 +57,26 @@ export function buyEverything(state: GameState): GameState {
   throw new Error('buyEverything did not settle');
 }
 
-/** Un paso de `dtSeconds`: toques (si hace falta), compras y tick. */
+/** Toca si la energía por toques es al menos `TAP_WORTHWHILE_FRACTION` de la automática. */
+export function shouldTap(state: GameState): boolean {
+  const tapRate = tapValue(state).mul(TAPS_PER_SECOND);
+  return tapRate.gte(resourceRatePerSecond(state, TAP_RESOURCE).mul(TAP_WORTHWHILE_FRACTION));
+}
+
+/**
+ * Un paso de `dtSeconds`: toques (si `shouldTap`), compras y tick.
+ * `TAPS_PER_SECOND * dtSeconds` tiene que ser entero (tolerancia 1e-9) para que la cantidad de
+ * toques sea exacta; si no, tira un Error.
+ */
 export function playStep(state: GameState, dtSeconds: number): GameState {
+  const exactTaps = TAPS_PER_SECOND * dtSeconds;
+  const taps = Math.round(exactTaps);
+  if (!(Math.abs(exactTaps - taps) <= TAP_COUNT_EPSILON)) {
+    throw new Error(`playStep: dt=${dtSeconds} does not give a whole number of taps`);
+  }
   let s = state;
-  if (productionPerSecond(s, 'fluctuation').lt(TAP_UNTIL_ENERGY_RATE)) {
-    for (let i = 0; i < TAPS_PER_SECOND * dtSeconds; i++) s = tap(s);
+  if (shouldTap(s)) {
+    for (let i = 0; i < taps; i++) s = tap(s);
   }
   s = buyEverything(s);
   const result = tick(s, dtSeconds);
@@ -77,6 +98,7 @@ interface Purchase {
 /**
  * Gasta Singularidades: compra siempre lo más barato entre las permanentes y los desbloqueos
  * de constantes que el perfil necesita; después fija los niveles pendientes del perfil.
+ * Supuesto del balance: el jugador compra la opción más barata primero (no optimiza el orden).
  */
 export function spendPrestige(state: GameState, profile: ConstantProfile): GameState {
   let s = state;
@@ -106,5 +128,18 @@ export function describeStuck(s: GameState, steps: number): string {
   const resources = Object.entries(s.resources)
     .filter(([, v]) => v.gt(0))
     .map(([id, v]) => `${id}=${v.toExponential(2)}`);
-  return `stuck after ${steps} steps; eras=${s.unlocked.eras.join(',')}; resources: ${resources.join(' ')}`;
+  const generators = Object.entries(s.generators)
+    .filter(([, v]) => v.gt(0))
+    .map(([id, v]) => `${id}=${v.toString()}`);
+  return [
+    `stuck after ${steps} steps`,
+    `playTime=${s.stats.playTimeSeconds}s`,
+    `eras=${s.unlocked.eras.join(',')}`,
+    `resources: ${resources.join(' ')}`,
+    `generators: ${generators.join(' ')}`,
+    `upgrades: ${s.upgrades.join(',')}`,
+    `projects: ${s.projects.join(',')}`,
+    `crunches=${s.prestige.crunches}`,
+    `singularities=${s.prestige.singularities.toString()}`,
+  ].join('; ');
 }
