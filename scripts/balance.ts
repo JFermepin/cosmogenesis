@@ -13,9 +13,9 @@ import { renderReportHtml } from './balance-report';
 
 /** Corre todos los perfiles, imprime una tabla y escribe docs/balance/report.{json,html}. */
 const MAX_HOURS = 30;
-/** Segundos por paso: el default del simulador; con dt ≥ 10 los resultados se desvían > 20%. */
+/** Segundos por paso: el default del simulador (ver SimOptions.dt). */
 const DT = 5;
-/** Cada cuánto se guarda una muestra de la serie: 5 min alcanza para el tooltip y achica el JSON. */
+/** Cada cuánto se guarda una muestra de la serie (solo va al JSON: el gráfico usa los crunches). */
 const SAMPLE_EVERY_SECONDS = 300;
 /** Relativa al script, no al directorio desde donde se lo corre. */
 const OUT_DIR = fileURLToPath(new URL('../docs/balance/', import.meta.url));

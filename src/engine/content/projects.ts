@@ -3,14 +3,15 @@ import type { ProjectDef } from './types';
 
 export const PROJECTS: Readonly<Record<ProjectId, Readonly<ProjectDef>>> = {
   /**
-   * Fin del MVP. El costo queda entre lo que junta un universo sin Cunas estelares antes de
-   * crunchear (~1e5 en el primero) y lo que junta uno con todas las permanentes (~1,8e5 con
-   * G−3, ~3,2e5 en el perfil base): así el planeta llega después de comprar las Cunas.
+   * Fin del MVP: se desbloquea con el disco protoplanetario (mejora permanente), así que hace
+   * falta al menos un Big Crunch. Costo, según el simulador de balance (regla del pico): un
+   * universo con todas las permanentes junta ~1e5 elementos pesados antes de crunchear en el
+   * perfil base y ~5,5e4 con G−3 (el peor perfil); 3e4 deja margen para todos.
    */
   rockyPlanet: {
     id: 'rockyPlanet',
     era: 'planet',
-    cost: { resource: 'heavyElement', amount: 1.4e5 },
+    cost: { resource: 'heavyElement', amount: 3e4 },
     unlock: { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' },
   },
 };

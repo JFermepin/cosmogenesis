@@ -15,8 +15,9 @@ export interface SimOptions {
   profile?: ConstantProfile;
   /**
    * Segundos por paso. Mismas reglas que `playStep`: > 0 y una cantidad entera de toques.
-   * El default (5) es el recomendado: con dt ≥ 10 los resultados se desvían más de un 20%
-   * (medido), así que no conviene subirlo para ganar velocidad.
+   * Default 5. Medido contra dt = 1 con el contenido de la Task 11: dt 5 desvía < 1% el
+   * tiempo al planeta, dt 10 ~1% (la Era 2, ~3%), dt 20 ~3% y dt 30 ~5%. Subirlo casi no
+   * acelera: el costo lo domina tocar mientras el toque rinde, proporcional al tiempo simulado.
    */
   dt?: number;
   /** Tope de tiempo simulado (default 24 h). */

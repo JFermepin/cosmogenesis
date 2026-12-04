@@ -2,38 +2,41 @@ import type { PermanentUpgradeId } from './ids';
 import type { PermanentUpgradeDef } from './types';
 
 /**
- * Las permanentes se compran de la más barata a la más cara. Las de las eras tempranas y la
- * global aceleran el universo pero no suben cuánto elemento pesado hay al crunchear (la regla
- * del pico se adelanta en la misma proporción, o más); solo la de la Era estelar lo sube. Por
- * eso las Cunas estelares son las últimas y fuertes: son las que habilitan el planeta.
+ * Costos ajustados con el simulador de balance (Task 11). Su política compra siempre la más
+ * barata que alcance, así que el orden de los costos es el orden de compra del jugador simulado.
+ * Con el perfil base cada Big Crunch compra algo:
+ * 1º espuma cuántica, inflación eterna y mar de bariones; 2º cunas estelares; 3º resonancia;
+ * 4º herencia cósmica; 5º ecos primordiales y el disco protoplanetario (y el planeta en el 6º
+ * universo). El mar de bariones acorta mucho el universo pero baja un poco la ganancia (con la
+ * regla del pico del simulador se crunchea antes); las cunas y la resonancia la suben.
  */
 export const PERMANENT_UPGRADES: Readonly<
   Record<PermanentUpgradeId, Readonly<PermanentUpgradeDef>>
 > = {
   quantumFoam: {
     id: 'quantumFoam',
-    cost: 2,
+    cost: 3,
     effect: { type: 'eraMultiplier', era: 'quantum', factor: 3 },
   },
   cosmicInheritance: {
     id: 'cosmicInheritance',
-    cost: 4,
+    cost: 27,
     effect: { type: 'startingGenerators', generator: 'fluctuation', count: 10 },
   },
   primordialEchoes: {
     id: 'primordialEchoes',
-    cost: 6,
+    cost: 29,
     effect: { type: 'tapMultiplier', factor: 5 },
   },
   baryonSea: {
     id: 'baryonSea',
-    cost: 10,
+    cost: 18,
     effect: { type: 'eraMultiplier', era: 'nucleosynthesis', factor: 3 },
   },
   stellarNurseries: {
     id: 'stellarNurseries',
-    cost: 60,
-    effect: { type: 'eraMultiplier', era: 'stellar', factor: 10 },
+    cost: 22,
+    effect: { type: 'eraMultiplier', era: 'stellar', factor: 3 },
   },
   eternalInflation: {
     id: 'eternalInflation',
@@ -42,13 +45,13 @@ export const PERMANENT_UPGRADES: Readonly<
   },
   singularityResonance: {
     id: 'singularityResonance',
-    cost: 30,
+    cost: 25,
     effect: { type: 'singularityMultiplier', factor: 1.5 },
   },
   /** Sin el disco no hay planeta: un solo universo no alcanza para terminar el MVP. */
   protoplanetaryDisk: {
     id: 'protoplanetaryDisk',
-    cost: 100,
+    cost: 35,
     effect: { type: 'unlocksProject', project: 'rockyPlanet' },
   },
 };

@@ -37,7 +37,7 @@ interface PrestigeState {
 
 ### Big Crunch (`src/engine/prestige.ts`)
 - `canBigCrunch(state)`: `stats.starsProduced ≥ 1` y `singularityGain ≥ 1`.
-- `singularityGain(state) = floor(k · starsProduced^p · multiplicador de permanentes)`; `k`, `p` en `content/prestige.ts` (arranque `k = 1`, `p = 0.5`, ajustables por el simulador).
+- `singularityGain(state) = floor(k · starsProduced^p · multiplicador de permanentes)`; `k`, `p` en `content/prestige.ts` (arranque `k = 1`, `p = 0.5`; la Task 11 fijó `p = 0.3`).
 - `bigCrunch(state)`: si no se puede, misma referencia. Si no: `createInitialState()` + los hitos de antes + `prestige` con singularidades sumadas, `crunches + 1` y `active = pending`; después aplica los efectos de inicio de las permanentes (generadores iniciales) y corre `updateProgress`.
 - **Excepción documentada:** el crunch es el único lugar donde `unlocked.*` se achica. El store llama a `followNewestEra()` al hacerlo.
 
@@ -54,17 +54,20 @@ interface PrestigeState {
 ### Mejoras permanentes (`content/permanent-upgrades.ts`)
 Compra única en Singularidades; efectos como datos:
 
-| id | Efecto |
-|---|---|
-| `quantumFoam` | era `quantum` ×3 |
-| `cosmicInheritance` | cada universo arranca con 10 `fluctuation` |
-| `primordialEchoes` | toque ×5 |
-| `baryonSea` | era `nucleosynthesis` ×3 |
-| `stellarNurseries` | era `stellar` ×3 |
-| `eternalInflation` | todos los generadores ×2 |
-| `singularityResonance` | Singularidades ganadas ×1.5 |
+| id | Efecto | Costo (✦) |
+|---|---|---|
+| `quantumFoam` | era `quantum` ×3 | 3 |
+| `eternalInflation` | todos los generadores ×2 | 5 |
+| `baryonSea` | era `nucleosynthesis` ×3 | 18 |
+| `stellarNurseries` | era `stellar` ×3 | 22 |
+| `singularityResonance` | Singularidades ganadas ×1.5 | 25 |
+| `cosmicInheritance` | cada universo arranca con 10 `fluctuation` | 27 |
+| `primordialEchoes` | toque ×5 | 29 |
+| `protoplanetaryDisk` | desbloquea el proyecto `rockyPlanet` (sin multiplicador) | 35 |
 
-Costos iniciales escalonados (1, 3, 3, 10, 30, 60, 100); el simulador los fija.
+Costos fijados con el simulador (Task 11; los iniciales eran 1, 3, 3, 10, 30, 60, 100 sin el disco).
+
+**Desbloqueo del planeta:** `rockyPlanet` tiene `unlock: { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' }` (nueva variante de `Condition`) y el disco tiene el efecto `{ type: 'unlocksProject', project }`, que las fórmulas ignoran. Así el planeta no se puede comprar en un solo universo: sin el disco, un universo sin crunchear juntaba los elementos pesados a las ~4,7 h y cada crunch lo atrasaba. Decisión del usuario tras la revisión de la Task 11.
 
 ### Fórmulas
 `generatorMultiplier` incorpora permanentes y `constantFactor(state, gen, 'generatorRate')`; `generatorCost` incorpora `constantFactor(..., 'generatorCost')`; `tapValue` incorpora el toque permanente. Nuevas: `offlineEfficiency(state)`, `singularityGain(state)`.
@@ -86,6 +89,7 @@ Costos iniciales escalonados (1, 3, 3, 10, 30, 60, 100); el simulador los fija.
 - `scripts/balance.ts` (`npx tsx`, ESM; `tsx` como devDependency): 7 perfiles (todo en 0; cada constante en −3 y +3), tabla por consola, `docs/balance/report.json`.
 - `docs/balance/report.html`: gráficos con la skill `dataviz` (✦ acumuladas vs. tiempo por perfil; llegada a cada era por universo).
 - **Objetivos de ajuste:** los de la tabla de decisiones, y además ningún perfil se traba y el planeta llega entre 0,6× y 1,6× del tiempo del perfil base.
+- **Punto a revisar a futuro:** con el ajuste de la Task 11, las constantes mueven poco el planeta (G+3 queda a +1 % del base, G−3 a +9 %, α ±3 a +10 %) y ningún perfil llega antes que el base; las diferencias mayores (Λ−3 +21 %, Λ+3 +36 %) salen sobre todo de lo que cuesta desbloquear las constantes (Λ exige G y α), no de sus trade-offs.
 - **Guardia de CI** (`src/engine/sim/balance.test.ts`, solo perfil base): Era 2 entre 5 y 25 min; primer crunch disponible entre 0,5 y 3 h; planeta entre 3 y 8 crunches y entre 4 y 14 h.
 
 ## Store y UI

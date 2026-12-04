@@ -26,59 +26,59 @@
             "startedAt": 14520,
             "eraReachedAt": {
               "quantum": 14520,
-              "nucleosynthesis": 14635,
-              "stellar": 15270,
-              "planet": 15655
+              "nucleosynthesis": 14670,
+              "stellar": 15310,
+              "planet": 15695
             },
-            "crunchAvailableAt": 15320,
-            "endedAt": 18310,
+            "crunchAvailableAt": 15360,
+            "endedAt": 18395,
             "gain": 23
           },
           {
-            "startedAt": 18310,
+            "startedAt": 18395,
             "eraReachedAt": {
-              "quantum": 18310,
-              "nucleosynthesis": 18415,
-              "stellar": 19055,
-              "planet": 19440
+              "quantum": 18395,
+              "nucleosynthesis": 18545,
+              "stellar": 19185,
+              "planet": 19330
             },
-            "crunchAvailableAt": 19105,
-            "endedAt": 22090,
-            "gain": 23
+            "crunchAvailableAt": 19210,
+            "endedAt": 20875,
+            "gain": 29
           },
           {
-            "startedAt": 22090,
+            "startedAt": 20875,
             "eraReachedAt": {
-              "quantum": 22090,
-              "nucleosynthesis": 22195,
-              "stellar": 22835,
-              "planet": 23220
+              "quantum": 20875,
+              "nucleosynthesis": 21025,
+              "stellar": 21665,
+              "planet": 21810
             },
-            "crunchAvailableAt": 22885,
-            "endedAt": 25870,
-            "gain": 35
+            "crunchAvailableAt": 21690,
+            "endedAt": 23355,
+            "gain": 44
           },
           {
-            "startedAt": 25870,
+            "startedAt": 23355,
             "eraReachedAt": {
-              "quantum": 25870,
-              "nucleosynthesis": 25975,
-              "stellar": 26615,
-              "planet": 27000
+              "quantum": 23355,
+              "nucleosynthesis": 23505,
+              "stellar": 24145,
+              "planet": 24290
             },
-            "crunchAvailableAt": 26665,
-            "endedAt": 29650,
-            "gain": 35
+            "crunchAvailableAt": 24170,
+            "endedAt": 25835,
+            "gain": 44
           },
           {
-            "startedAt": 29650,
+            "startedAt": 25835,
             "eraReachedAt": {
-              "quantum": 29650,
-              "nucleosynthesis": 29755,
-              "stellar": 30395,
-              "planet": 30445
+              "quantum": 25835,
+              "nucleosynthesis": 25940,
+              "stellar": 26580,
+              "planet": 26725
             },
-            "crunchAvailableAt": 30405,
+            "crunchAvailableAt": 26605,
             "endedAt": null,
             "gain": null
           }
@@ -94,12 +94,12 @@
           "firstLight": 4640,
           "hoyleState": 4840,
           "stardust": 5330,
-          "firstWorld": 31010
+          "firstWorld": 27470
         },
         "firstCrunchAvailableAt": 4640,
-        "planetAt": 31010,
+        "planetAt": 27470,
         "crunches": 5,
-        "totalSeconds": 31010,
+        "totalSeconds": 27470,
         "stalled": false,
         "stalledAt": null,
         "samples": [
@@ -455,178 +455,118 @@
           },
           {
             "t": 21000,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 81
           },
           {
             "t": 21300,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 81
           },
           {
             "t": 21600,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 81
           },
           {
             "t": 21900,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 81
           },
           {
             "t": 22200,
             "universe": 3,
-            "totalSingularities": 75
+            "totalSingularities": 81
           },
           {
             "t": 22500,
             "universe": 3,
-            "totalSingularities": 75
+            "totalSingularities": 81
           },
           {
             "t": 22800,
             "universe": 3,
-            "totalSingularities": 75
+            "totalSingularities": 81
           },
           {
             "t": 23100,
             "universe": 3,
-            "totalSingularities": 75
+            "totalSingularities": 81
           },
           {
             "t": 23400,
-            "universe": 3,
-            "totalSingularities": 75
+            "universe": 4,
+            "totalSingularities": 125
           },
           {
             "t": 23700,
-            "universe": 3,
-            "totalSingularities": 75
+            "universe": 4,
+            "totalSingularities": 125
           },
           {
             "t": 24000,
-            "universe": 3,
-            "totalSingularities": 75
+            "universe": 4,
+            "totalSingularities": 125
           },
           {
             "t": 24300,
-            "universe": 3,
-            "totalSingularities": 75
+            "universe": 4,
+            "totalSingularities": 125
           },
           {
             "t": 24600,
-            "universe": 3,
-            "totalSingularities": 75
+            "universe": 4,
+            "totalSingularities": 125
           },
           {
             "t": 24900,
-            "universe": 3,
-            "totalSingularities": 75
+            "universe": 4,
+            "totalSingularities": 125
           },
           {
             "t": 25200,
-            "universe": 3,
-            "totalSingularities": 75
+            "universe": 4,
+            "totalSingularities": 125
           },
           {
             "t": 25500,
-            "universe": 3,
-            "totalSingularities": 75
+            "universe": 4,
+            "totalSingularities": 125
           },
           {
             "t": 25800,
-            "universe": 3,
-            "totalSingularities": 75
+            "universe": 4,
+            "totalSingularities": 125
           },
           {
             "t": 26100,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 169
           },
           {
             "t": 26400,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 169
           },
           {
             "t": 26700,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 169
           },
           {
             "t": 27000,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 169
           },
           {
             "t": 27300,
-            "universe": 4,
-            "totalSingularities": 110
-          },
-          {
-            "t": 27600,
-            "universe": 4,
-            "totalSingularities": 110
-          },
-          {
-            "t": 27900,
-            "universe": 4,
-            "totalSingularities": 110
-          },
-          {
-            "t": 28200,
-            "universe": 4,
-            "totalSingularities": 110
-          },
-          {
-            "t": 28500,
-            "universe": 4,
-            "totalSingularities": 110
-          },
-          {
-            "t": 28800,
-            "universe": 4,
-            "totalSingularities": 110
-          },
-          {
-            "t": 29100,
-            "universe": 4,
-            "totalSingularities": 110
-          },
-          {
-            "t": 29400,
-            "universe": 4,
-            "totalSingularities": 110
-          },
-          {
-            "t": 29700,
             "universe": 5,
-            "totalSingularities": 145
+            "totalSingularities": 169
           },
           {
-            "t": 30000,
+            "t": 27470,
             "universe": 5,
-            "totalSingularities": 145
-          },
-          {
-            "t": 30300,
-            "universe": 5,
-            "totalSingularities": 145
-          },
-          {
-            "t": 30600,
-            "universe": 5,
-            "totalSingularities": 145
-          },
-          {
-            "t": 30900,
-            "universe": 5,
-            "totalSingularities": 145
-          },
-          {
-            "t": 31010,
-            "universe": 5,
-            "totalSingularities": 145
+            "totalSingularities": 169
           }
         ]
       }
@@ -656,59 +596,71 @@
             "startedAt": 14520,
             "eraReachedAt": {
               "quantum": 14520,
-              "nucleosynthesis": 14635,
-              "stellar": 15270,
-              "planet": 15655
+              "nucleosynthesis": 14670,
+              "stellar": 15310,
+              "planet": 15695
             },
-            "crunchAvailableAt": 15320,
-            "endedAt": 18310,
+            "crunchAvailableAt": 15360,
+            "endedAt": 18395,
             "gain": 23
           },
           {
-            "startedAt": 18310,
+            "startedAt": 18395,
             "eraReachedAt": {
-              "quantum": 18310,
-              "nucleosynthesis": 18415,
-              "stellar": 19055,
-              "planet": 19450
+              "quantum": 18395,
+              "nucleosynthesis": 18545,
+              "stellar": 19185,
+              "planet": 19330
             },
-            "crunchAvailableAt": 19110,
-            "endedAt": 21885,
-            "gain": 18
+            "crunchAvailableAt": 19210,
+            "endedAt": 20810,
+            "gain": 23
           },
           {
-            "startedAt": 21885,
+            "startedAt": 20810,
             "eraReachedAt": {
-              "quantum": 21885,
-              "nucleosynthesis": 21990,
-              "stellar": 22630,
-              "planet": 23025
+              "quantum": 20810,
+              "nucleosynthesis": 20960,
+              "stellar": 21600,
+              "planet": 21745
             },
-            "crunchAvailableAt": 22685,
-            "endedAt": 25460,
-            "gain": 28
+            "crunchAvailableAt": 21625,
+            "endedAt": 23225,
+            "gain": 35
           },
           {
-            "startedAt": 25460,
+            "startedAt": 23225,
             "eraReachedAt": {
-              "quantum": 25460,
-              "nucleosynthesis": 25565,
-              "stellar": 26205,
-              "planet": 26600
+              "quantum": 23225,
+              "nucleosynthesis": 23375,
+              "stellar": 24015,
+              "planet": 24160
             },
-            "crunchAvailableAt": 26260,
-            "endedAt": 29035,
-            "gain": 28
+            "crunchAvailableAt": 24040,
+            "endedAt": 25640,
+            "gain": 35
           },
           {
-            "startedAt": 29035,
+            "startedAt": 25640,
             "eraReachedAt": {
-              "quantum": 29035,
-              "nucleosynthesis": 29140,
-              "stellar": 29780,
-              "planet": 29835
+              "quantum": 25640,
+              "nucleosynthesis": 25745,
+              "stellar": 26385,
+              "planet": 26530
             },
-            "crunchAvailableAt": 29790,
+            "crunchAvailableAt": 26410,
+            "endedAt": 27955,
+            "gain": 35
+          },
+          {
+            "startedAt": 27955,
+            "eraReachedAt": {
+              "quantum": 27955,
+              "nucleosynthesis": 28060,
+              "stellar": 28700,
+              "planet": 28845
+            },
+            "crunchAvailableAt": 28725,
             "endedAt": null,
             "gain": null
           }
@@ -724,12 +676,12 @@
           "firstLight": 4640,
           "hoyleState": 4840,
           "stardust": 5330,
-          "firstWorld": 30695
+          "firstWorld": 29810
         },
         "firstCrunchAvailableAt": 4640,
-        "planetAt": 30695,
-        "crunches": 5,
-        "totalSeconds": 30695,
+        "planetAt": 29810,
+        "crunches": 6,
+        "totalSeconds": 29810,
         "stalled": false,
         "stalledAt": null,
         "samples": [
@@ -1085,173 +1037,158 @@
           },
           {
             "t": 21000,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 75
           },
           {
             "t": 21300,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 75
           },
           {
             "t": 21600,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 75
           },
           {
             "t": 21900,
             "universe": 3,
-            "totalSingularities": 70
+            "totalSingularities": 75
           },
           {
             "t": 22200,
             "universe": 3,
-            "totalSingularities": 70
+            "totalSingularities": 75
           },
           {
             "t": 22500,
             "universe": 3,
-            "totalSingularities": 70
+            "totalSingularities": 75
           },
           {
             "t": 22800,
             "universe": 3,
-            "totalSingularities": 70
+            "totalSingularities": 75
           },
           {
             "t": 23100,
             "universe": 3,
-            "totalSingularities": 70
+            "totalSingularities": 75
           },
           {
             "t": 23400,
-            "universe": 3,
-            "totalSingularities": 70
+            "universe": 4,
+            "totalSingularities": 110
           },
           {
             "t": 23700,
-            "universe": 3,
-            "totalSingularities": 70
+            "universe": 4,
+            "totalSingularities": 110
           },
           {
             "t": 24000,
-            "universe": 3,
-            "totalSingularities": 70
+            "universe": 4,
+            "totalSingularities": 110
           },
           {
             "t": 24300,
-            "universe": 3,
-            "totalSingularities": 70
+            "universe": 4,
+            "totalSingularities": 110
           },
           {
             "t": 24600,
-            "universe": 3,
-            "totalSingularities": 70
+            "universe": 4,
+            "totalSingularities": 110
           },
           {
             "t": 24900,
-            "universe": 3,
-            "totalSingularities": 70
+            "universe": 4,
+            "totalSingularities": 110
           },
           {
             "t": 25200,
-            "universe": 3,
-            "totalSingularities": 70
+            "universe": 4,
+            "totalSingularities": 110
           },
           {
             "t": 25500,
             "universe": 4,
-            "totalSingularities": 98
+            "totalSingularities": 110
           },
           {
             "t": 25800,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 5,
+            "totalSingularities": 145
           },
           {
             "t": 26100,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 5,
+            "totalSingularities": 145
           },
           {
             "t": 26400,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 5,
+            "totalSingularities": 145
           },
           {
             "t": 26700,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 5,
+            "totalSingularities": 145
           },
           {
             "t": 27000,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 5,
+            "totalSingularities": 145
           },
           {
             "t": 27300,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 5,
+            "totalSingularities": 145
           },
           {
             "t": 27600,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 5,
+            "totalSingularities": 145
           },
           {
             "t": 27900,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 5,
+            "totalSingularities": 145
           },
           {
             "t": 28200,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 6,
+            "totalSingularities": 180
           },
           {
             "t": 28500,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 6,
+            "totalSingularities": 180
           },
           {
             "t": 28800,
-            "universe": 4,
-            "totalSingularities": 98
+            "universe": 6,
+            "totalSingularities": 180
           },
           {
             "t": 29100,
-            "universe": 5,
-            "totalSingularities": 126
+            "universe": 6,
+            "totalSingularities": 180
           },
           {
             "t": 29400,
-            "universe": 5,
-            "totalSingularities": 126
+            "universe": 6,
+            "totalSingularities": 180
           },
           {
             "t": 29700,
-            "universe": 5,
-            "totalSingularities": 126
+            "universe": 6,
+            "totalSingularities": 180
           },
           {
-            "t": 30000,
-            "universe": 5,
-            "totalSingularities": 126
-          },
-          {
-            "t": 30300,
-            "universe": 5,
-            "totalSingularities": 126
-          },
-          {
-            "t": 30600,
-            "universe": 5,
-            "totalSingularities": 126
-          },
-          {
-            "t": 30695,
-            "universe": 5,
-            "totalSingularities": 126
+            "t": 29810,
+            "universe": 6,
+            "totalSingularities": 180
           }
         ]
       }
@@ -1281,47 +1218,59 @@
             "startedAt": 14520,
             "eraReachedAt": {
               "quantum": 14520,
-              "nucleosynthesis": 14635,
-              "stellar": 15270,
-              "planet": 15655
+              "nucleosynthesis": 14670,
+              "stellar": 15310,
+              "planet": 15695
             },
-            "crunchAvailableAt": 15320,
-            "endedAt": 18310,
+            "crunchAvailableAt": 15360,
+            "endedAt": 18395,
             "gain": 23
           },
           {
-            "startedAt": 18310,
+            "startedAt": 18395,
             "eraReachedAt": {
-              "quantum": 18310,
-              "nucleosynthesis": 18415,
-              "stellar": 19055,
-              "planet": 19470
+              "quantum": 18395,
+              "nucleosynthesis": 18545,
+              "stellar": 19185,
+              "planet": 19340
             },
-            "crunchAvailableAt": 19105,
-            "endedAt": 22445,
-            "gain": 29
+            "crunchAvailableAt": 19210,
+            "endedAt": 20985,
+            "gain": 36
           },
           {
-            "startedAt": 22445,
+            "startedAt": 20985,
             "eraReachedAt": {
-              "quantum": 22445,
-              "nucleosynthesis": 22550,
-              "stellar": 23190,
-              "planet": 23605
+              "quantum": 20985,
+              "nucleosynthesis": 21135,
+              "stellar": 21775,
+              "planet": 21930
             },
-            "crunchAvailableAt": 23240,
-            "endedAt": 26580,
-            "gain": 44
+            "crunchAvailableAt": 21800,
+            "endedAt": 23575,
+            "gain": 54
           },
           {
-            "startedAt": 26580,
+            "startedAt": 23575,
             "eraReachedAt": {
-              "quantum": 26580,
-              "nucleosynthesis": 26685,
-              "stellar": 27325,
-              "planet": 27380
+              "quantum": 23575,
+              "nucleosynthesis": 23690,
+              "stellar": 24325,
+              "planet": 24480
             },
-            "crunchAvailableAt": 27335,
+            "crunchAvailableAt": 24350,
+            "endedAt": 26080,
+            "gain": 54
+          },
+          {
+            "startedAt": 26080,
+            "eraReachedAt": {
+              "quantum": 26080,
+              "nucleosynthesis": 26185,
+              "stellar": 26825,
+              "planet": 26980
+            },
+            "crunchAvailableAt": 26850,
             "endedAt": null,
             "gain": null
           }
@@ -1337,12 +1286,12 @@
           "firstLight": 4640,
           "hoyleState": 4840,
           "stardust": 5330,
-          "firstWorld": 27790
+          "firstWorld": 27640
         },
         "firstCrunchAvailableAt": 4640,
-        "planetAt": 27790,
-        "crunches": 4,
-        "totalSeconds": 27790,
+        "planetAt": 27640,
+        "crunches": 5,
+        "totalSeconds": 27640,
         "stalled": false,
         "stalledAt": null,
         "samples": [
@@ -1698,123 +1647,123 @@
           },
           {
             "t": 21000,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 88
           },
           {
             "t": 21300,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 88
           },
           {
             "t": 21600,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 88
           },
           {
             "t": 21900,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 88
           },
           {
             "t": 22200,
-            "universe": 2,
-            "totalSingularities": 52
+            "universe": 3,
+            "totalSingularities": 88
           },
           {
             "t": 22500,
             "universe": 3,
-            "totalSingularities": 81
+            "totalSingularities": 88
           },
           {
             "t": 22800,
             "universe": 3,
-            "totalSingularities": 81
+            "totalSingularities": 88
           },
           {
             "t": 23100,
             "universe": 3,
-            "totalSingularities": 81
+            "totalSingularities": 88
           },
           {
             "t": 23400,
             "universe": 3,
-            "totalSingularities": 81
+            "totalSingularities": 88
           },
           {
             "t": 23700,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 4,
+            "totalSingularities": 142
           },
           {
             "t": 24000,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 4,
+            "totalSingularities": 142
           },
           {
             "t": 24300,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 4,
+            "totalSingularities": 142
           },
           {
             "t": 24600,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 4,
+            "totalSingularities": 142
           },
           {
             "t": 24900,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 4,
+            "totalSingularities": 142
           },
           {
             "t": 25200,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 4,
+            "totalSingularities": 142
           },
           {
             "t": 25500,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 4,
+            "totalSingularities": 142
           },
           {
             "t": 25800,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 4,
+            "totalSingularities": 142
           },
           {
             "t": 26100,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 5,
+            "totalSingularities": 196
           },
           {
             "t": 26400,
-            "universe": 3,
-            "totalSingularities": 81
+            "universe": 5,
+            "totalSingularities": 196
           },
           {
             "t": 26700,
-            "universe": 4,
-            "totalSingularities": 125
+            "universe": 5,
+            "totalSingularities": 196
           },
           {
             "t": 27000,
-            "universe": 4,
-            "totalSingularities": 125
+            "universe": 5,
+            "totalSingularities": 196
           },
           {
             "t": 27300,
-            "universe": 4,
-            "totalSingularities": 125
+            "universe": 5,
+            "totalSingularities": 196
           },
           {
             "t": 27600,
-            "universe": 4,
-            "totalSingularities": 125
+            "universe": 5,
+            "totalSingularities": 196
           },
           {
-            "t": 27790,
-            "universe": 4,
-            "totalSingularities": 125
+            "t": 27640,
+            "universe": 5,
+            "totalSingularities": 196
           }
         ]
       }
@@ -1844,71 +1793,59 @@
             "startedAt": 14520,
             "eraReachedAt": {
               "quantum": 14520,
-              "nucleosynthesis": 14635,
-              "stellar": 16405,
-              "planet": 16810
+              "nucleosynthesis": 14670,
+              "stellar": 16445,
+              "planet": 16850
             },
-            "crunchAvailableAt": 16460,
-            "endedAt": 20970,
-            "gain": 27
+            "crunchAvailableAt": 16500,
+            "endedAt": 21055,
+            "gain": 28
           },
           {
-            "startedAt": 20970,
+            "startedAt": 21055,
             "eraReachedAt": {
-              "quantum": 20970,
-              "nucleosynthesis": 21075,
-              "stellar": 21615,
-              "planet": 22110
+              "quantum": 21055,
+              "nucleosynthesis": 21205,
+              "stellar": 21750,
+              "planet": 21930
             },
-            "crunchAvailableAt": 21665,
-            "endedAt": 23540,
-            "gain": 15
+            "crunchAvailableAt": 21775,
+            "endedAt": 23525,
+            "gain": 29
           },
           {
-            "startedAt": 23540,
+            "startedAt": 23525,
             "eraReachedAt": {
-              "quantum": 23540,
-              "nucleosynthesis": 23645,
-              "stellar": 24185,
-              "planet": 24680
+              "quantum": 23525,
+              "nucleosynthesis": 23675,
+              "stellar": 24220,
+              "planet": 24400
             },
-            "crunchAvailableAt": 24235,
-            "endedAt": 26110,
-            "gain": 23
+            "crunchAvailableAt": 24245,
+            "endedAt": 25995,
+            "gain": 44
           },
           {
-            "startedAt": 26110,
+            "startedAt": 25995,
             "eraReachedAt": {
-              "quantum": 26110,
-              "nucleosynthesis": 26215,
-              "stellar": 26755,
-              "planet": 27250
+              "quantum": 25995,
+              "nucleosynthesis": 26145,
+              "stellar": 26690,
+              "planet": 26870
             },
-            "crunchAvailableAt": 26805,
-            "endedAt": 28680,
-            "gain": 23
+            "crunchAvailableAt": 26715,
+            "endedAt": 28465,
+            "gain": 44
           },
           {
-            "startedAt": 28680,
+            "startedAt": 28465,
             "eraReachedAt": {
-              "quantum": 28680,
-              "nucleosynthesis": 28785,
-              "stellar": 29325,
-              "planet": 29820
+              "quantum": 28465,
+              "nucleosynthesis": 28570,
+              "stellar": 29110,
+              "planet": 29290
             },
-            "crunchAvailableAt": 29375,
-            "endedAt": 31250,
-            "gain": 23
-          },
-          {
-            "startedAt": 31250,
-            "eraReachedAt": {
-              "quantum": 31250,
-              "nucleosynthesis": 31355,
-              "stellar": 31895,
-              "planet": 31960
-            },
-            "crunchAvailableAt": 31905,
+            "crunchAvailableAt": 29135,
             "endedAt": null,
             "gain": null
           }
@@ -1924,12 +1861,12 @@
           "firstLight": 4640,
           "hoyleState": 4840,
           "stardust": 5330,
-          "firstWorld": 32610
+          "firstWorld": 30200
         },
         "firstCrunchAvailableAt": 4640,
-        "planetAt": 32610,
-        "crunches": 6,
-        "totalSeconds": 32610,
+        "planetAt": 30200,
+        "crunches": 5,
+        "totalSeconds": 30200,
         "stalled": false,
         "stalledAt": null,
         "samples": [
@@ -2285,203 +2222,163 @@
           },
           {
             "t": 21000,
-            "universe": 2,
-            "totalSingularities": 56
+            "universe": 1,
+            "totalSingularities": 29
           },
           {
             "t": 21300,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 21600,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 21900,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22200,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22500,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22800,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23100,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23400,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23700,
             "universe": 3,
-            "totalSingularities": 71
+            "totalSingularities": 86
           },
           {
             "t": 24000,
             "universe": 3,
-            "totalSingularities": 71
+            "totalSingularities": 86
           },
           {
             "t": 24300,
             "universe": 3,
-            "totalSingularities": 71
+            "totalSingularities": 86
           },
           {
             "t": 24600,
             "universe": 3,
-            "totalSingularities": 71
+            "totalSingularities": 86
           },
           {
             "t": 24900,
             "universe": 3,
-            "totalSingularities": 71
+            "totalSingularities": 86
           },
           {
             "t": 25200,
             "universe": 3,
-            "totalSingularities": 71
+            "totalSingularities": 86
           },
           {
             "t": 25500,
             "universe": 3,
-            "totalSingularities": 71
+            "totalSingularities": 86
           },
           {
             "t": 25800,
             "universe": 3,
-            "totalSingularities": 71
+            "totalSingularities": 86
           },
           {
             "t": 26100,
-            "universe": 3,
-            "totalSingularities": 71
+            "universe": 4,
+            "totalSingularities": 130
           },
           {
             "t": 26400,
             "universe": 4,
-            "totalSingularities": 94
+            "totalSingularities": 130
           },
           {
             "t": 26700,
             "universe": 4,
-            "totalSingularities": 94
+            "totalSingularities": 130
           },
           {
             "t": 27000,
             "universe": 4,
-            "totalSingularities": 94
+            "totalSingularities": 130
           },
           {
             "t": 27300,
             "universe": 4,
-            "totalSingularities": 94
+            "totalSingularities": 130
           },
           {
             "t": 27600,
             "universe": 4,
-            "totalSingularities": 94
+            "totalSingularities": 130
           },
           {
             "t": 27900,
             "universe": 4,
-            "totalSingularities": 94
+            "totalSingularities": 130
           },
           {
             "t": 28200,
             "universe": 4,
-            "totalSingularities": 94
+            "totalSingularities": 130
           },
           {
             "t": 28500,
-            "universe": 4,
-            "totalSingularities": 94
+            "universe": 5,
+            "totalSingularities": 174
           },
           {
             "t": 28800,
             "universe": 5,
-            "totalSingularities": 117
+            "totalSingularities": 174
           },
           {
             "t": 29100,
             "universe": 5,
-            "totalSingularities": 117
+            "totalSingularities": 174
           },
           {
             "t": 29400,
             "universe": 5,
-            "totalSingularities": 117
+            "totalSingularities": 174
           },
           {
             "t": 29700,
             "universe": 5,
-            "totalSingularities": 117
+            "totalSingularities": 174
           },
           {
             "t": 30000,
             "universe": 5,
-            "totalSingularities": 117
+            "totalSingularities": 174
           },
           {
-            "t": 30300,
+            "t": 30200,
             "universe": 5,
-            "totalSingularities": 117
-          },
-          {
-            "t": 30600,
-            "universe": 5,
-            "totalSingularities": 117
-          },
-          {
-            "t": 30900,
-            "universe": 5,
-            "totalSingularities": 117
-          },
-          {
-            "t": 31200,
-            "universe": 5,
-            "totalSingularities": 117
-          },
-          {
-            "t": 31500,
-            "universe": 6,
-            "totalSingularities": 140
-          },
-          {
-            "t": 31800,
-            "universe": 6,
-            "totalSingularities": 140
-          },
-          {
-            "t": 32100,
-            "universe": 6,
-            "totalSingularities": 140
-          },
-          {
-            "t": 32400,
-            "universe": 6,
-            "totalSingularities": 140
-          },
-          {
-            "t": 32610,
-            "universe": 6,
-            "totalSingularities": 140
+            "totalSingularities": 174
           }
         ]
       }
@@ -2511,59 +2408,59 @@
             "startedAt": 14520,
             "eraReachedAt": {
               "quantum": 14520,
-              "nucleosynthesis": 14635,
-              "stellar": 16405,
-              "planet": 16810
+              "nucleosynthesis": 14670,
+              "stellar": 16445,
+              "planet": 16850
             },
-            "crunchAvailableAt": 16460,
-            "endedAt": 20970,
-            "gain": 27
+            "crunchAvailableAt": 16500,
+            "endedAt": 21055,
+            "gain": 28
           },
           {
-            "startedAt": 20970,
+            "startedAt": 21055,
             "eraReachedAt": {
-              "quantum": 20970,
-              "nucleosynthesis": 21075,
-              "stellar": 21820,
-              "planet": 22140
+              "quantum": 21055,
+              "nucleosynthesis": 21205,
+              "stellar": 21960,
+              "planet": 22075
             },
-            "crunchAvailableAt": 21875,
-            "endedAt": 24460,
-            "gain": 22
+            "crunchAvailableAt": 21985,
+            "endedAt": 23645,
+            "gain": 29
           },
           {
-            "startedAt": 24460,
+            "startedAt": 23645,
             "eraReachedAt": {
-              "quantum": 24460,
-              "nucleosynthesis": 24565,
-              "stellar": 25310,
-              "planet": 25630
+              "quantum": 23645,
+              "nucleosynthesis": 23795,
+              "stellar": 24550,
+              "planet": 24665
             },
-            "crunchAvailableAt": 25365,
-            "endedAt": 27950,
-            "gain": 33
+            "crunchAvailableAt": 24575,
+            "endedAt": 26235,
+            "gain": 44
           },
           {
-            "startedAt": 27950,
+            "startedAt": 26235,
             "eraReachedAt": {
-              "quantum": 27950,
-              "nucleosynthesis": 28055,
-              "stellar": 28800,
-              "planet": 29120
+              "quantum": 26235,
+              "nucleosynthesis": 26385,
+              "stellar": 27140,
+              "planet": 27255
             },
-            "crunchAvailableAt": 28855,
-            "endedAt": 31440,
-            "gain": 33
+            "crunchAvailableAt": 27165,
+            "endedAt": 28825,
+            "gain": 44
           },
           {
-            "startedAt": 31440,
+            "startedAt": 28825,
             "eraReachedAt": {
-              "quantum": 31440,
-              "nucleosynthesis": 31545,
-              "stellar": 32290,
-              "planet": 32335
+              "quantum": 28825,
+              "nucleosynthesis": 28930,
+              "stellar": 29675,
+              "planet": 29790
             },
-            "crunchAvailableAt": 32300,
+            "crunchAvailableAt": 29700,
             "endedAt": null,
             "gain": null
           }
@@ -2579,12 +2476,12 @@
           "firstLight": 4640,
           "hoyleState": 4840,
           "stardust": 5330,
-          "firstWorld": 32835
+          "firstWorld": 30405
         },
         "firstCrunchAvailableAt": 4640,
-        "planetAt": 32835,
+        "planetAt": 30405,
         "crunches": 5,
-        "totalSeconds": 32835,
+        "totalSeconds": 30405,
         "stalled": false,
         "stalledAt": null,
         "samples": [
@@ -2940,208 +2837,168 @@
           },
           {
             "t": 21000,
-            "universe": 2,
-            "totalSingularities": 56
+            "universe": 1,
+            "totalSingularities": 29
           },
           {
             "t": 21300,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 21600,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 21900,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22200,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22500,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22800,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23100,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23400,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23700,
-            "universe": 2,
-            "totalSingularities": 56
+            "universe": 3,
+            "totalSingularities": 86
           },
           {
             "t": 24000,
-            "universe": 2,
-            "totalSingularities": 56
+            "universe": 3,
+            "totalSingularities": 86
           },
           {
             "t": 24300,
-            "universe": 2,
-            "totalSingularities": 56
+            "universe": 3,
+            "totalSingularities": 86
           },
           {
             "t": 24600,
             "universe": 3,
-            "totalSingularities": 78
+            "totalSingularities": 86
           },
           {
             "t": 24900,
             "universe": 3,
-            "totalSingularities": 78
+            "totalSingularities": 86
           },
           {
             "t": 25200,
             "universe": 3,
-            "totalSingularities": 78
+            "totalSingularities": 86
           },
           {
             "t": 25500,
             "universe": 3,
-            "totalSingularities": 78
+            "totalSingularities": 86
           },
           {
             "t": 25800,
             "universe": 3,
-            "totalSingularities": 78
+            "totalSingularities": 86
           },
           {
             "t": 26100,
             "universe": 3,
-            "totalSingularities": 78
+            "totalSingularities": 86
           },
           {
             "t": 26400,
-            "universe": 3,
-            "totalSingularities": 78
+            "universe": 4,
+            "totalSingularities": 130
           },
           {
             "t": 26700,
-            "universe": 3,
-            "totalSingularities": 78
+            "universe": 4,
+            "totalSingularities": 130
           },
           {
             "t": 27000,
-            "universe": 3,
-            "totalSingularities": 78
+            "universe": 4,
+            "totalSingularities": 130
           },
           {
             "t": 27300,
-            "universe": 3,
-            "totalSingularities": 78
+            "universe": 4,
+            "totalSingularities": 130
           },
           {
             "t": 27600,
-            "universe": 3,
-            "totalSingularities": 78
+            "universe": 4,
+            "totalSingularities": 130
           },
           {
             "t": 27900,
-            "universe": 3,
-            "totalSingularities": 78
+            "universe": 4,
+            "totalSingularities": 130
           },
           {
             "t": 28200,
             "universe": 4,
-            "totalSingularities": 111
+            "totalSingularities": 130
           },
           {
             "t": 28500,
             "universe": 4,
-            "totalSingularities": 111
+            "totalSingularities": 130
           },
           {
             "t": 28800,
             "universe": 4,
-            "totalSingularities": 111
+            "totalSingularities": 130
           },
           {
             "t": 29100,
-            "universe": 4,
-            "totalSingularities": 111
+            "universe": 5,
+            "totalSingularities": 174
           },
           {
             "t": 29400,
-            "universe": 4,
-            "totalSingularities": 111
+            "universe": 5,
+            "totalSingularities": 174
           },
           {
             "t": 29700,
-            "universe": 4,
-            "totalSingularities": 111
+            "universe": 5,
+            "totalSingularities": 174
           },
           {
             "t": 30000,
-            "universe": 4,
-            "totalSingularities": 111
+            "universe": 5,
+            "totalSingularities": 174
           },
           {
             "t": 30300,
-            "universe": 4,
-            "totalSingularities": 111
-          },
-          {
-            "t": 30600,
-            "universe": 4,
-            "totalSingularities": 111
-          },
-          {
-            "t": 30900,
-            "universe": 4,
-            "totalSingularities": 111
-          },
-          {
-            "t": 31200,
-            "universe": 4,
-            "totalSingularities": 111
-          },
-          {
-            "t": 31500,
             "universe": 5,
-            "totalSingularities": 144
+            "totalSingularities": 174
           },
           {
-            "t": 31800,
+            "t": 30405,
             "universe": 5,
-            "totalSingularities": 144
-          },
-          {
-            "t": 32100,
-            "universe": 5,
-            "totalSingularities": 144
-          },
-          {
-            "t": 32400,
-            "universe": 5,
-            "totalSingularities": 144
-          },
-          {
-            "t": 32700,
-            "universe": 5,
-            "totalSingularities": 144
-          },
-          {
-            "t": 32835,
-            "universe": 5,
-            "totalSingularities": 144
+            "totalSingularities": 174
           }
         ]
       }
@@ -3171,59 +3028,71 @@
             "startedAt": 14520,
             "eraReachedAt": {
               "quantum": 14520,
-              "nucleosynthesis": 14635,
-              "stellar": 16405,
-              "planet": 16810
+              "nucleosynthesis": 14670,
+              "stellar": 16445,
+              "planet": 16850
             },
-            "crunchAvailableAt": 16460,
-            "endedAt": 20970,
-            "gain": 27
+            "crunchAvailableAt": 16500,
+            "endedAt": 21055,
+            "gain": 28
           },
           {
-            "startedAt": 20970,
+            "startedAt": 21055,
             "eraReachedAt": {
-              "quantum": 20970,
-              "nucleosynthesis": 21075,
-              "stellar": 21715,
-              "planet": 22100
+              "quantum": 21055,
+              "nucleosynthesis": 21205,
+              "stellar": 21845,
+              "planet": 22165
             },
-            "crunchAvailableAt": 21765,
-            "endedAt": 24750,
-            "gain": 23
+            "crunchAvailableAt": 21885,
+            "endedAt": 24620,
+            "gain": 26
           },
           {
-            "startedAt": 24750,
+            "startedAt": 24620,
             "eraReachedAt": {
-              "quantum": 24750,
-              "nucleosynthesis": 24855,
-              "stellar": 25495,
-              "planet": 25820
+              "quantum": 24620,
+              "nucleosynthesis": 24770,
+              "stellar": 25410,
+              "planet": 25530
             },
-            "crunchAvailableAt": 25535,
-            "endedAt": 28195,
-            "gain": 38
+            "crunchAvailableAt": 25430,
+            "endedAt": 26950,
+            "gain": 32
           },
           {
-            "startedAt": 28195,
+            "startedAt": 26950,
             "eraReachedAt": {
-              "quantum": 28195,
-              "nucleosynthesis": 28300,
-              "stellar": 28940,
-              "planet": 29265
+              "quantum": 26950,
+              "nucleosynthesis": 27100,
+              "stellar": 27740,
+              "planet": 27860
             },
-            "crunchAvailableAt": 28980,
-            "endedAt": 31640,
-            "gain": 38
+            "crunchAvailableAt": 27760,
+            "endedAt": 29280,
+            "gain": 49
           },
           {
-            "startedAt": 31640,
+            "startedAt": 29280,
             "eraReachedAt": {
-              "quantum": 31640,
-              "nucleosynthesis": 31745,
-              "stellar": 32385,
-              "planet": 32430
+              "quantum": 29280,
+              "nucleosynthesis": 29395,
+              "stellar": 30030,
+              "planet": 30150
             },
-            "crunchAvailableAt": 32395,
+            "crunchAvailableAt": 30050,
+            "endedAt": 31525,
+            "gain": 48
+          },
+          {
+            "startedAt": 31525,
+            "eraReachedAt": {
+              "quantum": 31525,
+              "nucleosynthesis": 31630,
+              "stellar": 32270,
+              "planet": 32390
+            },
+            "crunchAvailableAt": 32290,
             "endedAt": null,
             "gain": null
           }
@@ -3239,12 +3108,12 @@
           "firstLight": 4640,
           "hoyleState": 4840,
           "stardust": 5330,
-          "firstWorld": 32990
+          "firstWorld": 33115
         },
         "firstCrunchAvailableAt": 4640,
-        "planetAt": 32990,
-        "crunches": 5,
-        "totalSeconds": 32990,
+        "planetAt": 33115,
+        "crunches": 6,
+        "totalSeconds": 33115,
         "stalled": false,
         "stalledAt": null,
         "samples": [
@@ -3600,208 +3469,213 @@
           },
           {
             "t": 21000,
-            "universe": 2,
-            "totalSingularities": 56
+            "universe": 1,
+            "totalSingularities": 29
           },
           {
             "t": 21300,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 21600,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 21900,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22200,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22500,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22800,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23100,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23400,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23700,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 24000,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 24300,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 24600,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 24900,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 83
           },
           {
             "t": 25200,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 83
           },
           {
             "t": 25500,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 83
           },
           {
             "t": 25800,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 83
           },
           {
             "t": 26100,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 83
           },
           {
             "t": 26400,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 83
           },
           {
             "t": 26700,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 83
           },
           {
             "t": 27000,
-            "universe": 3,
-            "totalSingularities": 79
+            "universe": 4,
+            "totalSingularities": 115
           },
           {
             "t": 27300,
-            "universe": 3,
-            "totalSingularities": 79
+            "universe": 4,
+            "totalSingularities": 115
           },
           {
             "t": 27600,
-            "universe": 3,
-            "totalSingularities": 79
+            "universe": 4,
+            "totalSingularities": 115
           },
           {
             "t": 27900,
-            "universe": 3,
-            "totalSingularities": 79
+            "universe": 4,
+            "totalSingularities": 115
           },
           {
             "t": 28200,
             "universe": 4,
-            "totalSingularities": 117
+            "totalSingularities": 115
           },
           {
             "t": 28500,
             "universe": 4,
-            "totalSingularities": 117
+            "totalSingularities": 115
           },
           {
             "t": 28800,
             "universe": 4,
-            "totalSingularities": 117
+            "totalSingularities": 115
           },
           {
             "t": 29100,
             "universe": 4,
-            "totalSingularities": 117
+            "totalSingularities": 115
           },
           {
             "t": 29400,
-            "universe": 4,
-            "totalSingularities": 117
+            "universe": 5,
+            "totalSingularities": 164
           },
           {
             "t": 29700,
-            "universe": 4,
-            "totalSingularities": 117
+            "universe": 5,
+            "totalSingularities": 164
           },
           {
             "t": 30000,
-            "universe": 4,
-            "totalSingularities": 117
+            "universe": 5,
+            "totalSingularities": 164
           },
           {
             "t": 30300,
-            "universe": 4,
-            "totalSingularities": 117
+            "universe": 5,
+            "totalSingularities": 164
           },
           {
             "t": 30600,
-            "universe": 4,
-            "totalSingularities": 117
+            "universe": 5,
+            "totalSingularities": 164
           },
           {
             "t": 30900,
-            "universe": 4,
-            "totalSingularities": 117
+            "universe": 5,
+            "totalSingularities": 164
           },
           {
             "t": 31200,
-            "universe": 4,
-            "totalSingularities": 117
+            "universe": 5,
+            "totalSingularities": 164
           },
           {
             "t": 31500,
-            "universe": 4,
-            "totalSingularities": 117
+            "universe": 5,
+            "totalSingularities": 164
           },
           {
             "t": 31800,
-            "universe": 5,
-            "totalSingularities": 155
+            "universe": 6,
+            "totalSingularities": 212
           },
           {
             "t": 32100,
-            "universe": 5,
-            "totalSingularities": 155
+            "universe": 6,
+            "totalSingularities": 212
           },
           {
             "t": 32400,
-            "universe": 5,
-            "totalSingularities": 155
+            "universe": 6,
+            "totalSingularities": 212
           },
           {
             "t": 32700,
-            "universe": 5,
-            "totalSingularities": 155
+            "universe": 6,
+            "totalSingularities": 212
           },
           {
-            "t": 32990,
-            "universe": 5,
-            "totalSingularities": 155
+            "t": 33000,
+            "universe": 6,
+            "totalSingularities": 212
+          },
+          {
+            "t": 33115,
+            "universe": 6,
+            "totalSingularities": 212
           }
         ]
       }
@@ -3831,59 +3705,83 @@
             "startedAt": 14520,
             "eraReachedAt": {
               "quantum": 14520,
-              "nucleosynthesis": 14635,
-              "stellar": 16405,
-              "planet": 16810
+              "nucleosynthesis": 14670,
+              "stellar": 16445,
+              "planet": 16850
             },
-            "crunchAvailableAt": 16460,
-            "endedAt": 20970,
-            "gain": 27
+            "crunchAvailableAt": 16500,
+            "endedAt": 21055,
+            "gain": 28
           },
           {
-            "startedAt": 20970,
+            "startedAt": 21055,
             "eraReachedAt": {
-              "quantum": 20970,
-              "nucleosynthesis": 21075,
-              "stellar": 21715,
-              "planet": 22100
+              "quantum": 21055,
+              "nucleosynthesis": 21205,
+              "stellar": 21845,
+              "planet": 22315
             },
-            "crunchAvailableAt": 21765,
-            "endedAt": 24750,
-            "gain": 23
+            "crunchAvailableAt": 21920,
+            "endedAt": 25330,
+            "gain": 21
           },
           {
-            "startedAt": 24750,
+            "startedAt": 25330,
             "eraReachedAt": {
-              "quantum": 24750,
-              "nucleosynthesis": 24855,
-              "stellar": 25495,
-              "planet": 25965
+              "quantum": 25330,
+              "nucleosynthesis": 25480,
+              "stellar": 26120,
+              "planet": 26290
             },
-            "crunchAvailableAt": 25570,
-            "endedAt": 28835,
-            "gain": 31
+            "crunchAvailableAt": 26150,
+            "endedAt": 27960,
+            "gain": 26
           },
           {
-            "startedAt": 28835,
+            "startedAt": 27960,
             "eraReachedAt": {
-              "quantum": 28835,
-              "nucleosynthesis": 28940,
-              "stellar": 29580,
-              "planet": 30050
+              "quantum": 27960,
+              "nucleosynthesis": 28110,
+              "stellar": 28750,
+              "planet": 28920
             },
-            "crunchAvailableAt": 29655,
-            "endedAt": 32920,
-            "gain": 31
+            "crunchAvailableAt": 28780,
+            "endedAt": 30590,
+            "gain": 39
           },
           {
-            "startedAt": 32920,
+            "startedAt": 30590,
             "eraReachedAt": {
-              "quantum": 32920,
-              "nucleosynthesis": 33025,
-              "stellar": 33665,
-              "planet": 33725
+              "quantum": 30590,
+              "nucleosynthesis": 30740,
+              "stellar": 31380,
+              "planet": 31550
             },
-            "crunchAvailableAt": 33680,
+            "crunchAvailableAt": 31410,
+            "endedAt": 33220,
+            "gain": 39
+          },
+          {
+            "startedAt": 33220,
+            "eraReachedAt": {
+              "quantum": 33220,
+              "nucleosynthesis": 33325,
+              "stellar": 33965,
+              "planet": 34135
+            },
+            "crunchAvailableAt": 33995,
+            "endedAt": 35755,
+            "gain": 38
+          },
+          {
+            "startedAt": 35755,
+            "eraReachedAt": {
+              "quantum": 35755,
+              "nucleosynthesis": 35860,
+              "stellar": 36500,
+              "planet": 36670
+            },
+            "crunchAvailableAt": 36530,
             "endedAt": null,
             "gain": null
           }
@@ -3899,12 +3797,12 @@
           "firstLight": 4640,
           "hoyleState": 4840,
           "stardust": 5330,
-          "firstWorld": 34310
+          "firstWorld": 37440
         },
         "firstCrunchAvailableAt": 4640,
-        "planetAt": 34310,
-        "crunches": 5,
-        "totalSeconds": 34310,
+        "planetAt": 37440,
+        "crunches": 7,
+        "totalSeconds": 37440,
         "stalled": false,
         "stalledAt": null,
         "samples": [
@@ -4260,233 +4158,283 @@
           },
           {
             "t": 21000,
-            "universe": 2,
-            "totalSingularities": 56
+            "universe": 1,
+            "totalSingularities": 29
           },
           {
             "t": 21300,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 21600,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 21900,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22200,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22500,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 22800,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23100,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23400,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 23700,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 24000,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 24300,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 24600,
             "universe": 2,
-            "totalSingularities": 56
+            "totalSingularities": 57
           },
           {
             "t": 24900,
-            "universe": 3,
-            "totalSingularities": 79
+            "universe": 2,
+            "totalSingularities": 57
           },
           {
             "t": 25200,
-            "universe": 3,
-            "totalSingularities": 79
+            "universe": 2,
+            "totalSingularities": 57
           },
           {
             "t": 25500,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 78
           },
           {
             "t": 25800,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 78
           },
           {
             "t": 26100,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 78
           },
           {
             "t": 26400,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 78
           },
           {
             "t": 26700,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 78
           },
           {
             "t": 27000,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 78
           },
           {
             "t": 27300,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 78
           },
           {
             "t": 27600,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 78
           },
           {
             "t": 27900,
             "universe": 3,
-            "totalSingularities": 79
+            "totalSingularities": 78
           },
           {
             "t": 28200,
-            "universe": 3,
-            "totalSingularities": 79
+            "universe": 4,
+            "totalSingularities": 104
           },
           {
             "t": 28500,
-            "universe": 3,
-            "totalSingularities": 79
+            "universe": 4,
+            "totalSingularities": 104
           },
           {
             "t": 28800,
-            "universe": 3,
-            "totalSingularities": 79
+            "universe": 4,
+            "totalSingularities": 104
           },
           {
             "t": 29100,
             "universe": 4,
-            "totalSingularities": 110
+            "totalSingularities": 104
           },
           {
             "t": 29400,
             "universe": 4,
-            "totalSingularities": 110
+            "totalSingularities": 104
           },
           {
             "t": 29700,
             "universe": 4,
-            "totalSingularities": 110
+            "totalSingularities": 104
           },
           {
             "t": 30000,
             "universe": 4,
-            "totalSingularities": 110
+            "totalSingularities": 104
           },
           {
             "t": 30300,
             "universe": 4,
-            "totalSingularities": 110
+            "totalSingularities": 104
           },
           {
             "t": 30600,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 143
           },
           {
             "t": 30900,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 143
           },
           {
             "t": 31200,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 143
           },
           {
             "t": 31500,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 143
           },
           {
             "t": 31800,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 143
           },
           {
             "t": 32100,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 143
           },
           {
             "t": 32400,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 143
           },
           {
             "t": 32700,
-            "universe": 4,
-            "totalSingularities": 110
+            "universe": 5,
+            "totalSingularities": 143
           },
           {
             "t": 33000,
             "universe": 5,
-            "totalSingularities": 141
+            "totalSingularities": 143
           },
           {
             "t": 33300,
-            "universe": 5,
-            "totalSingularities": 141
+            "universe": 6,
+            "totalSingularities": 182
           },
           {
             "t": 33600,
-            "universe": 5,
-            "totalSingularities": 141
+            "universe": 6,
+            "totalSingularities": 182
           },
           {
             "t": 33900,
-            "universe": 5,
-            "totalSingularities": 141
+            "universe": 6,
+            "totalSingularities": 182
           },
           {
             "t": 34200,
-            "universe": 5,
-            "totalSingularities": 141
+            "universe": 6,
+            "totalSingularities": 182
           },
           {
-            "t": 34310,
-            "universe": 5,
-            "totalSingularities": 141
+            "t": 34500,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 34800,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 35100,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 35400,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 35700,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 36000,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 36300,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 36600,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 36900,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 37200,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 37440,
+            "universe": 7,
+            "totalSingularities": 220
           }
         ]
       }

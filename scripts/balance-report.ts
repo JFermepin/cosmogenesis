@@ -72,22 +72,23 @@ function singularitiesChart(base: SimReport): string {
     H = 296;
   const iw = WIDTH - L - R;
   const ih = H - T - B;
-  const xs = ticks(base.totalSeconds / 3600);
-  const ys = ticks(Math.max(1, ...base.samples.map((s) => s.totalSingularities)));
+  const hEnd = base.totalSeconds / 3600;
+  // Las Singularidades solo cambian en un crunch: la escalera exacta sale de los universos y no
+  // depende de cada cuánto se muestreó la serie. Cada escalón es [hora de inicio, total].
+  const steps: [number, number][] = [[0, 0]];
+  for (const u of base.universes) {
+    if (u.endedAt === null || u.gain === null) continue;
+    steps.push([u.endedAt / 3600, steps[steps.length - 1][1] + u.gain]);
+  }
+  const xs = ticks(hEnd);
+  const ys = ticks(Math.max(1, steps[steps.length - 1][1]));
   const xMax = xs[xs.length - 1];
   const yMax = ys[ys.length - 1];
   const x = (h: number) => L + (h / xMax) * iw;
   const y = (v: number) => T + ih - (v / yMax) * ih;
-  // Las Singularidades solo cambian en un crunch: la línea se arma en escalones exactos desde
-  // los universos, así no depende de cada cuánto se muestreó la serie (que usa el tooltip).
-  let total = 0;
-  let d = `M${x(0)},${y(0)}`;
-  for (const u of base.universes) {
-    if (u.endedAt === null || u.gain === null) continue;
-    total += u.gain;
-    d += `H${x(u.endedAt / 3600)}V${y(total)}`;
-  }
-  d += `H${x(base.totalSeconds / 3600)}`;
+  const d =
+    steps.map(([h, v], i) => (i === 0 ? `M${x(h)},${y(v)}` : `H${x(h)}V${y(v)}`)).join('') +
+    `H${x(hEnd)}`;
   let cumulative = 0;
   const dots = base.universes
     .filter((u) => u.endedAt !== null)
@@ -100,10 +101,8 @@ function singularitiesChart(base: SimReport): string {
       return `<g class="crunch"><circle class="dot" cx="${cx}" cy="${cy}" r="4"/><circle class="dot-hit" cx="${cx}" cy="${cy}" r="10" tabindex="0" data-value="+${u.gain} ✦" data-label="${esc(label)}"/></g>`;
     })
     .join('');
-  const series = JSON.stringify(
-    base.samples.map((s) => [+(s.t / 3600).toFixed(4), s.totalSingularities]),
-  );
-  const frame = JSON.stringify([L, iw, xMax, T, ih, yMax]);
+  const series = JSON.stringify(steps.map(([h, v]) => [+h.toFixed(4), v]));
+  const frame = JSON.stringify([L, iw, xMax, T, ih, yMax, +hEnd.toFixed(4)]);
   return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Singularidades acumuladas del perfil base" data-series="${esc(series)}" data-frame="${esc(frame)}">
     ${ys.map((v) => `<line class="grid" x1="${L}" x2="${L + iw}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${compact(v)}</text>`).join('')}
     ${xs.map((h) => `<text class="tick" x="${x(h)}" y="${T + ih + 18}" text-anchor="middle">${h}</text>`).join('')}
@@ -335,7 +334,8 @@ document.querySelectorAll('[data-value]').forEach((el) => {
 });
 document.querySelectorAll('svg[data-series]').forEach((svg) => {
   const pts = JSON.parse(svg.dataset.series);
-  const [L, iw, xMax, T, ih, yMax] = JSON.parse(svg.dataset.frame);
+  // pts: escalones [hora de inicio, ✦ acumuladas]; el valor en una hora es el del último que empezó.
+  const [L, iw, xMax, T, ih, yMax, hEnd] = JSON.parse(svg.dataset.frame);
   const hair = svg.querySelector('.crosshair'); const dot = svg.querySelector('.hover-dot');
   const off = () => { hair.style.visibility = 'hidden'; dot.style.visibility = 'hidden'; };
   // Un solo manejador en el svg: pasar sobre un punto de crunch no apaga el crosshair.
@@ -345,14 +345,14 @@ document.querySelectorAll('svg[data-series]').forEach((svg) => {
     const sx = (e.clientX - box.left) * scale; const sy = (e.clientY - box.top) * scale;
     const onMark = e.target.closest('[data-value]');
     if (!onMark && (sx < L || sx > L + iw || sy < T || sy > T + ih)) { off(); hide(); return; }
-    const h = ((sx - L) / iw) * xMax;
-    let best = pts[0];
-    for (const p of pts) if (Math.abs(p[0] - h) < Math.abs(best[0] - h)) best = p;
-    const px = L + (best[0] / xMax) * iw; const py = T + ih - (best[1] / yMax) * ih;
+    const h = Math.min(hEnd, Math.max(0, ((sx - L) / iw) * xMax));
+    let value = pts[0][1];
+    for (const p of pts) if (p[0] <= h) value = p[1];
+    const px = L + (h / xMax) * iw; const py = T + ih - (value / yMax) * ih;
     hair.setAttribute('x1', px); hair.setAttribute('x2', px); hair.style.visibility = 'visible';
     dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.style.visibility = 'visible';
     // Sobre un punto de crunch, el tooltip es el del punto (lo pone su propio manejador).
-    if (!onMark) showAt(e.clientX, e.clientY, best[1].toLocaleString('es') + ' ✦', best[0].toFixed(2) + ' h');
+    if (!onMark) showAt(e.clientX, e.clientY, value.toLocaleString('es') + ' ✦', h.toFixed(2) + ' h');
   });
   svg.addEventListener('pointerleave', () => { off(); hide(); });
 });`;

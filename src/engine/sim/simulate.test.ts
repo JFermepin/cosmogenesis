@@ -104,9 +104,8 @@ describe('crunchChanges', () => {
 describe('simulate', () => {
   // Corrida corta compartida: alcanza justo para cruzar dos crunches reales (con el balance de
   // la Task 11 caen a ~4,0 h y ~5,0 h). La corrida completa hasta el planeta la cubre la guardia
-  // de balance. dt = 10 desvía los tiempos (ver SimOptions.dt) pero no la estructura que se
-  // verifica acá, y ahorra algo de tiempo (el costo lo domina tocar mientras el toque rinde,
-  // que es proporcional a las horas simuladas). G = 2 ejercita las constantes activas desde el
+  // de balance. dt = 10 desvía los tiempos ~1% (ver SimOptions.dt), no la estructura que se
+  // verifica acá, y ahorra algo de tiempo. G = 2 ejercita las constantes activas desde el
   // segundo universo.
   const OPTIONS = { dt: 10, maxHours: 5.5, profile: { gravity: 2 } } as const;
   let report: SimReport;

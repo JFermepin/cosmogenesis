@@ -180,6 +180,9 @@ describe('engine invariants', () => {
   });
 
   it('a long run without prestige actions reaches every era and keeps the state valid', () => {
+    // maxDt 20 (ticks de 10 s en promedio, ~4 h de juego en 5000 pasos): con el ritmo de la
+    // Task 11 el jugador al azar no llega a la era Planeta con ticks de 5 s; con 12 ya llega,
+    // así que 20 deja margen sin sumar pasos (el test sigue en pocos segundos).
     const state = run(createInitialState(), 2, 5000, 20, false);
     expect(state.unlocked.eras).toEqual([...ERA_IDS]);
   });
