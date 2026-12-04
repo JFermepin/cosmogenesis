@@ -65,10 +65,11 @@ export function shouldTap(state: GameState): boolean {
 
 /**
  * Un paso de `dtSeconds`: toques (si `shouldTap`), compras y tick.
- * `TAPS_PER_SECOND * dtSeconds` tiene que ser entero (tolerancia 1e-9) para que la cantidad de
+ * `dtSeconds` tiene que ser > 0 y `TAPS_PER_SECOND * dtSeconds` tiene que ser entero (tolerancia 1e-9) para que la cantidad de
  * toques sea exacta; si no, tira un Error.
  */
 export function playStep(state: GameState, dtSeconds: number): GameState {
+  if (!(dtSeconds > 0)) throw new Error(`playStep: dt=${dtSeconds} must be > 0`);
   const exactTaps = TAPS_PER_SECOND * dtSeconds;
   const taps = Math.round(exactTaps);
   if (!(Math.abs(exactTaps - taps) <= TAP_COUNT_EPSILON)) {

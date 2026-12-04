@@ -94,6 +94,12 @@ describe('playStep', () => {
     expect(() => playStep(makeState(), 0.3)).toThrow();
   });
 
+  it('rejects a dt that is not positive', () => {
+    expect(() => playStep(makeState(), 0)).toThrow();
+    expect(() => playStep(makeState(), -1)).toThrow();
+    expect(() => playStep(makeState(), NaN)).toThrow();
+  });
+
   it('does not tap with high automatic production: energy is only production', () => {
     const s = makeState({ generators: { fluctuation: 1e6 } });
     const next = playStep(s, 5);
