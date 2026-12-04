@@ -79,6 +79,12 @@ function check(prev: GameState, next: GameState, discarded: boolean, i: number, 
   if (!next.projects.every((p) => next.unlocked.projects.includes(p))) {
     throw new Error(`owned project not unlocked at ${where}`);
   }
+  if (!isPrefix<string>(prev.milestones, next.milestones)) {
+    throw new Error(`milestones not a prefix at ${where}`);
+  }
+  if (new Set(next.milestones).size !== next.milestones.length) {
+    throw new Error(`duplicate milestones at ${where}`);
+  }
 }
 
 function run(start: GameState, seed: number, steps: number, maxDt: number): GameState {

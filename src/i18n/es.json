@@ -136,6 +136,52 @@
       "description": "Reuní elementos pesados en un disco de polvo y formá el primer mundo rocoso."
     }
   },
+  "journal": {
+    "quantumVacuum": {
+      "title": "El vacío cuántico",
+      "body": "Por el principio de incertidumbre de Heisenberg, el vacío nunca está del todo quieto: su energía fluctúa sin cesar. Según la teoría de la inflación, fluctuaciones así, estiradas a escala cósmica, fueron las semillas de todas las galaxias."
+    },
+    "firstQuark": {
+      "title": "Sopa de quarks",
+      "body": "Durante su primera millonésima de segundo, el universo fue un plasma de quarks y gluones a más de dos billones de grados. Los colisionadores RHIC y LHC lograron recrearlo por instantes chocando núcleos pesados."
+    },
+    "firstHadron": {
+      "title": "Confinamiento",
+      "body": "Alrededor de un microsegundo después del Big Bang, el universo se enfrió lo bastante para que la fuerza fuerte encerrara a los quarks de a tres. Así nacieron protones y neutrones; desde entonces, nadie vio jamás un quark aislado."
+    },
+    "firstThreeMinutes": {
+      "title": "Los primeros tres minutos",
+      "body": "Entre unos segundos y unos veinte minutos después del Big Bang, protones y neutrones se fusionaron en los primeros núcleos atómicos. Esta nucleosíntesis primordial dejó un universo de cerca de 75 % de hidrógeno y 25 % de helio, en masa."
+    },
+    "firstHelium": {
+      "title": "Helio primordial",
+      "body": "Casi todos los neutrones libres terminaron dentro de núcleos de helio-4. Esa proporción, cerca de un cuarto de la masa, coincide con la que se mide hoy en las galaxias más pobres en metales y es una de las pruebas más sólidas del Big Bang."
+    },
+    "lastScattering": {
+      "title": "El universo se vuelve transparente",
+      "body": "Unos 380.000 años después del Big Bang, el universo se enfrió a unos 3.000 kelvin y los electrones se unieron a los núcleos. La luz por fin pudo viajar libre: hoy la vemos como el fondo cósmico de microondas."
+    },
+    "darkAges": {
+      "title": "La edad oscura",
+      "body": "Tras la recombinación no había estrellas: solo gas neutro y frío, a oscuras, durante unos cien millones de años. Mientras tanto, la gravedad fue juntando la materia en los pozos de la materia oscura."
+    },
+    "firstLight": {
+      "title": "Primera luz",
+      "body": "Las primeras estrellas se encendieron entre 100 y 200 millones de años después del Big Bang. Hechas solo de hidrógeno y helio, se cree que eran enormes y muy calientes, y que vivieron apenas unos millones de años."
+    },
+    "hoyleState": {
+      "title": "La resonancia de Hoyle",
+      "body": "Para formar carbono, tres núcleos de helio tienen que unirse casi a la vez, algo muy improbable. En 1953 Fred Hoyle predijo un estado excitado del carbono-12 que lo hace posible, y los experimentos pronto lo confirmaron."
+    },
+    "stardust": {
+      "title": "Polvo de estrellas",
+      "body": "Las estrellas fusionan elementos hasta el hierro. Al morir, las más masivas estallan como supernovas y esparcen esos elementos por el espacio. El calcio de tus huesos y el hierro de tu sangre vienen de estrellas que murieron antes de que naciera el Sol."
+    },
+    "firstWorld": {
+      "title": "Un mundo rocoso",
+      "body": "La Tierra se formó hace unos 4.540 millones de años, a partir del disco de gas y polvo que rodeaba al joven Sol. Granos de polvo chocaron y se pegaron hasta formar planetesimales y, después, planetas."
+    }
+  },
   "universe": {
     "tap": "Perturbar el vacío",
     "tapHint": "+{{value}} de energía"

@@ -1,4 +1,11 @@
-import { ERA_IDS, GENERATOR_IDS, PROJECT_IDS, RESOURCE_IDS, UPGRADE_IDS } from '../engine';
+import {
+  ERA_IDS,
+  GENERATOR_IDS,
+  MILESTONE_IDS,
+  PROJECT_IDS,
+  RESOURCE_IDS,
+  UPGRADE_IDS,
+} from '../engine';
 import en from './en.json';
 import es from './es.json';
 
@@ -22,6 +29,7 @@ const contentKeys = [
   ...GENERATOR_IDS.flatMap((id) => [`generator.${id}.name`, `generator.${id}.description`]),
   ...UPGRADE_IDS.flatMap((id) => [`upgrade.${id}.name`, `upgrade.${id}.description`]),
   ...PROJECT_IDS.flatMap((id) => [`project.${id}.name`, `project.${id}.description`]),
+  ...MILESTONE_IDS.flatMap((id) => [`journal.${id}.title`, `journal.${id}.body`]),
 ];
 
 describe('translations', () => {

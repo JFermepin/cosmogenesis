@@ -1,6 +1,6 @@
 import { D, type DecimalSource } from './decimal';
 import type { GeneratorId, ProjectId, ResourceId, UpgradeId } from './content';
-import { updateUnlocks } from './conditions';
+import { updateProgress } from './progress';
 import { createInitialState, type GameState } from './state';
 
 export interface StateOverrides {
@@ -21,7 +21,7 @@ export function makeState(overrides: StateOverrides = {}): GameState {
   for (const [id, value] of Object.entries(overrides.generators ?? {})) {
     if (value !== undefined) generators[id as GeneratorId] = D(value);
   }
-  return updateUnlocks({
+  return updateProgress({
     ...base,
     resources,
     generators,

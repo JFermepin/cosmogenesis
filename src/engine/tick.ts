@@ -1,5 +1,5 @@
 import { GENERATORS, GENERATOR_IDS } from './content';
-import { updateUnlocks } from './conditions';
+import { updateProgress } from './progress';
 import { productionPerSecond } from './formulas';
 import type { GameState } from './state';
 import { isStateValid } from './validate';
@@ -21,7 +21,7 @@ export function tick(state: GameState, dtSeconds: number): TickResult {
     resources[target] = resources[target].add(productionPerSecond(state, id).mul(dtSeconds));
   }
 
-  const next = updateUnlocks({
+  const next = updateProgress({
     ...state,
     resources,
     stats: { ...state.stats, playTimeSeconds: state.stats.playTimeSeconds + dtSeconds },

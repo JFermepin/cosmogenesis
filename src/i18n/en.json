@@ -136,6 +136,52 @@
       "description": "Gather heavy elements into a dust disk and form the first rocky world."
     }
   },
+  "journal": {
+    "quantumVacuum": {
+      "title": "The quantum vacuum",
+      "body": "Because of Heisenberg's uncertainty principle, the vacuum is never perfectly still: its energy keeps fluctuating. According to the theory of inflation, fluctuations like these, stretched to cosmic scales, became the seeds of every galaxy."
+    },
+    "firstQuark": {
+      "title": "Quark soup",
+      "body": "For its first millionth of a second, the universe was a plasma of quarks and gluons hotter than two trillion degrees. The RHIC and LHC colliders have recreated it for brief instants by smashing heavy nuclei together."
+    },
+    "firstHadron": {
+      "title": "Confinement",
+      "body": "About a microsecond after the Big Bang, the universe cooled enough for the strong force to lock quarks together in threes. Protons and neutrons were born; no one has ever seen an isolated quark since."
+    },
+    "firstThreeMinutes": {
+      "title": "The first three minutes",
+      "body": "Between a few seconds and about twenty minutes after the Big Bang, protons and neutrons fused into the first atomic nuclei. This primordial nucleosynthesis left a universe of roughly 75% hydrogen and 25% helium by mass."
+    },
+    "firstHelium": {
+      "title": "Primordial helium",
+      "body": "Almost every free neutron ended up inside a helium-4 nucleus. That share, about a quarter of the mass, matches what we measure today in the most metal-poor galaxies, and it is one of the strongest pieces of evidence for the Big Bang."
+    },
+    "lastScattering": {
+      "title": "The universe becomes transparent",
+      "body": "About 380,000 years after the Big Bang, the universe cooled to around 3,000 kelvin and electrons joined the nuclei. Light could finally travel freely: today we see it as the cosmic microwave background."
+    },
+    "darkAges": {
+      "title": "The dark ages",
+      "body": "After recombination there were no stars: only cold, neutral gas in total darkness for about a hundred million years. Meanwhile, gravity slowly pulled matter into the wells of dark matter."
+    },
+    "firstLight": {
+      "title": "First light",
+      "body": "The first stars ignited between 100 and 200 million years after the Big Bang. Made only of hydrogen and helium, they are thought to have been huge and extremely hot, living just a few million years."
+    },
+    "hoyleState": {
+      "title": "The Hoyle resonance",
+      "body": "To make carbon, three helium nuclei must come together almost at once, which is very unlikely. In 1953 Fred Hoyle predicted an excited state of carbon-12 that makes it possible, and experiments soon confirmed it."
+    },
+    "stardust": {
+      "title": "Stardust",
+      "body": "Stars fuse elements up to iron. When the most massive ones die, they explode as supernovae and scatter those elements across space. The calcium in your bones and the iron in your blood come from stars that died before the Sun was born."
+    },
+    "firstWorld": {
+      "title": "A rocky world",
+      "body": "Earth formed about 4.54 billion years ago from the disk of gas and dust around the young Sun. Dust grains collided and stuck together into planetesimals, and then into planets."
+    }
+  },
   "universe": {
     "tap": "Disturb the vacuum",
     "tapHint": "+{{value}} energy"

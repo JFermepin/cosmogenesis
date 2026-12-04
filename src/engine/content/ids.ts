@@ -52,3 +52,18 @@ export type UpgradeId = (typeof UPGRADE_IDS)[number];
 
 export const PROJECT_IDS = ['rockyPlanet'] as const;
 export type ProjectId = (typeof PROJECT_IDS)[number];
+
+export const MILESTONE_IDS = [
+  'quantumVacuum',
+  'firstQuark',
+  'firstHadron',
+  'firstThreeMinutes',
+  'firstHelium',
+  'lastScattering',
+  'darkAges',
+  'firstLight',
+  'hoyleState',
+  'stardust',
+  'firstWorld',
+] as const;
+export type MilestoneId = (typeof MILESTONE_IDS)[number];

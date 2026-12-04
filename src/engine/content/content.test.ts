@@ -4,6 +4,8 @@ import {
   ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  MILESTONES,
+  MILESTONE_IDS,
   PROJECTS,
   PROJECT_IDS,
   RESOURCES,
@@ -50,6 +52,12 @@ describe('content integrity', () => {
       expect(D(def.cost.amount).gt(0)).toBe(true);
       expect(D(def.effect.factor).gt(1)).toBe(true);
     }
+  });
+
+  it('milestones are keyed by id, with exactly one recombination and one mvpComplete event', () => {
+    for (const id of MILESTONE_IDS) expect(MILESTONES[id].id).toBe(id);
+    const events = MILESTONE_IDS.map((id) => MILESTONES[id].event).filter(Boolean);
+    expect(events.sort()).toEqual(['mvpComplete', 'recombination']);
   });
 
   it('era order values are unique', () => {

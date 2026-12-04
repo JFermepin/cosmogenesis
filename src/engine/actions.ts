@@ -8,7 +8,7 @@ import {
   type UpgradeId,
 } from './content';
 import { canAfford, spend } from './afford';
-import { updateUnlocks } from './conditions';
+import { updateProgress } from './progress';
 import { generatorCost, tapValue } from './formulas';
 import type { Decimal } from './decimal';
 import type { GameState } from './state';
@@ -24,7 +24,7 @@ function withEntry<K extends string>(
 }
 
 export function tap(state: GameState): GameState {
-  return updateUnlocks({
+  return updateProgress({
     ...state,
     resources: withEntry(
       state.resources,
@@ -42,7 +42,7 @@ export function canBuyGenerator(state: GameState, id: GeneratorId): boolean {
 export function buyGenerator(state: GameState, id: GeneratorId): GameState {
   if (!canBuyGenerator(state, id)) return state;
   const costResource = GENERATORS[id].cost.resource;
-  return updateUnlocks({
+  return updateProgress({
     ...state,
     resources: withEntry(
       state.resources,
@@ -63,7 +63,7 @@ export function canBuyUpgrade(state: GameState, id: UpgradeId): boolean {
 export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
   if (!canBuyUpgrade(state, id)) return state;
   const { resource, amount } = UPGRADES[id].cost;
-  return updateUnlocks({
+  return updateProgress({
     ...state,
     resources: withEntry(state.resources, resource, spend(state.resources[resource], amount)),
     upgrades: [...state.upgrades, id],
@@ -80,7 +80,7 @@ export function canBuyProject(state: GameState, id: ProjectId): boolean {
 export function buyProject(state: GameState, id: ProjectId): GameState {
   if (!canBuyProject(state, id)) return state;
   const { resource, amount } = PROJECTS[id].cost;
-  return updateUnlocks({
+  return updateProgress({
     ...state,
     resources: withEntry(state.resources, resource, spend(state.resources[resource], amount)),
     projects: [...state.projects, id],

@@ -1,5 +1,5 @@
 import type { DecimalSource } from '../decimal';
-import type { EraId, GeneratorId, ProjectId, ResourceId, UpgradeId } from './ids';
+import type { EraId, GeneratorId, MilestoneId, ProjectId, ResourceId, UpgradeId } from './ids';
 
 export type Condition =
   | { type: 'always' }
@@ -53,4 +53,15 @@ export interface ProjectDef {
   era: EraId;
   cost: { resource: ResourceId; amount: DecimalSource };
   unlock: Condition;
+}
+
+/** Momentos especiales que la UI muestra con un modal en lugar de un aviso simple. */
+export type MilestoneEvent = 'recombination' | 'mvpComplete';
+
+/** Se registra una sola vez, al cumplirse la condición, y desbloquea su entrada del Diario. */
+export interface MilestoneDef {
+  id: MilestoneId;
+  era: EraId;
+  condition: Condition;
+  event?: MilestoneEvent;
 }

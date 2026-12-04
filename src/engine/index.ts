@@ -2,6 +2,7 @@ export * from './content';
 export { D, Decimal, isValidDecimal, snapDecimal, type DecimalSource } from './decimal';
 export { createInitialState, type GameState } from './state';
 export { isConditionMet, updateUnlocks, visibleResources } from './conditions';
+export { progressEvents, updateMilestones, updateProgress, type ProgressEvents } from './progress';
 export {
   generatorCost,
   generatorMultiplier,
