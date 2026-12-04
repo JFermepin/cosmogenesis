@@ -1,7 +1,7 @@
 import { D } from './decimal';
 import { isConditionMet, updateUnlocks, visibleResources } from './conditions';
 import { createInitialState } from './state';
-import { makeState } from './testing';
+import { eraResources, makeState } from './testing';
 
 describe('createInitialState', () => {
   it('starts with zero resources and generators', () => {
@@ -138,9 +138,26 @@ describe('visibleResources', () => {
 });
 
 describe('era gating', () => {
+  it('does not unlock an era whose previous era is locked, even if its condition holds', () => {
+    const s = makeState({ resources: { atom: 1e6, heavyElement: 1e6 } });
+    expect(s.unlocked.eras).toEqual(['quantum']);
+  });
+
+  it('unlocks consecutive eras in the same pass', () => {
+    expect(makeState({ resources: eraResources('planet') }).unlocked.eras).toEqual([
+      'quantum',
+      'nucleosynthesis',
+      'stellar',
+      'planet',
+    ]);
+  });
+
   it('unlocks the planet era and its project with the first heavy element', () => {
-    expect(makeState({ resources: { heavyElement: 0.5 } }).unlocked.projects).toEqual([]);
-    const s = makeState({ resources: { heavyElement: 1 } });
+    const stellar = eraResources('stellar');
+    expect(makeState({ resources: { ...stellar, heavyElement: 0.5 } }).unlocked.projects).toEqual(
+      [],
+    );
+    const s = makeState({ resources: eraResources('planet') });
     expect(s.unlocked.eras).toContain('planet');
     expect(s.unlocked.projects).toEqual(['rockyPlanet']);
     expect(s.unlocked.upgrades).toContain('rProcess');
@@ -187,11 +204,12 @@ describe('era gating', () => {
   });
 
   it('unlocks supernovae at 10 stars inside the stellar era', () => {
-    const s = makeState({ resources: { atom: 1000, gas: 50, star: 10 } });
+    const stellar = eraResources('stellar');
+    const s = makeState({ resources: { ...stellar, gas: 50, star: 10 } });
     expect(s.unlocked.generators).toEqual(
       expect.arrayContaining(['stellarCollapse', 'tripleAlpha', 'supernova']),
     );
-    expect(makeState({ resources: { atom: 1000, star: 9 } }).unlocked.generators).not.toContain(
+    expect(makeState({ resources: { ...stellar, star: 9 } }).unlocked.generators).not.toContain(
       'supernova',
     );
   });
@@ -201,7 +219,8 @@ describe('era gating', () => {
       'jeansInstability',
     );
     expect(
-      makeState({ resources: { atom: 1000 }, generators: { gasCloud: 5 } }).unlocked.upgrades,
+      makeState({ resources: eraResources('stellar'), generators: { gasCloud: 5 } }).unlocked
+        .upgrades,
     ).toContain('jeansInstability');
   });
 });

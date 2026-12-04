@@ -1,8 +1,9 @@
 import { D } from './decimal';
+import { PROJECTS } from './content';
 import { buyGenerator, buyProject } from './actions';
 import { progressEvents, updateProgress } from './progress';
 import { createInitialState } from './state';
-import { makeState } from './testing';
+import { eraResources, makeState } from './testing';
 import { tick } from './tick';
 
 describe('milestones', () => {
@@ -56,7 +57,9 @@ describe('milestones', () => {
   });
 
   it('buying the planet reaches the final milestone', () => {
-    const s = makeState({ resources: { heavyElement: 1e5 } });
+    const s = makeState({
+      resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
+    });
     expect(s.milestones).toContain('stardust');
     expect(s.milestones).not.toContain('firstWorld');
     expect(buyProject(s, 'rockyPlanet').milestones).toContain('firstWorld');

@@ -39,13 +39,29 @@ function addMet<T extends string>(
 }
 
 /**
+ * Eras en secuencia: ERA_IDS está en orden (lo verifica content.test.ts) y una era solo se
+ * agrega si la anterior ya está desbloqueada, en esta pasada o antes.
+ */
+function nextEras(state: GameState): readonly EraId[] {
+  const current = state.unlocked.eras;
+  const added: EraId[] = [];
+  ERA_IDS.forEach((id, i) => {
+    if (current.includes(id)) return;
+    const previousOpen =
+      i === 0 || current.includes(ERA_IDS[i - 1]) || added.includes(ERA_IDS[i - 1]);
+    if (previousOpen && isConditionMet(state, ERAS[id].unlock)) added.push(id);
+  });
+  return added.length === 0 ? current : [...current, ...added];
+}
+
+/**
  * Agrega los ids cuyas condiciones se cumplen. Misma referencia si no cambia nada.
- * Las eras se calculan primero: un generador o mejora solo se desbloquea si su era ya está
+ * Las eras se calculan primero y en secuencia (una era exige la anterior): un generador o mejora solo se desbloquea si su era ya está
  * desbloqueada (en esta misma pasada o antes) y además se cumple su `unlock`.
  */
 export function updateUnlocks(state: GameState): GameState {
   const { unlocked } = state;
-  const eras = addMet(unlocked.eras, ERA_IDS, (id) => isConditionMet(state, ERAS[id].unlock));
+  const eras = nextEras(state);
   const eraOpen = (era: EraId) => eras.includes(era);
   const generators = addMet(
     unlocked.generators,

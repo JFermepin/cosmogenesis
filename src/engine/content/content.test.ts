@@ -15,6 +15,11 @@ import {
 } from './index';
 
 describe('content integrity', () => {
+  it('ERA_IDS is listed in era order (updateUnlocks relies on it)', () => {
+    const orders = ERA_IDS.map((id) => ERAS[id].order);
+    expect(orders).toEqual([...orders].sort((a, b) => a - b));
+  });
+
   it('projects are keyed by id, cost something and are payable', () => {
     const produced = new Set(GENERATOR_IDS.map((id) => GENERATORS[id].produces.resource));
     for (const id of PROJECT_IDS) {

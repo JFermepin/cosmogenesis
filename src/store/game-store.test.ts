@@ -1,5 +1,5 @@
-import { D, createInitialState } from '@/engine';
-import { makeState } from '@/engine/testing';
+import { D, PROJECTS, createInitialState } from '@/engine';
+import { eraResources, makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from './game-store';
 import { reportError } from './report';
 import { resetUiStore, useUiStore } from './ui-store';
@@ -169,7 +169,11 @@ describe('notices', () => {
   });
 
   it('buyProject delegates to the engine', () => {
-    resetGameStore(makeState({ resources: { heavyElement: 1e5 } }));
+    resetGameStore(
+      makeState({
+        resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
+      }),
+    );
     useGameStore.getState().buyProject('rockyPlanet');
     expect(useGameStore.getState().game.projects).toEqual(['rockyPlanet']);
   });

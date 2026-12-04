@@ -1,5 +1,13 @@
 import { D, type DecimalSource } from './decimal';
-import type { GeneratorId, ProjectId, ResourceId, UpgradeId } from './content';
+import {
+  ERAS,
+  ERA_IDS,
+  type EraId,
+  type GeneratorId,
+  type ProjectId,
+  type ResourceId,
+  type UpgradeId,
+} from './content';
 import { updateProgress } from './progress';
 import { createInitialState, type GameState } from './state';
 
@@ -28,4 +36,19 @@ export function makeState(overrides: StateOverrides = {}): GameState {
     upgrades: [...(overrides.upgrades ?? [])],
     projects: [...(overrides.projects ?? [])],
   });
+}
+
+/**
+ * Recursos mínimos para que estén desbloqueadas todas las eras hasta `era` inclusive, leídos
+ * del contenido: los tests no dependen de los umbrales de balance.
+ */
+export function eraResources(era: EraId): Partial<Record<ResourceId, DecimalSource>> {
+  const resources: Partial<Record<ResourceId, DecimalSource>> = {};
+  for (const id of ERA_IDS.slice(0, ERA_IDS.indexOf(era) + 1)) {
+    const unlock = ERAS[id].unlock;
+    if (unlock.type === 'resourceAtLeast') resources[unlock.resource] = unlock.amount;
+    else if (unlock.type !== 'always')
+      throw new Error(`eraResources: unsupported unlock for ${id}`);
+  }
+  return resources;
 }

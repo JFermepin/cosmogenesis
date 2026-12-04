@@ -1,4 +1,5 @@
-import { D } from './decimal';
+import { D, type Decimal } from './decimal';
+import { PROJECTS } from './content';
 import {
   buyGenerator,
   buyProject,
@@ -9,7 +10,7 @@ import {
   tap,
 } from './actions';
 import { createInitialState } from './state';
-import { makeState } from './testing';
+import { eraResources, makeState } from './testing';
 import { isStateValid } from './validate';
 
 describe('tap', () => {
@@ -134,8 +135,12 @@ describe('buying with floating-point noise', () => {
 });
 
 describe('buyProject', () => {
+  const cost = D(PROJECTS.rockyPlanet.cost.amount);
+  const withHeavy = (amount: Decimal) =>
+    makeState({ resources: { ...eraResources('planet'), heavyElement: amount } });
+
   it('spends the cost and records the project', () => {
-    const s = makeState({ resources: { heavyElement: 1e5 } });
+    const s = withHeavy(cost);
     expect(canBuyProject(s, 'rockyPlanet')).toBe(true);
     const r = buyProject(s, 'rockyPlanet');
     expect(r.projects).toEqual(['rockyPlanet']);
@@ -143,26 +148,26 @@ describe('buyProject', () => {
   });
 
   it('can only be bought once', () => {
-    const once = buyProject(makeState({ resources: { heavyElement: 3e5 } }), 'rockyPlanet');
+    const once = buyProject(withHeavy(cost.mul(3)), 'rockyPlanet');
     expect(canBuyProject(once, 'rockyPlanet')).toBe(false);
     expect(buyProject(once, 'rockyPlanet')).toBe(once);
   });
 
   it('returns the same state when unaffordable', () => {
-    const s = makeState({ resources: { heavyElement: 5e4 } });
+    const s = withHeavy(cost.div(2));
     expect(canBuyProject(s, 'rockyPlanet')).toBe(false);
     expect(buyProject(s, 'rockyPlanet')).toBe(s);
   });
 
   it('returns the same state when the project is not unlocked yet', () => {
     const base = createInitialState();
-    const rich = { ...base, resources: { ...base.resources, heavyElement: D(1e6) } };
+    const rich = { ...base, resources: { ...base.resources, heavyElement: cost.mul(10) } };
     expect(rich.unlocked.projects).toEqual([]);
     expect(buyProject(rich, 'rockyPlanet')).toBe(rich);
   });
 
   it('tolerates floating-point noise', () => {
-    const s = makeState({ resources: { heavyElement: 1e5 * (1 - 1e-12) } });
+    const s = withHeavy(cost.mul(1 - 1e-12));
     expect(buyProject(s, 'rockyPlanet').projects).toEqual(['rockyPlanet']);
   });
 });
