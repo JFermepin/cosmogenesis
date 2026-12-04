@@ -44,8 +44,8 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     effect: { type: 'generatorMultiplier', generator: 'heliumSynthesis', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 5 },
   },
-  electronCapture: {
-    id: 'electronCapture',
+  photonDecoupling: {
+    id: 'photonDecoupling',
     era: 'nucleosynthesis',
     cost: { resource: 'atom', amount: 50 },
     effect: { type: 'generatorMultiplier', generator: 'recombination', factor: 2 },

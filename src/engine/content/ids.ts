@@ -21,7 +21,7 @@ export const UPGRADE_IDS = [
   'gluonBinding',
   'deuteriumBottleneck',
   'neutronFreezeOut',
-  'electronCapture',
+  'photonDecoupling',
   'cosmicCooling',
 ] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];

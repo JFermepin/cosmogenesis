@@ -35,7 +35,7 @@
 | Era (id) | Desbloqueo | Generadores (cuesta → produce) | Mejoras |
 |---|---|---|---|
 | Cuántica (`quantum`) | siempre | sin cambios | sin cambios |
-| Nucleosíntesis y Recombinación (`nucleosynthesis`) | hadron ≥ 100 | `protonCapture` (hadron → hydrogen), `heliumSynthesis` (hydrogen → helium), `recombination` (helium → atom) | ×2 a cada generador + ×2 global de la era |
+| Nucleosíntesis y recombinación (`nucleosynthesis`) | hadron ≥ 100 | `protonCapture` (hadron → hydrogen), `heliumSynthesis` (hydrogen → helium), `recombination` (helium → atom) | ×2 a cada generador + ×2 global de la era |
 | Estelar (`stellar`) | atom ≥ 1e3 | `gasCloud` (atom → gas), `stellarCollapse` (gas → star), `tripleAlpha` (star → carbon), `oxygenFusion` (carbon → oxygen), `supernova` (star → heavyElement) | ×2/×3 a generadores + ×2 global de la era |
 | Primer planeta rocoso (`planet`) | heavyElement ≥ 1 | proyecto `rockyPlanet` (heavyElement, compra única) | 2 mejoras para `supernova` |
 

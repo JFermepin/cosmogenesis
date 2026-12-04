@@ -66,8 +66,8 @@
       "name": "Neutron freeze-out",
       "description": "Helium synthesis produces twice as much."
     },
-    "electronCapture": {
-      "name": "Electron capture",
+    "photonDecoupling": {
+      "name": "Photon decoupling",
       "description": "Recombination produces twice as much."
     },
     "cosmicCooling": {

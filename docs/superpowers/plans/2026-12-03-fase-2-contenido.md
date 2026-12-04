@@ -2,7 +2,7 @@
 
 > **Para agentes:** SUB-SKILL REQUERIDA: usar superpowers:subagent-driven-development (recomendado) o superpowers:executing-plans para implementar este plan tarea por tarea. Los pasos usan checkboxes (`- [ ]`) para seguimiento. Para todo lo que esté en `src/engine` es obligatorio superpowers:test-driven-development.
 
-**Objetivo:** el juego completo del MVP sin prestige: Era Cuántica → Nucleosíntesis y Recombinación → Era Estelar → Primer planeta rocoso, con hitos, Diario cósmico, avisos, selector de era y ajustes (idioma y velocidad de desarrollo).
+**Objetivo:** el juego completo del MVP sin prestige: Era cuántica → Nucleosíntesis y recombinación → Era estelar → Primer planeta rocoso, con hitos, Diario cósmico, avisos, selector de era y ajustes (idioma y velocidad de desarrollo).
 
 **Arquitectura:** el engine suma gating por era, proyectos e hitos como datos en `src/engine/content`. `updateProgress` (desbloqueos + hitos) reemplaza a `updateUnlocks` en `tick`, acciones y estado inicial. El store compara estados con `progressEvents` para encolar avisos. La navegación pasa a ser un Stack con un grupo de tabs y un modal de ajustes.
 
@@ -249,7 +249,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ---
 
-### Task 2: Gating por era + contenido de la Era 2 (Nucleosíntesis y Recombinación)
+### Task 2: Gating por era + contenido de la Era 2 (Nucleosíntesis y recombinación)
 
 El gating y la era 2 van juntos porque el gating no se puede testear sin una era bloqueada.
 
@@ -284,7 +284,7 @@ export const UPGRADE_IDS = [
   'gluonBinding',
   'deuteriumBottleneck',
   'neutronFreezeOut',
-  'electronCapture',
+  'photonDecoupling',
   'cosmicCooling',
 ] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
@@ -380,8 +380,8 @@ export const ERAS: Readonly<Record<EraId, Readonly<EraDef>>> = {
     effect: { type: 'generatorMultiplier', generator: 'heliumSynthesis', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 5 },
   },
-  electronCapture: {
-    id: 'electronCapture',
+  photonDecoupling: {
+    id: 'photonDecoupling',
     era: 'nucleosynthesis',
     cost: { resource: 'atom', amount: 50 },
     effect: { type: 'generatorMultiplier', generator: 'recombination', factor: 2 },
@@ -599,8 +599,8 @@ Editar con la herramienta Edit `src/i18n/es.json`:
 
 ```json
   "era": {
-    "quantum": { "name": "Era Cuántica" },
-    "nucleosynthesis": { "name": "Nucleosíntesis y Recombinación" }
+    "quantum": { "name": "Era cuántica" },
+    "nucleosynthesis": { "name": "Nucleosíntesis y recombinación" }
   },
 ```
 
@@ -640,8 +640,8 @@ Editar con la herramienta Edit `src/i18n/es.json`:
       "name": "Congelamiento de neutrones",
       "description": "La síntesis de helio produce el doble."
     },
-    "electronCapture": {
-      "name": "Captura de electrones",
+    "photonDecoupling": {
+      "name": "Desacople de fotones",
       "description": "La recombinación produce el doble."
     },
     "cosmicCooling": {
@@ -689,8 +689,8 @@ Y `src/i18n/en.json`, en las mismas posiciones:
       "name": "Neutron freeze-out",
       "description": "Helium synthesis produces twice as much."
     },
-    "electronCapture": {
-      "name": "Electron capture",
+    "photonDecoupling": {
+      "name": "Photon decoupling",
       "description": "Recombination produces twice as much."
     },
     "cosmicCooling": {
@@ -720,7 +720,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ---
 
-### Task 3: Contenido de la Era Estelar
+### Task 3: Contenido de la Era estelar
 
 **Archivos:**
 - Modificar: `src/engine/content/{ids,eras,resources,generators,upgrades}.ts`, `src/engine/conditions.test.ts`, `src/engine/formulas.test.ts`, `src/i18n/es.json`, `src/i18n/en.json`
@@ -899,7 +899,7 @@ Esperado: PASS.
 Run: `npx jest src/i18n` → FAIL (faltan claves).
 
 `src/i18n/es.json` (con Edit):
-- En `"era"`: `"stellar": { "name": "Era Estelar" }`
+- En `"era"`: `"stellar": { "name": "Era estelar" }`
 - En `"resource"`: `"gas": "Gas"`, `"star": "Estrellas"`, `"carbon": "Carbono"`, `"oxygen": "Oxígeno"`, `"heavyElement": "Elementos pesados"`
 - En `"generator"`:
 
@@ -2658,7 +2658,7 @@ import { useUiStore } from '@/store/ui-store';
 /** Era que muestran Universo y Mejoras: la elegida, o la más nueva desbloqueada. */
 export function useSelectedEra(): EraId {
   const selected = useUiStore((s) => s.selectedEra);
-  // unlocked.eras nunca está vacío (la Era Cuántica se desbloquea siempre).
+  // unlocked.eras nunca está vacío (la Era cuántica se desbloquea siempre).
   const newest = useGameStore((s) => s.game.unlocked.eras[s.game.unlocked.eras.length - 1]);
   return selected ?? newest;
 }
@@ -2707,7 +2707,7 @@ const styles = StyleSheet.create({
 Cambiar el import de `@/engine` a `import { ERA_RESOURCES, resourceRatePerSecond, visibleResources, type EraId, type ResourceId } from '@/engine';` y reemplazar `ResourceBar` por:
 
 ```tsx
-/** Recursos visibles de la era, en orden de contenido (la Era Estelar usa dos filas). */
+/** Recursos visibles de la era, en orden de contenido (la Era estelar usa dos filas). */
 export function ResourceBar({ era }: { era: EraId }) {
   const ids = useGameStore(
     useShallow((s) => visibleResources(s.game).filter((id) => ERA_RESOURCES[era].includes(id))),
@@ -2908,7 +2908,7 @@ const styles = StyleSheet.create({
 - [ ] **Step 10: Verificación**
 
 Run: `npm test && npm run typecheck`
-Esperado: todo verde. Probar en web o en el celular con velocidad ×100: las eras aparecen como chips, al desbloquear una nueva la vista salta a ella, el botón de toque solo está en la Era Cuántica, en la Era 4 aparece la tarjeta del Planeta, y al comprar todas las mejoras de una era aparece "Ya compraste todas las mejoras de esta era."
+Esperado: todo verde. Probar en web o en el celular con velocidad ×100: las eras aparecen como chips, al desbloquear una nueva la vista salta a ella, el botón de toque solo está en la Era cuántica, en la Era 4 aparece la tarjeta del Planeta, y al comprar todas las mejoras de una era aparece "Ya compraste todas las mejoras de esta era."
 
 - [ ] **Step 11: Commit**
 
@@ -3293,9 +3293,9 @@ Pedirle al usuario: `npx expo start` en el repo (rama `fase-2-contenido`), escan
 - [ ] En Ajustes aparece "Velocidad (solo desarrollo)"; con ×100 el juego avanza mucho más rápido.
 - [ ] La primera Fluctuación muestra el toast del Diario y se va sola a los ~3 s.
 - [ ] Con 100 hadrones aparece la Era 2: toast "Nueva era", chips de era arriba y la vista salta a la era nueva.
-- [ ] El botón de toque solo aparece en la Era Cuántica; la barra de recursos cambia según la era elegida.
+- [ ] El botón de toque solo aparece en la Era cuántica; la barra de recursos cambia según la era elegida.
 - [ ] Con el primer átomo se abre el modal "El universo se vuelve transparente".
-- [ ] La Era Estelar muestra la barra de recursos en dos filas sin cortar números.
+- [ ] La Era estelar muestra la barra de recursos en dos filas sin cortar números.
 - [ ] En la Era 4 aparece la tarjeta del Planeta rocoso; al completarla, la pantalla de logro con "Seguir jugando", y el juego sigue.
 - [ ] En Mejoras, una era con todas las mejoras compradas dice "Ya compraste todas las mejoras de esta era."
 - [ ] Un saldo que se muestra igual al costo habilita el botón de compra.

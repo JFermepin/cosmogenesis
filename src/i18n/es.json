@@ -4,8 +4,8 @@
     "upgrades": "Mejoras"
   },
   "era": {
-    "quantum": { "name": "Era Cuántica" },
-    "nucleosynthesis": { "name": "Nucleosíntesis y Recombinación" }
+    "quantum": { "name": "Era cuántica" },
+    "nucleosynthesis": { "name": "Nucleosíntesis y recombinación" }
   },
   "resource": {
     "energy": "Energía",
@@ -66,8 +66,8 @@
       "name": "Congelamiento de neutrones",
       "description": "La síntesis de helio produce el doble."
     },
-    "electronCapture": {
-      "name": "Captura de electrones",
+    "photonDecoupling": {
+      "name": "Desacople de fotones",
       "description": "La recombinación produce el doble."
     },
     "cosmicCooling": {
