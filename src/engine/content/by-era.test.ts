@@ -1,5 +1,6 @@
 import { ERA_RESOURCES, GENERATORS_BY_ERA, PROJECTS_BY_ERA, UPGRADES_BY_ERA } from './by-era';
 import { GENERATOR_IDS, UPGRADE_IDS } from './ids';
+import { UPGRADES } from './upgrades';
 
 describe('content grouped by era', () => {
   it('groups generators by era in content order', () => {
@@ -30,7 +31,9 @@ describe('content grouped by era', () => {
     expect(ERA_RESOURCES.planet).toEqual(['heavyElement']);
   });
 
-  it('returns the same array on every access (safe for selectors)', () => {
-    expect(GENERATORS_BY_ERA.stellar).toBe(GENERATORS_BY_ERA.stellar);
+  it("shows every upgrade's cost resource in its era's resource bar", () => {
+    for (const id of UPGRADE_IDS) {
+      expect(ERA_RESOURCES[UPGRADES[id].era]).toContain(UPGRADES[id].cost.resource);
+    }
   });
 });

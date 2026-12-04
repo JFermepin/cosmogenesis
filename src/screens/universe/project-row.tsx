@@ -66,6 +66,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: spacing.sm,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
     marginTop: spacing.md,
   },
   buyDisabled: { backgroundColor: colors.accentDisabled },
