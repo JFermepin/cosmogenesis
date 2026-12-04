@@ -56,8 +56,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
       set({ game: next });
       return;
     }
-    if (added.some((n) => n.kind === 'era')) useUiStore.getState().followNewestEra();
     set({ game: next, notices: [...get().notices, ...added] });
+    if (added.some((n) => n.kind === 'era')) useUiStore.getState().followNewestEra();
   };
 
   /** Aplica una transición del engine; si devuelve la misma referencia, no notifica. */

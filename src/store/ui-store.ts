@@ -15,12 +15,19 @@ interface UiStore {
   setDevSpeed: (speed: DevSpeed) => void;
 }
 
-export const useUiStore = create<UiStore>()((set) => ({
+export const useUiStore = create<UiStore>()((set, get) => ({
   selectedEra: null,
   devSpeed: 1,
-  selectEra: (era) => set({ selectedEra: era }),
-  followNewestEra: () => set({ selectedEra: null }),
-  setDevSpeed: (devSpeed) => set({ devSpeed }),
+  // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
+  selectEra: (era) => {
+    if (get().selectedEra !== era) set({ selectedEra: era });
+  },
+  followNewestEra: () => {
+    if (get().selectedEra !== null) set({ selectedEra: null });
+  },
+  setDevSpeed: (devSpeed) => {
+    if (get().devSpeed !== devSpeed) set({ devSpeed });
+  },
 }));
 
 /** Vuelve al estado inicial (tests). */

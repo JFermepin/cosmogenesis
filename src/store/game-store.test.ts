@@ -129,6 +129,14 @@ describe('notices', () => {
     expect(useUiStore.getState().selectedEra).toBeNull();
   });
 
+  it('a milestone without a new era keeps the selected era', () => {
+    useUiStore.getState().selectEra('quantum');
+    resetGameStore(makeState({ resources: { energy: 10 } }));
+    useGameStore.getState().buyGenerator('fluctuation');
+    expect(useGameStore.getState().notices).toEqual([{ kind: 'milestone', id: 'quantumVacuum' }]);
+    expect(useUiStore.getState().selectedEra).toBe('quantum');
+  });
+
   it('dismissNotice removes the first notice', () => {
     resetGameStore(makeState({ generators: { confinement: 1000 } }));
     useGameStore.getState().advance(1);
