@@ -140,14 +140,23 @@ describe('notices', () => {
   it('dismissNotice removes the first notice', () => {
     resetGameStore(makeState({ generators: { confinement: 1000 } }));
     useGameStore.getState().advance(1);
-    useGameStore.getState().dismissNotice();
+    useGameStore.getState().dismissNotice(useGameStore.getState().notices[0]);
     expect(useGameStore.getState().notices[0]).toEqual({ kind: 'milestone', id: 'firstHadron' });
+  });
+
+  it('dismissing the same notice twice does not drop the next one', () => {
+    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    useGameStore.getState().advance(1);
+    const first = useGameStore.getState().notices[0];
+    useGameStore.getState().dismissNotice(first);
+    useGameStore.getState().dismissNotice(first);
+    expect(useGameStore.getState().notices).toHaveLength(2);
   });
 
   it('dismissNotice with no notices does not notify subscribers', () => {
     const listener = jest.fn();
     const unsubscribe = useGameStore.subscribe(listener);
-    useGameStore.getState().dismissNotice();
+    useGameStore.getState().dismissNotice({ kind: 'era', id: 'quantum' });
     expect(listener).not.toHaveBeenCalled();
     unsubscribe();
   });

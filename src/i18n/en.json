@@ -217,10 +217,11 @@
   },
   "notices": {
     "era": "New era: {{value}}",
-    "milestone": "Cosmic journal: {{value}}",
+    "milestone": "Journal: {{value}}",
+    "dismissHint": "Tap to dismiss the notice.",
     "recombination": {
       "title": "The universe becomes transparent",
-      "body": "Electrons joined the nuclei and light travels freely for the first time. You'll find the full story in the cosmic journal.",
+      "body": "Electrons joined the nuclei and light travels freely for the first time. You'll find the full story in the Journal tab.",
       "action": "Continue"
     },
     "mvpComplete": {

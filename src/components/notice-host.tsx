@@ -1,53 +1,94 @@
-import { useEffect } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { MILESTONES, type MilestoneEvent } from '@/engine';
-import { useGameStore } from '@/store/game-store';
+import { useGameStore, type Notice } from '@/store/game-store';
 import { colors, radius, spacing } from '@/theme';
 
 const TOAST_MS = 3500;
-/** Alto aproximado del header de las tabs, para que el toast no lo tape. */
-const HEADER_OFFSET = 56;
+/** Con lector de pantalla, más tiempo para llegar al toast (WCAG 2.2.1). */
+const TOAST_SCREEN_READER_MS = 10_000;
+/** Alto del header de las tabs (estándar de cada plataforma), para que el toast no lo tape. */
+const HEADER_OFFSET = Platform.select({ ios: 44, default: 56 });
 
 export function NoticeHost() {
   const { t } = useTranslation();
   // Referencia guardada en la cola: no cambia hasta que se descarta, así que no re-renderiza a 10 Hz.
   const notice = useGameStore((s) => s.notices[0]);
-  if (!notice) return null;
+  // Con Ajustes abierto la cola espera: en iOS ese modal nativo taparía el toast (y su timer
+  // lo consumiría sin que se vea), y un <Modal> de RN puede no presentarse encima.
+  const pathname = usePathname();
+  if (!notice || pathname === '/settings') return null;
 
   if (notice.kind === 'era') {
     return (
       <Toast
         key={`era:${notice.id}`}
+        notice={notice}
         text={t('notices.era', { value: t(`era.${notice.id}.name`) })}
       />
     );
   }
   const event = MILESTONES[notice.id].event;
-  if (event) return <EventModal key={notice.id} event={event} />;
+  if (event) return <EventModal key={notice.id} notice={notice} event={event} />;
   return (
     <Toast
       key={`milestone:${notice.id}`}
+      notice={notice}
       text={t('notices.milestone', { value: t(`journal.${notice.id}.title`) })}
     />
   );
 }
 
-function Toast({ text }: { text: string }) {
-  const dismiss = useGameStore((s) => s.dismissNotice);
-  const insets = useSafeAreaInsets();
+function useScreenReaderEnabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(dismiss, TOAST_MS);
+    let active = true;
+    AccessibilityInfo.isScreenReaderEnabled().then((value) => {
+      if (active) setEnabled(value);
+    });
+    const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', setEnabled);
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  return enabled;
+}
+
+function Toast({ notice, text }: { notice: Notice; text: string }) {
+  const { t } = useTranslation();
+  const dismissNotice = useGameStore((s) => s.dismissNotice);
+  const insets = useSafeAreaInsets();
+  const screenReader = useScreenReaderEnabled();
+  const duration = screenReader ? TOAST_SCREEN_READER_MS : TOAST_MS;
+
+  // Anuncio explícito: accessibilityLiveRegion solo existe en Android y no siempre lee un nodo nuevo.
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => dismissNotice(notice), duration);
     return () => clearTimeout(timer);
-  }, [dismiss]);
+  }, [dismissNotice, notice, duration]);
 
   return (
     <View pointerEvents="box-none" style={[styles.toastWrap, { top: insets.top + HEADER_OFFSET }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLiveRegion="polite"
-        onPress={dismiss}
+        accessibilityHint={t('notices.dismissHint')}
+        onPress={() => dismissNotice(notice)}
         style={styles.toast}
       >
         <Text style={styles.toastText}>{text}</Text>
@@ -56,14 +97,17 @@ function Toast({ text }: { text: string }) {
   );
 }
 
-function EventModal({ event }: { event: MilestoneEvent }) {
+function EventModal({ notice, event }: { notice: Notice; event: MilestoneEvent }) {
   const { t } = useTranslation();
-  const dismiss = useGameStore((s) => s.dismissNotice);
+  const dismissNotice = useGameStore((s) => s.dismissNotice);
+  const dismiss = () => dismissNotice(notice);
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={dismiss}>
       <View style={styles.backdrop}>
         <View style={styles.dialog} accessibilityViewIsModal>
-          <Text style={styles.title}>{t(`notices.${event}.title`)}</Text>
+          <Text style={styles.title} accessibilityRole="header">
+            {t(`notices.${event}.title`)}
+          </Text>
           <Text style={styles.body}>{t(`notices.${event}.body`)}</Text>
           <Pressable
             accessibilityRole="button"
@@ -87,6 +131,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
+    minHeight: 48,
+    justifyContent: 'center',
   },
   toastText: { color: colors.text, fontWeight: '600', textAlign: 'center' },
   backdrop: {

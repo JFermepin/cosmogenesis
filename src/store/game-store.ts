@@ -29,7 +29,8 @@ interface GameStore {
   buyUpgrade: (id: UpgradeId) => void;
   buyProject: (id: ProjectId) => void;
   advance: (dtSeconds: number) => void;
-  dismissNotice: () => void;
+  /** Descarta `notice` solo si sigue primero: un doble toque no se lleva el aviso siguiente. */
+  dismissNotice: (notice: Notice) => void;
 }
 
 /**
@@ -85,9 +86,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
       }
       commit(prev, result.state);
     },
-    dismissNotice: () => {
+    dismissNotice: (notice) => {
       const { notices } = get();
-      if (notices.length === 0) return;
+      if (notices[0] !== notice) return;
       set({ notices: notices.slice(1) });
     },
   };
