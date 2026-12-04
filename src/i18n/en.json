@@ -1,7 +1,8 @@
 {
   "tabs": {
     "universe": "Universe",
-    "upgrades": "Upgrades"
+    "upgrades": "Upgrades",
+    "journal": "Journal"
   },
   "era": {
     "quantum": { "name": "Quantum Era" },
@@ -197,6 +198,12 @@
     "allBought": "You've bought every upgrade in this era.",
     "buy": "Buy · {{cost}} {{resource}}",
     "buyA11y": "Buy {{name}} for {{cost}} {{resource}}"
+  },
+  "journalScreen": {
+    "progress": "{{value}} of {{total}} entries",
+    "locked": "???",
+    "lockedHint": "Keep going to discover this entry.",
+    "expandHint": "Tap to read the full entry."
   },
   "projects": {
     "buy": "Complete · {{cost}} {{resource}}",

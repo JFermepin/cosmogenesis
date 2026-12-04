@@ -1,7 +1,8 @@
 {
   "tabs": {
     "universe": "Universo",
-    "upgrades": "Mejoras"
+    "upgrades": "Mejoras",
+    "journal": "Diario"
   },
   "era": {
     "quantum": { "name": "Era cuántica" },
@@ -197,6 +198,12 @@
     "allBought": "Ya compraste todas las mejoras de esta era.",
     "buy": "Comprar · {{cost}} {{resource}}",
     "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}"
+  },
+  "journalScreen": {
+    "progress": "{{value}} de {{total}} entradas",
+    "locked": "???",
+    "lockedHint": "Seguí avanzando para descubrir esta entrada.",
+    "expandHint": "Tocá para leer la entrada completa."
   },
   "projects": {
     "buy": "Completar · {{cost}} {{resource}}",

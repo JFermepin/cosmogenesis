@@ -20,6 +20,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.universe') }} />
       <Tabs.Screen name="upgrades" options={{ title: t('tabs.upgrades') }} />
+      <Tabs.Screen name="journal" options={{ title: t('tabs.journal') }} />
     </Tabs>
   );
 }
