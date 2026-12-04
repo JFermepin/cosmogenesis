@@ -66,7 +66,7 @@
     },
     "supernova": {
       "name": "Supernova",
-      "description": "A massive star explodes and seeds space with heavy elements."
+      "description": "The carbon-oxygen core of a massive star collapses and explodes, seeding space with heavy elements."
     }
   },
   "upgrade": {
@@ -181,6 +181,50 @@
     "firstWorld": {
       "title": "A rocky world",
       "body": "Earth formed about 4.54 billion years ago from the disk of gas and dust around the young Sun. Dust grains collided and stuck together into planetesimals, and then into planets."
+    }
+  },
+  "constant": {
+    "gravity": {
+      "name": "Gravity (G)",
+      "description": "Stronger: clouds collapse into stars sooner, but stars live shorter lives and fuse less."
+    },
+    "fineStructure": {
+      "name": "Fine structure (α)",
+      "description": "Higher: fusion is more efficient, but atoms are less stable and recombination costs more."
+    },
+    "darkEnergy": {
+      "name": "Dark energy (Λ)",
+      "description": "Higher: the universe expands faster and yields more while you are away, but structures take longer to form."
+    }
+  },
+  "permanent": {
+    "quantumFoam": {
+      "name": "Quantum foam",
+      "description": "The vacuum remembers the previous universe: the quantum era produces three times as much."
+    },
+    "cosmicInheritance": {
+      "name": "Cosmic inheritance",
+      "description": "Every new universe starts with 10 quantum fluctuations."
+    },
+    "primordialEchoes": {
+      "name": "Primordial echoes",
+      "description": "Each tap generates five times as much energy."
+    },
+    "baryonSea": {
+      "name": "Baryon sea",
+      "description": "Nucleosynthesis and recombination produce three times as much."
+    },
+    "stellarNurseries": {
+      "name": "Stellar nurseries",
+      "description": "The stellar era produces three times as much."
+    },
+    "eternalInflation": {
+      "name": "Eternal inflation",
+      "description": "Every generator produces twice as much."
+    },
+    "singularityResonance": {
+      "name": "Singularity resonance",
+      "description": "Each Big Crunch yields 50% more Singularities."
     }
   },
   "universe": {

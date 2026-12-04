@@ -38,4 +38,39 @@ describe('isStateValid', () => {
     expect(isStateValid({ ...base, stats: { ...base.stats, playTimeSeconds: NaN } })).toBe(false);
     expect(isStateValid({ ...base, stats: { ...base.stats, playTimeSeconds: -1 } })).toBe(false);
   });
+
+  it('rejects invalid prestige numbers', () => {
+    const base = createInitialState();
+    const withPrestige = (patch: Partial<typeof base.prestige>) => ({
+      ...base,
+      prestige: { ...base.prestige, ...patch },
+    });
+    expect(isStateValid(withPrestige({ singularities: D(-1) }))).toBe(false);
+    expect(isStateValid(withPrestige({ totalSingularities: D(NaN) }))).toBe(false);
+    expect(isStateValid(withPrestige({ crunches: 1.5 }))).toBe(false);
+    expect(isStateValid(withPrestige({ crunches: -1 }))).toBe(false);
+  });
+
+  it('rejects constant levels that are not integers in range', () => {
+    const base = createInitialState();
+    const withActive = (gravity: number) => ({
+      ...base,
+      prestige: {
+        ...base.prestige,
+        constants: {
+          ...base.prestige.constants,
+          active: { ...base.prestige.constants.active, gravity },
+        },
+      },
+    });
+    expect(isStateValid(withActive(3))).toBe(true);
+    expect(isStateValid(withActive(4))).toBe(false);
+    expect(isStateValid(withActive(0.5))).toBe(false);
+    expect(isStateValid(withActive(NaN))).toBe(false);
+  });
+
+  it('rejects an invalid starsProduced', () => {
+    const base = createInitialState();
+    expect(isStateValid({ ...base, stats: { ...base.stats, starsProduced: D(-1) } })).toBe(false);
+  });
 });

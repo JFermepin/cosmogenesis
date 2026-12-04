@@ -8,3 +8,11 @@ export { PROJECTS } from './projects';
 export { TAP_BASE, TAP_RESOURCE } from './balance';
 export { MILESTONES } from './milestones';
 export { ERA_RESOURCES, GENERATORS_BY_ERA, PROJECTS_BY_ERA, UPGRADES_BY_ERA } from './by-era';
+export { CONSTANTS } from './constants';
+export { PERMANENT_UPGRADES } from './permanent-upgrades';
+export {
+  CONSTANT_LEVELS,
+  OFFLINE_EFFICIENCY_BASE,
+  PRESTIGE_RESOURCE,
+  SINGULARITY_GAIN,
+} from './prestige';

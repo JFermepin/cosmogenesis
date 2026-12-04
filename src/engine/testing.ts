@@ -9,13 +9,15 @@ import {
   type UpgradeId,
 } from './content';
 import { updateProgress } from './progress';
-import { createInitialState, type GameState } from './state';
+import { createInitialState, type GameState, type PrestigeState } from './state';
 
 export interface StateOverrides {
   resources?: Partial<Record<ResourceId, DecimalSource>>;
   generators?: Partial<Record<GeneratorId, DecimalSource>>;
   upgrades?: UpgradeId[];
   projects?: ProjectId[];
+  starsProduced?: DecimalSource;
+  prestige?: Partial<PrestigeState>;
 }
 
 /** Estado inicial con overrides, y desbloqueos recalculados. */
@@ -35,6 +37,11 @@ export function makeState(overrides: StateOverrides = {}): GameState {
     generators,
     upgrades: [...(overrides.upgrades ?? [])],
     projects: [...(overrides.projects ?? [])],
+    stats: {
+      ...base.stats,
+      starsProduced: D(overrides.starsProduced ?? base.stats.starsProduced),
+    },
+    prestige: { ...base.prestige, ...overrides.prestige },
   });
 }
 

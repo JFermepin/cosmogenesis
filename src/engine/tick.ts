@@ -1,4 +1,4 @@
-import { GENERATORS, GENERATOR_IDS } from './content';
+import { GENERATORS, GENERATOR_IDS, PRESTIGE_RESOURCE } from './content';
 import { updateProgress } from './progress';
 import { productionPerSecond } from './formulas';
 import type { GameState } from './state';
@@ -16,15 +16,21 @@ export function tick(state: GameState, dtSeconds: number): TickResult {
   }
 
   const resources = { ...state.resources };
+  let starsProduced = state.stats.starsProduced;
   for (const id of GENERATOR_IDS) {
     const target = GENERATORS[id].produces.resource;
-    resources[target] = resources[target].add(productionPerSecond(state, id).mul(dtSeconds));
+    const produced = productionPerSecond(state, id).mul(dtSeconds);
+    resources[target] = resources[target].add(produced);
+    if (target === PRESTIGE_RESOURCE) starsProduced = starsProduced.add(produced);
   }
 
   const next = updateProgress({
     ...state,
     resources,
-    stats: { ...state.stats, playTimeSeconds: state.stats.playTimeSeconds + dtSeconds },
+    stats: {
+      playTimeSeconds: state.stats.playTimeSeconds + dtSeconds,
+      starsProduced,
+    },
   });
 
   if (!isStateValid(next)) {

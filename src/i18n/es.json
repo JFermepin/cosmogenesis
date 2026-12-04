@@ -66,7 +66,7 @@
     },
     "supernova": {
       "name": "Supernova",
-      "description": "Una estrella masiva explota y siembra el espacio de elementos pesados."
+      "description": "El núcleo de carbono y oxígeno de una estrella masiva colapsa y explota, y siembra el espacio de elementos pesados."
     }
   },
   "upgrade": {
@@ -181,6 +181,50 @@
     "firstWorld": {
       "title": "Un mundo rocoso",
       "body": "La Tierra se formó hace unos 4.540 millones de años, a partir del disco de gas y polvo que rodeaba al joven Sol. Granos de polvo chocaron y se pegaron hasta formar planetesimales y, después, planetas."
+    }
+  },
+  "constant": {
+    "gravity": {
+      "name": "Gravedad (G)",
+      "description": "Más fuerte: las nubes colapsan antes en estrellas, pero estas viven menos y fusionan menos."
+    },
+    "fineStructure": {
+      "name": "Estructura fina (α)",
+      "description": "Más alta: la fusión es más eficiente, pero los átomos son menos estables y la recombinación cuesta más."
+    },
+    "darkEnergy": {
+      "name": "Energía oscura (Λ)",
+      "description": "Más alta: el universo se expande más rápido y rinde más mientras no estás, pero las estructuras tardan más en formarse."
+    }
+  },
+  "permanent": {
+    "quantumFoam": {
+      "name": "Espuma cuántica",
+      "description": "El vacío recuerda el universo anterior: la Era cuántica produce el triple."
+    },
+    "cosmicInheritance": {
+      "name": "Herencia cósmica",
+      "description": "Cada universo nuevo arranca con 10 fluctuaciones cuánticas."
+    },
+    "primordialEchoes": {
+      "name": "Ecos primordiales",
+      "description": "Cada toque genera cinco veces más energía."
+    },
+    "baryonSea": {
+      "name": "Mar de bariones",
+      "description": "La nucleosíntesis y la recombinación producen el triple."
+    },
+    "stellarNurseries": {
+      "name": "Cunas estelares",
+      "description": "La Era estelar produce el triple."
+    },
+    "eternalInflation": {
+      "name": "Inflación eterna",
+      "description": "Todos los generadores producen el doble."
+    },
+    "singularityResonance": {
+      "name": "Resonancia de la singularidad",
+      "description": "Cada Big Crunch da un 50 % más de Singularidades."
     }
   },
   "universe": {

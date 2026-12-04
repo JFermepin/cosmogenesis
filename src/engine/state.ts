@@ -1,15 +1,38 @@
 import { D, type Decimal } from './decimal';
 import {
+  CONSTANT_IDS,
   GENERATOR_IDS,
   RESOURCE_IDS,
+  type ConstantId,
   type EraId,
   type GeneratorId,
   type MilestoneId,
+  type PermanentUpgradeId,
   type ProjectId,
   type ResourceId,
   type UpgradeId,
 } from './content';
 import { updateProgress } from './progress';
+
+/** Lo que sobrevive al Big Crunch (además de los hitos). */
+export interface PrestigeState {
+  /** Singularidades disponibles para gastar. */
+  singularities: Decimal;
+  /** Singularidades ganadas en total (estadística; nunca baja). */
+  totalSingularities: Decimal;
+  /** Cantidad de Big Crunches (number: contador, no valor del juego). */
+  crunches: number;
+  /**
+   * Niveles enteros de las constantes. `active` rige el universo actual; `pending` es lo que
+   * eligió el jugador y pasa a `active` en el próximo Big Crunch.
+   */
+  constants: {
+    active: Readonly<Record<ConstantId, number>>;
+    pending: Readonly<Record<ConstantId, number>>;
+  };
+  unlockedConstants: readonly ConstantId[];
+  permanentUpgrades: readonly PermanentUpgradeId[];
+}
 
 export interface GameState {
   resources: Record<ResourceId, Decimal>;
@@ -19,11 +42,12 @@ export interface GameState {
   upgrades: readonly UpgradeId[];
   /** Proyectos completados (de una sola compra). */
   projects: readonly ProjectId[];
-  /** Hitos alcanzados, en orden de alcance; nunca se quitan. */
+  /** Hitos alcanzados, en orden de alcance; nunca se quitan (sobreviven al Big Crunch). */
   milestones: readonly MilestoneId[];
   /**
-   * Ids ya revelados al jugador; nunca se quitan dentro de una partida.
-   * Orden de descubrimiento, no de contenido: la UI debe iterar los *_IDS y filtrar con includes.
+   * Ids ya revelados al jugador; nunca se quitan dentro de un universo (el Big Crunch los
+   * vuelve al estado inicial). Orden de descubrimiento, no de contenido: la UI debe iterar
+   * los *_IDS y filtrar con includes.
    */
   unlocked: {
     eras: readonly EraId[];
@@ -31,12 +55,39 @@ export interface GameState {
     upgrades: readonly UpgradeId[];
     projects: readonly ProjectId[];
   };
-  /** Metadatos: number a propósito, no son valores del juego. */
-  stats: { playTimeSeconds: number };
+  /** Estadísticas del universo actual (se resetean en el Big Crunch). */
+  stats: {
+    /** number a propósito: metadato, no valor del juego. */
+    playTimeSeconds: number;
+    /** Producción acumulada de PRESTIGE_RESOURCE en este universo (aunque se haya gastado). */
+    starsProduced: Decimal;
+  };
+  prestige: PrestigeState;
 }
 
 function zeroRecord<K extends string>(ids: readonly K[]): Record<K, Decimal> {
   return Object.fromEntries(ids.map((id) => [id, D(0)])) as Record<K, Decimal>;
+}
+
+/** Niveles de constantes completos: los que falten valen 0. */
+export function constantLevels(
+  levels: Partial<Record<ConstantId, number>> = {},
+): Record<ConstantId, number> {
+  return Object.fromEntries(CONSTANT_IDS.map((id) => [id, levels[id] ?? 0])) as Record<
+    ConstantId,
+    number
+  >;
+}
+
+export function createInitialPrestige(): PrestigeState {
+  return {
+    singularities: D(0),
+    totalSingularities: D(0),
+    crunches: 0,
+    constants: { active: constantLevels(), pending: constantLevels() },
+    unlockedConstants: [],
+    permanentUpgrades: [],
+  };
 }
 
 export function createInitialState(): GameState {
@@ -47,6 +98,7 @@ export function createInitialState(): GameState {
     projects: [],
     milestones: [],
     unlocked: { eras: [], generators: [], upgrades: [], projects: [] },
-    stats: { playTimeSeconds: 0 },
+    stats: { playTimeSeconds: 0, starsProduced: D(0) },
+    prestige: createInitialPrestige(),
   });
 }

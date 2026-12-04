@@ -20,6 +20,18 @@ describe('createInitialState', () => {
     expect(s.stats.playTimeSeconds).toBe(0);
   });
 
+  it('starts with an empty prestige and no stars produced', () => {
+    const s = createInitialState();
+    expect(s.stats.starsProduced.eq(0)).toBe(true);
+    expect(s.prestige.singularities.eq(0)).toBe(true);
+    expect(s.prestige.totalSingularities.eq(0)).toBe(true);
+    expect(s.prestige.crunches).toBe(0);
+    expect(s.prestige.constants.active).toEqual({ gravity: 0, fineStructure: 0, darkEnergy: 0 });
+    expect(s.prestige.constants.pending).toEqual({ gravity: 0, fineStructure: 0, darkEnergy: 0 });
+    expect(s.prestige.unlockedConstants).toEqual([]);
+    expect(s.prestige.permanentUpgrades).toEqual([]);
+  });
+
   it('unlocks the quantum era and the always-available generator', () => {
     const s = createInitialState();
     expect(s.unlocked.eras).toEqual(['quantum']);

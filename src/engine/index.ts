@@ -1,6 +1,12 @@
 export * from './content';
 export { D, Decimal, isValidDecimal, snapDecimal, type DecimalSource } from './decimal';
-export { createInitialState, type GameState } from './state';
+export {
+  constantLevels,
+  createInitialPrestige,
+  createInitialState,
+  type GameState,
+  type PrestigeState,
+} from './state';
 export {
   isConditionMet,
   isMilestoneConditionMet,

@@ -1,9 +1,11 @@
 import type { DecimalSource } from '../decimal';
 import type {
+  ConstantId,
   EraId,
   GeneratorId,
   MilestoneEvent,
   MilestoneId,
+  PermanentUpgradeId,
   ProjectId,
   ResourceId,
   UpgradeId,
@@ -70,4 +72,35 @@ export interface MilestoneDef {
   era: EraId;
   condition: MilestoneCondition;
   event?: MilestoneEvent;
+}
+
+/** Efecto de una constante; vale `perLevel ^ nivel` (nivel 0 = sin efecto). */
+export type ConstantEffect =
+  | {
+      type: 'generatorRate' | 'generatorCost';
+      generators: readonly GeneratorId[];
+      perLevel: number;
+    }
+  | { type: 'offlineEfficiency'; perLevel: number };
+
+export interface ConstantDef {
+  id: ConstantId;
+  /** Singularidades para desbloquearla. */
+  unlockCost: DecimalSource;
+  effects: readonly ConstantEffect[];
+}
+
+export type PermanentEffect =
+  | { type: 'eraMultiplier'; era: EraId; factor: DecimalSource }
+  | { type: 'globalMultiplier'; factor: DecimalSource }
+  | { type: 'tapMultiplier'; factor: DecimalSource }
+  | { type: 'singularityMultiplier'; factor: DecimalSource }
+  /** Cada universo nuevo (después de un Big Crunch) arranca con estos generadores. */
+  | { type: 'startingGenerators'; generator: GeneratorId; count: DecimalSource };
+
+/** Compra única en Singularidades; sobrevive al Big Crunch. */
+export interface PermanentUpgradeDef {
+  id: PermanentUpgradeId;
+  cost: DecimalSource;
+  effect: PermanentEffect;
 }

@@ -66,4 +66,16 @@ describe('tick', () => {
     expect(discarded).toBe(false);
     expect(state.resources.energy.toNumber()).toBeCloseTo(1440);
   });
+
+  it('accumulates the stars produced in this universe', () => {
+    const { state } = tick(makeState({ generators: { stellarCollapse: 10 } }), 2);
+    expect(state.stats.starsProduced.toNumber()).toBeCloseTo(state.resources.star.toNumber());
+    expect(state.stats.starsProduced.gt(0)).toBe(true);
+  });
+
+  it('keeps counting stars that were spent', () => {
+    const s = makeState({ generators: { stellarCollapse: 10 }, starsProduced: 5 });
+    const { state } = tick(s, 2);
+    expect(state.stats.starsProduced.toNumber()).toBeCloseTo(5 + state.resources.star.toNumber());
+  });
 });

@@ -1,20 +1,27 @@
 import { D } from '../decimal';
 import {
+  CONSTANTS,
+  CONSTANT_IDS,
+  CONSTANT_LEVELS,
   ERAS,
   ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
   MILESTONES,
   MILESTONE_IDS,
+  PERMANENT_UPGRADES,
+  PERMANENT_UPGRADE_IDS,
   PROJECTS,
   PROJECT_IDS,
   RESOURCES,
   RESOURCE_IDS,
+  SINGULARITY_GAIN,
   UPGRADES,
   UPGRADE_IDS,
 } from './index';
 
 describe('content integrity', () => {
+  // Las mejoras no cuentan como consumo: son compras únicas, no un sumidero sostenido del recurso.
   it('every resource is spent by some generator or project (no dead-end resources)', () => {
     const spent = new Set([
       ...GENERATOR_IDS.map((id) => GENERATORS[id].cost.resource),
@@ -78,5 +85,58 @@ describe('content integrity', () => {
   it('era order values are unique', () => {
     const orders = ERA_IDS.map((id) => ERAS[id].order);
     expect(new Set(orders).size).toBe(orders.length);
+  });
+});
+
+describe('prestige content', () => {
+  /** Un efecto ayuda si sube una tasa o baja un costo. */
+  const helps = (type: string, factor: number) =>
+    type === 'generatorCost' ? factor < 1 : factor > 1;
+
+  it('constants are keyed by id and cost strictly more in unlock order', () => {
+    let previous = D(0);
+    for (const id of CONSTANT_IDS) {
+      expect(CONSTANTS[id].id).toBe(id);
+      const cost = D(CONSTANTS[id].unlockCost);
+      expect(cost.gt(previous)).toBe(true);
+      previous = cost;
+    }
+  });
+
+  it('every constant is a trade-off: at level +1 it helps something and hurts something', () => {
+    for (const id of CONSTANT_IDS) {
+      const effects = CONSTANTS[id].effects;
+      expect(effects.some((e) => helps(e.type, e.perLevel))).toBe(true);
+      expect(effects.some((e) => !helps(e.type, e.perLevel))).toBe(true);
+      for (const e of effects) {
+        expect(e.perLevel).toBeGreaterThan(0);
+        expect(e.perLevel).not.toBe(1);
+        if (e.type !== 'offlineEfficiency') expect(e.generators.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('permanent upgrades are keyed by id, cost something and only help', () => {
+    for (const id of PERMANENT_UPGRADE_IDS) {
+      const def = PERMANENT_UPGRADES[id];
+      expect(def.id).toBe(id);
+      expect(D(def.cost).gt(0)).toBe(true);
+      const effect = def.effect;
+      if (effect.type === 'startingGenerators') expect(D(effect.count).gt(0)).toBe(true);
+      else expect(D(effect.factor).gt(1)).toBe(true);
+    }
+  });
+
+  it('constant levels are a symmetric-ish integer range around 0', () => {
+    expect(Number.isInteger(CONSTANT_LEVELS.min)).toBe(true);
+    expect(Number.isInteger(CONSTANT_LEVELS.max)).toBe(true);
+    expect(CONSTANT_LEVELS.min).toBeLessThan(0);
+    expect(CONSTANT_LEVELS.max).toBeGreaterThan(0);
+  });
+
+  it('the singularity gain grows with production but sublinearly', () => {
+    expect(D(SINGULARITY_GAIN.k).gt(0)).toBe(true);
+    expect(D(SINGULARITY_GAIN.p).gt(0)).toBe(true);
+    expect(D(SINGULARITY_GAIN.p).lte(1)).toBe(true);
   });
 });
