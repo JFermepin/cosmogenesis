@@ -1,7 +1,8 @@
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChipGroup } from '@/components/chip-group';
-import { SUPPORTED_LANGUAGES, currentLanguage, setLanguage } from '@/i18n';
+import { SUPPORTED_LANGUAGES, currentLanguage } from '@/i18n';
+import { persistLanguage } from '@/store/persistence';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, spacing } from '@/theme';
 
@@ -18,7 +19,7 @@ export function SettingsScreen() {
           label: t(`settings.languages.${lang}`),
         }))}
         selected={current}
-        onSelect={(lang) => void setLanguage(lang)}
+        onSelect={(lang) => persistLanguage(lang)}
       />
       {__DEV__ && <DevSpeedSetting />}
     </ScrollView>

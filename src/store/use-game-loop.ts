@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { TICK_MS, computeDt } from './game-loop';
 import { useGameStore } from './game-store';
 import { useUiStore } from './ui-store';
 
-/** Corre el game loop mientras el componente que lo llama esté montado. */
+/** Corre el game loop mientras el componente que lo llama esté montado y la app activa. */
 export function useGameLoop(): void {
   useEffect(() => {
     // Reloj monotónico: no se ve afectado por cambios de hora del sistema.
@@ -12,10 +13,19 @@ export function useGameLoop(): void {
       const now = performance.now();
       const dt = computeDt(last, now);
       last = now;
+      // Fuera de foreground el tiempo lo acredita usePersistence (offline): no contar dos veces.
+      if (AppState.currentState !== 'active') return;
       // Solo en desarrollo: acelera el tiempo de juego para probar las eras rápido.
       const speed = __DEV__ ? useUiStore.getState().devSpeed : 1;
       useGameStore.getState().advance(dt * speed);
     }, TICK_MS);
-    return () => clearInterval(id);
+    // Al volver, el primer dt arranca de cero (los timers pudieron quedar congelados).
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') last = performance.now();
+    });
+    return () => {
+      clearInterval(id);
+      subscription.remove();
+    };
   }, []);
 }

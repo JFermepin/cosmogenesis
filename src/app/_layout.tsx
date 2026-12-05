@@ -5,8 +5,13 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { NoticeHost } from '@/components/notice-host';
+import { startGame } from '@/store/persistence';
 import { useGameLoop } from '@/store/use-game-loop';
+import { usePersistence } from '@/store/use-persistence';
 import { colors } from '@/theme';
+
+// Antes del primer render: MMKV es síncrono, así la partida guardada aparece directo.
+startGame();
 
 const navigationTheme = {
   ...DarkTheme,
@@ -25,6 +30,7 @@ export const unstable_settings = { anchor: '(tabs)' };
 
 export default function RootLayout() {
   useGameLoop();
+  usePersistence();
   const { t } = useTranslation();
 
   return (

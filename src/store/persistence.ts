@@ -1,0 +1,64 @@
+import { setLanguage, type Language } from '@/i18n';
+import { loadSettings, saveGame, saveSettings } from '@/persistence';
+import { appStorage } from './app-storage';
+import { bootstrap } from './bootstrap';
+import { resetGameStore, useGameStore } from './game-store';
+import { pendingEventsOf } from './notices';
+import { reportError } from './report';
+
+const reported = new Set<string>();
+/** Un solo reporte por sesión y causa: el autoguardado no debe inundar Sentry. */
+function reportOnce(key: string, message: string, context?: Record<string, unknown>): void {
+  if (reported.has(key)) return;
+  reported.add(key);
+  reportError(message, context);
+}
+
+/** Guarda la partida ya. Nunca tira: un fallo se reporta (una vez por causa y sesión). */
+export function saveNow(now = Date.now()): void {
+  const { game, notices } = useGameStore.getState();
+  try {
+    const result = saveGame(
+      appStorage(),
+      { state: game, pendingEvents: pendingEventsOf(notices) },
+      now,
+    );
+    // 'future' (ambos slots de una versión más nueva) es esperado: no se reporta.
+    if (result === 'invalid') reportOnce('save-invalid', 'Save failed', { cause: 'invalid state' });
+  } catch (error) {
+    reportOnce('save-throw', 'Save failed', { error: String(error) });
+  }
+}
+
+/**
+ * Arranque síncrono, antes del primer render: idioma guardado, partida, offline y avisos.
+ * Guarda enseguida para que un cierre antes del primer autoguardado no acredite dos veces
+ * la misma ausencia.
+ */
+export function startGame(now = Date.now()): void {
+  try {
+    const storage = appStorage();
+    const { language } = loadSettings(storage);
+    if (language) void setLanguage(language);
+    const boot = bootstrap(storage, now);
+    for (const slot of boot.corruptSlots) reportError('Corrupt save slot', { slot });
+    for (const error of boot.errors) reportError('Save slot read error', { error: String(error) });
+    if (boot.offlineDiscarded) reportError('Discarded offline progress', { phase: 'boot' });
+    resetGameStore(boot.game, boot.notices);
+    saveNow(now);
+  } catch (error) {
+    // Nunca crashear al arrancar: se juega sin persistencia y se reporta.
+    reportError('Startup failed', { error: String(error) });
+  }
+}
+
+/** Cambia el idioma y lo guarda. Un fallo al guardar no es crítico: se reporta una vez. */
+export function persistLanguage(language: Language): void {
+  void setLanguage(language);
+  try {
+    const storage = appStorage();
+    saveSettings(storage, { ...loadSettings(storage), language });
+  } catch (error) {
+    reportOnce('settings-save', 'Saving settings failed', { error: String(error) });
+  }
+}
