@@ -71,7 +71,8 @@ MMKV la implementa en la app; los tests usan `createMemoryStorage()`.
 ```ts
 interface SaveEnvelope {
   saveVersion: number;          // CURRENT_SAVE_VERSION = 1
-  savedAt: number;              // Date.now() al guardar
+  sequence: number;             // crece en cada guardado: decide qué slot es el más nuevo
+  savedAt: number;              // Date.now() al guardar (solo para calcular el offline)
   state: SerializedState;       // GameState con todos los Decimal como string
   pendingEvents: MilestoneId[]; // hitos con evento todavía no mostrados
 }
@@ -98,8 +99,8 @@ Tests: round-trip exacto (incluidos números gigantes tipo `1e1e20`), JSON roto,
 `CURRENT_SAVE_VERSION = 1`; `MIGRATIONS: Record<number, (raw: unknown) => unknown>` (vN → vN+1, hoy vacía); `migrate(raw) → raw | null` (versión desconocida o futura → `null`). Corre sobre el JSON parseado, antes de `deserialize`. Test con un fixture v1 fijo (`__fixtures__/save-v1.json`) que debe seguir cargando en versiones futuras.
 
 ### Slots (`save-slots.ts`)
-- `saveGame(storage, { state, pendingEvents }, now)`: escribe en el slot más viejo o inválido de `save_a` / `save_b`.
-- `loadGame(storage) → { state, pendingEvents, savedAt, source: 'a' | 'b' | 'new', corrupted: boolean, corruptSlots: ('a' | 'b')[] }`: usa los que parsean, migran y validan; gana el `savedAt` más nuevo.
+- `saveGame(storage, { state, pendingEvents }, now)`: escribe en el slot de menor `sequence` (o vacío / ilegible) de `save_a` / `save_b`, con `sequence` = máximo existente + 1. Se ordena por `sequence` y no por `savedAt` para que atrasar el reloj no haga ganar un guardado viejo.
+- `loadGame(storage) → { state, pendingEvents, savedAt, source: 'a' | 'b' | 'new', corrupted: boolean, corruptSlots: ('a' | 'b')[] }`: usa los que parsean, migran y validan; gana el de mayor `sequence`.
   - `corruptSlots` lista los slots con contenido que no cargó (el store los reporta a Sentry).
   - Si ninguno carga y alguno tenía contenido: partida nueva, `corrupted: true`, y el contenido crudo se copia a `save_corrupt` **solo si esa clave está vacía** (preserva el primer rastro del progreso perdido).
   - Sin contenido en ningún slot: partida nueva, `corrupted: false` (primera vez).
@@ -140,15 +141,16 @@ Con la skill `expo:expo-dev-client`:
 `react-native-mmkv` (versión y API según la skill y la documentación de esa versión) en `src/persistence/mmkv-storage.ts`, que implementa `KeyValueStorage`. Es el único archivo de `src/persistence` con dependencia nativa.
 
 ### Sentry
-- `@sentry/react-native` con su config plugin (según la skill / docs de la versión). DSN en `EXPO_PUBLIC_SENTRY_DSN` (no es secreto). Activo solo con DSN y fuera de `__DEV__`; `sendDefaultPii: false`.
+- `@sentry/react-native` con su config plugin (según la skill / docs de la versión). DSN en `EXPO_PUBLIC_SENTRY_DSN` (no es secreto). Activo si hay DSN, con `environment` `development` o `production` según `__DEV__` (así el botón de prueba funciona en el development build); `sendDefaultPii: false`.
 - `reportError(message, context)` → `Sentry.captureMessage` con el contexto como extra (y `console.warn` en desarrollo). Reportes nuevos: slot corrupto al cargar, guardado fallido, tick offline descartado.
 - Error boundary de Sentry en el layout con fallback traducido y botón "Reintentar".
 - Sección de desarrollo de Ajustes: botón "Enviar error de prueba".
 - Subida de source maps con `SENTRY_AUTH_TOKEN` como secreto de EAS (opcional pero recomendado).
+- Las librerías nativas (`expo-dev-client`, MMKV, Sentry) se instalan juntas antes del primer build: un solo development build alcanza para toda la fase (el DSN viaja en el JS, que en desarrollo sirve Metro desde `.env.local`).
 
 ## Acciones del usuario (⚠️)
 1. Cuenta en expo.dev, `npm i -g eas-cli`, `eas login`; `eas init` y `eas build --profile development --platform android`; instalar el APK.
-2. Cuenta y proyecto en Sentry (React Native, plan gratuito), pasar el DSN; opcional: auth token como secreto de EAS. Rebuild del development build.
+2. Cuenta y proyecto en Sentry (React Native, plan gratuito), pasar el DSN; opcional: auth token como secreto de EAS.
 3. Pruebas manuales: cerrar la app, esperar, reabrir (modal offline); pasarla a background y volver; poner la hora del teléfono hacia atrás; matar la app desde el sistema y reabrir; cambiar idioma, cerrar y reabrir; error de prueba visible en Sentry.
 
 ## Testing
