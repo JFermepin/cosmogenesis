@@ -9,7 +9,7 @@
 | Tema | Decisión |
 |---|---|
 | Qué sobrevive al Big Crunch | Todo `prestige` **y los hitos** (el Diario no se pierde, sus toasts y el modal de Recombinación no se repiten). Eras, recursos, generadores, mejoras y proyectos se resetean; los toasts de era reaparecen en cada universo |
-| Mejoras permanentes | Lista de compra única (7 mejoras, costo escalonado en Singularidades) |
+| Mejoras permanentes | Lista de compra única (8 mejoras, costo escalonado en Singularidades; la 8.ª, el Disco protoplanetario, habilita el planeta) |
 | UI | Una tab "Constantes": tarjeta de Singularidades + botón Big Crunch arriba, constantes, mejoras permanentes; badge en la tab cuando el crunch está disponible |
 | Elección de constantes | Stepper −/+ que edita el nivel del **próximo universo** en cualquier momento; se ve el nivel activo y los efectos ↑/↓ del nivel elegido. El modal de confirmación resume ganancia y cambios de constantes |
 | Umbral del simulador | Crunchear cuando la tasa de Singularidades por hora del universo cae por debajo del 95 % de su pico, con ganancia ≥ 1 |
@@ -92,11 +92,11 @@ Costos fijados con el simulador (Task 11; los iniciales eran 1, 3, 3, 10, 30, 60
 - **Punto a revisar a futuro:** con el ajuste de la Task 11, las constantes mueven poco el planeta (G+3 queda a +1 % del base, G−3 a +9 %, α ±3 a +10 %) y ningún perfil llega antes que el base; las diferencias mayores (Λ−3 +21 %, Λ+3 +36 %) salen sobre todo de lo que cuesta desbloquear las constantes (Λ exige G y α), no de sus trade-offs.
 - **Deuda de balance (a revisar):** la herencia cósmica y los ecos primordiales valen poco tarde; un orden de compra que las saltea llega al planeta ~0,91× más rápido y con menos crunches (medido en la revisión de la Task 11), así que la meta "4–6 crunches" depende de la política del simulador (la más barata primero). Además, el primer universo dura ~4 h (≈53 % de la sesión hasta el planeta en el perfil base).
 - **Regla del simulador con el planeta a la vista:** si `rockyPlanet` ya está desbloqueado, el jugador simulado no evalúa la regla del pico y sigue en ese universo hasta comprarlo.
-- **Guardia de CI** (`src/engine/sim/balance.test.ts`, solo perfil base): Era 2 entre 5 y 25 min; primer crunch disponible entre 0,5 y 3 h; planeta entre 3 y 8 crunches y entre 4 y 14 h.
+- **Guardia de CI** (`src/engine/sim/balance.test.ts`, solo perfil base): Era 2 entre 5 y 25 min; primer crunch disponible entre 0,5 y 3 h; planeta entre 3 y 8 crunches y entre 4 y 14 h; el último universo (desde el último crunch hasta comprar el planeta) dura entre 0 y 2 h, para que un planeta encarecido no se esconda en un universo final larguísimo.
 
 ## Store y UI
 
-- `game-store`: acciones `bigCrunch`, `unlockConstant`, `setPendingConstant`, `buyPermanentUpgrade`. El crunch encola `{ kind: 'crunch'; gain }` (toast "Nuevo universo: +N ✦") y llama a `followNewestEra()`. Los avisos pendientes se conservan.
+- `game-store`: acciones `bigCrunch`, `unlockConstant`, `setPendingConstant`, `buyPermanentUpgrade`. El crunch encola `{ kind: 'crunch'; gain }` (toast "Nuevo universo: +N ✦") y llama a `followNewestEra()`. Los avisos pendientes se conservan, salvo los de eras que el crunch volvió a bloquear (se descartan). El toast tiene un texto aparte para TalkBack (`notices.crunchA11y`) que dice "Singularidades" en lugar del glifo ✦.
 - Tab **Constantes** (`src/app/(tabs)/constants.tsx` + `src/screens/constants/`), cuarta tab entre Mejoras y Diario:
   - Tarjeta de crunch: ✦ disponibles, botón "Big Crunch +N ✦" (bloqueado con texto "Necesitás tu primera estrella"), modal de confirmación con ganancia y cambios de constantes (activo → próximo).
   - Fila por constante: nombre, nivel activo, stepper −/+ del nivel próximo, efectos ↑ (verde) / ↓ (rojo) con su factor para el nivel elegido; si está bloqueada, candado + botón de desbloqueo con costo.
