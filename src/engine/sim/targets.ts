@@ -1,4 +1,4 @@
-import { CONSTANT_IDS, ERA_IDS } from '../content';
+import { CONSTANT_IDS, CONSTANT_LEVELS, ERA_IDS } from '../content';
 import type { ConstantProfile } from './policy';
 import type { SimReport } from './simulate';
 
@@ -16,12 +16,15 @@ export interface BalanceResult {
 export const BALANCE_PROFILES: readonly BalanceProfile[] = [
   { name: 'base', profile: {} },
   ...CONSTANT_IDS.flatMap((id) =>
-    [-3, 3].map((level) => ({
+    [CONSTANT_LEVELS.min, CONSTANT_LEVELS.max].map((level) => ({
       name: `${id}${level > 0 ? '+' : ''}${level}`,
       profile: { [id]: level },
     })),
   ),
 ];
+
+/** Perfil de sesiones del reporte: 1 h activa + 8 h con la app cerrada, repetido. */
+export const SESSION_PATTERN = { activeSeconds: 3600, offlineSeconds: 8 * 3600 } as const;
 
 /** Objetivos del spec de la Fase 3 (los verifica `npm run balance`). */
 export const BALANCE_TARGETS = {
@@ -38,6 +41,8 @@ export interface SimSummary {
   firstCrunchHours: number | null;
   crunches: number;
   planetHours: number | null;
+  /** Tiempo activo (sin offline) al planeta, en horas; null si no llegó. */
+  planetActiveHours: number | null;
   /** Duración del último universo (inicio a planeta); null si no llegó al planeta. */
   lastUniverseHours: number | null;
   /** Cuándo se cortó por estancamiento (null si no se estancó). */
@@ -53,6 +58,8 @@ export function summarize(report: SimReport): SimSummary {
       report.firstCrunchAvailableAt === null ? null : report.firstCrunchAvailableAt / 3600,
     crunches: report.crunches,
     planetHours: report.planetAt === null ? null : report.planetAt / 3600,
+    planetActiveHours:
+      report.planetActiveSeconds === null ? null : report.planetActiveSeconds / 3600,
     lastUniverseHours:
       report.planetAt === null || !last ? null : (report.planetAt - last.startedAt) / 3600,
     stalledHours: report.stalled && report.stalledAt !== null ? report.stalledAt / 3600 : null,
@@ -113,6 +120,34 @@ export function checkTargets(results: readonly BalanceResult[]): string[] {
   }
   if (b.planetHours === null && results.length > 1) {
     failures.push('profile ratios not checked: the base profile never reached the planet');
+  }
+  return failures;
+}
+
+/**
+ * Con sesiones (offline incluido), cada perfil tiene que llegar al planeta en un tiempo
+ * activo dentro de `profilePlanetRatio` del perfil base: Λ no puede romper el ritmo.
+ */
+export function checkSessionTargets(results: readonly BalanceResult[]): string[] {
+  const base = results.find((r) => r.name === 'base');
+  if (!base) return ['sessions: missing base profile'];
+  const b = base.report.planetActiveSeconds;
+  if (b === null) return [`sessions base: ${planetMissReason(base.report)}`];
+  const range = BALANCE_TARGETS.profilePlanetRatio;
+  const failures: string[] = [];
+  for (const r of results) {
+    if (r === base) continue;
+    const v = r.report.planetActiveSeconds;
+    if (v === null) {
+      failures.push(`sessions ${r.name}: ${planetMissReason(r.report)}`);
+      continue;
+    }
+    const ratio = v / b;
+    if (!inRange(ratio, range)) {
+      failures.push(
+        `sessions ${r.name}: planet at ${ratio.toFixed(2)}× base active time (target ${range.join('–')})`,
+      );
+    }
   }
   return failures;
 }

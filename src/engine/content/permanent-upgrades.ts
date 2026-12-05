@@ -2,7 +2,7 @@ import type { PermanentUpgradeId } from './ids';
 import type { PermanentUpgradeDef } from './types';
 
 /**
- * Costos ajustados con el simulador de balance (Task 11). Su política compra siempre la más
+ * Costos ajustados con el simulador de balance (`npm run balance`). Su política compra siempre la más
  * barata que alcance, así que el orden de los costos es el orden de compra del jugador simulado.
  * Con el perfil base cada Big Crunch compra algo:
  * 1º espuma cuántica, inflación eterna y mar de bariones; 2º cunas estelares; 3º resonancia;

@@ -1,4 +1,4 @@
-import { simulate, type SimReport } from './simulate';
+import { DEFAULT_DT, simulate, type SimReport } from './simulate';
 import { inRange, planetMissReason, summarize, type SimSummary } from './targets';
 
 /**
@@ -14,15 +14,12 @@ const GUARD = {
   lastUniverseHours: [0, 2],
 } as const;
 
-/** Mismo paso que `npm run balance` (ver SimOptions.dt). */
-const DT = 5;
-
 describe('balance guard (base profile)', () => {
   let report: SimReport;
   let summary: SimSummary;
 
   beforeAll(() => {
-    report = simulate({ dt: DT, maxHours: 16, sampleEverySeconds: 3600 });
+    report = simulate({ dt: DEFAULT_DT, maxHours: 16, sampleEverySeconds: 3600 });
     summary = summarize(report);
   }, 120_000);
 

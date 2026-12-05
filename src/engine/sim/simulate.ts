@@ -1,4 +1,5 @@
 import type { ConstantId, EraId, MilestoneId, ProjectId } from '../content';
+import { simulateOffline } from '../offline';
 import { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from '../prestige';
 import { progressEvents } from '../progress';
 import { constantLevels, createInitialState, type GameState } from '../state';
@@ -11,19 +12,32 @@ export const CRUNCH_RATE_DROP = 0.95;
 /** Tolerancia relativa para considerar que dos universos duraron y dieron lo mismo. */
 export const STALL_TOLERANCE = 0.01;
 
+/**
+ * Segundos por paso por defecto. Medido contra dt = 1 con el contenido actual: dt 5 desvía
+ * < 1% el tiempo al planeta, dt 10 ~1% (la Era 2, ~3%), dt 20 ~3% y dt 30 ~5%. Subirlo casi no
+ * acelera: el costo lo domina tocar mientras el toque rinde, proporcional al tiempo simulado.
+ */
+export const DEFAULT_DT = 5;
+
+/** Patrón de juego: `activeSeconds` jugando y después `offlineSeconds` con la app cerrada. */
+export interface SessionPattern {
+  activeSeconds: number;
+  offlineSeconds: number;
+}
+
 export interface SimOptions {
   profile?: ConstantProfile;
-  /**
-   * Segundos por paso. Mismas reglas que `playStep`: > 0 y una cantidad entera de toques.
-   * Default 5. Medido contra dt = 1 con el contenido de la Task 11: dt 5 desvía < 1% el
-   * tiempo al planeta, dt 10 ~1% (la Era 2, ~3%), dt 20 ~3% y dt 30 ~5%. Subirlo casi no
-   * acelera: el costo lo domina tocar mientras el toque rinde, proporcional al tiempo simulado.
-   */
+  /** Segundos por paso. Default `DEFAULT_DT`. Mismas reglas que `playStep`. */
   dt?: number;
   /** Tope de tiempo simulado (default 24 h). */
   maxHours?: number;
   /** Cada cuántos segundos se guarda una muestra (default 60). */
   sampleEverySeconds?: number;
+  /**
+   * Alterna juego activo con ausencias resueltas con `simulateOffline`. Las decisiones de
+   * crunch solo se toman jugando. `maxHours` cuenta el tiempo total (activo + offline).
+   */
+  sessions?: SessionPattern;
 }
 
 /** Tiempos en segundos desde el inicio de la simulación. */
@@ -53,6 +67,10 @@ export interface SimReport {
   planetAt: number | null;
   crunches: number;
   totalSeconds: number;
+  /** Segundos jugados activamente (sin sesiones, igual a totalSeconds). */
+  activeSeconds: number;
+  /** Tiempo activo al llegar al planeta (null si no llegó). */
+  planetActiveSeconds: number | null;
   /**
    * La simulación se cortó porque los universos se repetían sin progreso posible
    * (ver `isStalled`): el perfil nunca llegaría al planeta.
@@ -153,9 +171,18 @@ function newUniverse(t: number, state: GameState): UniverseReport {
  */
 export function simulate(options: SimOptions = {}): SimReport {
   const profile = options.profile ?? {};
-  const dt = options.dt ?? 5;
+  const dt = options.dt ?? DEFAULT_DT;
   // Se valida antes del bucle para que falle aunque maxHours sea 0 (playStep valida lo demás).
   if (!(dt > 0)) throw new Error(`simulate: dt=${dt} must be > 0`);
+  const sessions = options.sessions;
+  if (sessions) {
+    const { activeSeconds, offlineSeconds } = sessions;
+    const activeOk = Number.isFinite(activeSeconds) && activeSeconds > 0;
+    const offlineOk = Number.isFinite(offlineSeconds) && offlineSeconds >= 0;
+    if (!activeOk || !offlineOk) {
+      throw new Error(`simulate: invalid sessions ${JSON.stringify(sessions)}`);
+    }
+  }
   const maxSeconds = (options.maxHours ?? 24) * 3600;
   const sampleEvery = options.sampleEverySeconds ?? 60;
 
@@ -168,6 +195,9 @@ export function simulate(options: SimOptions = {}): SimReport {
   const samples: SimSample[] = [];
   let firstCrunchAvailableAt: number | null = null;
   let planetAt: number | null = null;
+  let active = 0;
+  let sessionActive = 0;
+  let planetActiveSeconds: number | null = null;
   let stalledAt: number | null = null;
   // Si el universo actual empezó con compras de prestige, o con hitos nuevos durante él.
   let changedSinceStart = false;
@@ -186,12 +216,15 @@ export function simulate(options: SimOptions = {}): SimReport {
     const prev = s;
     s = playStep(s, dt);
     t += dt;
+    active += dt;
+    sessionActive += dt;
     const events = progressEvents(prev, s);
     for (const era of events.eras) current.eraReachedAt[era] ??= t;
     for (const id of events.milestones) milestoneAt[id] ??= t;
     if (events.milestones.length > 0) changedSinceStart = true;
     if (s.projects.includes(FINAL_PROJECT)) {
       planetAt = t;
+      planetActiveSeconds = active;
       break;
     }
     if (canBigCrunch(s)) {
@@ -237,6 +270,22 @@ export function simulate(options: SimOptions = {}): SimReport {
       sample();
       nextSample = (Math.floor(t / sampleEvery) + 1) * sampleEvery;
     }
+    if (sessions && sessionActive >= sessions.activeSeconds) {
+      const before = s;
+      const away = simulateOffline(s, sessions.offlineSeconds);
+      if (away.discarded) throw new Error(`simulate: offline discarded at t=${t}`);
+      s = away.state;
+      t += away.summary.seconds;
+      sessionActive = 0;
+      const offlineEvents = progressEvents(before, s);
+      for (const era of offlineEvents.eras) current.eraReachedAt[era] ??= t;
+      for (const id of offlineEvents.milestones) milestoneAt[id] ??= t;
+      if (offlineEvents.milestones.length > 0) changedSinceStart = true;
+      if (t >= nextSample) {
+        sample();
+        nextSample = (Math.floor(t / sampleEvery) + 1) * sampleEvery;
+      }
+    }
   }
   if (samples[samples.length - 1].t !== t) sample();
 
@@ -248,6 +297,8 @@ export function simulate(options: SimOptions = {}): SimReport {
     planetAt,
     crunches: universes.length - 1,
     totalSeconds: t,
+    activeSeconds: active,
+    planetActiveSeconds,
     stalled: stalledAt !== null,
     stalledAt,
     samples,

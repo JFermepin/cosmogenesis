@@ -2,9 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { simulate } from '../src/engine/sim/simulate';
+import { DEFAULT_DT, simulate } from '../src/engine/sim/simulate';
 import {
   BALANCE_PROFILES,
+  SESSION_PATTERN,
+  checkSessionTargets,
   checkTargets,
   summarize,
   type BalanceResult,
@@ -13,8 +15,6 @@ import { renderReportHtml } from './balance-report';
 
 /** Corre todos los perfiles, imprime una tabla y escribe docs/balance/report.{json,html}. */
 const MAX_HOURS = 30;
-/** Segundos por paso: el default del simulador (ver SimOptions.dt). */
-const DT = 5;
 /** Cada cuánto se guarda una muestra de la serie (solo va al JSON: el gráfico usa los crunches). */
 const SAMPLE_EVERY_SECONDS = 300;
 /** Relativa al script, no al directorio desde donde se lo corre. */
@@ -25,7 +25,7 @@ const results: BalanceResult[] = BALANCE_PROFILES.map(({ name, profile }) => ({
   name,
   report: simulate({
     profile,
-    dt: DT,
+    dt: DEFAULT_DT,
     maxHours: MAX_HOURS,
     sampleEverySeconds: SAMPLE_EVERY_SECONDS,
   }),
@@ -46,14 +46,46 @@ console.table(
   }),
 );
 
-const failures = checkTargets(results);
+/** Tope total (activo + offline) para el perfil de sesiones: 30 h activas. */
+const SESSIONS_MAX_HOURS = 30 * 9;
+const sessionResults: BalanceResult[] = BALANCE_PROFILES.map(({ name, profile }) => ({
+  name,
+  report: simulate({
+    profile,
+    dt: DEFAULT_DT,
+    maxHours: SESSIONS_MAX_HOURS,
+    sampleEverySeconds: SAMPLE_EVERY_SECONDS,
+    sessions: SESSION_PATTERN,
+  }),
+}));
+const baseActive = sessionResults.find((r) => r.name === 'base')?.report.planetActiveSeconds;
+console.log('Sessions: 1 h active + 8 h offline');
+console.table(
+  sessionResults.map(({ name, report }) => {
+    const s = summarize(report);
+    return {
+      profile: name,
+      crunches: s.crunches,
+      'planet, active (h)': fixed(s.planetActiveHours, 2),
+      'planet, total (h)': fixed(s.planetHours, 2),
+      'vs base': fixed(
+        report.planetActiveSeconds !== null && baseActive
+          ? report.planetActiveSeconds / baseActive
+          : null,
+        2,
+      ),
+    };
+  }),
+);
+
+const failures = [...checkTargets(results), ...checkSessionTargets(sessionResults)];
 if (failures.length === 0) console.log('All balance targets met.');
 else console.log(`Targets missed:\n- ${failures.join('\n- ')}`);
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(
   path.join(OUT_DIR, 'report.json'),
-  `${JSON.stringify({ failures, results }, null, 2)}\n`,
+  `${JSON.stringify({ failures, results, sessionResults }, null, 2)}\n`,
 );
 fs.writeFileSync(path.join(OUT_DIR, 'report.html'), renderReportHtml(results, failures));
 console.log(`Simulated in ${((Date.now() - startedAt) / 1000).toFixed(1)} s.`);

@@ -1,6 +1,6 @@
 import { constantLevels } from '../state';
 import type { SimReport } from './simulate';
-import { BALANCE_PROFILES, checkTargets, inRange, summarize } from './targets';
+import { BALANCE_PROFILES, checkSessionTargets, checkTargets, inRange, summarize } from './targets';
 
 function fakeReport(patch: Partial<SimReport> = {}): SimReport {
   return {
@@ -19,6 +19,8 @@ function fakeReport(patch: Partial<SimReport> = {}): SimReport {
     planetAt: 8 * 3600,
     crunches: 5,
     totalSeconds: 8 * 3600,
+    activeSeconds: 8 * 3600,
+    planetActiveSeconds: 8 * 3600,
     stalled: false,
     stalledAt: null,
     samples: [],
@@ -71,6 +73,7 @@ describe('summarize', () => {
       firstCrunchHours: 1.5,
       crunches: 5,
       planetHours: 8,
+      planetActiveHours: 8,
       lastUniverseHours: 8,
       stalledHours: null,
     });
@@ -169,5 +172,32 @@ describe('checkTargets', () => {
       'base: stalls at 1.40 h after 4 crunches, planet never reached',
       'profile ratios not checked: the base profile never reached the planet',
     ]);
+  });
+});
+
+describe('checkSessionTargets', () => {
+  const at = (name: string, hours: number | null) => ({
+    name,
+    report: fakeReport({ planetActiveSeconds: hours === null ? null : hours * 3600 }),
+  });
+
+  it('passes when every profile is within the ratio of the base active time', () => {
+    expect(checkSessionTargets([at('base', 8), at('darkEnergy+3', 6)])).toEqual([]);
+  });
+
+  it('flags a profile outside the ratio', () => {
+    const failures = checkSessionTargets([at('base', 8), at('darkEnergy-3', 16)]);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('sessions darkEnergy-3');
+  });
+
+  it('flags a profile that never reaches the planet', () => {
+    expect(checkSessionTargets([at('base', 8), at('gravity+3', null)])[0]).toContain(
+      'sessions gravity+3',
+    );
+  });
+
+  it('needs the base profile', () => {
+    expect(checkSessionTargets([at('gravity+3', 8)])).toEqual(['sessions: missing base profile']);
   });
 });

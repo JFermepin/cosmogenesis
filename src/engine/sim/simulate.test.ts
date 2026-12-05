@@ -5,6 +5,7 @@ import { constantLevels } from '../state';
 import { eraResources, makeState } from '../testing';
 import {
   CRUNCH_RATE_DROP,
+  DEFAULT_DT,
   STALL_TOLERANCE,
   crunchChanges,
   crunchCheck,
@@ -122,8 +123,8 @@ describe('crunchChanges', () => {
 });
 
 describe('simulate', () => {
-  // Corrida corta compartida: alcanza justo para cruzar dos crunches reales (con el balance de
-  // la Task 11 caen a ~4,0 h y ~5,0 h). La corrida completa hasta el planeta la cubre la guardia
+  // Corrida corta compartida: alcanza justo para cruzar dos crunches reales (con el contenido
+  // actual caen a ~4,0 h y ~5,0 h). La corrida completa hasta el planeta la cubre la guardia
   // de balance. dt = 10 desvía los tiempos ~1% (ver SimOptions.dt), no la estructura que se
   // verifica acá, y ahorra algo de tiempo. G = 2 ejercita las constantes activas desde el
   // segundo universo.
@@ -240,5 +241,47 @@ describe('simulate', () => {
     expect(() => simulate({ maxHours: 0.01, dt: 0 })).toThrow();
     expect(() => simulate({ maxHours: 0.01, dt: -5 })).toThrow();
     expect(() => simulate({ maxHours: 0.01, dt: NaN })).toThrow();
+  });
+});
+
+describe('simulate with sessions', () => {
+  it('alternates active play with offline time', () => {
+    const r = simulate({
+      dt: DEFAULT_DT,
+      maxHours: 2,
+      sessions: { activeSeconds: 600, offlineSeconds: 3000 },
+    });
+    expect(r.totalSeconds).toBe(7200);
+    expect(r.activeSeconds).toBe(1200);
+  });
+
+  it('without sessions all the time is active', () => {
+    const r = simulate({ dt: DEFAULT_DT, maxHours: 0.25 });
+    expect(r.activeSeconds).toBe(r.totalSeconds);
+    expect(r.planetActiveSeconds).toBeNull();
+  });
+
+  it('offline time counts in the total but not as active play', () => {
+    const active = simulate({ dt: DEFAULT_DT, maxHours: 0.5 });
+    const withOffline = simulate({
+      dt: DEFAULT_DT,
+      maxHours: 1,
+      sessions: { activeSeconds: 1800, offlineSeconds: 1800 },
+    });
+    expect(withOffline.totalSeconds).toBe(3600);
+    expect(withOffline.activeSeconds).toBe(active.activeSeconds);
+    expect(withOffline.samples[withOffline.samples.length - 1].t).toBe(3600);
+  });
+
+  it.each([
+    { activeSeconds: 0, offlineSeconds: 10 },
+    { activeSeconds: 10, offlineSeconds: -1 },
+    { activeSeconds: NaN, offlineSeconds: 10 },
+  ])('rejects invalid sessions %p', (sessions) => {
+    expect(() => simulate({ maxHours: 0.1, sessions })).toThrow();
+  });
+
+  it('DEFAULT_DT is 5 seconds', () => {
+    expect(DEFAULT_DT).toBe(5);
   });
 });
