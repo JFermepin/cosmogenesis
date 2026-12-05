@@ -52,3 +52,9 @@ export {
   canBuyUpgrade,
   tap,
 } from './actions';
+export {
+  OFFLINE_CAP_SECONDS,
+  simulateOffline,
+  type OfflineResult,
+  type OfflineSummary,
+} from './offline';
