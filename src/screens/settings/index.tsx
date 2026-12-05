@@ -1,13 +1,13 @@
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChipGroup } from '@/components/chip-group';
-import { SUPPORTED_LANGUAGES, setLanguage, type Language } from '@/i18n';
+import { SUPPORTED_LANGUAGES, currentLanguage, setLanguage } from '@/i18n';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, spacing } from '@/theme';
 
 export function SettingsScreen() {
-  const { t, i18n } = useTranslation();
-  const current: Language = i18n.language.startsWith('es') ? 'es' : 'en';
+  const { t } = useTranslation();
+  const current = currentLanguage();
 
   return (
     <ScrollView contentContainerStyle={styles.content}>

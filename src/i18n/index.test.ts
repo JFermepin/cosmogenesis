@@ -1,6 +1,6 @@
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
 
-import i18n, { detectLanguage, setLanguage } from './index';
+import i18n, { currentLanguage, detectLanguage, setLanguage } from './index';
 
 describe('i18n setup', () => {
   it('detects English for a non-Spanish device', () => {
@@ -12,5 +12,13 @@ describe('i18n setup', () => {
     expect(i18n.language).toBe('es');
     await setLanguage('en');
     expect(i18n.language).toBe('en');
+  });
+
+  it('setLanguage applies synchronously and currentLanguage reflects it', () => {
+    void setLanguage('es');
+    expect(i18n.language).toBe('es');
+    expect(currentLanguage()).toBe('es');
+    void setLanguage('en');
+    expect(currentLanguage()).toBe('en');
   });
 });
