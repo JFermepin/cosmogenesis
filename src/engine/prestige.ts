@@ -73,13 +73,22 @@ function withPrestige(state: GameState, patch: Partial<PrestigeState>): GameStat
   return { ...state, prestige: { ...state.prestige, ...patch } };
 }
 
-/** Las constantes se desbloquean en orden (G → α → Λ): cada una exige la anterior. */
-export function canUnlockConstant(state: GameState, id: ConstantId): boolean {
+export type ConstantUnlockStatus = 'unlocked' | 'needsPrevious' | 'unaffordable' | 'available';
+
+/**
+ * Las constantes se desbloquean en orden (G → α → Λ): cada una exige la anterior. El orden se
+ * mira antes que el saldo, así la UI puede decir qué falta.
+ */
+export function constantUnlockStatus(state: GameState, id: ConstantId): ConstantUnlockStatus {
   const { unlockedConstants, singularities } = state.prestige;
-  if (unlockedConstants.includes(id)) return false;
+  if (unlockedConstants.includes(id)) return 'unlocked';
   const index = CONSTANT_IDS.indexOf(id);
-  if (index > 0 && !unlockedConstants.includes(CONSTANT_IDS[index - 1])) return false;
-  return canAfford(singularities, CONSTANTS[id].unlockCost);
+  if (index > 0 && !unlockedConstants.includes(CONSTANT_IDS[index - 1])) return 'needsPrevious';
+  return canAfford(singularities, CONSTANTS[id].unlockCost) ? 'available' : 'unaffordable';
+}
+
+export function canUnlockConstant(state: GameState, id: ConstantId): boolean {
+  return constantUnlockStatus(state, id) === 'available';
 }
 
 export function unlockConstant(state: GameState, id: ConstantId): GameState {

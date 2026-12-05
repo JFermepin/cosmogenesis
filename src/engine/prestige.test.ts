@@ -1,6 +1,7 @@
 import { D } from './decimal';
 import {
   CONSTANTS,
+  CONSTANT_IDS,
   CONSTANT_LEVELS,
   ERA_IDS,
   PERMANENT_UPGRADES,
@@ -14,6 +15,7 @@ import {
   canBigCrunch,
   canBuyPermanentUpgrade,
   canUnlockConstant,
+  constantUnlockStatus,
   setPendingConstant,
   singularityGain,
   unlockConstant,
@@ -177,6 +179,36 @@ describe('bigCrunch', () => {
 
 const rich = (singularities: number, extra: Partial<PrestigeState> = {}) =>
   makeState({ prestige: { singularities: D(singularities), ...extra } });
+
+describe('constantUnlockStatus', () => {
+  const gravityCost = D(CONSTANTS.gravity.unlockCost).toNumber();
+
+  it('is available when the order and the balance allow it', () => {
+    expect(constantUnlockStatus(rich(gravityCost), 'gravity')).toBe('available');
+  });
+
+  it('is unaffordable when only the balance is missing', () => {
+    expect(constantUnlockStatus(rich(gravityCost / 2), 'gravity')).toBe('unaffordable');
+  });
+
+  it('needs the previous constant before checking the balance', () => {
+    expect(constantUnlockStatus(rich(0), 'fineStructure')).toBe('needsPrevious');
+    expect(constantUnlockStatus(rich(1e6), 'darkEnergy')).toBe('needsPrevious');
+  });
+
+  it('is unlocked once bought, whatever the balance', () => {
+    const once = unlockConstant(rich(gravityCost), 'gravity');
+    expect(constantUnlockStatus(once, 'gravity')).toBe('unlocked');
+  });
+
+  it('agrees with canUnlockConstant', () => {
+    for (const s of [rich(0), rich(1e6), unlockConstant(rich(1e6), 'gravity')]) {
+      for (const id of CONSTANT_IDS) {
+        expect(constantUnlockStatus(s, id) === 'available').toBe(canUnlockConstant(s, id));
+      }
+    }
+  });
+});
 
 describe('unlockConstant', () => {
   it('spends the unlock cost and records the constant', () => {

@@ -34,10 +34,12 @@ export {
   canBigCrunch,
   canBuyPermanentUpgrade,
   canUnlockConstant,
+  constantUnlockStatus,
   setPendingConstant,
   singularityGain,
   singularityGainExact,
   unlockConstant,
+  type ConstantUnlockStatus,
 } from './prestige';
 export { isStateValid } from './validate';
 export { tick, type TickResult } from './tick';
