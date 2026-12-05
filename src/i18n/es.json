@@ -2,7 +2,9 @@
   "tabs": {
     "universe": "Universo",
     "upgrades": "Mejoras",
-    "journal": "Diario"
+    "journal": "Diario",
+    "constants": "Constantes",
+    "constantsReadyA11y": "Constantes, Big Crunch disponible"
   },
   "era": {
     "quantum": { "name": "Era cuántica" },
@@ -233,7 +235,8 @@
   },
   "universe": {
     "tap": "Perturbar el vacío",
-    "tapHint": "+{{value}} de energía"
+    "tapHint": "+{{value}} de energía",
+    "rockyPlanetHint": "El planeta rocoso requiere el Disco protoplanetario (mejora permanente)."
   },
   "generators": {
     "owned": "x{{value}}",
@@ -279,6 +282,44 @@
       "body": "Llevaste el universo desde el vacío cuántico hasta un mundo donde algún día podría surgir la vida. El universo sigue en marcha.",
       "action": "Seguir jugando"
     }
+  },
+  "constants": {
+    "singularities": "{{value}} Singularidades",
+    "sectionConstants": "Constantes fundamentales",
+    "sectionPermanents": "Mejoras permanentes",
+    "nextUniverseHint": "Los cambios en las constantes se aplican en el próximo universo.",
+    "activeLevel": "Activa: {{value}}",
+    "nextLevel": "Próximo universo",
+    "levelA11y": "{{name}}, nivel para el próximo universo",
+    "decrease": "Bajar {{name}}",
+    "increase": "Subir {{name}}",
+    "neutral": "En 0 no cambia nada. Subila o bajala para ver sus efectos.",
+    "benefitA11y": "A favor: {{value}}",
+    "drawbackA11y": "En contra: {{value}}",
+    "effect": {
+      "generatorRate": "{{targets}}: producción ×{{value}}",
+      "generatorCost": "{{targets}}: costo ×{{value}}",
+      "offlineEfficiency": "Progreso sin conexión ×{{value}}"
+    },
+    "unlock": "Desbloquear · {{value}} ✦",
+    "unlockA11y": "Desbloquear {{name}} por {{value}} Singularidades",
+    "requiresPrevious": "Desbloqueá primero {{value}}.",
+    "permanentBuy": "Comprar · {{value}} ✦",
+    "permanentBuyA11y": "Comprar {{name}} por {{value}} Singularidades",
+    "permanentOwned": "Comprada"
+  },
+  "crunch": {
+    "explain": "Colapsá el universo: perdés recursos, generadores y mejoras, y ganás Singularidades según las estrellas que se formaron.",
+    "button": "Big Crunch · +{{value}} ✦",
+    "buttonA11y": "Colapsar el universo y ganar {{value}} Singularidades",
+    "locked": "Necesitás tu primera estrella para colapsar el universo.",
+    "confirmTitle": "¿Colapsar el universo?",
+    "confirmGain": "Vas a ganar {{value}} Singularidades.",
+    "confirmKeeps": "Conservás las Singularidades, las constantes, las mejoras permanentes y el Diario.",
+    "confirmChange": "{{name}}: {{from}} → {{to}}",
+    "confirmNoChanges": "Las constantes quedan como están.",
+    "cancel": "Cancelar",
+    "confirm": "Colapsar"
   },
   "settings": {
     "title": "Ajustes",

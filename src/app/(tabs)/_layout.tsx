@@ -1,10 +1,13 @@
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SettingsButton } from '@/components/settings-button';
+import { canBigCrunch } from '@/engine';
+import { useGameStore } from '@/store/game-store';
 import { colors } from '@/theme';
 
 export default function TabsLayout() {
   const { t } = useTranslation();
+  const crunchReady = useGameStore((s) => canBigCrunch(s.game));
   return (
     <Tabs
       screenOptions={{
@@ -20,6 +23,17 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.universe') }} />
       <Tabs.Screen name="upgrades" options={{ title: t('tabs.upgrades') }} />
+      <Tabs.Screen
+        name="constants"
+        options={{
+          title: t('tabs.constants'),
+          // Glifo, no texto: el significado lo da tabBarAccessibilityLabel.
+          tabBarBadge: crunchReady ? '✦' : undefined,
+          tabBarAccessibilityLabel: crunchReady
+            ? t('tabs.constantsReadyA11y')
+            : t('tabs.constants'),
+        }}
+      />
       <Tabs.Screen name="journal" options={{ title: t('tabs.journal') }} />
     </Tabs>
   );

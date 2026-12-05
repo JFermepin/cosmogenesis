@@ -2,7 +2,9 @@
   "tabs": {
     "universe": "Universe",
     "upgrades": "Upgrades",
-    "journal": "Journal"
+    "journal": "Journal",
+    "constants": "Constants",
+    "constantsReadyA11y": "Constants, Big Crunch available"
   },
   "era": {
     "quantum": { "name": "Quantum Era" },
@@ -233,7 +235,8 @@
   },
   "universe": {
     "tap": "Disturb the vacuum",
-    "tapHint": "+{{value}} energy"
+    "tapHint": "+{{value}} energy",
+    "rockyPlanetHint": "The rocky planet requires the Protoplanetary disk (permanent upgrade)."
   },
   "generators": {
     "owned": "x{{value}}",
@@ -279,6 +282,44 @@
       "body": "You took the universe from the quantum vacuum to a world where life might one day arise. The universe keeps going.",
       "action": "Keep playing"
     }
+  },
+  "constants": {
+    "singularities": "{{value}} Singularities",
+    "sectionConstants": "Fundamental constants",
+    "sectionPermanents": "Permanent upgrades",
+    "nextUniverseHint": "Changes to the constants apply in the next universe.",
+    "activeLevel": "Active: {{value}}",
+    "nextLevel": "Next universe",
+    "levelA11y": "{{name}}, level for the next universe",
+    "decrease": "Lower {{name}}",
+    "increase": "Raise {{name}}",
+    "neutral": "At 0 nothing changes. Raise or lower it to see its effects.",
+    "benefitA11y": "Upside: {{value}}",
+    "drawbackA11y": "Downside: {{value}}",
+    "effect": {
+      "generatorRate": "{{targets}}: production ×{{value}}",
+      "generatorCost": "{{targets}}: cost ×{{value}}",
+      "offlineEfficiency": "Offline progress ×{{value}}"
+    },
+    "unlock": "Unlock · {{value}} ✦",
+    "unlockA11y": "Unlock {{name}} for {{value}} Singularities",
+    "requiresPrevious": "Unlock {{value}} first.",
+    "permanentBuy": "Buy · {{value}} ✦",
+    "permanentBuyA11y": "Buy {{name}} for {{value}} Singularities",
+    "permanentOwned": "Owned"
+  },
+  "crunch": {
+    "explain": "Collapse the universe: you lose resources, generators and upgrades, and earn Singularities based on the stars that formed.",
+    "button": "Big Crunch · +{{value}} ✦",
+    "buttonA11y": "Collapse the universe and earn {{value}} Singularities",
+    "locked": "You need your first star to collapse the universe.",
+    "confirmTitle": "Collapse the universe?",
+    "confirmGain": "You will earn {{value}} Singularities.",
+    "confirmKeeps": "You keep your Singularities, constants, permanent upgrades and the Journal.",
+    "confirmChange": "{{name}}: {{from}} → {{to}}",
+    "confirmNoChanges": "The constants stay as they are.",
+    "cancel": "Cancel",
+    "confirm": "Collapse"
   },
   "settings": {
     "title": "Settings",
