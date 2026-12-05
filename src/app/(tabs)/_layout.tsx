@@ -29,6 +29,8 @@ export default function TabsLayout() {
           title: t('tabs.constants'),
           // Glifo, no texto: el significado lo da tabBarAccessibilityLabel.
           tabBarBadge: crunchReady ? '✦' : undefined,
+          // Texto oscuro sobre el acento: contraste ~8:1.
+          tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.background },
           tabBarAccessibilityLabel: crunchReady
             ? t('tabs.constantsReadyA11y')
             : t('tabs.constants'),

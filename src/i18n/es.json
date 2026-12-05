@@ -236,7 +236,7 @@
   "universe": {
     "tap": "Perturbar el vacío",
     "tapHint": "+{{value}} de energía",
-    "rockyPlanetHint": "El planeta rocoso requiere el Disco protoplanetario (mejora permanente)."
+    "rockyPlanetHint": "El planeta rocoso requiere {{name}} (mejora permanente)."
   },
   "generators": {
     "owned": "x{{value}}",
@@ -306,7 +306,8 @@
     "requiresPrevious": "Desbloqueá primero {{value}}.",
     "permanentBuy": "Comprar · {{value}} ✦",
     "permanentBuyA11y": "Comprar {{name}} por {{value}} Singularidades",
-    "permanentOwned": "Comprada"
+    "permanentOwned": "Comprada",
+    "lockedA11y": "Bloqueada"
   },
   "crunch": {
     "explain": "Colapsá el universo: perdés recursos, generadores y mejoras, y ganás Singularidades según las estrellas que se formaron.",

@@ -236,7 +236,7 @@
   "universe": {
     "tap": "Disturb the vacuum",
     "tapHint": "+{{value}} energy",
-    "rockyPlanetHint": "The rocky planet requires the Protoplanetary disk (permanent upgrade)."
+    "rockyPlanetHint": "The rocky planet requires {{name}} (permanent upgrade)."
   },
   "generators": {
     "owned": "x{{value}}",
@@ -306,7 +306,8 @@
     "requiresPrevious": "Unlock {{value}} first.",
     "permanentBuy": "Buy · {{value}} ✦",
     "permanentBuyA11y": "Buy {{name}} for {{value}} Singularities",
-    "permanentOwned": "Owned"
+    "permanentOwned": "Owned",
+    "lockedA11y": "Locked"
   },
   "crunch": {
     "explain": "Collapse the universe: you lose resources, generators and upgrades, and earn Singularities based on the stars that formed.",

@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { useTranslation } from 'react-i18next';
 import {
   CONSTANTS,
@@ -36,9 +37,12 @@ export function ConstantRow({ id }: { id: ConstantId }) {
         <Text style={styles.name}>{name}</Text>
         <Text style={styles.description}>{t(`constant.${id}.description`)}</Text>
         {status === 'needsPrevious' && previous !== undefined ? (
-          <Text style={styles.hint}>
-            {t('constants.requiresPrevious', { value: t(`constant.${previous}.name`) })}
-          </Text>
+          <View style={[styles.lockedRow, styles.requiresPrevious]}>
+            <LockIcon label={t('constants.lockedA11y')} />
+            <Text style={styles.lockedHint}>
+              {t('constants.requiresPrevious', { value: t(`constant.${previous}.name`) })}
+            </Text>
+          </View>
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -52,9 +56,15 @@ export function ConstantRow({ id }: { id: ConstantId }) {
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.unlockText, !canUnlock && styles.unlockTextDisabled]}>
-              {t('constants.unlock', { value: cost })}
-            </Text>
+            <View style={styles.lockedRow}>
+              <LockIcon
+                label={t('constants.lockedA11y')}
+                color={canUnlock ? colors.background : colors.textMuted}
+              />
+              <Text style={[styles.unlockText, !canUnlock && styles.unlockTextDisabled]}>
+                {t('constants.unlock', { value: cost })}
+              </Text>
+            </View>
           </Pressable>
         )}
       </View>
@@ -65,9 +75,16 @@ export function ConstantRow({ id }: { id: ConstantId }) {
   const effectText = (e: ConstantEffectView) =>
     t(`constants.effect.${e.type}`, {
       targets: e.generators.map((g) => t(`generator.${g}.name`)).join(', '),
-      value: format(e.factor),
+      // Los costos se muestran hacia arriba, como el resto de los costos de la app.
+      value: format(e.factor, e.type === 'generatorCost' ? 'ceil' : 'floor'),
     });
-  const step = (delta: number) => setPending(id, pending + delta);
+  const atMin = pending <= CONSTANT_LEVELS.min;
+  const atMax = pending >= CONSTANT_LEVELS.max;
+  // En el límite no se despacha nada (tampoco desde la acción accesible).
+  const step = (delta: number) => {
+    if ((delta < 0 && atMin) || (delta > 0 && atMax)) return;
+    setPending(id, pending + delta);
+  };
 
   return (
     <View style={styles.row}>
@@ -91,14 +108,14 @@ export function ConstantRow({ id }: { id: ConstantId }) {
         <StepButton
           glyph={'\u2212'}
           label={t('constants.decrease', { name })}
-          disabled={pending <= CONSTANT_LEVELS.min}
+          disabled={atMin}
           onPress={() => step(-1)}
         />
         <Text style={styles.level}>{signedLevel(pending)}</Text>
         <StepButton
           glyph="+"
           label={t('constants.increase', { name })}
-          disabled={pending >= CONSTANT_LEVELS.max}
+          disabled={atMax}
           onPress={() => step(1)}
         />
       </View>
@@ -126,7 +143,22 @@ export function ConstantRow({ id }: { id: ConstantId }) {
   );
 }
 
-/** Botón − / + (glifos, no texto traducible); el nombre accesible lo da `label`. */
+/** Candado: el mismo set de íconos que el botón de Ajustes (expo-symbols). */
+function LockIcon({ label, color = colors.textMuted }: { label: string; color?: string }) {
+  return (
+    <SymbolView
+      name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
+      tintColor={color}
+      size={16}
+      accessibilityLabel={label}
+    />
+  );
+}
+
+/**
+ * Botón − / + (glifos, no texto traducible). El `label` sirve al tocar con el dedo; con
+ * TalkBack/VoiceOver el grupo `adjustable` que los contiene los cubre con increment/decrement.
+ */
 function StepButton({
   glyph,
   label,
@@ -164,8 +196,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  name: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  active: { color: colors.textMuted, fontVariant: ['tabular-nums'] },
+  name: { color: colors.text, fontSize: 16, fontWeight: '700', flexShrink: 1 },
+  active: {
+    marginLeft: spacing.sm,
+    color: colors.textMuted,
+    fontVariant: ['tabular-nums'],
+  },
   description: { color: colors.textMuted, fontSize: 13, marginTop: spacing.xs },
   nextLabel: { color: colors.textMuted, fontSize: 12, marginTop: spacing.md, textAlign: 'center' },
   stepper: {
@@ -198,6 +234,14 @@ const styles = StyleSheet.create({
   good: { color: colors.good },
   bad: { color: colors.bad },
   hint: { color: colors.textMuted, fontSize: 13, marginTop: spacing.md, textAlign: 'center' },
+  lockedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  requiresPrevious: { marginTop: spacing.md },
+  lockedHint: { color: colors.textMuted, fontSize: 13, flexShrink: 1 },
   unlock: {
     backgroundColor: colors.accent,
     borderRadius: radius.md,

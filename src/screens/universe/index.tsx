@@ -45,7 +45,11 @@ export function UniverseScreen() {
         {projects.map((id) => (
           <ProjectRow key={id} id={id} />
         ))}
-        {planetLocked && <Text style={styles.hint}>{t('universe.rockyPlanetHint')}</Text>}
+        {planetLocked && (
+          <Text style={styles.hint}>
+            {t('universe.rockyPlanetHint', { name: t('permanent.protoplanetaryDisk.name') })}
+          </Text>
+        )}
       </ScrollView>
     </View>
   );

@@ -1,4 +1,4 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CONSTANT_IDS, singularityGain } from '@/engine';
 import { useFormat } from '@/hooks/use-format';
@@ -27,24 +27,27 @@ export function CrunchConfirm({ onClose }: { onClose: () => void }) {
     <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View style={styles.dialog} accessibilityViewIsModal>
-          <Text style={styles.title} accessibilityRole="header">
-            {t('crunch.confirmTitle')}
-          </Text>
-          <Text style={styles.body}>{t('crunch.confirmGain', { value: gain })}</Text>
-          <Text style={styles.body}>{t('crunch.confirmKeeps')}</Text>
-          {changes.length === 0 ? (
-            <Text style={styles.body}>{t('crunch.confirmNoChanges')}</Text>
-          ) : (
-            changes.map((id) => (
-              <Text key={id} style={styles.change}>
-                {t('crunch.confirmChange', {
-                  name: t(`constant.${id}.name`),
-                  from: signedLevel(constants.active[id]),
-                  to: signedLevel(constants.pending[id]),
-                })}
-              </Text>
-            ))
-          )}
+          {/* Con fuente grande el texto se desplaza y los botones quedan siempre a la vista. */}
+          <ScrollView style={styles.scroll}>
+            <Text style={styles.title} accessibilityRole="header">
+              {t('crunch.confirmTitle')}
+            </Text>
+            <Text style={styles.body}>{t('crunch.confirmGain', { value: gain })}</Text>
+            <Text style={styles.body}>{t('crunch.confirmKeeps')}</Text>
+            {changes.length === 0 ? (
+              <Text style={styles.body}>{t('crunch.confirmNoChanges')}</Text>
+            ) : (
+              changes.map((id) => (
+                <Text key={id} style={styles.change}>
+                  {t('crunch.confirmChange', {
+                    name: t(`constant.${id}.name`),
+                    from: signedLevel(constants.active[id]),
+                    to: signedLevel(constants.pending[id]),
+                  })}
+                </Text>
+              ))
+            )}
+          </ScrollView>
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
@@ -74,7 +77,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.xl,
   },
-  dialog: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.xl },
+  dialog: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    maxHeight: '100%',
+  },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   title: { color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' },
   body: {
     color: colors.textMuted,
