@@ -1,7 +1,7 @@
-import { D, createInitialState } from '@/engine';
+import { D } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { createMemoryStorage } from './storage';
-import { CORRUPT_KEY, SLOT_KEYS, loadGame, saveGame } from './save-slots';
+import { CORRUPT_KEY, FUTURE_KEY, SLOT_KEYS, loadGame, saveGame } from './save-slots';
 
 const withEnergy = (energy: number) => makeState({ resources: { energy } });
 const save = (storage: ReturnType<typeof createMemoryStorage>, energy: number, now = 1000) =>
@@ -59,9 +59,59 @@ describe('saveGame / loadGame', () => {
     const storage = createMemoryStorage();
     save(storage, 1);
     save(storage, 2);
-    storage.set(SLOT_KEYS.a, 'garbage');
-    expect(save(storage, 3)).toBe('a');
+    storage.set(SLOT_KEYS.b, 'garbage'); // el más nuevo, ilegible
+    expect(save(storage, 3)).toBe('b');
     expect(loadGame(storage).state.resources.energy.eq(3)).toBe(true);
+  });
+
+  it('overwrites a rejected slot even if its raw sequence is the highest, and stays monotonic', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    const raw = JSON.parse(storage.getString(SLOT_KEYS.a)!);
+    storage.set(SLOT_KEYS.a, JSON.stringify({ ...raw, sequence: 10 }));
+    storage.set(SLOT_KEYS.b, JSON.stringify({ sequence: 11, state: 'nope' }));
+    expect(save(storage, 2)).toBe('b');
+    const r = loadGame(storage);
+    expect(r.sequence).toBe(12);
+    expect(r.state.resources.energy.eq(2)).toBe(true);
+  });
+
+  it('treats a sequence beyond the safe integers as invalid', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    const raw = JSON.parse(storage.getString(SLOT_KEYS.a)!);
+    storage.set(SLOT_KEYS.a, JSON.stringify({ ...raw, sequence: 2 ** 53 }));
+    const r = loadGame(storage);
+    expect(r.corrupted).toBe(true);
+    expect(r.corruptSlots).toEqual(['a']);
+  });
+
+  it('never throws when the storage does', () => {
+    const base = createMemoryStorage({ [SLOT_KEYS.a]: 'x' });
+    const badGet = {
+      getString: () => {
+        throw new Error('boom');
+      },
+      set: base.set,
+    };
+    expect(loadGame(badGet).source).toBe('new');
+    const badSet = {
+      getString: base.getString,
+      set: () => {
+        throw new Error('boom');
+      },
+    };
+    expect(loadGame(badSet).corrupted).toBe(true);
+  });
+
+  it('refuses to write a state with corrupt numbers and leaves the slots intact', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    const before = storage.getString(SLOT_KEYS.a);
+    const bad = makeState({ resources: { energy: D(NaN) } });
+    expect(saveGame(storage, { state: bad, pendingEvents: [] }, 1)).toBeNull();
+    expect(storage.getString(SLOT_KEYS.a)).toBe(before);
+    expect(storage.getString(SLOT_KEYS.b)).toBeUndefined();
   });
 
   it('treats a slot with corrupt numbers as corrupt', () => {
@@ -73,13 +123,14 @@ describe('saveGame / loadGame', () => {
     expect(loadGame(storage).corruptSlots).toEqual(['a']);
   });
 
-  it('starts over when both slots are corrupt and keeps a copy of the first one', () => {
+  it('starts over when both slots are corrupt and keeps a copy of both', () => {
     const storage = createMemoryStorage({ [SLOT_KEYS.a]: 'bad-a', [SLOT_KEYS.b]: 'bad-b' });
     const r = loadGame(storage);
     expect(r.source).toBe('new');
     expect(r.corrupted).toBe(true);
+    expect(r.futureSave).toBe(false);
     expect(r.corruptSlots).toEqual(['a', 'b']);
-    expect(storage.getString(CORRUPT_KEY)).toBe('bad-a');
+    expect(JSON.parse(storage.getString(CORRUPT_KEY)!)).toEqual({ a: 'bad-a', b: 'bad-b' });
   });
 
   it('never overwrites an earlier corrupt copy', () => {
@@ -91,13 +142,82 @@ describe('saveGame / loadGame', () => {
     expect(storage.getString(CORRUPT_KEY)).toBe('first-loss');
   });
 
-  it('rejects a save from a future version', () => {
+  it('keeps a copy of a rejected slot newer than the one that loaded', () => {
     const storage = createMemoryStorage();
     save(storage, 1);
-    const raw = JSON.parse(storage.getString(SLOT_KEYS.a)!);
-    raw.saveVersion = 999;
-    storage.set(SLOT_KEYS.a, JSON.stringify(raw));
-    expect(loadGame(storage).corrupted).toBe(true);
+    save(storage, 2);
+    const bad = JSON.stringify({ sequence: 2, saveVersion: 1, state: 'nope' });
+    storage.set(SLOT_KEYS.b, bad);
+    const r = loadGame(storage);
+    expect(r.source).toBe('a');
+    expect(r.corrupted).toBe(false);
+    expect(JSON.parse(storage.getString(CORRUPT_KEY)!)).toEqual({ b: bad });
+  });
+
+  it('does not keep a copy of an unreadable slot older than the loaded one', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    storage.set(SLOT_KEYS.b, 'garbage');
+    loadGame(storage);
+    expect(storage.getString(CORRUPT_KEY)).toBeUndefined();
+  });
+
+  describe('future versions', () => {
+    const futureRaw = (energy: number, sequence: number) => {
+      const s = createMemoryStorage();
+      save(s, energy);
+      const raw = JSON.parse(s.getString(SLOT_KEYS.a)!);
+      return JSON.stringify({ ...raw, saveVersion: 999, sequence });
+    };
+
+    it('is not corrupt: starts new, flags futureSave and keeps a copy', () => {
+      const raw = futureRaw(1, 5);
+      const storage = createMemoryStorage({ [SLOT_KEYS.a]: raw });
+      const r = loadGame(storage);
+      expect(r.source).toBe('new');
+      expect(r.corrupted).toBe(false);
+      expect(r.futureSave).toBe(true);
+      expect(storage.getString(FUTURE_KEY)).toBe(raw);
+      expect(storage.getString(CORRUPT_KEY)).toBeUndefined();
+    });
+
+    it('keeps the copy of the newest future slot and replaces only with a newer one', () => {
+      const old = futureRaw(1, 5);
+      const newer = futureRaw(2, 9);
+      const storage = createMemoryStorage({ [SLOT_KEYS.a]: newer, [SLOT_KEYS.b]: old });
+      loadGame(storage);
+      expect(storage.getString(FUTURE_KEY)).toBe(newer);
+      const storage2 = createMemoryStorage({ [SLOT_KEYS.a]: old, [FUTURE_KEY]: newer });
+      loadGame(storage2);
+      expect(storage2.getString(FUTURE_KEY)).toBe(newer);
+      const storage3 = createMemoryStorage({ [SLOT_KEYS.a]: newer, [FUTURE_KEY]: old });
+      loadGame(storage3);
+      expect(storage3.getString(FUTURE_KEY)).toBe(newer);
+    });
+
+    it('still loads the valid slot next to a future one', () => {
+      const storage = createMemoryStorage({ [SLOT_KEYS.a]: futureRaw(1, 5) });
+      save(storage, 7); // va al slot b
+      const r = loadGame(storage);
+      expect(r.source).toBe('b');
+      expect(r.futureSave).toBe(true);
+    });
+
+    it('saveGame never overwrites a future slot', () => {
+      const raw = futureRaw(1, 5);
+      const storage = createMemoryStorage({ [SLOT_KEYS.a]: raw });
+      expect(save(storage, 2)).toBe('b');
+      expect(save(storage, 3)).toBe('b');
+      expect(storage.getString(SLOT_KEYS.a)).toBe(raw);
+    });
+
+    it('saveGame fails when both slots are future', () => {
+      const storage = createMemoryStorage({
+        [SLOT_KEYS.a]: futureRaw(1, 5),
+        [SLOT_KEYS.b]: futureRaw(1, 6),
+      });
+      expect(save(storage, 2)).toBeNull();
+    });
   });
 
   it('round-trips a whole game through the storage', () => {
@@ -108,6 +228,5 @@ describe('saveGame / loadGame', () => {
     expect(loaded.resources.energy.eq(D('1e500'))).toBe(true);
     expect(loaded.generators.fluctuation.eq(3)).toBe(true);
     expect(loaded.unlocked).toEqual(state.unlocked);
-    expect(createInitialState().resources.energy.eq(0)).toBe(true);
   });
 });

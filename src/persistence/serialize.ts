@@ -245,7 +245,7 @@ function decodeState(raw: unknown): GameState {
 export function decodeSave(raw: unknown): LoadedSave | null {
   if (!isRecord(raw)) return null;
   const { sequence, savedAt } = raw;
-  if (!Number.isInteger(sequence) || (sequence as number) < 0) return null;
+  if (!Number.isSafeInteger(sequence) || (sequence as number) < 0) return null;
   if (typeof savedAt !== 'number' || !Number.isFinite(savedAt)) return null;
   let state: GameState;
   try {
