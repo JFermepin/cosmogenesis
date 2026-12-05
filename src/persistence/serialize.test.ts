@@ -4,6 +4,7 @@ import {
   constantLevels,
   createInitialPrestige,
   createInitialState,
+  type Decimal,
   type GameState,
 } from '@/engine';
 import { makeState } from '@/engine/testing';
@@ -60,6 +61,48 @@ describe('parseDecimal', () => {
     {},
   ])('rejects %p', (value) => {
     expect(parseDecimal(value)).toBeNull();
+  });
+});
+
+describe('tiny and huge decimals', () => {
+  /** Lista determinista: restos de restas de floats, potencias de 10 y capas altas. */
+  function sampleValues(): Decimal[] {
+    const out: Decimal[] = [
+      D(8.200000000000001).sub(8.2),
+      D(0.30000000000000004).sub(0.3),
+      D(1.8e-15),
+      D('1e-300'),
+      D('ee20'),
+      D('eee20'),
+      D('eeeee50'),
+      D(10).tetrate(100),
+      D(10).tetrate(1000),
+      D('1e1e5'),
+      D('e5e300'),
+    ];
+    for (let e = -300; e <= 300; e += 7) out.push(D(`1e${e}`), D(`2.5e${e}`));
+    for (let i = 1; i <= 60; i++) out.push(D(i * 1.1).sub(i * 1.1 - 1e-13 * i));
+    return out.filter((d) => d.gt(0));
+  }
+
+  it('parseDecimal accepts every string Decimal.toString() produces', () => {
+    for (const d of sampleValues()) {
+      expect(parseDecimal(d.toString())).not.toBeNull();
+    }
+  });
+
+  it('keeps a save whose resources are tiny float leftovers', () => {
+    const base = createInitialState();
+    const tiny = D(8.200000000000001).sub(8.2);
+    const state = {
+      ...base,
+      resources: { ...base.resources, energy: tiny, quark: D(1.8e-15), heavyElement: D('1e-300') },
+    };
+    const loaded = decodeSave(rawSave(state));
+    expect(loaded).not.toBeNull();
+    expect(loaded!.state.resources.energy.eq_tolerance(tiny, 1e-9)).toBe(true);
+    expect(loaded!.state.resources.quark.eq_tolerance(D(1.8e-15), 1e-9)).toBe(true);
+    expect(loaded!.state.resources.heavyElement.eq_tolerance(D('1e-300'), 1e-9)).toBe(true);
   });
 });
 

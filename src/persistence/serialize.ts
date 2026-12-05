@@ -116,13 +116,21 @@ export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
- * Decimal finito y ≥ 0 desde el string canónico que escribe `encodeSave`. `new Decimal('abc')`
- * da 0 sin error y `'1,5'` da 15: por eso se exige que el string vuelva idéntico.
+ * Gramática de `Decimal.toString()`: número con exponente opcional (`1.5`, `1e300`), con prefijo
+ * `e…` para la capa 2+ (`ee20`) o `(e^N)…` para capas altas.
+ */
+const DECIMAL_FORMAT = /^(?:\(e\^\d+\)|e+)?-?\d+(?:\.\d+)?(?:e[+-]?\d+(?:\.\d+)?)?$/;
+
+/**
+ * Decimal finito y ≥ 0 desde el string que escribe `encodeSave`. `new Decimal('abc')` da 0 sin
+ * error y `'1,5'` da 15: por eso se valida el formato antes de convertir. No se exige que el
+ * string vuelva idéntico, porque en valores diminutos (restos de coma flotante como 1.7e-15)
+ * break_eternity no hace round-trip exacto de strings y se descartaría el guardado entero.
  */
 export function parseDecimal(value: unknown): Decimal | null {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== 'string' || !DECIMAL_FORMAT.test(value)) return null;
   const d = D(value);
-  if (d.toString() !== value || !isValidDecimal(d) || d.lt(0)) return null;
+  if (!isValidDecimal(d) || d.lt(0)) return null;
   return d;
 }
 
