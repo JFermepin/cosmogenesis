@@ -282,6 +282,17 @@ describe('buyPermanentUpgrade', () => {
     expect(buyPermanentUpgrade(poor, 'quantumFoam')).toBe(poor);
   });
 
+  it('applies the unlocks right away: the disk unlocks the rocky planet in the planet era', () => {
+    const s = makeState({
+      resources: eraResources('planet'),
+      prestige: { singularities: D(PERMANENT_UPGRADES.protoplanetaryDisk.cost) },
+    });
+    expect(s.unlocked.projects).toEqual([]);
+    const next = buyPermanentUpgrade(s, 'protoplanetaryDisk');
+    expect(next.prestige.permanentUpgrades).toEqual(['protoplanetaryDisk']);
+    expect(next.unlocked.projects).toEqual(['rockyPlanet']);
+  });
+
   it('keeps the total singularities (it is a statistic)', () => {
     const s = rich(1e6, { totalSingularities: D(1e6) });
     expect(buyPermanentUpgrade(s, 'quantumFoam').prestige.totalSingularities.eq(1e6)).toBe(true);

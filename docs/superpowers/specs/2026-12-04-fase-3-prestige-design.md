@@ -90,6 +90,8 @@ Costos fijados con el simulador (Task 11; los iniciales eran 1, 3, 3, 10, 30, 60
 - `docs/balance/report.html`: gráficos con la skill `dataviz` (✦ acumuladas vs. tiempo por perfil; llegada a cada era por universo).
 - **Objetivos de ajuste:** los de la tabla de decisiones, y además ningún perfil se traba y el planeta llega entre 0,6× y 1,6× del tiempo del perfil base.
 - **Punto a revisar a futuro:** con el ajuste de la Task 11, las constantes mueven poco el planeta (G+3 queda a +1 % del base, G−3 a +9 %, α ±3 a +10 %) y ningún perfil llega antes que el base; las diferencias mayores (Λ−3 +21 %, Λ+3 +36 %) salen sobre todo de lo que cuesta desbloquear las constantes (Λ exige G y α), no de sus trade-offs.
+- **Deuda de balance (a revisar):** la herencia cósmica y los ecos primordiales valen poco tarde; un orden de compra que las saltea llega al planeta ~0,91× más rápido y con menos crunches (medido en la revisión de la Task 11), así que la meta "4–6 crunches" depende de la política del simulador (la más barata primero). Además, el primer universo dura ~4 h (≈53 % de la sesión hasta el planeta en el perfil base).
+- **Regla del simulador con el planeta a la vista:** si `rockyPlanet` ya está desbloqueado, el jugador simulado no evalúa la regla del pico y sigue en ese universo hasta comprarlo.
 - **Guardia de CI** (`src/engine/sim/balance.test.ts`, solo perfil base): Era 2 entre 5 y 25 min; primer crunch disponible entre 0,5 y 3 h; planeta entre 3 y 8 crunches y entre 4 y 14 h.
 
 ## Store y UI

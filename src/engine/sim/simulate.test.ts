@@ -2,17 +2,37 @@ import { PERMANENT_UPGRADES } from '../content';
 import { D } from '../decimal';
 import { buyPermanentUpgrade } from '../prestige';
 import { constantLevels } from '../state';
-import { makeState } from '../testing';
+import { eraResources, makeState } from '../testing';
 import {
   CRUNCH_RATE_DROP,
   STALL_TOLERANCE,
   crunchChanges,
   crunchCheck,
+  considersCrunch,
   isStalled,
   simulate,
   type SimReport,
   type UniverseReport,
 } from './simulate';
+
+describe('considersCrunch', () => {
+  const stars = { starsProduced: D(1e6) };
+
+  it('considers crunching once the crunch is available', () => {
+    expect(considersCrunch(makeState({ resources: eraResources('planet'), ...stars }))).toBe(true);
+    expect(considersCrunch(makeState({ resources: eraResources('planet') }))).toBe(false);
+  });
+
+  it('keeps playing the universe once the rocky planet is unlocked', () => {
+    const s = makeState({
+      resources: eraResources('planet'),
+      ...stars,
+      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+    });
+    expect(s.unlocked.projects).toContain('rockyPlanet');
+    expect(considersCrunch(s)).toBe(false);
+  });
+});
 
 describe('crunchCheck', () => {
   it('raises the peak while the rate grows', () => {

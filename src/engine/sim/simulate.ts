@@ -64,6 +64,15 @@ export interface SimReport {
   samples: SimSample[];
 }
 
+/**
+ * Si el jugador simulado evalúa la regla del pico en este paso: el crunch tiene que estar
+ * disponible y el planeta todavía no desbloqueado (con el planeta a la vista sigue jugando ese
+ * universo hasta comprarlo, en vez de crunchear).
+ */
+export function considersCrunch(state: GameState): boolean {
+  return canBigCrunch(state) && !state.unlocked.projects.includes(FINAL_PROJECT);
+}
+
 /** Regla del pico: actualiza el pico o decide crunchear cuando la tasa cae. */
 export function crunchCheck(peak: number, rate: number): { crunch: boolean; peak: number } {
   if (rate > peak) return { crunch: false, peak: rate };
@@ -188,6 +197,8 @@ export function simulate(options: SimOptions = {}): SimReport {
     if (canBigCrunch(s)) {
       current.crunchAvailableAt ??= t;
       firstCrunchAvailableAt ??= t;
+    }
+    if (considersCrunch(s)) {
       // Singularidades por segundo de este universo. La unidad no importa: `crunchCheck` solo
       // compara la tasa contra su propio pico, como proporción.
       const rate = singularityGainExact(s).toNumber() / s.stats.playTimeSeconds;

@@ -113,8 +113,11 @@ export function canBuyPermanentUpgrade(state: GameState, id: PermanentUpgradeId)
 export function buyPermanentUpgrade(state: GameState, id: PermanentUpgradeId): GameState {
   if (!canBuyPermanentUpgrade(state, id)) return state;
   const { singularities, permanentUpgrades } = state.prestige;
-  return withPrestige(state, {
-    singularities: spend(singularities, PERMANENT_UPGRADES[id].cost),
-    permanentUpgrades: [...permanentUpgrades, id],
-  });
+  // Como las demás acciones: lo que la permanente desbloquea (p. ej. el planeta) aparece ya.
+  return updateProgress(
+    withPrestige(state, {
+      singularities: spend(singularities, PERMANENT_UPGRADES[id].cost),
+      permanentUpgrades: [...permanentUpgrades, id],
+    }),
+  );
 }
