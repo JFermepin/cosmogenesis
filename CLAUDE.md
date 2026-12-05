@@ -24,6 +24,18 @@ Juego móvil incremental/idle sobre construir un universo con física real. El d
 - **Dirección visual (Fase 5):** `frontend-design:frontend-design`.
 - **Gráficos del simulador de balance:** `dataviz`.
 
+## Modelos y consumo de tokens
+Al despachar subagentes, elegir siempre el modelo con el parámetro `model`:
+- **Implementador** de una tarea cuyo código ya está completo en el plan (engine, persistencia, i18n, config, UI): `sonnet`.
+- **Revisión de cumplimiento del plan:** `haiku` si la tarea trae el código completo en el plan; `sonnet` si la tarea tiene decisiones abiertas.
+- **Revisión de calidad:** `sonnet` por defecto; `opus` para código donde un bug sale caro (guardado y carga de partidas, migraciones, ciclo de vida de la app, prestige) y para tareas con decisiones de diseño.
+- **Debugging** (`superpowers:systematic-debugging`) y **code review de cierre de fase:** `opus`.
+- **Exploración o búsqueda en el código:** agente `Explore` con `haiku`.
+
+Para ahorrar contexto en la sesión principal:
+- Pedirles a los subagentes un reporte corto: qué hicieron, resultado de tests y typecheck, hash del commit, dudas. Sin pegar diffs ni archivos enteros; el controlador verifica con `git show --stat`.
+- Diseño (brainstorming, planes) en Opus; para ejecutar un plan ya aprobado, sugerirle al usuario cambiar la sesión a Sonnet (`/model sonnet`).
+
 ## Commits
 - Un commit por tarea completada y verificada.
 - Avisá al usuario cada vez que tenga que hacer algo en su celular o en una cuenta externa (Expo, Google Play).
