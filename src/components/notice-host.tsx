@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -12,9 +13,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useFormat } from '@/hooks/use-format';
-import { MILESTONES, type MilestoneEvent } from '@/engine';
+import { MILESTONES, OFFLINE_CAP_SECONDS, RESOURCE_IDS, type OfflineSummary } from '@/engine';
 import { useGameStore, type Notice } from '@/store/game-store';
+import { isModalNotice } from '@/store/notices';
 import { colors, radius, spacing } from '@/theme';
+import { durationParts } from '@/utils/format-duration';
 
 const TOAST_MS = 3500;
 /** Con lector de pantalla, más tiempo para llegar al toast (WCAG 2.2.1). */
@@ -22,45 +25,198 @@ const TOAST_SCREEN_READER_MS = 10_000;
 /** Alto del header de las tabs (estándar de cada plataforma), para que el toast no lo tape. */
 const HEADER_OFFSET = Platform.select({ ios: 44, default: 56 });
 
+/** Clave estable por aviso: al cambiar de aviso se remonta el contenido. */
+function noticeKey(notice: Notice): string {
+  switch (notice.kind) {
+    case 'era':
+    case 'milestone':
+      return `${notice.kind}:${notice.id}`;
+    case 'crunch':
+      return `crunch:${notice.crunch}`;
+    case 'offline':
+      return `offline:${notice.summary.absentSeconds}`;
+    case 'saveCorrupted':
+      return 'saveCorrupted';
+  }
+}
+
 export function NoticeHost() {
-  const { t } = useTranslation();
-  const format = useFormat();
   // Referencia guardada en la cola: no cambia hasta que se descarta, así que no re-renderiza a 10 Hz.
   const notice = useGameStore((s) => s.notices[0]);
-  // Con Ajustes abierto la cola espera: en iOS ese modal nativo taparía el toast (y su timer
-  // lo consumiría sin que se vea), y un <Modal> de RN puede no presentarse encima.
+  const dismissNotice = useGameStore((s) => s.dismissNotice);
+  // Con Ajustes abierto la cola espera: en iOS ese modal nativo taparía al nuestro.
   const pathname = usePathname();
-  if (!notice || pathname === '/settings') return null;
-  // Los avisos modales nuevos (offline, guardado corrupto) los muestra la Task 9.
-  if (notice.kind === 'offline' || notice.kind === 'saveCorrupted') return null;
+  const shown = pathname === '/settings' ? undefined : notice;
+  const modal = shown && isModalNotice(shown) ? shown : undefined;
+  const toast = shown && !isModalNotice(shown) ? shown : undefined;
 
+  // Un solo <Modal> montado que cambia de contenido: dos <Modal> seguidos fallan en iOS.
+  return (
+    <>
+      <Modal
+        transparent
+        visible={modal !== undefined}
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => modal && dismissNotice(modal)}
+      >
+        {modal && <ModalContent key={noticeKey(modal)} notice={modal} />}
+      </Modal>
+      {toast && <ToastFor key={noticeKey(toast)} notice={toast} />}
+    </>
+  );
+}
+
+function ToastFor({ notice }: { notice: Notice }) {
+  const { t } = useTranslation();
+  const format = useFormat();
   if (notice.kind === 'era') {
-    return (
-      <Toast
-        key={`era:${notice.id}`}
-        notice={notice}
-        text={t('notices.era', { value: t(`era.${notice.id}.name`) })}
-      />
-    );
+    return <Toast notice={notice} text={t('notices.era', { value: t(`era.${notice.id}.name`) })} />;
   }
   if (notice.kind === 'crunch') {
     return (
       <Toast
-        key={`crunch:${notice.crunch}`}
         notice={notice}
         text={t('notices.crunch', { value: format(notice.gain) })}
         a11yText={t('notices.crunchA11y', { value: format(notice.gain) })}
       />
     );
   }
-  const event = MILESTONES[notice.id].event;
-  if (event) return <EventModal key={notice.id} notice={notice} event={event} />;
+  if (notice.kind === 'milestone') {
+    return (
+      <Toast
+        notice={notice}
+        text={t('notices.milestone', { value: t(`journal.${notice.id}.title`) })}
+      />
+    );
+  }
+  return null;
+}
+
+function ModalContent({ notice }: { notice: Notice }) {
+  const { t } = useTranslation();
+  const dismissNotice = useGameStore((s) => s.dismissNotice);
+  const dismiss = () => dismissNotice(notice);
+  if (notice.kind === 'offline') {
+    return (
+      <Dialog title={t('offline.title')} action={t('offline.action')} onAction={dismiss}>
+        <OfflineBody summary={notice.summary} />
+      </Dialog>
+    );
+  }
+  if (notice.kind === 'saveCorrupted') {
+    return (
+      <Dialog
+        title={t('saveCorrupted.title')}
+        action={t('saveCorrupted.action')}
+        onAction={dismiss}
+      >
+        <Text style={styles.body}>{t('saveCorrupted.body')}</Text>
+      </Dialog>
+    );
+  }
+  if (notice.kind === 'milestone') {
+    const event = MILESTONES[notice.id].event;
+    if (!event) return null;
+    return (
+      <Dialog
+        title={t(`notices.${event}.title`)}
+        action={t(`notices.${event}.action`)}
+        onAction={dismiss}
+      >
+        <Text style={styles.body}>{t(`notices.${event}.body`)}</Text>
+      </Dialog>
+    );
+  }
+  return null;
+}
+
+function useDuration(): (seconds: number) => string {
+  const { t } = useTranslation();
+  return (seconds) => {
+    const parts = durationParts(seconds);
+    return t(`duration.${parts.key}`, {
+      hours: parts.hours,
+      minutes: parts.minutes,
+      seconds: parts.seconds,
+    });
+  };
+}
+
+function OfflineBody({ summary }: { summary: OfflineSummary }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const duration = useDuration();
+  const gains = RESOURCE_IDS.flatMap((id) => {
+    const gain = summary.gains[id];
+    return gain
+      ? [{ id, text: t('offline.gain', { value: format(gain), resource: t(`resource.${id}`) }) }]
+      : [];
+  });
+  const percent = Math.round(summary.efficiency.toNumber() * 100);
   return (
-    <Toast
-      key={`milestone:${notice.id}`}
-      notice={notice}
-      text={t('notices.milestone', { value: t(`journal.${notice.id}.title`) })}
-    />
+    <ScrollView style={styles.scroll}>
+      <Text style={styles.body}>
+        {t('offline.away', { value: duration(summary.absentSeconds) })}
+      </Text>
+      {summary.absentSeconds > summary.seconds && (
+        <Text style={styles.body}>
+          {t('offline.capped', { value: duration(OFFLINE_CAP_SECONDS) })}
+        </Text>
+      )}
+      <Text style={styles.body}>{t('offline.efficiency', { value: percent })}</Text>
+      <View style={styles.list}>
+        {gains.length === 0 ? (
+          <Text style={styles.line}>{t('offline.nothing')}</Text>
+        ) : (
+          gains.map((g) => (
+            <Text key={g.id} style={styles.line}>
+              {g.text}
+            </Text>
+          ))
+        )}
+      </View>
+      {summary.eras.map((id) => (
+        <Text key={id} style={styles.line}>
+          {t('notices.era', { value: t(`era.${id}.name`) })}
+        </Text>
+      ))}
+      {summary.milestones.map((id) => (
+        <Text key={id} style={styles.line}>
+          {t('notices.milestone', { value: t(`journal.${id}.title`) })}
+        </Text>
+      ))}
+    </ScrollView>
+  );
+}
+
+function Dialog({
+  title,
+  action,
+  onAction,
+  children,
+}: {
+  title: string;
+  action: string;
+  onAction: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.backdrop}>
+      <View style={styles.dialog} accessibilityViewIsModal>
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+        {children}
+        <Pressable
+          accessibilityRole="button"
+          onPress={onAction}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+        >
+          <Text style={styles.actionText}>{action}</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -120,31 +276,6 @@ function Toast({
   );
 }
 
-function EventModal({ notice, event }: { notice: Notice; event: MilestoneEvent }) {
-  const { t } = useTranslation();
-  const dismissNotice = useGameStore((s) => s.dismissNotice);
-  const dismiss = () => dismissNotice(notice);
-  return (
-    <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={dismiss}>
-      <View style={styles.backdrop}>
-        <View style={styles.dialog} accessibilityViewIsModal>
-          <Text style={styles.title} accessibilityRole="header">
-            {t(`notices.${event}.title`)}
-          </Text>
-          <Text style={styles.body}>{t(`notices.${event}.body`)}</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={dismiss}
-            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-          >
-            <Text style={styles.actionText}>{t(`notices.${event}.action`)}</Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 const styles = StyleSheet.create({
   toastWrap: { position: 'absolute', left: spacing.md, right: spacing.md, alignItems: 'center' },
   toast: {
@@ -182,6 +313,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: spacing.xl,
   },
+  scroll: { maxHeight: 360, marginTop: spacing.md },
+  list: { marginTop: spacing.md, marginBottom: spacing.sm },
+  line: { color: colors.text, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   pressed: { opacity: 0.8 },
   actionText: { color: colors.background, fontWeight: '700' },
 });

@@ -283,6 +283,25 @@
       "action": "Keep playing"
     }
   },
+  "offline": {
+    "title": "While you were away…",
+    "away": "You were away for {{value}}.",
+    "capped": "Offline progress is capped at {{value}}.",
+    "efficiency": "Offline efficiency: {{value}}%",
+    "gain": "+{{value}} {{resource}}",
+    "nothing": "Your universe wasn't producing anything yet.",
+    "action": "Continue"
+  },
+  "saveCorrupted": {
+    "title": "Your save could not be loaded",
+    "body": "The save data was damaged, so a new universe has begun. Sorry about that.",
+    "action": "Got it"
+  },
+  "duration": {
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "minutes": "{{minutes}} min",
+    "seconds": "{{seconds}} s"
+  },
   "constants": {
     "singularities": "{{value}} Singularities",
     "sectionConstants": "Fundamental constants",

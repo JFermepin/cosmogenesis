@@ -283,6 +283,25 @@
       "action": "Seguir jugando"
     }
   },
+  "offline": {
+    "title": "Mientras no estabas…",
+    "away": "Estuviste fuera {{value}}.",
+    "capped": "El progreso sin conexión llega hasta {{value}}.",
+    "efficiency": "Eficiencia sin conexión: {{value}} %",
+    "gain": "+{{value}} {{resource}}",
+    "nothing": "Tu universo todavía no producía nada.",
+    "action": "Continuar"
+  },
+  "saveCorrupted": {
+    "title": "No se pudo cargar tu partida",
+    "body": "El guardado estaba dañado, así que empezó un universo nuevo. Perdón por las molestias.",
+    "action": "Entendido"
+  },
+  "duration": {
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "minutes": "{{minutes}} min",
+    "seconds": "{{seconds}} s"
+  },
   "constants": {
     "singularities": "{{value}} Singularidades",
     "sectionConstants": "Constantes fundamentales",
