@@ -99,7 +99,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
         gain: singularityGain(prev),
         crunch: next.prestige.crunches,
       };
-      set({ game: next, notices: [...get().notices, notice, ...noticesBetween(prev, next)] });
+      // Los avisos de era pendientes de un universo que ya no existe se descartan. Las eras que
+      // se desbloqueen dentro del propio crunch no se avisan: followNewestEra las muestra.
+      const kept = get().notices.filter(
+        (n) => n.kind !== 'era' || next.unlocked.eras.includes(n.id),
+      );
+      set({ game: next, notices: [...kept, notice, ...noticesBetween(prev, next)] });
       // El crunch achica las eras desbloqueadas: la era elegida puede quedar bloqueada.
       useUiStore.getState().followNewestEra();
     },

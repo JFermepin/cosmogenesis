@@ -112,6 +112,7 @@ describe('prestige', () => {
     expect(game.prestige.crunches).toBe(1);
     expect(game.unlocked.eras).toEqual(['quantum']);
     expect(notices).toEqual([{ kind: 'crunch', gain, crunch: 1 }]);
+    expect(gain.eq(game.prestige.singularities)).toBe(true);
     expect(useUiStore.getState().selectedEra).toBeNull();
   });
 
@@ -202,16 +203,32 @@ describe('notices', () => {
     expect(useGameStore.getState().notices).toEqual([]);
   });
 
-  it('bigCrunch keeps the pending notices and appends the crunch notice', () => {
+  it('bigCrunch keeps pending milestones, drops stale era notices and appends the crunch', () => {
     resetGameStore(makeState({ resources: eraResources('stellar'), starsProduced: 10_000 }));
-    const pending: Notice = { kind: 'milestone', id: 'quantumVacuum' };
-    useGameStore.setState({ notices: [pending] });
+    const milestone: Notice = { kind: 'milestone', id: 'quantumVacuum' };
+    useGameStore.setState({ notices: [{ kind: 'era', id: 'stellar' }, milestone] });
     useGameStore.getState().bigCrunch();
     const { notices, game } = useGameStore.getState();
     expect(notices).toHaveLength(2);
-    expect(notices[0]).toBe(pending);
+    expect(notices[0]).toBe(milestone);
     expect(notices[1]).toMatchObject({ kind: 'crunch', crunch: 1 });
     expect(game.prestige.crunches).toBe(1);
+  });
+
+  it('after a crunch, unlocking the next era queues its notice again', () => {
+    resetGameStore(makeState({ resources: eraResources('stellar'), starsProduced: 10_000 }));
+    useGameStore.getState().bigCrunch();
+    useGameStore.setState({ notices: [] });
+    useGameStore.setState({ game: makeState({ generators: { confinement: 4000 } }) });
+    useGameStore.getState().advance(1);
+    expect(useGameStore.getState().notices[0]).toEqual({ kind: 'era', id: 'nucleosynthesis' });
+  });
+
+  it('an invalid bigCrunch keeps the selected era', () => {
+    resetGameStore(makeState({ resources: eraResources('stellar') }));
+    useUiStore.getState().selectEra('quantum');
+    useGameStore.getState().bigCrunch();
+    expect(useUiStore.getState().selectedEra).toBe('quantum');
   });
 
   it('an invalid prestige action changes nothing and queues nothing', () => {

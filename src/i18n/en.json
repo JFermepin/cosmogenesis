@@ -267,6 +267,7 @@
     "era": "New era: {{value}}",
     "milestone": "Journal: {{value}}",
     "crunch": "New universe: +{{value}} ✦",
+    "crunchA11y": "New universe: you gained {{value}} Singularities",
     "dismissHint": "Tap to dismiss the notice.",
     "recombination": {
       "title": "The universe becomes transparent",

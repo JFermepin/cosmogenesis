@@ -47,6 +47,7 @@ export function NoticeHost() {
         key={`crunch:${notice.crunch}`}
         notice={notice}
         text={t('notices.crunch', { value: format(notice.gain) })}
+        a11yText={t('notices.crunchA11y', { value: format(notice.gain) })}
       />
     );
   }
@@ -77,7 +78,16 @@ function useScreenReaderEnabled(): boolean {
   return enabled;
 }
 
-function Toast({ notice, text }: { notice: Notice; text: string }) {
+function Toast({
+  notice,
+  text,
+  a11yText = text,
+}: {
+  notice: Notice;
+  text: string;
+  /** Lo que anuncia el lector de pantalla, si difiere del texto visible. */
+  a11yText?: string;
+}) {
   const { t } = useTranslation();
   const dismissNotice = useGameStore((s) => s.dismissNotice);
   const insets = useSafeAreaInsets();
@@ -86,8 +96,8 @@ function Toast({ notice, text }: { notice: Notice; text: string }) {
 
   // Anuncio explícito: accessibilityLiveRegion solo existe en Android y no siempre lee un nodo nuevo.
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(text);
-  }, [text]);
+    AccessibilityInfo.announceForAccessibility(a11yText);
+  }, [a11yText]);
 
   useEffect(() => {
     const timer = setTimeout(() => dismissNotice(notice), duration);
