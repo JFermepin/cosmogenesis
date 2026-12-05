@@ -295,6 +295,32 @@ describe('applyOffline', () => {
     expect(reportError).toHaveBeenCalledWith('Discarded offline progress', { seconds: 100 });
   });
 
+  it('merges consecutive offline notices into one', () => {
+    resetGameStore(makeState({ generators: { fluctuation: 10 } }));
+    useGameStore.getState().applyOffline(3600);
+    const first = useGameStore.getState().notices[0];
+    useGameStore.getState().applyOffline(1800);
+    const { notices } = useGameStore.getState();
+    expect(notices.filter((n) => n.kind === 'offline')).toHaveLength(1);
+    const merged = notices[0];
+    if (first.kind !== 'offline' || merged.kind !== 'offline') throw new Error('expected offline');
+    expect(merged.summary.seconds).toBe(5400);
+    expect(merged.summary.absentSeconds).toBe(5400);
+    expect(merged.summary.gains.energy?.gt(first.summary.gains.energy ?? 0)).toBe(true);
+  });
+
+  it('does not touch a different notice when merging offline summaries', () => {
+    resetGameStore(makeState({ generators: { fluctuation: 10 } }), [
+      { kind: 'saveCorrupted' },
+      { kind: 'era', id: 'quantum' },
+    ]);
+    useGameStore.getState().applyOffline(3600);
+    useGameStore.getState().applyOffline(3600);
+    const kinds = useGameStore.getState().notices.map((n) => n.kind);
+    expect(kinds.filter((k) => k === 'offline')).toHaveLength(1);
+    expect(kinds.slice(0, 2)).toEqual(['saveCorrupted', 'era']);
+  });
+
   it('follows the newest era when the absence opened one', () => {
     useUiStore.getState().selectEra('quantum');
     resetGameStore(makeState({ generators: { confinement: 1e9 } }));

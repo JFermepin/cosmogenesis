@@ -20,7 +20,7 @@ import {
   type ProjectId,
   type UpgradeId,
 } from '@/engine';
-import { noticesFromEvents, offlineNotices, type Notice } from './notices';
+import { enqueueNotices, noticesFromEvents, offlineNotices, type Notice } from './notices';
 import { reportError } from './report';
 import { useUiStore } from './ui-store';
 
@@ -127,7 +127,10 @@ export const useGameStore = create<GameStore>()((set, get) => {
         return;
       }
       if (result.state === prev) return;
-      set({ game: result.state, notices: [...get().notices, ...offlineNotices(result.summary)] });
+      set({
+        game: result.state,
+        notices: enqueueNotices(get().notices, offlineNotices(result.summary)),
+      });
       if (result.summary.eras.length > 0) useUiStore.getState().followNewestEra();
     },
   };

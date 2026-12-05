@@ -1,5 +1,6 @@
 import {
   MILESTONES,
+  RESOURCE_IDS,
   type Decimal,
   type EraId,
   type MilestoneId,
@@ -55,4 +56,42 @@ export function pendingEventsOf(notices: readonly Notice[]): MilestoneId[] {
 
 export function noticesFromPendingEvents(ids: readonly MilestoneId[]): Notice[] {
   return ids.map((id): Notice => ({ kind: 'milestone', id }));
+}
+
+/** Une dos ausencias: suma segundos y ganancias; la eficiencia es la de la última. */
+export function mergeOfflineSummaries(a: OfflineSummary, b: OfflineSummary): OfflineSummary {
+  const gains: OfflineSummary['gains'] = { ...a.gains };
+  for (const id of RESOURCE_IDS) {
+    const gain = b.gains[id];
+    if (gain) gains[id] = gains[id] ? gains[id].add(gain) : gain;
+  }
+  return {
+    seconds: a.seconds + b.seconds,
+    absentSeconds: a.absentSeconds + b.absentSeconds,
+    efficiency: b.efficiency,
+    gains,
+    eras: [...a.eras, ...b.eras.filter((id) => !a.eras.includes(id))],
+    milestones: [...a.milestones, ...b.milestones.filter((id) => !a.milestones.includes(id))],
+  };
+}
+
+/**
+ * Agrega avisos a la cola. Si ya hay un resumen offline sin descartar, el nuevo se fusiona con
+ * ese (en su lugar) para no mostrar dos resúmenes seguidos.
+ */
+export function enqueueNotices(queue: readonly Notice[], added: readonly Notice[]): Notice[] {
+  const result = [...queue];
+  for (const notice of added) {
+    const index = notice.kind === 'offline' ? result.findIndex((n) => n.kind === 'offline') : -1;
+    const existing = result[index];
+    if (notice.kind === 'offline' && existing?.kind === 'offline') {
+      result[index] = {
+        kind: 'offline',
+        summary: mergeOfflineSummaries(existing.summary, notice.summary),
+      };
+    } else {
+      result.push(notice);
+    }
+  }
+  return result;
 }
