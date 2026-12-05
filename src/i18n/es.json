@@ -266,6 +266,7 @@
   "notices": {
     "era": "Nueva era: {{value}}",
     "milestone": "Diario: {{value}}",
+    "crunch": "Nuevo universo: +{{value}} ✦",
     "dismissHint": "Tocá para cerrar el aviso.",
     "recombination": {
       "title": "El universo se vuelve transparente",
