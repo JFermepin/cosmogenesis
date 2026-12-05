@@ -1,0 +1,4443 @@
+{
+  "failures": [],
+  "results": [
+    {
+      "name": "base",
+      "report": {
+        "profile": {
+          "gravity": 0,
+          "fineStructure": 0,
+          "darkEnergy": 0
+        },
+        "universes": [
+          {
+            "startedAt": 0,
+            "eraReachedAt": {
+              "quantum": 0,
+              "nucleosynthesis": 730,
+              "stellar": 4530,
+              "planet": 5330
+            },
+            "crunchAvailableAt": 4640,
+            "endedAt": 14520,
+            "gain": 29
+          },
+          {
+            "startedAt": 14520,
+            "eraReachedAt": {
+              "quantum": 14520,
+              "nucleosynthesis": 14670,
+              "stellar": 15310,
+              "planet": 15695
+            },
+            "crunchAvailableAt": 15360,
+            "endedAt": 18395,
+            "gain": 23
+          },
+          {
+            "startedAt": 18395,
+            "eraReachedAt": {
+              "quantum": 18395,
+              "nucleosynthesis": 18545,
+              "stellar": 19185,
+              "planet": 19330
+            },
+            "crunchAvailableAt": 19210,
+            "endedAt": 20875,
+            "gain": 29
+          },
+          {
+            "startedAt": 20875,
+            "eraReachedAt": {
+              "quantum": 20875,
+              "nucleosynthesis": 21025,
+              "stellar": 21665,
+              "planet": 21810
+            },
+            "crunchAvailableAt": 21690,
+            "endedAt": 23355,
+            "gain": 44
+          },
+          {
+            "startedAt": 23355,
+            "eraReachedAt": {
+              "quantum": 23355,
+              "nucleosynthesis": 23505,
+              "stellar": 24145,
+              "planet": 24290
+            },
+            "crunchAvailableAt": 24170,
+            "endedAt": 25835,
+            "gain": 44
+          },
+          {
+            "startedAt": 25835,
+            "eraReachedAt": {
+              "quantum": 25835,
+              "nucleosynthesis": 25940,
+              "stellar": 26580,
+              "planet": 26725
+            },
+            "crunchAvailableAt": 26605,
+            "endedAt": null,
+            "gain": null
+          }
+        ],
+        "milestoneAt": {
+          "quantumVacuum": 10,
+          "firstQuark": 215,
+          "firstHadron": 300,
+          "firstThreeMinutes": 730,
+          "firstHelium": 885,
+          "lastScattering": 1235,
+          "darkAges": 4530,
+          "firstLight": 4640,
+          "hoyleState": 4840,
+          "stardust": 5330,
+          "firstWorld": 27470
+        },
+        "firstCrunchAvailableAt": 4640,
+        "planetAt": 27470,
+        "crunches": 5,
+        "totalSeconds": 27470,
+        "stalled": false,
+        "stalledAt": null,
+        "samples": [
+          {
+            "t": 0,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18600,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 18900,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 19200,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 19500,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 19800,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 20100,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 20400,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 20700,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 21000,
+            "universe": 3,
+            "totalSingularities": 81
+          },
+          {
+            "t": 21300,
+            "universe": 3,
+            "totalSingularities": 81
+          },
+          {
+            "t": 21600,
+            "universe": 3,
+            "totalSingularities": 81
+          },
+          {
+            "t": 21900,
+            "universe": 3,
+            "totalSingularities": 81
+          },
+          {
+            "t": 22200,
+            "universe": 3,
+            "totalSingularities": 81
+          },
+          {
+            "t": 22500,
+            "universe": 3,
+            "totalSingularities": 81
+          },
+          {
+            "t": 22800,
+            "universe": 3,
+            "totalSingularities": 81
+          },
+          {
+            "t": 23100,
+            "universe": 3,
+            "totalSingularities": 81
+          },
+          {
+            "t": 23400,
+            "universe": 4,
+            "totalSingularities": 125
+          },
+          {
+            "t": 23700,
+            "universe": 4,
+            "totalSingularities": 125
+          },
+          {
+            "t": 24000,
+            "universe": 4,
+            "totalSingularities": 125
+          },
+          {
+            "t": 24300,
+            "universe": 4,
+            "totalSingularities": 125
+          },
+          {
+            "t": 24600,
+            "universe": 4,
+            "totalSingularities": 125
+          },
+          {
+            "t": 24900,
+            "universe": 4,
+            "totalSingularities": 125
+          },
+          {
+            "t": 25200,
+            "universe": 4,
+            "totalSingularities": 125
+          },
+          {
+            "t": 25500,
+            "universe": 4,
+            "totalSingularities": 125
+          },
+          {
+            "t": 25800,
+            "universe": 4,
+            "totalSingularities": 125
+          },
+          {
+            "t": 26100,
+            "universe": 5,
+            "totalSingularities": 169
+          },
+          {
+            "t": 26400,
+            "universe": 5,
+            "totalSingularities": 169
+          },
+          {
+            "t": 26700,
+            "universe": 5,
+            "totalSingularities": 169
+          },
+          {
+            "t": 27000,
+            "universe": 5,
+            "totalSingularities": 169
+          },
+          {
+            "t": 27300,
+            "universe": 5,
+            "totalSingularities": 169
+          },
+          {
+            "t": 27470,
+            "universe": 5,
+            "totalSingularities": 169
+          }
+        ]
+      }
+    },
+    {
+      "name": "gravity-3",
+      "report": {
+        "profile": {
+          "gravity": -3,
+          "fineStructure": 0,
+          "darkEnergy": 0
+        },
+        "universes": [
+          {
+            "startedAt": 0,
+            "eraReachedAt": {
+              "quantum": 0,
+              "nucleosynthesis": 730,
+              "stellar": 4530,
+              "planet": 5330
+            },
+            "crunchAvailableAt": 4640,
+            "endedAt": 14520,
+            "gain": 29
+          },
+          {
+            "startedAt": 14520,
+            "eraReachedAt": {
+              "quantum": 14520,
+              "nucleosynthesis": 14670,
+              "stellar": 15310,
+              "planet": 15695
+            },
+            "crunchAvailableAt": 15360,
+            "endedAt": 18395,
+            "gain": 23
+          },
+          {
+            "startedAt": 18395,
+            "eraReachedAt": {
+              "quantum": 18395,
+              "nucleosynthesis": 18545,
+              "stellar": 19185,
+              "planet": 19330
+            },
+            "crunchAvailableAt": 19210,
+            "endedAt": 20810,
+            "gain": 23
+          },
+          {
+            "startedAt": 20810,
+            "eraReachedAt": {
+              "quantum": 20810,
+              "nucleosynthesis": 20960,
+              "stellar": 21600,
+              "planet": 21745
+            },
+            "crunchAvailableAt": 21625,
+            "endedAt": 23225,
+            "gain": 35
+          },
+          {
+            "startedAt": 23225,
+            "eraReachedAt": {
+              "quantum": 23225,
+              "nucleosynthesis": 23375,
+              "stellar": 24015,
+              "planet": 24160
+            },
+            "crunchAvailableAt": 24040,
+            "endedAt": 25640,
+            "gain": 35
+          },
+          {
+            "startedAt": 25640,
+            "eraReachedAt": {
+              "quantum": 25640,
+              "nucleosynthesis": 25745,
+              "stellar": 26385,
+              "planet": 26530
+            },
+            "crunchAvailableAt": 26410,
+            "endedAt": 27955,
+            "gain": 35
+          },
+          {
+            "startedAt": 27955,
+            "eraReachedAt": {
+              "quantum": 27955,
+              "nucleosynthesis": 28060,
+              "stellar": 28700,
+              "planet": 28845
+            },
+            "crunchAvailableAt": 28725,
+            "endedAt": null,
+            "gain": null
+          }
+        ],
+        "milestoneAt": {
+          "quantumVacuum": 10,
+          "firstQuark": 215,
+          "firstHadron": 300,
+          "firstThreeMinutes": 730,
+          "firstHelium": 885,
+          "lastScattering": 1235,
+          "darkAges": 4530,
+          "firstLight": 4640,
+          "hoyleState": 4840,
+          "stardust": 5330,
+          "firstWorld": 29810
+        },
+        "firstCrunchAvailableAt": 4640,
+        "planetAt": 29810,
+        "crunches": 6,
+        "totalSeconds": 29810,
+        "stalled": false,
+        "stalledAt": null,
+        "samples": [
+          {
+            "t": 0,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18600,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 18900,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 19200,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 19500,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 19800,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 20100,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 20400,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 20700,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 21000,
+            "universe": 3,
+            "totalSingularities": 75
+          },
+          {
+            "t": 21300,
+            "universe": 3,
+            "totalSingularities": 75
+          },
+          {
+            "t": 21600,
+            "universe": 3,
+            "totalSingularities": 75
+          },
+          {
+            "t": 21900,
+            "universe": 3,
+            "totalSingularities": 75
+          },
+          {
+            "t": 22200,
+            "universe": 3,
+            "totalSingularities": 75
+          },
+          {
+            "t": 22500,
+            "universe": 3,
+            "totalSingularities": 75
+          },
+          {
+            "t": 22800,
+            "universe": 3,
+            "totalSingularities": 75
+          },
+          {
+            "t": 23100,
+            "universe": 3,
+            "totalSingularities": 75
+          },
+          {
+            "t": 23400,
+            "universe": 4,
+            "totalSingularities": 110
+          },
+          {
+            "t": 23700,
+            "universe": 4,
+            "totalSingularities": 110
+          },
+          {
+            "t": 24000,
+            "universe": 4,
+            "totalSingularities": 110
+          },
+          {
+            "t": 24300,
+            "universe": 4,
+            "totalSingularities": 110
+          },
+          {
+            "t": 24600,
+            "universe": 4,
+            "totalSingularities": 110
+          },
+          {
+            "t": 24900,
+            "universe": 4,
+            "totalSingularities": 110
+          },
+          {
+            "t": 25200,
+            "universe": 4,
+            "totalSingularities": 110
+          },
+          {
+            "t": 25500,
+            "universe": 4,
+            "totalSingularities": 110
+          },
+          {
+            "t": 25800,
+            "universe": 5,
+            "totalSingularities": 145
+          },
+          {
+            "t": 26100,
+            "universe": 5,
+            "totalSingularities": 145
+          },
+          {
+            "t": 26400,
+            "universe": 5,
+            "totalSingularities": 145
+          },
+          {
+            "t": 26700,
+            "universe": 5,
+            "totalSingularities": 145
+          },
+          {
+            "t": 27000,
+            "universe": 5,
+            "totalSingularities": 145
+          },
+          {
+            "t": 27300,
+            "universe": 5,
+            "totalSingularities": 145
+          },
+          {
+            "t": 27600,
+            "universe": 5,
+            "totalSingularities": 145
+          },
+          {
+            "t": 27900,
+            "universe": 5,
+            "totalSingularities": 145
+          },
+          {
+            "t": 28200,
+            "universe": 6,
+            "totalSingularities": 180
+          },
+          {
+            "t": 28500,
+            "universe": 6,
+            "totalSingularities": 180
+          },
+          {
+            "t": 28800,
+            "universe": 6,
+            "totalSingularities": 180
+          },
+          {
+            "t": 29100,
+            "universe": 6,
+            "totalSingularities": 180
+          },
+          {
+            "t": 29400,
+            "universe": 6,
+            "totalSingularities": 180
+          },
+          {
+            "t": 29700,
+            "universe": 6,
+            "totalSingularities": 180
+          },
+          {
+            "t": 29810,
+            "universe": 6,
+            "totalSingularities": 180
+          }
+        ]
+      }
+    },
+    {
+      "name": "gravity+3",
+      "report": {
+        "profile": {
+          "gravity": 3,
+          "fineStructure": 0,
+          "darkEnergy": 0
+        },
+        "universes": [
+          {
+            "startedAt": 0,
+            "eraReachedAt": {
+              "quantum": 0,
+              "nucleosynthesis": 730,
+              "stellar": 4530,
+              "planet": 5330
+            },
+            "crunchAvailableAt": 4640,
+            "endedAt": 14520,
+            "gain": 29
+          },
+          {
+            "startedAt": 14520,
+            "eraReachedAt": {
+              "quantum": 14520,
+              "nucleosynthesis": 14670,
+              "stellar": 15310,
+              "planet": 15695
+            },
+            "crunchAvailableAt": 15360,
+            "endedAt": 18395,
+            "gain": 23
+          },
+          {
+            "startedAt": 18395,
+            "eraReachedAt": {
+              "quantum": 18395,
+              "nucleosynthesis": 18545,
+              "stellar": 19185,
+              "planet": 19340
+            },
+            "crunchAvailableAt": 19210,
+            "endedAt": 20985,
+            "gain": 36
+          },
+          {
+            "startedAt": 20985,
+            "eraReachedAt": {
+              "quantum": 20985,
+              "nucleosynthesis": 21135,
+              "stellar": 21775,
+              "planet": 21930
+            },
+            "crunchAvailableAt": 21800,
+            "endedAt": 23575,
+            "gain": 54
+          },
+          {
+            "startedAt": 23575,
+            "eraReachedAt": {
+              "quantum": 23575,
+              "nucleosynthesis": 23690,
+              "stellar": 24325,
+              "planet": 24480
+            },
+            "crunchAvailableAt": 24350,
+            "endedAt": 26080,
+            "gain": 54
+          },
+          {
+            "startedAt": 26080,
+            "eraReachedAt": {
+              "quantum": 26080,
+              "nucleosynthesis": 26185,
+              "stellar": 26825,
+              "planet": 26980
+            },
+            "crunchAvailableAt": 26850,
+            "endedAt": null,
+            "gain": null
+          }
+        ],
+        "milestoneAt": {
+          "quantumVacuum": 10,
+          "firstQuark": 215,
+          "firstHadron": 300,
+          "firstThreeMinutes": 730,
+          "firstHelium": 885,
+          "lastScattering": 1235,
+          "darkAges": 4530,
+          "firstLight": 4640,
+          "hoyleState": 4840,
+          "stardust": 5330,
+          "firstWorld": 27640
+        },
+        "firstCrunchAvailableAt": 4640,
+        "planetAt": 27640,
+        "crunches": 5,
+        "totalSeconds": 27640,
+        "stalled": false,
+        "stalledAt": null,
+        "samples": [
+          {
+            "t": 0,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18600,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 18900,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 19200,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 19500,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 19800,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 20100,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 20400,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 20700,
+            "universe": 2,
+            "totalSingularities": 52
+          },
+          {
+            "t": 21000,
+            "universe": 3,
+            "totalSingularities": 88
+          },
+          {
+            "t": 21300,
+            "universe": 3,
+            "totalSingularities": 88
+          },
+          {
+            "t": 21600,
+            "universe": 3,
+            "totalSingularities": 88
+          },
+          {
+            "t": 21900,
+            "universe": 3,
+            "totalSingularities": 88
+          },
+          {
+            "t": 22200,
+            "universe": 3,
+            "totalSingularities": 88
+          },
+          {
+            "t": 22500,
+            "universe": 3,
+            "totalSingularities": 88
+          },
+          {
+            "t": 22800,
+            "universe": 3,
+            "totalSingularities": 88
+          },
+          {
+            "t": 23100,
+            "universe": 3,
+            "totalSingularities": 88
+          },
+          {
+            "t": 23400,
+            "universe": 3,
+            "totalSingularities": 88
+          },
+          {
+            "t": 23700,
+            "universe": 4,
+            "totalSingularities": 142
+          },
+          {
+            "t": 24000,
+            "universe": 4,
+            "totalSingularities": 142
+          },
+          {
+            "t": 24300,
+            "universe": 4,
+            "totalSingularities": 142
+          },
+          {
+            "t": 24600,
+            "universe": 4,
+            "totalSingularities": 142
+          },
+          {
+            "t": 24900,
+            "universe": 4,
+            "totalSingularities": 142
+          },
+          {
+            "t": 25200,
+            "universe": 4,
+            "totalSingularities": 142
+          },
+          {
+            "t": 25500,
+            "universe": 4,
+            "totalSingularities": 142
+          },
+          {
+            "t": 25800,
+            "universe": 4,
+            "totalSingularities": 142
+          },
+          {
+            "t": 26100,
+            "universe": 5,
+            "totalSingularities": 196
+          },
+          {
+            "t": 26400,
+            "universe": 5,
+            "totalSingularities": 196
+          },
+          {
+            "t": 26700,
+            "universe": 5,
+            "totalSingularities": 196
+          },
+          {
+            "t": 27000,
+            "universe": 5,
+            "totalSingularities": 196
+          },
+          {
+            "t": 27300,
+            "universe": 5,
+            "totalSingularities": 196
+          },
+          {
+            "t": 27600,
+            "universe": 5,
+            "totalSingularities": 196
+          },
+          {
+            "t": 27640,
+            "universe": 5,
+            "totalSingularities": 196
+          }
+        ]
+      }
+    },
+    {
+      "name": "fineStructure-3",
+      "report": {
+        "profile": {
+          "gravity": 0,
+          "fineStructure": -3,
+          "darkEnergy": 0
+        },
+        "universes": [
+          {
+            "startedAt": 0,
+            "eraReachedAt": {
+              "quantum": 0,
+              "nucleosynthesis": 730,
+              "stellar": 4530,
+              "planet": 5330
+            },
+            "crunchAvailableAt": 4640,
+            "endedAt": 14520,
+            "gain": 29
+          },
+          {
+            "startedAt": 14520,
+            "eraReachedAt": {
+              "quantum": 14520,
+              "nucleosynthesis": 14670,
+              "stellar": 16445,
+              "planet": 16850
+            },
+            "crunchAvailableAt": 16500,
+            "endedAt": 21055,
+            "gain": 28
+          },
+          {
+            "startedAt": 21055,
+            "eraReachedAt": {
+              "quantum": 21055,
+              "nucleosynthesis": 21205,
+              "stellar": 21750,
+              "planet": 21930
+            },
+            "crunchAvailableAt": 21775,
+            "endedAt": 23525,
+            "gain": 29
+          },
+          {
+            "startedAt": 23525,
+            "eraReachedAt": {
+              "quantum": 23525,
+              "nucleosynthesis": 23675,
+              "stellar": 24220,
+              "planet": 24400
+            },
+            "crunchAvailableAt": 24245,
+            "endedAt": 25995,
+            "gain": 44
+          },
+          {
+            "startedAt": 25995,
+            "eraReachedAt": {
+              "quantum": 25995,
+              "nucleosynthesis": 26145,
+              "stellar": 26690,
+              "planet": 26870
+            },
+            "crunchAvailableAt": 26715,
+            "endedAt": 28465,
+            "gain": 44
+          },
+          {
+            "startedAt": 28465,
+            "eraReachedAt": {
+              "quantum": 28465,
+              "nucleosynthesis": 28570,
+              "stellar": 29110,
+              "planet": 29290
+            },
+            "crunchAvailableAt": 29135,
+            "endedAt": null,
+            "gain": null
+          }
+        ],
+        "milestoneAt": {
+          "quantumVacuum": 10,
+          "firstQuark": 215,
+          "firstHadron": 300,
+          "firstThreeMinutes": 730,
+          "firstHelium": 885,
+          "lastScattering": 1235,
+          "darkAges": 4530,
+          "firstLight": 4640,
+          "hoyleState": 4840,
+          "stardust": 5330,
+          "firstWorld": 30200
+        },
+        "firstCrunchAvailableAt": 4640,
+        "planetAt": 30200,
+        "crunches": 5,
+        "totalSeconds": 30200,
+        "stalled": false,
+        "stalledAt": null,
+        "samples": [
+          {
+            "t": 0,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 21000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 21300,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 21600,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 21900,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22200,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22500,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22800,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23100,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23400,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23700,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 24000,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 24300,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 24600,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 24900,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 25200,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 25500,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 25800,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 26100,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 26400,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 26700,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 27000,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 27300,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 27600,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 27900,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 28200,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 28500,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 28800,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 29100,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 29400,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 29700,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 30000,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 30200,
+            "universe": 5,
+            "totalSingularities": 174
+          }
+        ]
+      }
+    },
+    {
+      "name": "fineStructure+3",
+      "report": {
+        "profile": {
+          "gravity": 0,
+          "fineStructure": 3,
+          "darkEnergy": 0
+        },
+        "universes": [
+          {
+            "startedAt": 0,
+            "eraReachedAt": {
+              "quantum": 0,
+              "nucleosynthesis": 730,
+              "stellar": 4530,
+              "planet": 5330
+            },
+            "crunchAvailableAt": 4640,
+            "endedAt": 14520,
+            "gain": 29
+          },
+          {
+            "startedAt": 14520,
+            "eraReachedAt": {
+              "quantum": 14520,
+              "nucleosynthesis": 14670,
+              "stellar": 16445,
+              "planet": 16850
+            },
+            "crunchAvailableAt": 16500,
+            "endedAt": 21055,
+            "gain": 28
+          },
+          {
+            "startedAt": 21055,
+            "eraReachedAt": {
+              "quantum": 21055,
+              "nucleosynthesis": 21205,
+              "stellar": 21960,
+              "planet": 22075
+            },
+            "crunchAvailableAt": 21985,
+            "endedAt": 23645,
+            "gain": 29
+          },
+          {
+            "startedAt": 23645,
+            "eraReachedAt": {
+              "quantum": 23645,
+              "nucleosynthesis": 23795,
+              "stellar": 24550,
+              "planet": 24665
+            },
+            "crunchAvailableAt": 24575,
+            "endedAt": 26235,
+            "gain": 44
+          },
+          {
+            "startedAt": 26235,
+            "eraReachedAt": {
+              "quantum": 26235,
+              "nucleosynthesis": 26385,
+              "stellar": 27140,
+              "planet": 27255
+            },
+            "crunchAvailableAt": 27165,
+            "endedAt": 28825,
+            "gain": 44
+          },
+          {
+            "startedAt": 28825,
+            "eraReachedAt": {
+              "quantum": 28825,
+              "nucleosynthesis": 28930,
+              "stellar": 29675,
+              "planet": 29790
+            },
+            "crunchAvailableAt": 29700,
+            "endedAt": null,
+            "gain": null
+          }
+        ],
+        "milestoneAt": {
+          "quantumVacuum": 10,
+          "firstQuark": 215,
+          "firstHadron": 300,
+          "firstThreeMinutes": 730,
+          "firstHelium": 885,
+          "lastScattering": 1235,
+          "darkAges": 4530,
+          "firstLight": 4640,
+          "hoyleState": 4840,
+          "stardust": 5330,
+          "firstWorld": 30405
+        },
+        "firstCrunchAvailableAt": 4640,
+        "planetAt": 30405,
+        "crunches": 5,
+        "totalSeconds": 30405,
+        "stalled": false,
+        "stalledAt": null,
+        "samples": [
+          {
+            "t": 0,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 21000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 21300,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 21600,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 21900,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22200,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22500,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22800,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23100,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23400,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23700,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 24000,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 24300,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 24600,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 24900,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 25200,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 25500,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 25800,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 26100,
+            "universe": 3,
+            "totalSingularities": 86
+          },
+          {
+            "t": 26400,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 26700,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 27000,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 27300,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 27600,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 27900,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 28200,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 28500,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 28800,
+            "universe": 4,
+            "totalSingularities": 130
+          },
+          {
+            "t": 29100,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 29400,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 29700,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 30000,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 30300,
+            "universe": 5,
+            "totalSingularities": 174
+          },
+          {
+            "t": 30405,
+            "universe": 5,
+            "totalSingularities": 174
+          }
+        ]
+      }
+    },
+    {
+      "name": "darkEnergy-3",
+      "report": {
+        "profile": {
+          "gravity": 0,
+          "fineStructure": 0,
+          "darkEnergy": -3
+        },
+        "universes": [
+          {
+            "startedAt": 0,
+            "eraReachedAt": {
+              "quantum": 0,
+              "nucleosynthesis": 730,
+              "stellar": 4530,
+              "planet": 5330
+            },
+            "crunchAvailableAt": 4640,
+            "endedAt": 14520,
+            "gain": 29
+          },
+          {
+            "startedAt": 14520,
+            "eraReachedAt": {
+              "quantum": 14520,
+              "nucleosynthesis": 14670,
+              "stellar": 16445,
+              "planet": 16850
+            },
+            "crunchAvailableAt": 16500,
+            "endedAt": 21055,
+            "gain": 28
+          },
+          {
+            "startedAt": 21055,
+            "eraReachedAt": {
+              "quantum": 21055,
+              "nucleosynthesis": 21205,
+              "stellar": 21845,
+              "planet": 22165
+            },
+            "crunchAvailableAt": 21885,
+            "endedAt": 24620,
+            "gain": 26
+          },
+          {
+            "startedAt": 24620,
+            "eraReachedAt": {
+              "quantum": 24620,
+              "nucleosynthesis": 24770,
+              "stellar": 25410,
+              "planet": 25530
+            },
+            "crunchAvailableAt": 25430,
+            "endedAt": 26950,
+            "gain": 32
+          },
+          {
+            "startedAt": 26950,
+            "eraReachedAt": {
+              "quantum": 26950,
+              "nucleosynthesis": 27100,
+              "stellar": 27740,
+              "planet": 27860
+            },
+            "crunchAvailableAt": 27760,
+            "endedAt": 29280,
+            "gain": 49
+          },
+          {
+            "startedAt": 29280,
+            "eraReachedAt": {
+              "quantum": 29280,
+              "nucleosynthesis": 29395,
+              "stellar": 30030,
+              "planet": 30150
+            },
+            "crunchAvailableAt": 30050,
+            "endedAt": 31525,
+            "gain": 48
+          },
+          {
+            "startedAt": 31525,
+            "eraReachedAt": {
+              "quantum": 31525,
+              "nucleosynthesis": 31630,
+              "stellar": 32270,
+              "planet": 32390
+            },
+            "crunchAvailableAt": 32290,
+            "endedAt": null,
+            "gain": null
+          }
+        ],
+        "milestoneAt": {
+          "quantumVacuum": 10,
+          "firstQuark": 215,
+          "firstHadron": 300,
+          "firstThreeMinutes": 730,
+          "firstHelium": 885,
+          "lastScattering": 1235,
+          "darkAges": 4530,
+          "firstLight": 4640,
+          "hoyleState": 4840,
+          "stardust": 5330,
+          "firstWorld": 33115
+        },
+        "firstCrunchAvailableAt": 4640,
+        "planetAt": 33115,
+        "crunches": 6,
+        "totalSeconds": 33115,
+        "stalled": false,
+        "stalledAt": null,
+        "samples": [
+          {
+            "t": 0,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 21000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 21300,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 21600,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 21900,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22200,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22500,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22800,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23100,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23400,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23700,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 24000,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 24300,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 24600,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 24900,
+            "universe": 3,
+            "totalSingularities": 83
+          },
+          {
+            "t": 25200,
+            "universe": 3,
+            "totalSingularities": 83
+          },
+          {
+            "t": 25500,
+            "universe": 3,
+            "totalSingularities": 83
+          },
+          {
+            "t": 25800,
+            "universe": 3,
+            "totalSingularities": 83
+          },
+          {
+            "t": 26100,
+            "universe": 3,
+            "totalSingularities": 83
+          },
+          {
+            "t": 26400,
+            "universe": 3,
+            "totalSingularities": 83
+          },
+          {
+            "t": 26700,
+            "universe": 3,
+            "totalSingularities": 83
+          },
+          {
+            "t": 27000,
+            "universe": 4,
+            "totalSingularities": 115
+          },
+          {
+            "t": 27300,
+            "universe": 4,
+            "totalSingularities": 115
+          },
+          {
+            "t": 27600,
+            "universe": 4,
+            "totalSingularities": 115
+          },
+          {
+            "t": 27900,
+            "universe": 4,
+            "totalSingularities": 115
+          },
+          {
+            "t": 28200,
+            "universe": 4,
+            "totalSingularities": 115
+          },
+          {
+            "t": 28500,
+            "universe": 4,
+            "totalSingularities": 115
+          },
+          {
+            "t": 28800,
+            "universe": 4,
+            "totalSingularities": 115
+          },
+          {
+            "t": 29100,
+            "universe": 4,
+            "totalSingularities": 115
+          },
+          {
+            "t": 29400,
+            "universe": 5,
+            "totalSingularities": 164
+          },
+          {
+            "t": 29700,
+            "universe": 5,
+            "totalSingularities": 164
+          },
+          {
+            "t": 30000,
+            "universe": 5,
+            "totalSingularities": 164
+          },
+          {
+            "t": 30300,
+            "universe": 5,
+            "totalSingularities": 164
+          },
+          {
+            "t": 30600,
+            "universe": 5,
+            "totalSingularities": 164
+          },
+          {
+            "t": 30900,
+            "universe": 5,
+            "totalSingularities": 164
+          },
+          {
+            "t": 31200,
+            "universe": 5,
+            "totalSingularities": 164
+          },
+          {
+            "t": 31500,
+            "universe": 5,
+            "totalSingularities": 164
+          },
+          {
+            "t": 31800,
+            "universe": 6,
+            "totalSingularities": 212
+          },
+          {
+            "t": 32100,
+            "universe": 6,
+            "totalSingularities": 212
+          },
+          {
+            "t": 32400,
+            "universe": 6,
+            "totalSingularities": 212
+          },
+          {
+            "t": 32700,
+            "universe": 6,
+            "totalSingularities": 212
+          },
+          {
+            "t": 33000,
+            "universe": 6,
+            "totalSingularities": 212
+          },
+          {
+            "t": 33115,
+            "universe": 6,
+            "totalSingularities": 212
+          }
+        ]
+      }
+    },
+    {
+      "name": "darkEnergy+3",
+      "report": {
+        "profile": {
+          "gravity": 0,
+          "fineStructure": 0,
+          "darkEnergy": 3
+        },
+        "universes": [
+          {
+            "startedAt": 0,
+            "eraReachedAt": {
+              "quantum": 0,
+              "nucleosynthesis": 730,
+              "stellar": 4530,
+              "planet": 5330
+            },
+            "crunchAvailableAt": 4640,
+            "endedAt": 14520,
+            "gain": 29
+          },
+          {
+            "startedAt": 14520,
+            "eraReachedAt": {
+              "quantum": 14520,
+              "nucleosynthesis": 14670,
+              "stellar": 16445,
+              "planet": 16850
+            },
+            "crunchAvailableAt": 16500,
+            "endedAt": 21055,
+            "gain": 28
+          },
+          {
+            "startedAt": 21055,
+            "eraReachedAt": {
+              "quantum": 21055,
+              "nucleosynthesis": 21205,
+              "stellar": 21845,
+              "planet": 22315
+            },
+            "crunchAvailableAt": 21920,
+            "endedAt": 25330,
+            "gain": 21
+          },
+          {
+            "startedAt": 25330,
+            "eraReachedAt": {
+              "quantum": 25330,
+              "nucleosynthesis": 25480,
+              "stellar": 26120,
+              "planet": 26290
+            },
+            "crunchAvailableAt": 26150,
+            "endedAt": 27960,
+            "gain": 26
+          },
+          {
+            "startedAt": 27960,
+            "eraReachedAt": {
+              "quantum": 27960,
+              "nucleosynthesis": 28110,
+              "stellar": 28750,
+              "planet": 28920
+            },
+            "crunchAvailableAt": 28780,
+            "endedAt": 30590,
+            "gain": 39
+          },
+          {
+            "startedAt": 30590,
+            "eraReachedAt": {
+              "quantum": 30590,
+              "nucleosynthesis": 30740,
+              "stellar": 31380,
+              "planet": 31550
+            },
+            "crunchAvailableAt": 31410,
+            "endedAt": 33220,
+            "gain": 39
+          },
+          {
+            "startedAt": 33220,
+            "eraReachedAt": {
+              "quantum": 33220,
+              "nucleosynthesis": 33325,
+              "stellar": 33965,
+              "planet": 34135
+            },
+            "crunchAvailableAt": 33995,
+            "endedAt": 35755,
+            "gain": 38
+          },
+          {
+            "startedAt": 35755,
+            "eraReachedAt": {
+              "quantum": 35755,
+              "nucleosynthesis": 35860,
+              "stellar": 36500,
+              "planet": 36670
+            },
+            "crunchAvailableAt": 36530,
+            "endedAt": null,
+            "gain": null
+          }
+        ],
+        "milestoneAt": {
+          "quantumVacuum": 10,
+          "firstQuark": 215,
+          "firstHadron": 300,
+          "firstThreeMinutes": 730,
+          "firstHelium": 885,
+          "lastScattering": 1235,
+          "darkAges": 4530,
+          "firstLight": 4640,
+          "hoyleState": 4840,
+          "stardust": 5330,
+          "firstWorld": 37440
+        },
+        "firstCrunchAvailableAt": 4640,
+        "planetAt": 37440,
+        "crunches": 7,
+        "totalSeconds": 37440,
+        "stalled": false,
+        "stalledAt": null,
+        "samples": [
+          {
+            "t": 0,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 1800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 2700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 3900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 4800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 5700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 6900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 7800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 8700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 9900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 10800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 11700,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12000,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12300,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12600,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 12900,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13200,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13500,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 13800,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14100,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14400,
+            "universe": 0,
+            "totalSingularities": 0
+          },
+          {
+            "t": 14700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 15900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 16800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 17700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18300,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18600,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 18900,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19200,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19500,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 19800,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20100,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20400,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 20700,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 21000,
+            "universe": 1,
+            "totalSingularities": 29
+          },
+          {
+            "t": 21300,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 21600,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 21900,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22200,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22500,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 22800,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23100,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23400,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 23700,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 24000,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 24300,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 24600,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 24900,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 25200,
+            "universe": 2,
+            "totalSingularities": 57
+          },
+          {
+            "t": 25500,
+            "universe": 3,
+            "totalSingularities": 78
+          },
+          {
+            "t": 25800,
+            "universe": 3,
+            "totalSingularities": 78
+          },
+          {
+            "t": 26100,
+            "universe": 3,
+            "totalSingularities": 78
+          },
+          {
+            "t": 26400,
+            "universe": 3,
+            "totalSingularities": 78
+          },
+          {
+            "t": 26700,
+            "universe": 3,
+            "totalSingularities": 78
+          },
+          {
+            "t": 27000,
+            "universe": 3,
+            "totalSingularities": 78
+          },
+          {
+            "t": 27300,
+            "universe": 3,
+            "totalSingularities": 78
+          },
+          {
+            "t": 27600,
+            "universe": 3,
+            "totalSingularities": 78
+          },
+          {
+            "t": 27900,
+            "universe": 3,
+            "totalSingularities": 78
+          },
+          {
+            "t": 28200,
+            "universe": 4,
+            "totalSingularities": 104
+          },
+          {
+            "t": 28500,
+            "universe": 4,
+            "totalSingularities": 104
+          },
+          {
+            "t": 28800,
+            "universe": 4,
+            "totalSingularities": 104
+          },
+          {
+            "t": 29100,
+            "universe": 4,
+            "totalSingularities": 104
+          },
+          {
+            "t": 29400,
+            "universe": 4,
+            "totalSingularities": 104
+          },
+          {
+            "t": 29700,
+            "universe": 4,
+            "totalSingularities": 104
+          },
+          {
+            "t": 30000,
+            "universe": 4,
+            "totalSingularities": 104
+          },
+          {
+            "t": 30300,
+            "universe": 4,
+            "totalSingularities": 104
+          },
+          {
+            "t": 30600,
+            "universe": 5,
+            "totalSingularities": 143
+          },
+          {
+            "t": 30900,
+            "universe": 5,
+            "totalSingularities": 143
+          },
+          {
+            "t": 31200,
+            "universe": 5,
+            "totalSingularities": 143
+          },
+          {
+            "t": 31500,
+            "universe": 5,
+            "totalSingularities": 143
+          },
+          {
+            "t": 31800,
+            "universe": 5,
+            "totalSingularities": 143
+          },
+          {
+            "t": 32100,
+            "universe": 5,
+            "totalSingularities": 143
+          },
+          {
+            "t": 32400,
+            "universe": 5,
+            "totalSingularities": 143
+          },
+          {
+            "t": 32700,
+            "universe": 5,
+            "totalSingularities": 143
+          },
+          {
+            "t": 33000,
+            "universe": 5,
+            "totalSingularities": 143
+          },
+          {
+            "t": 33300,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 33600,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 33900,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 34200,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 34500,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 34800,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 35100,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 35400,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 35700,
+            "universe": 6,
+            "totalSingularities": 182
+          },
+          {
+            "t": 36000,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 36300,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 36600,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 36900,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 37200,
+            "universe": 7,
+            "totalSingularities": 220
+          },
+          {
+            "t": 37440,
+            "universe": 7,
+            "totalSingularities": 220
+          }
+        ]
+      }
+    }
+  ]
+}

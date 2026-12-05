@@ -2,7 +2,9 @@
   "tabs": {
     "universe": "Universo",
     "upgrades": "Mejoras",
-    "journal": "Diario"
+    "journal": "Diario",
+    "constants": "Constantes",
+    "constantsReadyA11y": "Constantes, Big Crunch disponible"
   },
   "era": {
     "quantum": { "name": "Era cuántica" },
@@ -66,7 +68,7 @@
     },
     "supernova": {
       "name": "Supernova",
-      "description": "Una estrella masiva explota y siembra el espacio de elementos pesados."
+      "description": "El núcleo de carbono y oxígeno de una estrella masiva colapsa y explota, y siembra el espacio de elementos pesados."
     }
   },
   "upgrade": {
@@ -183,9 +185,58 @@
       "body": "La Tierra se formó hace unos 4.540 millones de años, a partir del disco de gas y polvo que rodeaba al joven Sol. Granos de polvo chocaron y se pegaron hasta formar planetesimales y, después, planetas."
     }
   },
+  "constant": {
+    "gravity": {
+      "name": "Gravedad (G)",
+      "description": "Más fuerte: las nubes colapsan antes en estrellas, pero estas viven menos y fusionan menos."
+    },
+    "fineStructure": {
+      "name": "Estructura fina (α)",
+      "description": "Más alta: la fusión es más eficiente, pero los átomos son menos estables y la recombinación cuesta más."
+    },
+    "darkEnergy": {
+      "name": "Energía oscura (Λ)",
+      "description": "Más alta: el universo se expande más rápido y rinde más mientras no estás, pero las estructuras tardan más en formarse."
+    }
+  },
+  "permanent": {
+    "quantumFoam": {
+      "name": "Espuma cuántica",
+      "description": "El vacío recuerda el universo anterior: la Era cuántica produce el triple."
+    },
+    "cosmicInheritance": {
+      "name": "Herencia cósmica",
+      "description": "Cada universo nuevo arranca con 10 fluctuaciones cuánticas."
+    },
+    "primordialEchoes": {
+      "name": "Ecos primordiales",
+      "description": "Cada toque genera cinco veces más energía."
+    },
+    "baryonSea": {
+      "name": "Mar de bariones",
+      "description": "La nucleosíntesis y la recombinación producen el triple."
+    },
+    "stellarNurseries": {
+      "name": "Cunas estelares",
+      "description": "La Era estelar produce el triple."
+    },
+    "eternalInflation": {
+      "name": "Inflación eterna",
+      "description": "Todos los generadores producen el doble."
+    },
+    "singularityResonance": {
+      "name": "Resonancia de la singularidad",
+      "description": "Cada Big Crunch da un 50 % más de Singularidades."
+    },
+    "protoplanetaryDisk": {
+      "name": "Disco protoplanetario",
+      "description": "Alrededor de las estrellas jóvenes gira un disco de gas y polvo donde se forman los planetas. Habilita el planeta rocoso."
+    }
+  },
   "universe": {
     "tap": "Perturbar el vacío",
-    "tapHint": "+{{value}} de energía"
+    "tapHint": "+{{value}} de energía",
+    "rockyPlanetHint": "El planeta rocoso requiere {{name}} (mejora permanente)."
   },
   "generators": {
     "owned": "x{{value}}",
@@ -218,6 +269,8 @@
   "notices": {
     "era": "Nueva era: {{value}}",
     "milestone": "Diario: {{value}}",
+    "crunch": "Nuevo universo: +{{value}} ✦",
+    "crunchA11y": "Nuevo universo: ganaste {{value}} Singularidades",
     "dismissHint": "Tocá para cerrar el aviso.",
     "recombination": {
       "title": "El universo se vuelve transparente",
@@ -229,6 +282,45 @@
       "body": "Llevaste el universo desde el vacío cuántico hasta un mundo donde algún día podría surgir la vida. El universo sigue en marcha.",
       "action": "Seguir jugando"
     }
+  },
+  "constants": {
+    "singularities": "{{value}} Singularidades",
+    "sectionConstants": "Constantes fundamentales",
+    "sectionPermanents": "Mejoras permanentes",
+    "nextUniverseHint": "Los cambios en las constantes se aplican en el próximo universo.",
+    "activeLevel": "Activa: {{value}}",
+    "nextLevel": "Próximo universo",
+    "levelA11y": "{{name}}, nivel para el próximo universo",
+    "decrease": "Bajar {{name}}",
+    "increase": "Subir {{name}}",
+    "neutral": "En 0 no cambia nada. Subila o bajala para ver sus efectos.",
+    "benefitA11y": "A favor: {{value}}",
+    "drawbackA11y": "En contra: {{value}}",
+    "effect": {
+      "generatorRate": "{{targets}}: producción ×{{value}}",
+      "generatorCost": "{{targets}}: costo ×{{value}}",
+      "offlineEfficiency": "Progreso sin conexión ×{{value}}"
+    },
+    "unlock": "Desbloquear · {{value}} ✦",
+    "unlockA11y": "Desbloquear {{name}} por {{value}} Singularidades",
+    "requiresPrevious": "Desbloqueá primero {{value}}.",
+    "permanentBuy": "Comprar · {{value}} ✦",
+    "permanentBuyA11y": "Comprar {{name}} por {{value}} Singularidades",
+    "permanentOwned": "Comprada",
+    "lockedA11y": "Bloqueada"
+  },
+  "crunch": {
+    "explain": "Colapsá el universo: perdés recursos, generadores y mejoras, y ganás Singularidades según las estrellas que se formaron.",
+    "button": "Big Crunch · +{{value}} ✦",
+    "buttonA11y": "Colapsar el universo y ganar {{value}} Singularidades",
+    "locked": "Necesitás tu primera estrella para colapsar el universo.",
+    "confirmTitle": "¿Colapsar el universo?",
+    "confirmGain": "Vas a ganar {{value}} Singularidades.",
+    "confirmKeeps": "Conservás las Singularidades, las constantes, las mejoras permanentes y el Diario.",
+    "confirmChange": "{{name}}: {{from}} → {{to}}",
+    "confirmNoChanges": "Las constantes quedan como están.",
+    "cancel": "Cancelar",
+    "confirm": "Colapsar"
   },
   "settings": {
     "title": "Ajustes",

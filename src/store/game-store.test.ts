@@ -1,6 +1,6 @@
-import { D, createInitialState } from '@/engine';
-import { makeState } from '@/engine/testing';
-import { resetGameStore, useGameStore } from './game-store';
+import { D, PROJECTS, constantLevels, createInitialState, singularityGain } from '@/engine';
+import { eraResources, makeState } from '@/engine/testing';
+import { resetGameStore, useGameStore, type Notice } from './game-store';
 import { reportError } from './report';
 import { resetUiStore, useUiStore } from './ui-store';
 
@@ -24,7 +24,7 @@ describe('game store', () => {
   });
 
   it('buyGenerator delegates to the engine', () => {
-    resetGameStore(makeState({ resources: { energy: 10 } }));
+    resetGameStore(makeState({ resources: { energy: 40 } }));
     useGameStore.getState().buyGenerator('fluctuation');
     expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(1);
   });
@@ -102,15 +102,50 @@ describe('game store', () => {
   });
 });
 
+describe('prestige', () => {
+  it('bigCrunch resets the universe, queues a crunch notice and follows the newest era', () => {
+    resetGameStore(makeState({ resources: eraResources('stellar'), starsProduced: 10_000 }));
+    useUiStore.getState().selectEra('stellar');
+    const gain = singularityGain(useGameStore.getState().game);
+    useGameStore.getState().bigCrunch();
+    const { game, notices } = useGameStore.getState();
+    expect(game.prestige.crunches).toBe(1);
+    expect(game.unlocked.eras).toEqual(['quantum']);
+    expect(notices).toEqual([{ kind: 'crunch', gain, crunch: 1 }]);
+    expect(gain.eq(game.prestige.singularities)).toBe(true);
+    expect(useUiStore.getState().selectedEra).toBeNull();
+  });
+
+  it('bigCrunch without stars does not notify subscribers', () => {
+    const listener = jest.fn();
+    const unsubscribe = useGameStore.subscribe(listener);
+    useGameStore.getState().bigCrunch();
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('prestige actions delegate to the engine', () => {
+    resetGameStore(makeState({ prestige: { singularities: D(1e6) } }));
+    const store = useGameStore.getState();
+    store.unlockConstant('gravity');
+    useGameStore.getState().setPendingConstant('gravity', 2);
+    useGameStore.getState().buyPermanentUpgrade('quantumFoam');
+    const { prestige } = useGameStore.getState().game;
+    expect(prestige.unlockedConstants).toEqual(['gravity']);
+    expect(prestige.constants.pending).toEqual(constantLevels({ gravity: 2 }));
+    expect(prestige.permanentUpgrades).toEqual(['quantumFoam']);
+  });
+});
+
 describe('notices', () => {
   it('a milestone reached by an action queues one notice', () => {
-    resetGameStore(makeState({ resources: { energy: 10 } }));
+    resetGameStore(makeState({ resources: { energy: 40 } }));
     useGameStore.getState().buyGenerator('fluctuation');
     expect(useGameStore.getState().notices).toEqual([{ kind: 'milestone', id: 'quantumVacuum' }]);
   });
 
   it('a tick queues new eras first, then milestones in order, without repeating', () => {
-    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    resetGameStore(makeState({ generators: { confinement: 4000 } }));
     useGameStore.getState().advance(1);
     const expected = [
       { kind: 'era', id: 'nucleosynthesis' },
@@ -124,28 +159,28 @@ describe('notices', () => {
 
   it('a new era makes the UI follow the newest era again', () => {
     useUiStore.getState().selectEra('quantum');
-    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    resetGameStore(makeState({ generators: { confinement: 4000 } }));
     useGameStore.getState().advance(1);
     expect(useUiStore.getState().selectedEra).toBeNull();
   });
 
   it('a milestone without a new era keeps the selected era', () => {
     useUiStore.getState().selectEra('quantum');
-    resetGameStore(makeState({ resources: { energy: 10 } }));
+    resetGameStore(makeState({ resources: { energy: 40 } }));
     useGameStore.getState().buyGenerator('fluctuation');
     expect(useGameStore.getState().notices).toEqual([{ kind: 'milestone', id: 'quantumVacuum' }]);
     expect(useUiStore.getState().selectedEra).toBe('quantum');
   });
 
   it('dismissNotice removes the first notice', () => {
-    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    resetGameStore(makeState({ generators: { confinement: 4000 } }));
     useGameStore.getState().advance(1);
     useGameStore.getState().dismissNotice(useGameStore.getState().notices[0]);
     expect(useGameStore.getState().notices[0]).toEqual({ kind: 'milestone', id: 'firstHadron' });
   });
 
   it('dismissing the same notice twice does not drop the next one', () => {
-    resetGameStore(makeState({ generators: { confinement: 1000 } }));
+    resetGameStore(makeState({ generators: { confinement: 4000 } }));
     useGameStore.getState().advance(1);
     const first = useGameStore.getState().notices[0];
     useGameStore.getState().dismissNotice(first);
@@ -162,14 +197,73 @@ describe('notices', () => {
   });
 
   it('resetGameStore clears the notices', () => {
-    resetGameStore(makeState({ resources: { energy: 10 } }));
+    resetGameStore(makeState({ resources: { energy: 40 } }));
     useGameStore.getState().buyGenerator('fluctuation');
     resetGameStore();
     expect(useGameStore.getState().notices).toEqual([]);
   });
 
+  it('bigCrunch keeps pending milestones, drops stale era notices and appends the crunch', () => {
+    resetGameStore(makeState({ resources: eraResources('stellar'), starsProduced: 10_000 }));
+    const milestone: Notice = { kind: 'milestone', id: 'quantumVacuum' };
+    useGameStore.setState({ notices: [{ kind: 'era', id: 'stellar' }, milestone] });
+    useGameStore.getState().bigCrunch();
+    const { notices, game } = useGameStore.getState();
+    expect(notices).toHaveLength(2);
+    expect(notices[0]).toBe(milestone);
+    expect(notices[1]).toMatchObject({ kind: 'crunch', crunch: 1 });
+    expect(game.prestige.crunches).toBe(1);
+  });
+
+  it('after a crunch, unlocking the next era queues its notice again', () => {
+    resetGameStore(makeState({ resources: eraResources('stellar'), starsProduced: 10_000 }));
+    useGameStore.getState().bigCrunch();
+    useGameStore.setState({ notices: [] });
+    useGameStore.setState({ game: makeState({ generators: { confinement: 4000 } }) });
+    useGameStore.getState().advance(1);
+    expect(useGameStore.getState().notices[0]).toEqual({ kind: 'era', id: 'nucleosynthesis' });
+  });
+
+  it('an invalid bigCrunch keeps the selected era', () => {
+    resetGameStore(makeState({ resources: eraResources('stellar') }));
+    useUiStore.getState().selectEra('quantum');
+    useGameStore.getState().bigCrunch();
+    expect(useUiStore.getState().selectedEra).toBe('quantum');
+  });
+
+  it('an invalid prestige action changes nothing and queues nothing', () => {
+    resetGameStore(makeState({ resources: eraResources('stellar') }));
+    const before = useGameStore.getState().game;
+    const listener = jest.fn();
+    const unsubscribe = useGameStore.subscribe(listener);
+    useGameStore.getState().bigCrunch();
+    useGameStore.getState().unlockConstant('fineStructure');
+    useGameStore.getState().buyPermanentUpgrade('quantumFoam');
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+    expect(useGameStore.getState().game).toBe(before);
+    expect(useGameStore.getState().notices).toEqual([]);
+  });
+
+  it('a prestige action that advances progress goes through the progress pipeline', () => {
+    resetGameStore(
+      makeState({ resources: eraResources('planet'), prestige: { singularities: D(1e6) } }),
+    );
+    expect(useGameStore.getState().game.unlocked.projects).toEqual([]);
+    useGameStore.getState().buyPermanentUpgrade('protoplanetaryDisk');
+    const { game, notices } = useGameStore.getState();
+    expect(game.unlocked.projects).toEqual(['rockyPlanet']);
+    // Desbloquear un proyecto no es una era ni un hito: no encola avisos.
+    expect(notices).toEqual([]);
+  });
+
   it('buyProject delegates to the engine', () => {
-    resetGameStore(makeState({ resources: { heavyElement: 1e5 } }));
+    resetGameStore(
+      makeState({
+        resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
+        prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+      }),
+    );
     useGameStore.getState().buyProject('rockyPlanet');
     expect(useGameStore.getState().game.projects).toEqual(['rockyPlanet']);
   });

@@ -2,7 +2,9 @@
   "tabs": {
     "universe": "Universe",
     "upgrades": "Upgrades",
-    "journal": "Journal"
+    "journal": "Journal",
+    "constants": "Constants",
+    "constantsReadyA11y": "Constants, Big Crunch available"
   },
   "era": {
     "quantum": { "name": "Quantum Era" },
@@ -66,7 +68,7 @@
     },
     "supernova": {
       "name": "Supernova",
-      "description": "A massive star explodes and seeds space with heavy elements."
+      "description": "The carbon-oxygen core of a massive star collapses and explodes, seeding space with heavy elements."
     }
   },
   "upgrade": {
@@ -183,9 +185,58 @@
       "body": "Earth formed about 4.54 billion years ago from the disk of gas and dust around the young Sun. Dust grains collided and stuck together into planetesimals, and then into planets."
     }
   },
+  "constant": {
+    "gravity": {
+      "name": "Gravity (G)",
+      "description": "Stronger: clouds collapse into stars sooner, but stars live shorter lives and fuse less."
+    },
+    "fineStructure": {
+      "name": "Fine structure (α)",
+      "description": "Higher: fusion is more efficient, but atoms are less stable and recombination costs more."
+    },
+    "darkEnergy": {
+      "name": "Dark energy (Λ)",
+      "description": "Higher: the universe expands faster and yields more while you are away, but structures take longer to form."
+    }
+  },
+  "permanent": {
+    "quantumFoam": {
+      "name": "Quantum foam",
+      "description": "The vacuum remembers the previous universe: the quantum era produces three times as much."
+    },
+    "cosmicInheritance": {
+      "name": "Cosmic inheritance",
+      "description": "Every new universe starts with 10 quantum fluctuations."
+    },
+    "primordialEchoes": {
+      "name": "Primordial echoes",
+      "description": "Each tap generates five times as much energy."
+    },
+    "baryonSea": {
+      "name": "Baryon sea",
+      "description": "Nucleosynthesis and recombination produce three times as much."
+    },
+    "stellarNurseries": {
+      "name": "Stellar nurseries",
+      "description": "The stellar era produces three times as much."
+    },
+    "eternalInflation": {
+      "name": "Eternal inflation",
+      "description": "Every generator produces twice as much."
+    },
+    "singularityResonance": {
+      "name": "Singularity resonance",
+      "description": "Each Big Crunch yields 50% more Singularities."
+    },
+    "protoplanetaryDisk": {
+      "name": "Protoplanetary disk",
+      "description": "Young stars are surrounded by a disk of gas and dust where planets form. Unlocks the rocky planet."
+    }
+  },
   "universe": {
     "tap": "Disturb the vacuum",
-    "tapHint": "+{{value}} energy"
+    "tapHint": "+{{value}} energy",
+    "rockyPlanetHint": "The rocky planet requires {{name}} (permanent upgrade)."
   },
   "generators": {
     "owned": "x{{value}}",
@@ -218,6 +269,8 @@
   "notices": {
     "era": "New era: {{value}}",
     "milestone": "Journal: {{value}}",
+    "crunch": "New universe: +{{value}} ✦",
+    "crunchA11y": "New universe: you gained {{value}} Singularities",
     "dismissHint": "Tap to dismiss the notice.",
     "recombination": {
       "title": "The universe becomes transparent",
@@ -229,6 +282,45 @@
       "body": "You took the universe from the quantum vacuum to a world where life might one day arise. The universe keeps going.",
       "action": "Keep playing"
     }
+  },
+  "constants": {
+    "singularities": "{{value}} Singularities",
+    "sectionConstants": "Fundamental constants",
+    "sectionPermanents": "Permanent upgrades",
+    "nextUniverseHint": "Changes to the constants apply in the next universe.",
+    "activeLevel": "Active: {{value}}",
+    "nextLevel": "Next universe",
+    "levelA11y": "{{name}}, level for the next universe",
+    "decrease": "Lower {{name}}",
+    "increase": "Raise {{name}}",
+    "neutral": "At 0 nothing changes. Raise or lower it to see its effects.",
+    "benefitA11y": "Upside: {{value}}",
+    "drawbackA11y": "Downside: {{value}}",
+    "effect": {
+      "generatorRate": "{{targets}}: production ×{{value}}",
+      "generatorCost": "{{targets}}: cost ×{{value}}",
+      "offlineEfficiency": "Offline progress ×{{value}}"
+    },
+    "unlock": "Unlock · {{value}} ✦",
+    "unlockA11y": "Unlock {{name}} for {{value}} Singularities",
+    "requiresPrevious": "Unlock {{value}} first.",
+    "permanentBuy": "Buy · {{value}} ✦",
+    "permanentBuyA11y": "Buy {{name}} for {{value}} Singularities",
+    "permanentOwned": "Owned",
+    "lockedA11y": "Locked"
+  },
+  "crunch": {
+    "explain": "Collapse the universe: you lose resources, generators and upgrades, and earn Singularities based on the stars that formed.",
+    "button": "Big Crunch · +{{value}} ✦",
+    "buttonA11y": "Collapse the universe and earn {{value}} Singularities",
+    "locked": "You need your first star to collapse the universe.",
+    "confirmTitle": "Collapse the universe?",
+    "confirmGain": "You will earn {{value}} Singularities.",
+    "confirmKeeps": "You keep your Singularities, constants, permanent upgrades and the Journal.",
+    "confirmChange": "{{name}}: {{from}} → {{to}}",
+    "confirmNoChanges": "The constants stay as they are.",
+    "cancel": "Cancel",
+    "confirm": "Collapse"
   },
   "settings": {
     "title": "Settings",

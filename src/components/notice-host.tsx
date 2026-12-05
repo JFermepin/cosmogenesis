@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useFormat } from '@/hooks/use-format';
 import { MILESTONES, type MilestoneEvent } from '@/engine';
 import { useGameStore, type Notice } from '@/store/game-store';
 import { colors, radius, spacing } from '@/theme';
@@ -23,6 +24,7 @@ const HEADER_OFFSET = Platform.select({ ios: 44, default: 56 });
 
 export function NoticeHost() {
   const { t } = useTranslation();
+  const format = useFormat();
   // Referencia guardada en la cola: no cambia hasta que se descarta, así que no re-renderiza a 10 Hz.
   const notice = useGameStore((s) => s.notices[0]);
   // Con Ajustes abierto la cola espera: en iOS ese modal nativo taparía el toast (y su timer
@@ -36,6 +38,16 @@ export function NoticeHost() {
         key={`era:${notice.id}`}
         notice={notice}
         text={t('notices.era', { value: t(`era.${notice.id}.name`) })}
+      />
+    );
+  }
+  if (notice.kind === 'crunch') {
+    return (
+      <Toast
+        key={`crunch:${notice.crunch}`}
+        notice={notice}
+        text={t('notices.crunch', { value: format(notice.gain) })}
+        a11yText={t('notices.crunchA11y', { value: format(notice.gain) })}
       />
     );
   }
@@ -66,7 +78,16 @@ function useScreenReaderEnabled(): boolean {
   return enabled;
 }
 
-function Toast({ notice, text }: { notice: Notice; text: string }) {
+function Toast({
+  notice,
+  text,
+  a11yText = text,
+}: {
+  notice: Notice;
+  text: string;
+  /** Lo que anuncia el lector de pantalla, si difiere del texto visible. */
+  a11yText?: string;
+}) {
   const { t } = useTranslation();
   const dismissNotice = useGameStore((s) => s.dismissNotice);
   const insets = useSafeAreaInsets();
@@ -75,8 +96,8 @@ function Toast({ notice, text }: { notice: Notice; text: string }) {
 
   // Anuncio explícito: accessibilityLiveRegion solo existe en Android y no siempre lee un nodo nuevo.
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(text);
-  }, [text]);
+    AccessibilityInfo.announceForAccessibility(a11yText);
+  }, [a11yText]);
 
   useEffect(() => {
     const timer = setTimeout(() => dismissNotice(notice), duration);

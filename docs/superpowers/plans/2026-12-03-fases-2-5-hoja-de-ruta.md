@@ -118,6 +118,15 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 8. **⚠️ ACCIÓN DEL USUARIO — Sentry.** Usuario crea cuenta y proyecto (plan gratuito) y pasa el DSN. `npx expo install @sentry/react-native`, config plugin, `reportError` → Sentry, error boundary en el layout. Rebuild del development build.
 9. **Cierre** — tests, typecheck, prueba manual (⚠️ usuario: cerrar la app, esperar, reabrir; poner la hora del teléfono hacia atrás; verificar que nada crashea), code review.
 
+### Pendientes de la revisión de Fase 3
+- **Saves viejos y prestige (importante, va en la tarea 1):** `isStateValid` exige todas las claves de `CONSTANT_IDS` en `constants.active/pending` y rechaza ids desconocidos en `permanentUpgrades`/`unlockedConstants`; `PERMANENT_UPGRADES[id]` con un id desconocido tira TypeError en cada tick. Si se agrega una constante o se renombra/quita una permanente, un save viejo caería en "partida nueva" y **el jugador perdería su prestige**. `deserialize`, antes de `isStateValid`, debe completar los niveles con `constantLevels()`, filtrar ids desconocidos de `permanentUpgrades`/`unlockedConstants`, y mergear `stats.starsProduced` y `prestige` sobre `createInitialPrestige()`. Test con un save sin `prestige`.
+- **Coherencia de prestige en la validación estructural:** `unlockedConstants` respeta el orden G → α → Λ, y las constantes bloqueadas tienen nivel 0 en `active` y `pending`.
+- **Λ y el offline:** con `OFFLINE_EFFICIENCY_BASE = 1`, Λ+3 da eficiencia ≈ 1,95 (offline rinde casi el doble que jugar, lo que incentiva cerrar la app). Decidir antes de la tarea 4: bajar la base (p. ej. 0,5 → Λ+3 ≈ 0,98) o acotar el factor a ≤ 1, y volver a correr `npm run balance` con un perfil que simule offline (los ratios de Λ van a cambiar).
+- **Tiempo total de juego:** `stats.playTimeSeconds` es solo del universo actual; agregar un acumulado de por vida (p. ej. `stats.lifetimeSeconds`) antes de fijar `saveVersion = 1`, para no necesitar una migración después.
+- **Offline y estrellas:** `simulateOffline` debe sumar a `stats.starsProduced` (si reusa `tick`, ya lo hace; test que lo cubra).
+- **Cola de avisos:** si se persiste, el aviso `crunch` lleva un `Decimal` y hay que serializarlo.
+- **Menores (cuando se vuelva a tocar balance):** exportar un `DEFAULT_DT` en vez de repetir `dt = 5` en `scripts/balance.ts` y `balance.test.ts`; `targets.ts` debe usar `CONSTANT_LEVELS` en vez de `[-3, 3]`; reemplazar los comentarios que citan "Task 11" por una descripción del contenido y re-medir el desvío por `dt`; las descripciones i18n de las permanentes repiten factores del contenido (interpolar `{{value}}` o testear la relación); medir también el "primer crunch real" del perfil base en el reporte (hoy el primer universo dura ~4 h); en la Fase 5, evaluar que el badge de Constantes se encienda solo cuando la ganancia alcanza para la próxima compra.
+
 ---
 
 ## Fase 5 — Pulido visual y sonido

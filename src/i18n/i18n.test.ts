@@ -1,8 +1,10 @@
 import {
+  CONSTANT_IDS,
   ERA_IDS,
   GENERATOR_IDS,
   MILESTONE_EVENTS,
   MILESTONE_IDS,
+  PERMANENT_UPGRADE_IDS,
   PROJECT_IDS,
   RESOURCE_IDS,
   UPGRADE_IDS,
@@ -36,6 +38,8 @@ const contentKeys = [
     `notices.${e}.body`,
     `notices.${e}.action`,
   ]),
+  ...CONSTANT_IDS.flatMap((id) => [`constant.${id}.name`, `constant.${id}.description`]),
+  ...PERMANENT_UPGRADE_IDS.flatMap((id) => [`permanent.${id}.name`, `permanent.${id}.description`]),
 ];
 
 describe('translations', () => {

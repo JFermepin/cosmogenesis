@@ -1,24 +1,36 @@
 import { create } from 'zustand';
 import {
+  bigCrunch,
   buyGenerator,
+  buyPermanentUpgrade,
   buyProject,
   buyUpgrade,
   createInitialState,
   progressEvents,
+  setPendingConstant,
+  singularityGain,
   tap,
   tick,
+  unlockConstant,
+  type ConstantId,
+  type Decimal,
   type EraId,
   type GameState,
   type GeneratorId,
   type MilestoneId,
+  type PermanentUpgradeId,
   type ProjectId,
   type UpgradeId,
 } from '@/engine';
 import { reportError } from './report';
 import { useUiStore } from './ui-store';
 
-/** Algo nuevo para mostrarle al jugador: una era desbloqueada o un hito alcanzado. */
-export type Notice = { kind: 'era'; id: EraId } | { kind: 'milestone'; id: MilestoneId };
+/** Algo nuevo para mostrarle al jugador: una era, un hito o un Big Crunch. */
+export type Notice =
+  | { kind: 'era'; id: EraId }
+  | { kind: 'milestone'; id: MilestoneId }
+  /** `crunch` = número de Big Crunch (identifica el aviso). */
+  | { kind: 'crunch'; gain: Decimal; crunch: number };
 
 interface GameStore {
   game: GameState;
@@ -28,6 +40,10 @@ interface GameStore {
   buyGenerator: (id: GeneratorId) => void;
   buyUpgrade: (id: UpgradeId) => void;
   buyProject: (id: ProjectId) => void;
+  bigCrunch: () => void;
+  unlockConstant: (id: ConstantId) => void;
+  setPendingConstant: (id: ConstantId, level: number) => void;
+  buyPermanentUpgrade: (id: PermanentUpgradeId) => void;
   advance: (dtSeconds: number) => void;
   /** Descarta `notice` solo si sigue primero: un doble toque no se lleva el aviso siguiente. */
   dismissNotice: (notice: Notice) => void;
@@ -74,6 +90,27 @@ export const useGameStore = create<GameStore>()((set, get) => {
     buyGenerator: (id) => apply((game) => buyGenerator(game, id)),
     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
     buyProject: (id) => apply((game) => buyProject(game, id)),
+    bigCrunch: () => {
+      const prev = get().game;
+      const next = bigCrunch(prev);
+      if (next === prev) return;
+      const notice: Notice = {
+        kind: 'crunch',
+        gain: singularityGain(prev),
+        crunch: next.prestige.crunches,
+      };
+      // Los avisos de era pendientes de un universo que ya no existe se descartan. Las eras que
+      // se desbloqueen dentro del propio crunch no se avisan: followNewestEra las muestra.
+      const kept = get().notices.filter(
+        (n) => n.kind !== 'era' || next.unlocked.eras.includes(n.id),
+      );
+      set({ game: next, notices: [...kept, notice, ...noticesBetween(prev, next)] });
+      // El crunch achica las eras desbloqueadas: la era elegida puede quedar bloqueada.
+      useUiStore.getState().followNewestEra();
+    },
+    unlockConstant: (id) => apply((game) => unlockConstant(game, id)),
+    setPendingConstant: (id, level) => apply((game) => setPendingConstant(game, id, level)),
+    buyPermanentUpgrade: (id) => apply((game) => buyPermanentUpgrade(game, id)),
     advance: (dtSeconds) => {
       const prev = get().game;
       const result = tick(prev, dtSeconds);

@@ -1,4 +1,5 @@
-import { D } from './decimal';
+import { D, type Decimal } from './decimal';
+import { PROJECTS } from './content';
 import {
   buyGenerator,
   buyProject,
@@ -9,7 +10,7 @@ import {
   tap,
 } from './actions';
 import { createInitialState } from './state';
-import { makeState } from './testing';
+import { eraResources, makeState } from './testing';
 import { isStateValid } from './validate';
 
 describe('tap', () => {
@@ -19,20 +20,20 @@ describe('tap', () => {
   });
 
   it('can unlock things', () => {
-    const s = tap(makeState({ resources: { energy: 49 } }));
+    const s = tap(makeState({ resources: { energy: 199 } }));
     expect(s.unlocked.generators).toContain('quarkField');
   });
 });
 
 describe('buyGenerator', () => {
   it('spends the cost and adds one generator', () => {
-    const s = buyGenerator(makeState({ resources: { energy: 10 } }), 'fluctuation');
+    const s = buyGenerator(makeState({ resources: { energy: 40 } }), 'fluctuation');
     expect(s.generators.fluctuation.toNumber()).toBe(1);
     expect(s.resources.energy.eq(0)).toBe(true);
   });
 
   it('returns the same state when unaffordable', () => {
-    const s = makeState({ resources: { energy: 9 } });
+    const s = makeState({ resources: { energy: 39 } });
     expect(buyGenerator(s, 'fluctuation')).toBe(s);
     expect(canBuyGenerator(s, 'fluctuation')).toBe(false);
   });
@@ -46,10 +47,10 @@ describe('buyGenerator', () => {
   });
 
   it('raises the next cost', () => {
-    const s = buyGenerator(makeState({ resources: { energy: 100 } }), 'fluctuation');
-    expect(s.resources.energy.toNumber()).toBeCloseTo(90);
+    const s = buyGenerator(makeState({ resources: { energy: 400 } }), 'fluctuation');
+    expect(s.resources.energy.toNumber()).toBeCloseTo(360);
     const s2 = buyGenerator(s, 'fluctuation');
-    expect(s2.resources.energy.toNumber()).toBeCloseTo(78.5);
+    expect(s2.resources.energy.toNumber()).toBeCloseTo(314);
   });
 
   it('applies unlocks after buying', () => {
@@ -63,14 +64,14 @@ describe('buyGenerator', () => {
 
 describe('buyGenerator (extra)', () => {
   it("pays with the generator's own cost resource", () => {
-    const s = buyGenerator(makeState({ resources: { quark: 25, energy: 7 } }), 'confinement');
+    const s = buyGenerator(makeState({ resources: { quark: 100, energy: 7 } }), 'confinement');
     expect(s.resources.quark.eq(0)).toBe(true);
     expect(s.resources.energy.eq(7)).toBe(true);
     expect(s.generators.confinement.eq(1)).toBe(true);
   });
 
   it('buys at the exact grown cost and leaves exactly zero', () => {
-    const s = makeState({ resources: { energy: 13.225 }, generators: { fluctuation: 2 } });
+    const s = makeState({ resources: { energy: 52.9 }, generators: { fluctuation: 2 } });
     expect(canBuyGenerator(s, 'fluctuation')).toBe(true);
     const r = buyGenerator(s, 'fluctuation');
     expect(r.resources.energy.eq(0)).toBe(true);
@@ -88,7 +89,7 @@ describe('buyGenerator (extra)', () => {
 });
 
 describe('buyUpgrade', () => {
-  const ready = makeState({ resources: { energy: 100 }, generators: { fluctuation: 5 } });
+  const ready = makeState({ resources: { energy: 400 }, generators: { fluctuation: 5 } });
 
   it('spends the cost and records the upgrade', () => {
     expect(canBuyUpgrade(ready, 'strongerFluctuations')).toBe(true);
@@ -99,7 +100,7 @@ describe('buyUpgrade', () => {
 
   it('cannot be bought twice', () => {
     const once = buyUpgrade(
-      makeState({ resources: { energy: 500 }, generators: { fluctuation: 5 } }),
+      makeState({ resources: { energy: 2000 }, generators: { fluctuation: 5 } }),
       'strongerFluctuations',
     );
     expect(canBuyUpgrade(once, 'strongerFluctuations')).toBe(false);
@@ -109,14 +110,14 @@ describe('buyUpgrade', () => {
   it('returns the same state when locked or unaffordable', () => {
     const locked = makeState({ resources: { energy: 1000 } });
     expect(buyUpgrade(locked, 'strongerFluctuations')).toBe(locked);
-    const poor = makeState({ resources: { energy: 99 }, generators: { fluctuation: 5 } });
+    const poor = makeState({ resources: { energy: 399 }, generators: { fluctuation: 5 } });
     expect(buyUpgrade(poor, 'strongerFluctuations')).toBe(poor);
   });
 });
 
 describe('buying with floating-point noise', () => {
   it('buys a generator when the balance is the cost minus 1e-12 and leaves zero', () => {
-    const s = makeState({ resources: { energy: 10 - 1e-12 } });
+    const s = makeState({ resources: { energy: 40 - 1e-12 } });
     expect(canBuyGenerator(s, 'fluctuation')).toBe(true);
     const r = buyGenerator(s, 'fluctuation');
     expect(r.generators.fluctuation.eq(1)).toBe(true);
@@ -125,7 +126,7 @@ describe('buying with floating-point noise', () => {
   });
 
   it('buys an upgrade when the balance is the cost minus 1e-12 and leaves zero', () => {
-    const s = makeState({ resources: { energy: 100 - 1e-12 }, generators: { fluctuation: 5 } });
+    const s = makeState({ resources: { energy: 400 - 1e-12 }, generators: { fluctuation: 5 } });
     expect(canBuyUpgrade(s, 'strongerFluctuations')).toBe(true);
     const r = buyUpgrade(s, 'strongerFluctuations');
     expect(r.upgrades).toEqual(['strongerFluctuations']);
@@ -134,8 +135,15 @@ describe('buying with floating-point noise', () => {
 });
 
 describe('buyProject', () => {
+  const cost = D(PROJECTS.rockyPlanet.cost.amount);
+  const withHeavy = (amount: Decimal) =>
+    makeState({
+      resources: { ...eraResources('planet'), heavyElement: amount },
+      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+    });
+
   it('spends the cost and records the project', () => {
-    const s = makeState({ resources: { heavyElement: 1e5 } });
+    const s = withHeavy(cost);
     expect(canBuyProject(s, 'rockyPlanet')).toBe(true);
     const r = buyProject(s, 'rockyPlanet');
     expect(r.projects).toEqual(['rockyPlanet']);
@@ -143,26 +151,26 @@ describe('buyProject', () => {
   });
 
   it('can only be bought once', () => {
-    const once = buyProject(makeState({ resources: { heavyElement: 3e5 } }), 'rockyPlanet');
+    const once = buyProject(withHeavy(cost.mul(3)), 'rockyPlanet');
     expect(canBuyProject(once, 'rockyPlanet')).toBe(false);
     expect(buyProject(once, 'rockyPlanet')).toBe(once);
   });
 
   it('returns the same state when unaffordable', () => {
-    const s = makeState({ resources: { heavyElement: 5e4 } });
+    const s = withHeavy(cost.div(2));
     expect(canBuyProject(s, 'rockyPlanet')).toBe(false);
     expect(buyProject(s, 'rockyPlanet')).toBe(s);
   });
 
   it('returns the same state when the project is not unlocked yet', () => {
     const base = createInitialState();
-    const rich = { ...base, resources: { ...base.resources, heavyElement: D(1e6) } };
+    const rich = { ...base, resources: { ...base.resources, heavyElement: cost.mul(10) } };
     expect(rich.unlocked.projects).toEqual([]);
     expect(buyProject(rich, 'rockyPlanet')).toBe(rich);
   });
 
   it('tolerates floating-point noise', () => {
-    const s = makeState({ resources: { heavyElement: 1e5 * (1 - 1e-12) } });
+    const s = withHeavy(cost.mul(1 - 1e-12));
     expect(buyProject(s, 'rockyPlanet').projects).toEqual(['rockyPlanet']);
   });
 });

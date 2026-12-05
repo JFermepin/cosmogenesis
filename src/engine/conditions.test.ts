@@ -1,7 +1,33 @@
 import { D } from './decimal';
-import { isConditionMet, updateUnlocks, visibleResources } from './conditions';
+import {
+  isConditionMet,
+  isMilestoneConditionMet,
+  updateUnlocks,
+  visibleResources,
+} from './conditions';
+import type { Condition } from './content';
 import { createInitialState } from './state';
-import { makeState } from './testing';
+import { eraResources, makeState } from './testing';
+
+describe('makeState', () => {
+  it('copies the prestige overrides instead of sharing them', () => {
+    const permanentUpgrades: ('quantumFoam' | 'baryonSea')[] = ['quantumFoam'];
+    const unlockedConstants: 'gravity'[] = ['gravity'];
+    const active = { gravity: 1, fineStructure: 0, darkEnergy: 0 };
+    const pending = { gravity: 2, fineStructure: 0, darkEnergy: 0 };
+    const s = makeState({
+      prestige: { permanentUpgrades, unlockedConstants, constants: { active, pending } },
+    });
+    expect(s.prestige.permanentUpgrades).not.toBe(permanentUpgrades);
+    expect(s.prestige.unlockedConstants).not.toBe(unlockedConstants);
+    expect(s.prestige.constants.active).not.toBe(active);
+    expect(s.prestige.constants.pending).not.toBe(pending);
+    expect(s.prestige.permanentUpgrades).toEqual(['quantumFoam']);
+    expect(s.prestige.unlockedConstants).toEqual(['gravity']);
+    expect(s.prestige.constants.active).toEqual(active);
+    expect(s.prestige.constants.pending).toEqual(pending);
+  });
+});
 
 describe('createInitialState', () => {
   it('starts with zero resources and generators', () => {
@@ -12,6 +38,18 @@ describe('createInitialState', () => {
     expect(s.upgrades).toEqual([]);
     expect(s.projects).toEqual([]);
     expect(s.stats.playTimeSeconds).toBe(0);
+  });
+
+  it('starts with an empty prestige and no stars produced', () => {
+    const s = createInitialState();
+    expect(s.stats.starsProduced.eq(0)).toBe(true);
+    expect(s.prestige.singularities.eq(0)).toBe(true);
+    expect(s.prestige.totalSingularities.eq(0)).toBe(true);
+    expect(s.prestige.crunches).toBe(0);
+    expect(s.prestige.constants.active).toEqual({ gravity: 0, fineStructure: 0, darkEnergy: 0 });
+    expect(s.prestige.constants.pending).toEqual({ gravity: 0, fineStructure: 0, darkEnergy: 0 });
+    expect(s.prestige.unlockedConstants).toEqual([]);
+    expect(s.prestige.permanentUpgrades).toEqual([]);
   });
 
   it('unlocks the quantum era and the always-available generator', () => {
@@ -44,15 +82,17 @@ describe('isConditionMet', () => {
     ).toBe(true);
   });
 
-  it('eraUnlocked', () => {
-    expect(isConditionMet(makeState(), { type: 'eraUnlocked', era: 'nucleosynthesis' })).toBe(
-      false,
-    );
+  it('permanentOwned', () => {
+    const condition = { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' } as const;
+    expect(isConditionMet(makeState(), condition)).toBe(false);
     expect(
-      isConditionMet(makeState({ resources: { hadron: 100 } }), {
-        type: 'eraUnlocked',
-        era: 'nucleosynthesis',
-      }),
+      isConditionMet(makeState({ prestige: { permanentUpgrades: ['quantumFoam'] } }), condition),
+    ).toBe(false);
+    expect(
+      isConditionMet(
+        makeState({ prestige: { permanentUpgrades: ['protoplanetaryDisk'] } }),
+        condition,
+      ),
     ).toBe(true);
   });
 
@@ -81,31 +121,53 @@ describe('isConditionMet', () => {
   });
 });
 
+describe('isMilestoneConditionMet', () => {
+  it('eraUnlocked reads the unlocked eras', () => {
+    const condition = { type: 'eraUnlocked', era: 'nucleosynthesis' } as const;
+    expect(isMilestoneConditionMet(makeState(), condition)).toBe(false);
+    expect(isMilestoneConditionMet(makeState({ resources: { hadron: 400 } }), condition)).toBe(
+      true,
+    );
+  });
+
+  it('delegates the common conditions to isConditionMet', () => {
+    const s = makeState({ resources: { energy: 60 } });
+    const condition = { type: 'resourceAtLeast', resource: 'energy', amount: 60 } as const;
+    expect(isMilestoneConditionMet(s, condition)).toBe(isConditionMet(s, condition));
+  });
+
+  it('eraUnlocked is not a Condition: only milestones may use it', () => {
+    // @ts-expect-error eraUnlocked solo existe en MilestoneCondition
+    const invalid: Condition = { type: 'eraUnlocked', era: 'stellar' };
+    expect(invalid.type).toBe('eraUnlocked');
+  });
+});
+
 describe('updateUnlocks', () => {
   it('unlocks several things in one call', () => {
     const base = createInitialState();
-    const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(150) } });
+    const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(600) } });
     expect(s.unlocked.generators).toContain('quarkField');
     expect(s.unlocked.upgrades).toContain('vacuumResonance');
   });
 
   it('keeps references of unchanged categories and does not mutate the input', () => {
     const base = createInitialState();
-    const next = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(50) } });
+    const next = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(200) } });
     expect(next.unlocked.eras).toBe(base.unlocked.eras);
     expect(next.unlocked.upgrades).toBe(base.unlocked.upgrades);
     expect(base.unlocked.generators).toEqual(['fluctuation']);
   });
 
-  it('unlocks quarkField at 50 energy', () => {
+  it('unlocks quarkField at 200 energy', () => {
     const base = createInitialState();
-    const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(50) } });
+    const s = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(200) } });
     expect(s.unlocked.generators).toContain('quarkField');
   });
 
   it('keeps unlocks after the condition stops holding', () => {
     const base = createInitialState();
-    const unlocked = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(50) } });
+    const unlocked = updateUnlocks({ ...base, resources: { ...base.resources, energy: D(200) } });
     const poorer = { ...unlocked, resources: { ...unlocked.resources, energy: D(0) } };
     expect(updateUnlocks(poorer).unlocked.generators).toContain('quarkField');
   });
@@ -127,7 +189,10 @@ describe('visibleResources', () => {
   });
 
   it('shows quarks once quarkField is unlocked', () => {
-    expect(visibleResources(makeState({ resources: { energy: 50 } }))).toEqual(['energy', 'quark']);
+    expect(visibleResources(makeState({ resources: { energy: 200 } }))).toEqual([
+      'energy',
+      'quark',
+    ]);
   });
 
   it('shows a resource with a positive amount even if no generator produces it yet', () => {
@@ -138,17 +203,42 @@ describe('visibleResources', () => {
 });
 
 describe('era gating', () => {
-  it('unlocks the planet era and its project with the first heavy element', () => {
-    expect(makeState({ resources: { heavyElement: 0.5 } }).unlocked.projects).toEqual([]);
-    const s = makeState({ resources: { heavyElement: 1 } });
+  it('does not unlock an era whose previous era is locked, even if its condition holds', () => {
+    const s = makeState({ resources: { atom: 1e6, heavyElement: 1e6 } });
+    expect(s.unlocked.eras).toEqual(['quantum']);
+  });
+
+  it('unlocks consecutive eras in the same pass', () => {
+    expect(makeState({ resources: eraResources('planet') }).unlocked.eras).toEqual([
+      'quantum',
+      'nucleosynthesis',
+      'stellar',
+      'planet',
+    ]);
+  });
+
+  it('unlocks the planet era with the first heavy element, and its project with the disk', () => {
+    const prestige = { permanentUpgrades: ['protoplanetaryDisk' as const] };
+    const stellar = eraResources('stellar');
+    expect(
+      makeState({ resources: { ...stellar, heavyElement: 0.5 }, prestige }).unlocked.projects,
+    ).toEqual([]);
+    const s = makeState({ resources: eraResources('planet'), prestige });
     expect(s.unlocked.eras).toContain('planet');
     expect(s.unlocked.projects).toEqual(['rockyPlanet']);
     expect(s.unlocked.upgrades).toContain('rProcess');
   });
 
-  it('unlocks the nucleosynthesis era at 100 hadrons', () => {
-    expect(makeState({ resources: { hadron: 99 } }).unlocked.eras).toEqual(['quantum']);
-    expect(makeState({ resources: { hadron: 100 } }).unlocked.eras).toEqual([
+  it('keeps the rocky planet locked in the planet era without the protoplanetary disk', () => {
+    const s = makeState({ resources: eraResources('planet') });
+    expect(s.unlocked.eras).toContain('planet');
+    expect(s.unlocked.upgrades).toContain('rProcess');
+    expect(s.unlocked.projects).toEqual([]);
+  });
+
+  it('unlocks the nucleosynthesis era at 400 hadrons', () => {
+    expect(makeState({ resources: { hadron: 399 } }).unlocked.eras).toEqual(['quantum']);
+    expect(makeState({ resources: { hadron: 400 } }).unlocked.eras).toEqual([
       'quantum',
       'nucleosynthesis',
     ]);
@@ -162,7 +252,7 @@ describe('era gating', () => {
   });
 
   it('unlocks the era and its generators in the same pass', () => {
-    const s = makeState({ resources: { hadron: 100, hydrogen: 1000 } });
+    const s = makeState({ resources: { hadron: 400, hydrogen: 1000 } });
     expect(s.unlocked.generators).toEqual(
       expect.arrayContaining(['protonCapture', 'heliumSynthesis']),
     );
@@ -173,25 +263,26 @@ describe('era gating', () => {
       'deuteriumBottleneck',
     );
     expect(
-      makeState({ resources: { hadron: 100 }, generators: { protonCapture: 5 } }).unlocked.upgrades,
+      makeState({ resources: { hadron: 400 }, generators: { protonCapture: 5 } }).unlocked.upgrades,
     ).toContain('deuteriumBottleneck');
   });
 
-  it('unlocks the stellar era at 1000 atoms, with gas clouds available', () => {
-    const before = makeState({ resources: { hadron: 100, atom: 999 } });
+  it('unlocks the stellar era at 15000 atoms, with gas clouds available', () => {
+    const before = makeState({ resources: { hadron: 400, atom: 14999 } });
     expect(before.unlocked.eras).not.toContain('stellar');
-    const s = makeState({ resources: { hadron: 100, atom: 1000 } });
+    const s = makeState({ resources: { hadron: 400, atom: 15000 } });
     expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar']);
     expect(s.unlocked.generators).toContain('gasCloud');
     expect(s.unlocked.generators).not.toContain('supernova');
   });
 
-  it('unlocks supernovae at 10 stars inside the stellar era', () => {
-    const s = makeState({ resources: { atom: 1000, gas: 50, star: 10 } });
+  it('unlocks supernovae at 60 oxygen inside the stellar era', () => {
+    const stellar = eraResources('stellar');
+    const s = makeState({ resources: { ...stellar, gas: 300, star: 12, oxygen: 60 } });
     expect(s.unlocked.generators).toEqual(
       expect.arrayContaining(['stellarCollapse', 'tripleAlpha', 'supernova']),
     );
-    expect(makeState({ resources: { atom: 1000, star: 9 } }).unlocked.generators).not.toContain(
+    expect(makeState({ resources: { ...stellar, oxygen: 59 } }).unlocked.generators).not.toContain(
       'supernova',
     );
   });
@@ -201,7 +292,8 @@ describe('era gating', () => {
       'jeansInstability',
     );
     expect(
-      makeState({ resources: { atom: 1000 }, generators: { gasCloud: 5 } }).unlocked.upgrades,
+      makeState({ resources: eraResources('stellar'), generators: { gasCloud: 5 } }).unlocked
+        .upgrades,
     ).toContain('jeansInstability');
   });
 });

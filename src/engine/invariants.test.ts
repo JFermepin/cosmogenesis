@@ -1,17 +1,25 @@
 import {
+  CONSTANT_IDS,
+  D,
+  ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  PERMANENT_UPGRADE_IDS,
   PROJECT_IDS,
   RESOURCE_IDS,
   UPGRADES,
   UPGRADE_IDS,
+  bigCrunch,
   buyGenerator,
+  buyPermanentUpgrade,
   buyProject,
   buyUpgrade,
   createInitialState,
   isStateValid,
+  setPendingConstant,
   tap,
   tick,
+  unlockConstant,
   type GameState,
   type GeneratorId,
   type ResourceId,
@@ -36,7 +44,12 @@ interface Step {
   discarded: boolean;
 }
 
-function randomStep(state: GameState, random: () => number, maxDt: number): Step {
+function randomStep(
+  state: GameState,
+  random: () => number,
+  maxDt: number,
+  prestigeActions: boolean,
+): Step {
   const roll = random();
   if (roll < 0.3) return { state: tap(state), discarded: false };
   if (roll < 0.6) {
@@ -51,6 +64,21 @@ function randomStep(state: GameState, random: () => number, maxDt: number): Step
     const id = PROJECT_IDS[Math.floor(random() * PROJECT_IDS.length)];
     return { state: buyProject(state, id), discarded: false };
   }
+  if (!prestigeActions) return tick(state, random() * maxDt);
+  if (roll < 0.72) return { state: bigCrunch(state), discarded: false };
+  if (roll < 0.74) {
+    const id = CONSTANT_IDS[Math.floor(random() * CONSTANT_IDS.length)];
+    return { state: unlockConstant(state, id), discarded: false };
+  }
+  if (roll < 0.76) {
+    const id = CONSTANT_IDS[Math.floor(random() * CONSTANT_IDS.length)];
+    // -4..4: incluye niveles fuera de rango para ejercitar el clamp.
+    return { state: setPendingConstant(state, id, Math.floor(random() * 9) - 4), discarded: false };
+  }
+  if (roll < 0.78) {
+    const id = PERMANENT_UPGRADE_IDS[Math.floor(random() * PERMANENT_UPGRADE_IDS.length)];
+    return { state: buyPermanentUpgrade(state, id), discarded: false };
+  }
   return tick(state, random() * maxDt);
 }
 
@@ -62,9 +90,44 @@ function check(prev: GameState, next: GameState, discarded: boolean, i: number, 
   const where = `step ${i} (seed ${seed})`;
   if (discarded) throw new Error(`tick discarded at ${where}`);
   if (!isStateValid(next)) throw new Error(`Invalid state at ${where}`);
-  for (const key of ['eras', 'generators', 'upgrades', 'projects'] as const) {
-    if (!isPrefix<string>(prev.unlocked[key], next.unlocked[key])) {
-      throw new Error(`unlocked.${key} not a prefix at ${where}`);
+  // El Big Crunch es la única excepción documentada a "los desbloqueos solo se agregan".
+  const crunched = next.prestige.crunches > prev.prestige.crunches;
+  if (!crunched) {
+    for (const key of ['eras', 'generators', 'upgrades', 'projects'] as const) {
+      if (!isPrefix<string>(prev.unlocked[key], next.unlocked[key])) {
+        throw new Error(`unlocked.${key} not a prefix at ${where}`);
+      }
+    }
+  }
+  if (next.prestige.totalSingularities.lt(next.prestige.singularities)) {
+    throw new Error(`more singularities than ever earned at ${where}`);
+  }
+  for (const key of ['unlockedConstants', 'permanentUpgrades'] as const) {
+    if (!isPrefix<string>(prev.prestige[key], next.prestige[key])) {
+      throw new Error(`prestige.${key} not a prefix at ${where}`);
+    }
+  }
+  if (next.prestige.totalSingularities.lt(prev.prestige.totalSingularities)) {
+    throw new Error(`total singularities decreased at ${where}`);
+  }
+  if (crunched) {
+    if (next.prestige.crunches !== prev.prestige.crunches + 1) {
+      throw new Error(`crunch counted more than once at ${where}`);
+    }
+    for (const id of CONSTANT_IDS) {
+      if (next.prestige.constants.active[id] !== prev.prestige.constants.pending[id]) {
+        throw new Error(`active constants differ from the previous pending ones at ${where}`);
+      }
+    }
+  } else if (next.prestige.singularities.gt(prev.prestige.singularities)) {
+    throw new Error(`singularities grew without a crunch at ${where}`);
+  }
+  for (const id of CONSTANT_IDS) {
+    if (
+      !next.prestige.unlockedConstants.includes(id) &&
+      next.prestige.constants.pending[id] !== 0
+    ) {
+      throw new Error(`locked constant ${id} has a pending level at ${where}`);
     }
   }
   if (!next.upgrades.every((u) => next.unlocked.upgrades.includes(u))) {
@@ -87,11 +150,17 @@ function check(prev: GameState, next: GameState, discarded: boolean, i: number, 
   }
 }
 
-function run(start: GameState, seed: number, steps: number, maxDt: number): GameState {
+function run(
+  start: GameState,
+  seed: number,
+  steps: number,
+  maxDt: number,
+  prestigeActions = true,
+): GameState {
   const random = rng(seed);
   let state = start;
   for (let i = 0; i < steps; i++) {
-    const step = randomStep(state, random, maxDt);
+    const step = randomStep(state, random, maxDt, prestigeActions);
     check(state, step.state, step.discarded, i, seed);
     state = step.state;
   }
@@ -99,11 +168,23 @@ function run(start: GameState, seed: number, steps: number, maxDt: number): Game
 }
 
 describe('engine invariants', () => {
+  // El Big Crunch tiene un 2% por paso pero solo se habilita con la primera estrella, así que
+  // ocurre ~1 vez por semilla y vuelve al inicio: estas corridas casi no compran prestige.
+  // Las compras de prestige las cubre el test de números grandes (arranca con 1e300
+  // Singularidades) y las eras posteriores, la corrida larga sin acciones de prestige.
   it.each([1, 2, 3, 42, 1337])('random play with seed %i keeps the state valid', (seed) => {
     const state = run(createInitialState(), seed, 3000, 5);
     const quantumGenerators = GENERATOR_IDS.filter((id) => GENERATORS[id].era === 'quantum');
     for (const id of quantumGenerators) expect(state.generators[id].gt(0)).toBe(true);
     expect(state.upgrades.some((id) => UPGRADES[id].era === 'quantum')).toBe(true);
+  });
+
+  it('a long run without prestige actions reaches every era and keeps the state valid', () => {
+    // maxDt 20 (ticks de 10 s en promedio, ~4 h de juego en 5000 pasos): con el ritmo de la
+    // Task 11 el jugador al azar no llega a la era Planeta con ticks de 5 s; con 12 ya llega,
+    // así que 20 deja margen sin sumar pasos (el test sigue en pocos segundos).
+    const state = run(createInitialState(), 2, 5000, 20, false);
+    expect(state.unlocked.eras).toEqual([...ERA_IDS]);
   });
 
   it.each([1, 2, 3])('large numbers with seed %i keep the state valid', (seed) => {
@@ -114,6 +195,7 @@ describe('engine invariants', () => {
       generators: Object.fromEntries(GENERATOR_IDS.map((id) => [id, 1000])) as Partial<
         Record<GeneratorId, DecimalSource>
       >,
+      prestige: { singularities: D('1e300'), totalSingularities: D('1e300') },
     });
     run(start, seed, 500, 1e9);
   });

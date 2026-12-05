@@ -71,3 +71,19 @@ export const MILESTONE_IDS = [
   'firstWorld',
 ] as const;
 export type MilestoneId = (typeof MILESTONE_IDS)[number];
+
+/** Constantes fundamentales, en orden de desbloqueo (cada una exige la anterior). */
+export const CONSTANT_IDS = ['gravity', 'fineStructure', 'darkEnergy'] as const;
+export type ConstantId = (typeof CONSTANT_IDS)[number];
+
+export const PERMANENT_UPGRADE_IDS = [
+  'quantumFoam',
+  'cosmicInheritance',
+  'primordialEchoes',
+  'baryonSea',
+  'stellarNurseries',
+  'eternalInflation',
+  'singularityResonance',
+  'protoplanetaryDisk',
+] as const;
+export type PermanentUpgradeId = (typeof PERMANENT_UPGRADE_IDS)[number];

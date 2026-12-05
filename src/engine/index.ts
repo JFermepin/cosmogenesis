@@ -1,15 +1,46 @@
 export * from './content';
 export { D, Decimal, isValidDecimal, snapDecimal, type DecimalSource } from './decimal';
-export { createInitialState, type GameState } from './state';
-export { isConditionMet, updateUnlocks, visibleResources } from './conditions';
+export {
+  constantLevels,
+  createInitialPrestige,
+  createInitialState,
+  type GameState,
+  type PrestigeState,
+} from './state';
+export {
+  isConditionMet,
+  isMilestoneConditionMet,
+  updateUnlocks,
+  visibleResources,
+} from './conditions';
 export { progressEvents, updateMilestones, updateProgress, type ProgressEvents } from './progress';
 export {
+  constantEffects,
+  constantFactor,
   generatorCost,
   generatorMultiplier,
+  levelFactor,
+  offlineEfficiency,
+  permanentFactor,
+  permanentGeneratorMultiplier,
   productionPerSecond,
   resourceRatePerSecond,
   tapValue,
+  type ConstantEffectView,
 } from './formulas';
+export {
+  bigCrunch,
+  buyPermanentUpgrade,
+  canBigCrunch,
+  canBuyPermanentUpgrade,
+  canUnlockConstant,
+  constantUnlockStatus,
+  setPendingConstant,
+  singularityGain,
+  singularityGainExact,
+  unlockConstant,
+  type ConstantUnlockStatus,
+} from './prestige';
 export { isStateValid } from './validate';
 export { tick, type TickResult } from './tick';
 export {

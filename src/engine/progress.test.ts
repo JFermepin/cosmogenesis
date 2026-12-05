@@ -1,8 +1,9 @@
 import { D } from './decimal';
+import { PROJECTS } from './content';
 import { buyGenerator, buyProject } from './actions';
 import { progressEvents, updateProgress } from './progress';
 import { createInitialState } from './state';
-import { makeState } from './testing';
+import { eraResources, makeState } from './testing';
 import { tick } from './tick';
 
 describe('milestones', () => {
@@ -15,7 +16,7 @@ describe('milestones', () => {
   });
 
   it('records several milestones of one pass in content order', () => {
-    expect(makeState({ resources: { hadron: 100, quark: 1 } }).milestones).toEqual([
+    expect(makeState({ resources: { hadron: 400, quark: 1 } }).milestones).toEqual([
       'firstQuark',
       'firstHadron',
       'firstThreeMinutes',
@@ -40,13 +41,13 @@ describe('milestones', () => {
 
   it('era milestones see the era unlocked in the same pass', () => {
     const base = createInitialState();
-    const s = updateProgress({ ...base, resources: { ...base.resources, hadron: D(100) } });
+    const s = updateProgress({ ...base, resources: { ...base.resources, hadron: D(400) } });
     expect(s.unlocked.eras).toContain('nucleosynthesis');
     expect(s.milestones).toContain('firstThreeMinutes');
   });
 
   it('is reached through actions', () => {
-    const s = buyGenerator(makeState({ resources: { energy: 10 } }), 'fluctuation');
+    const s = buyGenerator(makeState({ resources: { energy: 40 } }), 'fluctuation');
     expect(s.milestones).toEqual(['quantumVacuum']);
   });
 
@@ -56,7 +57,10 @@ describe('milestones', () => {
   });
 
   it('buying the planet reaches the final milestone', () => {
-    const s = makeState({ resources: { heavyElement: 1e5 } });
+    const s = makeState({
+      resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
+      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+    });
     expect(s.milestones).toContain('stardust');
     expect(s.milestones).not.toContain('firstWorld');
     expect(buyProject(s, 'rockyPlanet').milestones).toContain('firstWorld');
@@ -71,7 +75,7 @@ describe('progressEvents', () => {
 
   it('lists the eras and milestones added between two states', () => {
     const prev = createInitialState();
-    const next = updateProgress({ ...prev, resources: { ...prev.resources, hadron: D(100) } });
+    const next = updateProgress({ ...prev, resources: { ...prev.resources, hadron: D(400) } });
     expect(progressEvents(prev, next)).toEqual({
       eras: ['nucleosynthesis'],
       milestones: ['firstHadron', 'firstThreeMinutes'],

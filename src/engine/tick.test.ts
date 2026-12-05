@@ -22,7 +22,7 @@ describe('tick', () => {
   });
 
   it('applies unlocks reached during the tick', () => {
-    const { state } = tick(makeState({ generators: { fluctuation: 50 } }), 1);
+    const { state } = tick(makeState({ generators: { fluctuation: 200 } }), 1);
     expect(state.unlocked.generators).toContain('quarkField');
   });
 
@@ -65,5 +65,25 @@ describe('tick', () => {
     const { state, discarded } = tick(makeState({ generators: { fluctuation: 10 } }), 144);
     expect(discarded).toBe(false);
     expect(state.resources.energy.toNumber()).toBeCloseTo(1440);
+  });
+
+  it('accumulates the stars produced in this universe, not the star balance', () => {
+    const s = makeState({ resources: { star: 100 }, generators: { stellarCollapse: 10 } });
+    const { state } = tick(s, 2);
+    const produced = state.resources.star.sub(100).toNumber();
+    expect(produced).toBeGreaterThan(0);
+    expect(state.stats.starsProduced.toNumber()).toBeCloseTo(produced);
+  });
+
+  it('does not count production of other resources as stars', () => {
+    const { state } = tick(makeState({ generators: { fluctuation: 10 } }), 2);
+    expect(state.resources.energy.gt(0)).toBe(true);
+    expect(state.stats.starsProduced.eq(0)).toBe(true);
+  });
+
+  it('keeps counting stars that were spent', () => {
+    const s = makeState({ generators: { stellarCollapse: 10 }, starsProduced: 5 });
+    const { state } = tick(s, 2);
+    expect(state.stats.starsProduced.toNumber()).toBeCloseTo(5 + state.resources.star.toNumber());
   });
 });
