@@ -19,7 +19,7 @@ export const CONSTANTS: Readonly<Record<ConstantId, Readonly<ConstantDef>>> = {
       { type: 'generatorCost', generators: ['recombination'], perLevel: 1.3 },
     ],
   },
-  /** El beneficio (offline) recién se usa en la Fase 4; hasta entonces solo pesa su costo. */
+  /** Λ: mejor progreso offline (eficiencia ×1,25 por nivel), estructuras más lentas. */
   darkEnergy: {
     id: 'darkEnergy',
     unlockCost: 15,

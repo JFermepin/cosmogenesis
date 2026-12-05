@@ -16,6 +16,7 @@ import {
   CONSTANT_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  OFFLINE_EFFICIENCY_BASE,
   PERMANENT_UPGRADES,
   type ConstantId,
   type GeneratorId,
@@ -152,7 +153,10 @@ describe('constants', () => {
     for (const e of CONSTANTS[id].effects) {
       const expected = e.perLevel ** level;
       if (e.type === 'offlineEfficiency') {
-        expect(offlineEfficiency(s).toNumber()).toBeCloseTo(expected, 10);
+        expect(offlineEfficiency(s).toNumber()).toBeCloseTo(
+          Number(OFFLINE_EFFICIENCY_BASE) * expected,
+          10,
+        );
         continue;
       }
       for (const g of e.generators) {
@@ -212,7 +216,7 @@ describe('constants', () => {
         constants: { active: constantLevels(), pending: constantLevels({ darkEnergy: 3 }) },
       },
     });
-    expect(offlineEfficiency(pendingOffline).eq(1)).toBe(true);
+    expect(offlineEfficiency(pendingOffline).toNumber()).toBe(0.5);
   });
 
   it('two constants on the same generator multiply their factors', () => {
@@ -224,7 +228,29 @@ describe('constants', () => {
   });
 
   it('offline efficiency is the base without dark energy', () => {
-    expect(offlineEfficiency(makeState()).eq(1)).toBe(true);
+    expect(offlineEfficiency(makeState()).toNumber()).toBe(0.5);
+  });
+});
+
+describe('offline efficiency values', () => {
+  const withDarkEnergy = (level: number) =>
+    makeState({
+      prestige: {
+        unlockedConstants: ['gravity', 'fineStructure', 'darkEnergy'],
+        constants: {
+          active: constantLevels({ darkEnergy: level }),
+          pending: constantLevels({ darkEnergy: level }),
+        },
+      },
+    });
+
+  it('is 0.5 without dark energy', () => {
+    expect(offlineEfficiency(withDarkEnergy(0)).toNumber()).toBe(0.5);
+  });
+
+  it('never exceeds active play: Λ+3 ≈ 0.98, Λ−3 ≈ 0.26', () => {
+    expect(offlineEfficiency(withDarkEnergy(3)).toNumber()).toBeCloseTo(0.9765625, 10);
+    expect(offlineEfficiency(withDarkEnergy(-3)).toNumber()).toBeCloseTo(0.256, 10);
   });
 });
 

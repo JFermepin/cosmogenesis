@@ -17,5 +17,8 @@ export const PRESTIGE_RESOURCE: ResourceId = 'star';
 /** Rango de nivel de cada constante (enteros). */
 export const CONSTANT_LEVELS = { min: -3, max: 3 } as const;
 
-/** Eficiencia offline sin constantes (la usa la Fase 4). */
-export const OFFLINE_EFFICIENCY_BASE: DecimalSource = 1;
+/**
+ * Eficiencia offline sin constantes: lo que rinde la ausencia respecto de jugar. Con 0,5 y Λ
+ * (×1,25 por nivel), Λ+3 ≈ 0,98: el offline nunca rinde más que jugar.
+ */
+export const OFFLINE_EFFICIENCY_BASE: DecimalSource = 0.5;

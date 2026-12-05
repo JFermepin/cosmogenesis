@@ -23,6 +23,11 @@ export interface PrestigeState {
   /** Cantidad de Big Crunches (number: contador, no valor del juego). */
   crunches: number;
   /**
+   * Segundos jugados en total, entre universos: tiempo activo más el offline acreditado.
+   * number: metadato, no valor del juego.
+   */
+  lifetimeSeconds: number;
+  /**
    * Niveles enteros de las constantes. `active` rige el universo actual; `pending` es lo que
    * eligió el jugador y pasa a `active` en el próximo Big Crunch.
    */
@@ -84,6 +89,7 @@ export function createInitialPrestige(): PrestigeState {
     singularities: D(0),
     totalSingularities: D(0),
     crunches: 0,
+    lifetimeSeconds: 0,
     constants: { active: constantLevels(), pending: constantLevels() },
     unlockedConstants: [],
     permanentUpgrades: [],

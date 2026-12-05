@@ -39,6 +39,18 @@ describe('isStateValid', () => {
     expect(isStateValid({ ...base, stats: { ...base.stats, playTimeSeconds: -1 } })).toBe(false);
   });
 
+  it('rejects an invalid lifetime', () => {
+    const base = createInitialState();
+    const withLifetime = (lifetimeSeconds: number) => ({
+      ...base,
+      prestige: { ...base.prestige, lifetimeSeconds },
+    });
+    expect(isStateValid(withLifetime(NaN))).toBe(false);
+    expect(isStateValid(withLifetime(-1))).toBe(false);
+    expect(isStateValid(withLifetime(Infinity))).toBe(false);
+    expect(isStateValid(withLifetime(12.5))).toBe(true);
+  });
+
   it('rejects invalid prestige numbers', () => {
     const base = createInitialState();
     const withPrestige = (patch: Partial<typeof base.prestige>) => ({

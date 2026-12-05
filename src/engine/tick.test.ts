@@ -31,6 +31,11 @@ describe('tick', () => {
     expect(state.stats.playTimeSeconds).toBeCloseTo(0.5);
   });
 
+  it('accumulates lifetime seconds', () => {
+    const { state } = tick(createInitialState(), 0.5);
+    expect(state.prestige.lifetimeSeconds).toBeCloseTo(0.5);
+  });
+
   it('does not mutate the input state', () => {
     const input = makeState({ generators: { fluctuation: 2 } });
     tick(input, 1);

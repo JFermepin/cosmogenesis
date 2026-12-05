@@ -98,6 +98,11 @@ describe('bigCrunch', () => {
     expect(bigCrunch(s)).toBe(s);
   });
 
+  it('keeps the lifetime play time', () => {
+    const s = makeState({ starsProduced: 1e6, prestige: { lifetimeSeconds: 1234 } });
+    expect(bigCrunch(s).prestige.lifetimeSeconds).toBe(1234);
+  });
+
   it('resets the universe', () => {
     const next = bigCrunch(advanced());
     const fresh = createInitialState();

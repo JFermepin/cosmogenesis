@@ -35,6 +35,8 @@ export function isStateValid(state: GameState): boolean {
     ]) &&
     Number.isFinite(state.stats.playTimeSeconds) &&
     state.stats.playTimeSeconds >= 0 &&
+    Number.isFinite(prestige.lifetimeSeconds) &&
+    prestige.lifetimeSeconds >= 0 &&
     Number.isInteger(prestige.crunches) &&
     prestige.crunches >= 0 &&
     levelsValid(prestige.constants.active) &&

@@ -32,6 +32,10 @@ export function tick(state: GameState, dtSeconds: number): TickResult {
       playTimeSeconds: state.stats.playTimeSeconds + dtSeconds,
       starsProduced,
     },
+    prestige: {
+      ...state.prestige,
+      lifetimeSeconds: state.prestige.lifetimeSeconds + dtSeconds,
+    },
   });
 
   if (!isStateValid(next)) {
