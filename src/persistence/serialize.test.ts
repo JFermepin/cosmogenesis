@@ -1,0 +1,241 @@
+import {
+  D,
+  CONSTANT_IDS,
+  constantLevels,
+  createInitialPrestige,
+  createInitialState,
+  type GameState,
+} from '@/engine';
+import { makeState } from '@/engine/testing';
+import { decodeSave, encodeSave, parseDecimal } from './serialize';
+
+/** Pasa por JSON como en el storage real. */
+const viaJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+
+function richState(): GameState {
+  const base = makeState({
+    resources: { energy: '1.5e300', quark: 12.25 },
+    generators: { fluctuation: 7, quarkField: 2 },
+    upgrades: ['strongerFluctuations'],
+    starsProduced: 42,
+    prestige: {
+      singularities: D(3),
+      totalSingularities: D(10),
+      crunches: 2,
+      lifetimeSeconds: 5000,
+      unlockedConstants: ['gravity', 'fineStructure'],
+      constants: {
+        active: constantLevels({ gravity: 2 }),
+        pending: constantLevels({ gravity: 3, fineStructure: -1 }),
+      },
+      permanentUpgrades: ['quantumFoam'],
+    },
+  });
+  return { ...base, stats: { ...base.stats, playTimeSeconds: 321.5 } };
+}
+
+/** Sobre serializado y vuelto a parsear, para editarlo como lo haría un save viejo o roto. */
+function rawSave(state: GameState = richState()): any {
+  return viaJson(encodeSave({ state, pendingEvents: [] }, { sequence: 1, savedAt: 1000 }));
+}
+
+describe('parseDecimal', () => {
+  it.each(['0', '1.5', '1e300', 'ee20', '1.2345678899999535e1000'])('accepts %p', (s) => {
+    expect(parseDecimal(s)?.toString()).toBe(s);
+  });
+
+  it.each([
+    'abc',
+    '',
+    ' 12 ',
+    '1,5',
+    '1e',
+    'NaN',
+    'Infinity',
+    '-5',
+    '0x10',
+    12,
+    null,
+    undefined,
+    {},
+  ])('rejects %p', (value) => {
+    expect(parseDecimal(value)).toBeNull();
+  });
+});
+
+describe('encodeSave / decodeSave', () => {
+  it('round-trips a state exactly', () => {
+    const state = richState();
+    const loaded = decodeSave(rawSave(state));
+    expect(loaded).not.toBeNull();
+    expect(loaded!.state.resources.energy.eq(state.resources.energy)).toBe(true);
+    expect(loaded!.state.resources.quark.eq(12.25)).toBe(true);
+    expect(loaded!.state.generators.fluctuation.eq(7)).toBe(true);
+    expect(loaded!.state.upgrades).toEqual(['strongerFluctuations']);
+    expect(loaded!.state.stats.playTimeSeconds).toBe(321.5);
+    expect(loaded!.state.stats.starsProduced.eq(42)).toBe(true);
+    expect(loaded!.state.prestige.lifetimeSeconds).toBe(5000);
+    expect(loaded!.state.prestige.constants.pending).toEqual(
+      constantLevels({ gravity: 3, fineStructure: -1 }),
+    );
+    expect(loaded!.state.prestige.permanentUpgrades).toEqual(['quantumFoam']);
+    expect(loaded!.sequence).toBe(1);
+    expect(loaded!.savedAt).toBe(1000);
+  });
+
+  it('round-trips huge numbers and negative zero', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      resources: { ...base.resources, energy: D('ee20'), quark: D(5).sub(5).neg() },
+    };
+    const loaded = decodeSave(rawSave(state))!;
+    expect(loaded.state.resources.energy.eq(D('ee20'))).toBe(true);
+    expect(loaded.state.resources.quark.eq(0)).toBe(true);
+  });
+
+  it('encodes every Decimal as a string', () => {
+    const raw = rawSave();
+    expect(typeof raw.state.resources.energy).toBe('string');
+    expect(typeof raw.state.prestige.singularities).toBe('string');
+    expect(typeof raw.state.stats.starsProduced).toBe('string');
+  });
+
+  it.each([null, 'x', 1, [], {}])('rejects a non-save %p', (raw) => {
+    expect(decodeSave(raw)).toBeNull();
+  });
+
+  it('rejects a save without state, resources or generators', () => {
+    const a = rawSave();
+    delete a.state;
+    const b = rawSave();
+    delete b.state.resources;
+    const c = rawSave();
+    c.state.generators = [];
+    expect(decodeSave(a)).toBeNull();
+    expect(decodeSave(b)).toBeNull();
+    expect(decodeSave(c)).toBeNull();
+  });
+
+  it('rejects an invalid savedAt or sequence', () => {
+    const a = rawSave();
+    a.savedAt = 'yesterday';
+    const b = rawSave();
+    b.sequence = 1.5;
+    expect(decodeSave(a)).toBeNull();
+    expect(decodeSave(b)).toBeNull();
+  });
+
+  it.each(['NaN', 'Infinity', '-3', 'abc', 7])('rejects a corrupt number %p', (value) => {
+    const raw = rawSave();
+    raw.state.resources.energy = value;
+    expect(decodeSave(raw)).toBeNull();
+  });
+
+  it('rejects corrupt prestige numbers and levels', () => {
+    const a = rawSave();
+    a.state.prestige.singularities = 'NaN';
+    const b = rawSave();
+    b.state.prestige.constants.active.gravity = 9;
+    const c = rawSave();
+    c.state.prestige.crunches = -1;
+    const d = rawSave();
+    d.state.stats.playTimeSeconds = -5;
+    expect(decodeSave(a)).toBeNull();
+    expect(decodeSave(b)).toBeNull();
+    expect(decodeSave(c)).toBeNull();
+    expect(decodeSave(d)).toBeNull();
+  });
+
+  it('fills a resource missing from an old save with 0 and drops unknown ones', () => {
+    const raw = rawSave();
+    delete raw.state.resources.heavyElement;
+    raw.state.resources.phlogiston = '5';
+    const loaded = decodeSave(raw)!;
+    expect(loaded.state.resources.heavyElement.eq(0)).toBe(true);
+    expect('phlogiston' in loaded.state.resources).toBe(false);
+  });
+
+  it('keeps the progress of a save without prestige', () => {
+    const raw = rawSave();
+    delete raw.state.prestige;
+    delete raw.state.stats;
+    const loaded = decodeSave(raw)!;
+    expect(loaded.state.prestige).toEqual(createInitialPrestige());
+    expect(loaded.state.resources.energy.eq(D('1.5e300'))).toBe(true);
+    expect(loaded.state.stats.playTimeSeconds).toBe(0);
+  });
+
+  it('fills constants missing from an old save', () => {
+    const raw = rawSave();
+    delete raw.state.prestige.constants.active.darkEnergy;
+    delete raw.state.prestige.constants.pending;
+    const loaded = decodeSave(raw)!;
+    expect(Object.keys(loaded.state.prestige.constants.active).sort()).toEqual(
+      [...CONSTANT_IDS].sort(),
+    );
+    expect(loaded.state.prestige.constants.pending).toEqual(constantLevels());
+  });
+
+  it('filters unknown and duplicated ids from every list', () => {
+    const raw = rawSave();
+    raw.state.upgrades = ['strongerFluctuations', 'removedUpgrade', 'strongerFluctuations'];
+    raw.state.projects = ['deathStar'];
+    raw.state.milestones = ['quantumVacuum', 'bogus'];
+    raw.state.unlocked.generators = ['fluctuation', 'warpDrive'];
+    raw.state.prestige.permanentUpgrades = ['quantumFoam', 'renamedUpgrade'];
+    raw.state.prestige.unlockedConstants = ['gravity', 'planck'];
+    const loaded = decodeSave(raw)!;
+    expect(loaded.state.upgrades).toEqual(['strongerFluctuations']);
+    expect(loaded.state.projects).toEqual([]);
+    expect(loaded.state.milestones).toContain('quantumVacuum');
+    expect(loaded.state.milestones).not.toContain('bogus');
+    expect(loaded.state.unlocked.generators).not.toContain('warpDrive');
+    expect(loaded.state.prestige.permanentUpgrades).toEqual(['quantumFoam']);
+    expect(loaded.state.prestige.unlockedConstants).toEqual(['gravity']);
+  });
+
+  it('treats a list that is not an array as empty', () => {
+    const raw = rawSave();
+    raw.state.upgrades = 'strongerFluctuations';
+    expect(decodeSave(raw)!.state.upgrades).toEqual([]);
+  });
+
+  it('orders unlocked constants and zeroes the levels of locked ones', () => {
+    const raw = rawSave();
+    raw.state.prestige.unlockedConstants = ['fineStructure', 'gravity'];
+    raw.state.prestige.constants.active.darkEnergy = 2;
+    raw.state.prestige.constants.pending.darkEnergy = -1;
+    const { prestige } = decodeSave(raw)!.state;
+    expect(prestige.unlockedConstants).toEqual(['gravity', 'fineStructure']);
+    expect(prestige.constants.active.darkEnergy).toBe(0);
+    expect(prestige.constants.pending.darkEnergy).toBe(0);
+  });
+
+  it('repairs total singularities below the available ones', () => {
+    const raw = rawSave();
+    raw.state.prestige.singularities = '20';
+    raw.state.prestige.totalSingularities = '10';
+    expect(decodeSave(raw)!.state.prestige.totalSingularities.eq(20)).toBe(true);
+  });
+
+  it('runs updateProgress on the loaded state', () => {
+    const raw = rawSave();
+    raw.state.unlocked = { eras: [], generators: [], upgrades: [], projects: [] };
+    expect(decodeSave(raw)!.state.unlocked.eras).toContain('quantum');
+  });
+
+  it('keeps only reached milestones with an event as pending events', () => {
+    const state = { ...richState(), milestones: ['quantumVacuum', 'lastScattering'] as const };
+    const raw = viaJson(
+      encodeSave(
+        {
+          state: state as GameState,
+          pendingEvents: ['lastScattering', 'quantumVacuum', 'firstWorld'],
+        },
+        { sequence: 1, savedAt: 1 },
+      ),
+    );
+    expect(decodeSave(raw)!.pendingEvents).toEqual(['lastScattering']);
+  });
+});

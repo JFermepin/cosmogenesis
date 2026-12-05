@@ -1,0 +1,255 @@
+import {
+  CONSTANT_IDS,
+  CONSTANT_LEVELS,
+  D,
+  ERA_IDS,
+  GENERATOR_IDS,
+  MILESTONES,
+  MILESTONE_IDS,
+  PERMANENT_UPGRADE_IDS,
+  PROJECT_IDS,
+  RESOURCE_IDS,
+  UPGRADE_IDS,
+  createInitialPrestige,
+  createInitialState,
+  isStateValid,
+  isValidDecimal,
+  updateProgress,
+  type ConstantId,
+  type Decimal,
+  type GameState,
+  type MilestoneId,
+} from '@/engine';
+import { CURRENT_SAVE_VERSION } from './migrations';
+
+/** Lo que se guarda además del estado. */
+export interface SaveData {
+  state: GameState;
+  /** Hitos con evento todavía no mostrados (sus modales se restauran al cargar). */
+  pendingEvents: readonly MilestoneId[];
+}
+
+export interface SaveMeta {
+  /** Crece en cada guardado: decide qué slot es el más nuevo. */
+  sequence: number;
+  /** Date.now() al guardar; solo se usa para calcular el offline. */
+  savedAt: number;
+}
+
+export type LoadedSave = SaveData & SaveMeta;
+
+type Levels = Record<ConstantId, number>;
+
+export interface SerializedState {
+  resources: Record<string, string>;
+  generators: Record<string, string>;
+  upgrades: string[];
+  projects: string[];
+  milestones: string[];
+  unlocked: { eras: string[]; generators: string[]; upgrades: string[]; projects: string[] };
+  stats: { playTimeSeconds: number; starsProduced: string };
+  prestige: {
+    singularities: string;
+    totalSingularities: string;
+    crunches: number;
+    lifetimeSeconds: number;
+    constants: { active: Levels; pending: Levels };
+    unlockedConstants: string[];
+    permanentUpgrades: string[];
+  };
+}
+
+export interface SaveEnvelope extends SaveMeta {
+  saveVersion: number;
+  state: SerializedState;
+  pendingEvents: string[];
+}
+
+/** 0 siempre como '0' (un -0 no daría un string canónico). */
+const str = (d: Decimal): string => (d.eq(0) ? '0' : d.toString());
+
+function strRecord<K extends string>(record: Record<K, Decimal>): Record<string, string> {
+  return Object.fromEntries(Object.entries<Decimal>(record).map(([k, v]) => [k, str(v)]));
+}
+
+export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
+  const { state } = data;
+  const { prestige } = state;
+  return {
+    saveVersion: CURRENT_SAVE_VERSION,
+    sequence: meta.sequence,
+    savedAt: meta.savedAt,
+    state: {
+      resources: strRecord(state.resources),
+      generators: strRecord(state.generators),
+      upgrades: [...state.upgrades],
+      projects: [...state.projects],
+      milestones: [...state.milestones],
+      unlocked: {
+        eras: [...state.unlocked.eras],
+        generators: [...state.unlocked.generators],
+        upgrades: [...state.unlocked.upgrades],
+        projects: [...state.unlocked.projects],
+      },
+      stats: {
+        playTimeSeconds: state.stats.playTimeSeconds,
+        starsProduced: str(state.stats.starsProduced),
+      },
+      prestige: {
+        singularities: str(prestige.singularities),
+        totalSingularities: str(prestige.totalSingularities),
+        crunches: prestige.crunches,
+        lifetimeSeconds: prestige.lifetimeSeconds,
+        constants: {
+          active: { ...prestige.constants.active },
+          pending: { ...prestige.constants.pending },
+        },
+        unlockedConstants: [...prestige.unlockedConstants],
+        permanentUpgrades: [...prestige.permanentUpgrades],
+      },
+    },
+    pendingEvents: [...data.pendingEvents],
+  };
+}
+
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * Decimal finito y ≥ 0 desde el string canónico que escribe `encodeSave`. `new Decimal('abc')`
+ * da 0 sin error y `'1,5'` da 15: por eso se exige que el string vuelva idéntico.
+ */
+export function parseDecimal(value: unknown): Decimal | null {
+  if (typeof value !== 'string') return null;
+  const d = D(value);
+  if (d.toString() !== value || !isValidDecimal(d) || d.lt(0)) return null;
+  return d;
+}
+
+/** Señal interna: un número corrupto invalida el slot entero. */
+class Corrupt extends Error {}
+
+function decimalOr(value: unknown, fallback: Decimal): Decimal {
+  if (value === undefined) return fallback;
+  const d = parseDecimal(value);
+  if (d === null) throw new Corrupt();
+  return d;
+}
+
+function seconds(value: unknown): number {
+  if (value === undefined) return 0;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Corrupt();
+  return value;
+}
+
+function decimalRecord<K extends string>(raw: unknown, ids: readonly K[]): Record<K, Decimal> {
+  if (!isRecord(raw)) throw new Corrupt();
+  return Object.fromEntries(ids.map((id) => [id, decimalOr(raw[id], D(0))])) as Record<K, Decimal>;
+}
+
+/** Ids conocidos y sin repetir, en el orden guardado; si no es un array, vacío. */
+function idList<K extends string>(raw: unknown, known: readonly K[]): K[] {
+  if (!Array.isArray(raw)) return [];
+  const out: K[] = [];
+  for (const id of raw) {
+    if (known.includes(id as K) && !out.includes(id as K)) out.push(id as K);
+  }
+  return out;
+}
+
+function levels(raw: unknown): Levels {
+  const source = isRecord(raw) ? raw : {};
+  return Object.fromEntries(
+    CONSTANT_IDS.map((id) => {
+      const l = source[id];
+      if (l === undefined) return [id, 0];
+      if (
+        !Number.isInteger(l) ||
+        (l as number) < CONSTANT_LEVELS.min ||
+        (l as number) > CONSTANT_LEVELS.max
+      ) {
+        throw new Corrupt();
+      }
+      return [id, l];
+    }),
+  ) as Levels;
+}
+
+function decodePrestige(raw: unknown): GameState['prestige'] {
+  const initial = createInitialPrestige();
+  if (raw === undefined) return initial;
+  if (!isRecord(raw)) throw new Corrupt();
+  const crunches = raw.crunches ?? 0;
+  if (!Number.isInteger(crunches) || (crunches as number) < 0) throw new Corrupt();
+  // Orden del contenido (G → α → Λ); las bloqueadas, en nivel 0.
+  const unlocked = idList(raw.unlockedConstants, CONSTANT_IDS);
+  const unlockedConstants = CONSTANT_IDS.filter((id) => unlocked.includes(id));
+  const constants = isRecord(raw.constants) ? raw.constants : {};
+  const lock = (l: Levels): Levels =>
+    Object.fromEntries(
+      CONSTANT_IDS.map((id) => [id, unlockedConstants.includes(id) ? l[id] : 0]),
+    ) as Levels;
+  const singularities = decimalOr(raw.singularities, initial.singularities);
+  const total = decimalOr(raw.totalSingularities, initial.totalSingularities);
+  return {
+    singularities,
+    totalSingularities: total.lt(singularities) ? singularities : total,
+    crunches: crunches as number,
+    lifetimeSeconds: seconds(raw.lifetimeSeconds),
+    constants: { active: lock(levels(constants.active)), pending: lock(levels(constants.pending)) },
+    unlockedConstants,
+    permanentUpgrades: idList(raw.permanentUpgrades, PERMANENT_UPGRADE_IDS),
+  };
+}
+
+function decodeState(raw: unknown): GameState {
+  if (!isRecord(raw)) throw new Corrupt();
+  const fresh = createInitialState();
+  const unlocked = isRecord(raw.unlocked) ? raw.unlocked : {};
+  const stats = raw.stats === undefined ? {} : raw.stats;
+  if (!isRecord(stats)) throw new Corrupt();
+  return {
+    resources: decimalRecord(raw.resources, RESOURCE_IDS),
+    generators: decimalRecord(raw.generators, GENERATOR_IDS),
+    upgrades: idList(raw.upgrades, UPGRADE_IDS),
+    projects: idList(raw.projects, PROJECT_IDS),
+    milestones: idList(raw.milestones, MILESTONE_IDS),
+    unlocked: {
+      eras: idList(unlocked.eras, ERA_IDS),
+      generators: idList(unlocked.generators, GENERATOR_IDS),
+      upgrades: idList(unlocked.upgrades, UPGRADE_IDS),
+      projects: idList(unlocked.projects, PROJECT_IDS),
+    },
+    stats: {
+      playTimeSeconds: seconds(stats.playTimeSeconds),
+      starsProduced: decimalOr(stats.starsProduced, fresh.stats.starsProduced),
+    },
+    prestige: decodePrestige(raw.prestige),
+  };
+}
+
+/**
+ * Sobre de la versión actual → datos del juego, o null si no se puede usar. Es la única
+ * barrera contra datos malos: repara lo que se puede reparar sin inventar progreso (ids
+ * desconocidos, registros y constantes incompletos, prestige faltante) y rechaza solo
+ * estructura faltante o números corruptos.
+ */
+export function decodeSave(raw: unknown): LoadedSave | null {
+  if (!isRecord(raw)) return null;
+  const { sequence, savedAt } = raw;
+  if (!Number.isInteger(sequence) || (sequence as number) < 0) return null;
+  if (typeof savedAt !== 'number' || !Number.isFinite(savedAt)) return null;
+  let state: GameState;
+  try {
+    state = decodeState(raw.state);
+  } catch (error) {
+    if (error instanceof Corrupt) return null;
+    throw error;
+  }
+  if (!isStateValid(state)) return null;
+  state = updateProgress(state);
+  const pendingEvents = idList(raw.pendingEvents, MILESTONE_IDS).filter(
+    (id) => state.milestones.includes(id) && MILESTONES[id].event !== undefined,
+  );
+  return { state, pendingEvents, sequence: sequence as number, savedAt };
+}
