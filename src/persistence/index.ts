@@ -9,3 +9,11 @@ export {
   type SaveMeta,
 } from './serialize';
 export { CURRENT_SAVE_VERSION, migrate } from './migrations';
+export {
+  CORRUPT_KEY,
+  SLOT_KEYS,
+  loadGame,
+  saveGame,
+  type LoadResult,
+  type SlotId,
+} from './save-slots';
