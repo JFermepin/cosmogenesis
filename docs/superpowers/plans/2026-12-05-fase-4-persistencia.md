@@ -1540,17 +1540,17 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 **Files:**
 - Create: `src/persistence/save-slots.ts`, `src/persistence/save-slots.test.ts`
-- Modify: `src/persistence/index.ts`
+- Modify: `src/persistence/index.ts`, `src/persistence/serialize.ts` (`sequence` con `Number.isSafeInteger`)
 
 - [ ] **Step 1: Tests que fallan**
 
 `src/persistence/save-slots.test.ts`:
 
 ```ts
-import { D, createInitialState } from '@/engine';
+import { D } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { createMemoryStorage } from './storage';
-import { CORRUPT_KEY, SLOT_KEYS, loadGame, saveGame } from './save-slots';
+import { CORRUPT_KEY, FUTURE_KEY, SLOT_KEYS, loadGame, saveGame } from './save-slots';
 
 const withEnergy = (energy: number) => makeState({ resources: { energy } });
 const save = (storage: ReturnType<typeof createMemoryStorage>, energy: number, now = 1000) =>
@@ -1608,9 +1608,59 @@ describe('saveGame / loadGame', () => {
     const storage = createMemoryStorage();
     save(storage, 1);
     save(storage, 2);
-    storage.set(SLOT_KEYS.a, 'garbage');
-    expect(save(storage, 3)).toBe('a');
+    storage.set(SLOT_KEYS.b, 'garbage'); // el más nuevo, ilegible
+    expect(save(storage, 3)).toBe('b');
     expect(loadGame(storage).state.resources.energy.eq(3)).toBe(true);
+  });
+
+  it('overwrites a rejected slot even if its raw sequence is the highest, and stays monotonic', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    const raw = JSON.parse(storage.getString(SLOT_KEYS.a)!);
+    storage.set(SLOT_KEYS.a, JSON.stringify({ ...raw, sequence: 10 }));
+    storage.set(SLOT_KEYS.b, JSON.stringify({ sequence: 11, state: 'nope' }));
+    expect(save(storage, 2)).toBe('b');
+    const r = loadGame(storage);
+    expect(r.sequence).toBe(12);
+    expect(r.state.resources.energy.eq(2)).toBe(true);
+  });
+
+  it('treats a sequence beyond the safe integers as invalid', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    const raw = JSON.parse(storage.getString(SLOT_KEYS.a)!);
+    storage.set(SLOT_KEYS.a, JSON.stringify({ ...raw, sequence: 2 ** 53 }));
+    const r = loadGame(storage);
+    expect(r.corrupted).toBe(true);
+    expect(r.corruptSlots).toEqual(['a']);
+  });
+
+  it('never throws when the storage does', () => {
+    const base = createMemoryStorage({ [SLOT_KEYS.a]: 'x' });
+    const badGet = {
+      getString: () => {
+        throw new Error('boom');
+      },
+      set: base.set,
+    };
+    expect(loadGame(badGet).source).toBe('new');
+    const badSet = {
+      getString: base.getString,
+      set: () => {
+        throw new Error('boom');
+      },
+    };
+    expect(loadGame(badSet).corrupted).toBe(true);
+  });
+
+  it('refuses to write a state with corrupt numbers and leaves the slots intact', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    const before = storage.getString(SLOT_KEYS.a);
+    const bad = makeState({ resources: { energy: D(NaN) } });
+    expect(saveGame(storage, { state: bad, pendingEvents: [] }, 1)).toBeNull();
+    expect(storage.getString(SLOT_KEYS.a)).toBe(before);
+    expect(storage.getString(SLOT_KEYS.b)).toBeUndefined();
   });
 
   it('treats a slot with corrupt numbers as corrupt', () => {
@@ -1622,13 +1672,14 @@ describe('saveGame / loadGame', () => {
     expect(loadGame(storage).corruptSlots).toEqual(['a']);
   });
 
-  it('starts over when both slots are corrupt and keeps a copy of the first one', () => {
+  it('starts over when both slots are corrupt and keeps a copy of both', () => {
     const storage = createMemoryStorage({ [SLOT_KEYS.a]: 'bad-a', [SLOT_KEYS.b]: 'bad-b' });
     const r = loadGame(storage);
     expect(r.source).toBe('new');
     expect(r.corrupted).toBe(true);
+    expect(r.futureSave).toBe(false);
     expect(r.corruptSlots).toEqual(['a', 'b']);
-    expect(storage.getString(CORRUPT_KEY)).toBe('bad-a');
+    expect(JSON.parse(storage.getString(CORRUPT_KEY)!)).toEqual({ a: 'bad-a', b: 'bad-b' });
   });
 
   it('never overwrites an earlier corrupt copy', () => {
@@ -1640,13 +1691,82 @@ describe('saveGame / loadGame', () => {
     expect(storage.getString(CORRUPT_KEY)).toBe('first-loss');
   });
 
-  it('rejects a save from a future version', () => {
+  it('keeps a copy of a rejected slot newer than the one that loaded', () => {
     const storage = createMemoryStorage();
     save(storage, 1);
-    const raw = JSON.parse(storage.getString(SLOT_KEYS.a)!);
-    raw.saveVersion = 999;
-    storage.set(SLOT_KEYS.a, JSON.stringify(raw));
-    expect(loadGame(storage).corrupted).toBe(true);
+    save(storage, 2);
+    const bad = JSON.stringify({ sequence: 2, saveVersion: 1, state: 'nope' });
+    storage.set(SLOT_KEYS.b, bad);
+    const r = loadGame(storage);
+    expect(r.source).toBe('a');
+    expect(r.corrupted).toBe(false);
+    expect(JSON.parse(storage.getString(CORRUPT_KEY)!)).toEqual({ b: bad });
+  });
+
+  it('does not keep a copy of an unreadable slot older than the loaded one', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    storage.set(SLOT_KEYS.b, 'garbage');
+    loadGame(storage);
+    expect(storage.getString(CORRUPT_KEY)).toBeUndefined();
+  });
+
+  describe('future versions', () => {
+    const futureRaw = (energy: number, sequence: number) => {
+      const s = createMemoryStorage();
+      save(s, energy);
+      const raw = JSON.parse(s.getString(SLOT_KEYS.a)!);
+      return JSON.stringify({ ...raw, saveVersion: 999, sequence });
+    };
+
+    it('is not corrupt: starts new, flags futureSave and keeps a copy', () => {
+      const raw = futureRaw(1, 5);
+      const storage = createMemoryStorage({ [SLOT_KEYS.a]: raw });
+      const r = loadGame(storage);
+      expect(r.source).toBe('new');
+      expect(r.corrupted).toBe(false);
+      expect(r.futureSave).toBe(true);
+      expect(storage.getString(FUTURE_KEY)).toBe(raw);
+      expect(storage.getString(CORRUPT_KEY)).toBeUndefined();
+    });
+
+    it('keeps the copy of the newest future slot and replaces only with a newer one', () => {
+      const old = futureRaw(1, 5);
+      const newer = futureRaw(2, 9);
+      const storage = createMemoryStorage({ [SLOT_KEYS.a]: newer, [SLOT_KEYS.b]: old });
+      loadGame(storage);
+      expect(storage.getString(FUTURE_KEY)).toBe(newer);
+      const storage2 = createMemoryStorage({ [SLOT_KEYS.a]: old, [FUTURE_KEY]: newer });
+      loadGame(storage2);
+      expect(storage2.getString(FUTURE_KEY)).toBe(newer);
+      const storage3 = createMemoryStorage({ [SLOT_KEYS.a]: newer, [FUTURE_KEY]: old });
+      loadGame(storage3);
+      expect(storage3.getString(FUTURE_KEY)).toBe(newer);
+    });
+
+    it('still loads the valid slot next to a future one', () => {
+      const storage = createMemoryStorage({ [SLOT_KEYS.a]: futureRaw(1, 5) });
+      save(storage, 7); // va al slot b
+      const r = loadGame(storage);
+      expect(r.source).toBe('b');
+      expect(r.futureSave).toBe(true);
+    });
+
+    it('saveGame never overwrites a future slot', () => {
+      const raw = futureRaw(1, 5);
+      const storage = createMemoryStorage({ [SLOT_KEYS.a]: raw });
+      expect(save(storage, 2)).toBe('b');
+      expect(save(storage, 3)).toBe('b');
+      expect(storage.getString(SLOT_KEYS.a)).toBe(raw);
+    });
+
+    it('saveGame fails when both slots are future', () => {
+      const storage = createMemoryStorage({
+        [SLOT_KEYS.a]: futureRaw(1, 5),
+        [SLOT_KEYS.b]: futureRaw(1, 6),
+      });
+      expect(save(storage, 2)).toBeNull();
+    });
   });
 
   it('round-trips a whole game through the storage', () => {
@@ -1657,7 +1777,6 @@ describe('saveGame / loadGame', () => {
     expect(loaded.resources.energy.eq(D('1e500'))).toBe(true);
     expect(loaded.generators.fluctuation.eq(3)).toBe(true);
     expect(loaded.unlocked).toEqual(state.unlocked);
-    expect(createInitialState().resources.energy.eq(0)).toBe(true);
   });
 });
 ```
@@ -1673,63 +1792,95 @@ Expected: FAIL ("Cannot find module './save-slots'").
 
 ```ts
 import { createInitialState } from '@/engine';
-import { migrate } from './migrations';
+import { CURRENT_SAVE_VERSION, migrate } from './migrations';
 import { decodeSave, encodeSave, isRecord, type LoadedSave, type SaveData } from './serialize';
 import type { KeyValueStorage } from './storage';
 
 export type SlotId = 'a' | 'b';
 const SLOTS: readonly SlotId[] = ['a', 'b'];
 export const SLOT_KEYS: Readonly<Record<SlotId, string>> = { a: 'save_a', b: 'save_b' };
-/** Copia cruda del primer guardado irrecuperable (nunca se sobrescribe). */
+/** JSON `{"a"?: crudo, "b"?: crudo}` con los slots rechazados (nunca se sobrescribe). */
 export const CORRUPT_KEY = 'save_corrupt';
+/** Crudo del guardado de versión futura más nuevo (para no perderlo al volver a una app vieja). */
+export const FUTURE_KEY = 'save_future';
 
 export interface LoadResult extends LoadedSave {
   source: SlotId | 'new';
-  /** Había guardado pero ningún slot cargó: se arrancó de cero. */
+  /** Había guardado pero ningún slot cargó (y no es solo por versión futura): se arrancó de cero. */
   corrupted: boolean;
-  /** Slots con contenido que no cargó (para reportarlos). */
+  /** Hay algún slot de una versión más nueva que la de esta app (se preserva en FUTURE_KEY). */
+  futureSave: boolean;
+  /** Slots con contenido que no cargó, sin contar los de versión futura (para reportarlos). */
   corruptSlots: SlotId[];
 }
 
-/** `sequence` de un slot sin validarlo entero; -Infinity si está vacío o ilegible. */
-function slotSequence(storage: KeyValueStorage, slot: SlotId): number {
-  const raw = storage.getString(SLOT_KEYS[slot]);
+type SlotRead =
+  | { kind: 'empty' }
+  | { kind: 'corrupt'; raw: string | undefined; rawSeq: number }
+  | { kind: 'future'; raw: string; rawSeq: number }
+  | { kind: 'ok'; save: LoadedSave; rawSeq: number };
+
+/** `sequence` crudo (entero seguro) de un JSON ya parseado; -Infinity si no hay. */
+function rawSequence(parsed: unknown): number {
+  const seq = isRecord(parsed) ? parsed.sequence : undefined;
+  return typeof seq === 'number' && Number.isSafeInteger(seq) ? seq : -Infinity;
+}
+
+function rawSequenceOfString(raw: string | undefined): number {
   if (raw === undefined) return -Infinity;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    const seq = isRecord(parsed) ? parsed.sequence : undefined;
-    return typeof seq === 'number' && Number.isInteger(seq) ? seq : -Infinity;
+    return rawSequence(JSON.parse(raw));
   } catch {
     return -Infinity;
   }
 }
 
-/** Escribe en el slot más viejo (o vacío, o ilegible). Devuelve el slot escrito. */
-export function saveGame(storage: KeyValueStorage, data: SaveData, now: number): SlotId {
-  const seqA = slotSequence(storage, 'a');
-  const seqB = slotSequence(storage, 'b');
-  const target: SlotId = seqA <= seqB ? 'a' : 'b';
-  const sequence = Math.max(seqA, seqB, 0) + 1;
-  storage.set(SLOT_KEYS[target], JSON.stringify(encodeSave(data, { sequence, savedAt: now })));
+/** Nunca tira: cualquier error (storage, parseo, decodeSave) cuenta como slot corrupto. */
+function readSlot(storage: KeyValueStorage, slot: SlotId): SlotRead {
+  let raw: string | undefined;
+  try {
+    raw = storage.getString(SLOT_KEYS[slot]);
+    if (raw === undefined) return { kind: 'empty' };
+    const parsed: unknown = JSON.parse(raw);
+    const rawSeq = rawSequence(parsed);
+    const version = isRecord(parsed) ? parsed.saveVersion : undefined;
+    if (
+      typeof version === 'number' &&
+      Number.isInteger(version) &&
+      version > CURRENT_SAVE_VERSION
+    ) {
+      return { kind: 'future', raw, rawSeq };
+    }
+    const save = decodeSave(migrate(parsed));
+    return save ? { kind: 'ok', save, rawSeq } : { kind: 'corrupt', raw, rawSeq };
+  } catch {
+    return { kind: 'corrupt', raw, rawSeq: rawSequenceOfString(raw) };
+  }
+}
+
+/**
+ * Escribe en el slot más viejo (o vacío, o rechazado). Nunca pisa un slot de versión futura.
+ * Devuelve el slot escrito, o null si no se escribió (ambos futuros, o el estado no pasa
+ * `decodeSave`: así un bug no pisa un guardado bueno con datos corruptos). La `sequence`
+ * nueva sale del máximo crudo + 1, así que es monótona aunque un slot esté rechazado.
+ */
+export function saveGame(storage: KeyValueStorage, data: SaveData, now: number): SlotId | null {
+  const reads = { a: readSlot(storage, 'a'), b: readSlot(storage, 'b') };
+  const effective = (r: SlotRead) =>
+    r.kind === 'ok' ? r.save.sequence : r.kind === 'future' ? Infinity : -Infinity;
+  const effA = effective(reads.a);
+  const effB = effective(reads.b);
+  if (effA === Infinity && effB === Infinity) return null;
+  const target: SlotId = effA <= effB ? 'a' : 'b';
+  const rawSeq = (r: SlotRead) => (r.kind === 'empty' ? -Infinity : r.rawSeq);
+  const sequence = Math.max(rawSeq(reads.a), rawSeq(reads.b), 0) + 1;
+  const json = JSON.stringify(encodeSave(data, { sequence, savedAt: now }));
+  if (decodeSave(JSON.parse(json)) === null) return null;
+  storage.set(SLOT_KEYS[target], json);
   return target;
 }
 
-type SlotRead = { kind: 'empty' } | { kind: 'corrupt'; raw: string } | { kind: 'ok'; save: LoadedSave };
-
-function readSlot(storage: KeyValueStorage, slot: SlotId): SlotRead {
-  const raw = storage.getString(SLOT_KEYS[slot]);
-  if (raw === undefined) return { kind: 'empty' };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return { kind: 'corrupt', raw };
-  }
-  const save = decodeSave(migrate(parsed));
-  return save ? { kind: 'ok', save } : { kind: 'corrupt', raw };
-}
-
-function newGame(corrupted: boolean, corruptSlots: SlotId[]): LoadResult {
+function newGame(corrupted: boolean, futureSave: boolean, corruptSlots: SlotId[]): LoadResult {
   return {
     state: createInitialState(),
     pendingEvents: [],
@@ -1737,30 +1888,73 @@ function newGame(corrupted: boolean, corruptSlots: SlotId[]): LoadResult {
     savedAt: 0,
     source: 'new',
     corrupted,
+    futureSave,
     corruptSlots,
   };
 }
 
-/** Carga el slot válido más nuevo; si no hay ninguno, partida nueva (nunca tira). */
+/** Escribe `value` si la clave está vacía; nunca tira. */
+function setIfEmpty(storage: KeyValueStorage, key: string, value: string): void {
+  try {
+    if (storage.getString(key) === undefined) storage.set(key, value);
+  } catch {
+    // preservar es best-effort: cargar la partida es más importante
+  }
+}
+
+/**
+ * Copia el crudo del slot futuro de mayor sequence a FUTURE_KEY. Regla: se escribe si la
+ * clave está vacía o si el candidato tiene mayor sequence que la copia guardada; así la
+ * copia siempre es el guardado futuro más nuevo visto y nunca se pierde uno por otro viejo.
+ */
+function preserveFuture(storage: KeyValueStorage, futures: { raw: string; rawSeq: number }[]) {
+  if (futures.length === 0) return;
+  const top = futures.reduce((m, f) => (f.rawSeq > m.rawSeq ? f : m));
+  try {
+    const stored = storage.getString(FUTURE_KEY);
+    if (stored === undefined || (stored !== top.raw && top.rawSeq > rawSequenceOfString(stored))) {
+      storage.set(FUTURE_KEY, top.raw);
+    }
+  } catch {
+    // best-effort
+  }
+}
+
+/**
+ * Carga el slot válido más nuevo; si no hay ninguno, partida nueva. Nunca tira.
+ * Preserva (solo si la clave está vacía) en CORRUPT_KEY un JSON `{"a": crudo, "b": crudo}`
+ * con los slots rechazados que se perderían: todos si no cargó ninguno, o los más nuevos
+ * que el que cargó.
+ */
 export function loadGame(storage: KeyValueStorage): LoadResult {
   const reads = SLOTS.map((slot) => ({ slot, read: readSlot(storage, slot) }));
   const corruptSlots = reads.filter((r) => r.read.kind === 'corrupt').map((r) => r.slot);
+  const futures = reads.flatMap((r) => (r.read.kind === 'future' ? [r.read] : []));
+  const futureSave = futures.length > 0;
+  preserveFuture(storage, futures);
   let best: { slot: SlotId; save: LoadedSave } | null = null;
   for (const { slot, read } of reads) {
     if (read.kind === 'ok' && (best === null || read.save.sequence > best.save.sequence)) {
       best = { slot, save: read.save };
     }
   }
-  if (best) return { ...best.save, source: best.slot, corrupted: false, corruptSlots };
-  if (corruptSlots.length === 0) return newGame(false, []);
-  const first = reads.find((r) => r.read.kind === 'corrupt')!.read as { raw: string };
-  if (storage.getString(CORRUPT_KEY) === undefined) storage.set(CORRUPT_KEY, first.raw);
-  return newGame(true, corruptSlots);
+  const floor = best ? best.save.sequence : -Infinity;
+  const lost: Partial<Record<SlotId, string>> = {};
+  for (const { slot, read } of reads) {
+    if (read.kind === 'corrupt' && read.raw !== undefined && (!best || read.rawSeq > floor)) {
+      lost[slot] = read.raw;
+    }
+  }
+  if (Object.keys(lost).length > 0) setIfEmpty(storage, CORRUPT_KEY, JSON.stringify(lost));
+  if (best) return { ...best.save, source: best.slot, corrupted: false, futureSave, corruptSlots };
+  return newGame(corruptSlots.length > 0, futureSave, corruptSlots);
 }
 ```
 
 `src/persistence/index.ts`, agregar:
-`export { CORRUPT_KEY, SLOT_KEYS, loadGame, saveGame, type LoadResult, type SlotId } from './save-slots';`
+`export { CORRUPT_KEY, FUTURE_KEY, SLOT_KEYS, loadGame, saveGame, type LoadResult, type SlotId } from './save-slots';`
+
+Nota: `saveGame` devuelve `SlotId | null` (`null` = no se escribió: ambos slots futuros o estado que no pasa `decodeSave`). `LoadResult` suma `futureSave`; `save_corrupt` es un JSON `{"a"?,"b"?}`.
 
 - [ ] **Step 4: Correr**
 
@@ -1770,7 +1964,7 @@ Run: `npx jest src/persistence` y `npm run typecheck` → PASS.
 
 ```bash
 npx prettier --write src/persistence/save-slots.ts src/persistence/save-slots.test.ts src/persistence/index.ts
-git add src/persistence/save-slots.ts src/persistence/save-slots.test.ts src/persistence/index.ts
+git add src/persistence/save-slots.ts src/persistence/save-slots.test.ts src/persistence/index.ts src/persistence/serialize.ts
 git commit -m "feat(persistence): rotate two save slots and keep a copy of unrecoverable saves
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
