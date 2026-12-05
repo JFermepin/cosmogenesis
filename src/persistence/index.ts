@@ -11,6 +11,7 @@ export {
 export { CURRENT_SAVE_VERSION, migrate } from './migrations';
 export {
   CORRUPT_KEY,
+  FUTURE_KEY,
   SLOT_KEYS,
   loadGame,
   saveGame,

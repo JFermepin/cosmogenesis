@@ -246,6 +246,7 @@ export function decodeSave(raw: unknown): LoadedSave | null {
   if (!isRecord(raw)) return null;
   const { sequence, savedAt } = raw;
   if (!Number.isSafeInteger(sequence) || (sequence as number) < 0) return null;
+  if ((sequence as number) >= Number.MAX_SAFE_INTEGER) return null; // `+ 1` debe seguir siendo seguro
   if (typeof savedAt !== 'number' || !Number.isFinite(savedAt)) return null;
   let state: GameState;
   try {

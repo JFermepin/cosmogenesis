@@ -19,18 +19,22 @@ export interface LoadResult extends LoadedSave {
   futureSave: boolean;
   /** Slots con contenido que no cargó, sin contar los de versión futura (para reportarlos). */
   corruptSlots: SlotId[];
+  /** Excepciones inesperadas al leer (storage, engine); no incluye rechazos normales. */
+  errors: unknown[];
 }
 
 type SlotRead =
   | { kind: 'empty' }
-  | { kind: 'corrupt'; raw: string | undefined; rawSeq: number }
+  | { kind: 'corrupt'; raw: string | undefined; rawSeq: number; error?: unknown }
   | { kind: 'future'; raw: string; rawSeq: number }
   | { kind: 'ok'; save: LoadedSave; rawSeq: number };
 
-/** `sequence` crudo (entero seguro) de un JSON ya parseado; -Infinity si no hay. */
+/** `sequence` crudo si es entero seguro y menor que el máximo (así `+ 1` sigue siendo seguro). */
 function rawSequence(parsed: unknown): number {
   const seq = isRecord(parsed) ? parsed.sequence : undefined;
-  return typeof seq === 'number' && Number.isSafeInteger(seq) ? seq : -Infinity;
+  return typeof seq === 'number' && Number.isSafeInteger(seq) && seq < Number.MAX_SAFE_INTEGER
+    ? seq
+    : -Infinity;
 }
 
 function rawSequenceOfString(raw: string | undefined): number {
@@ -42,52 +46,105 @@ function rawSequenceOfString(raw: string | undefined): number {
   }
 }
 
-/** Nunca tira: cualquier error (storage, parseo, decodeSave) cuenta como slot corrupto. */
+/** Nunca tira. Un rechazo normal es `corrupt` sin `error`; una excepción inesperada lo guarda. */
 function readSlot(storage: KeyValueStorage, slot: SlotId): SlotRead {
   let raw: string | undefined;
   try {
     raw = storage.getString(SLOT_KEYS[slot]);
-    if (raw === undefined) return { kind: 'empty' };
-    const parsed: unknown = JSON.parse(raw);
-    const rawSeq = rawSequence(parsed);
-    const version = isRecord(parsed) ? parsed.saveVersion : undefined;
-    if (
-      typeof version === 'number' &&
-      Number.isInteger(version) &&
-      version > CURRENT_SAVE_VERSION
-    ) {
-      return { kind: 'future', raw, rawSeq };
-    }
+  } catch (error) {
+    return { kind: 'corrupt', raw: undefined, rawSeq: -Infinity, error };
+  }
+  if (raw === undefined) return { kind: 'empty' };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { kind: 'corrupt', raw, rawSeq: -Infinity };
+  }
+  const rawSeq = rawSequence(parsed);
+  const version = isRecord(parsed) ? parsed.saveVersion : undefined;
+  if (typeof version === 'number' && Number.isInteger(version) && version > CURRENT_SAVE_VERSION) {
+    return { kind: 'future', raw, rawSeq };
+  }
+  try {
     const save = decodeSave(migrate(parsed));
     return save ? { kind: 'ok', save, rawSeq } : { kind: 'corrupt', raw, rawSeq };
-  } catch {
-    return { kind: 'corrupt', raw, rawSeq: rawSequenceOfString(raw) };
+  } catch (error) {
+    return { kind: 'corrupt', raw, rawSeq, error };
   }
 }
 
 /**
- * Escribe en el slot más viejo (o vacío, o rechazado). Nunca pisa un slot de versión futura.
- * Devuelve el slot escrito, o null si no se escribió (ambos futuros, o el estado no pasa
- * `decodeSave`: así un bug no pisa un guardado bueno con datos corruptos). La `sequence`
- * nueva sale del máximo crudo + 1, así que es monótona aunque un slot esté rechazado.
+ * Copia el crudo del slot futuro de mayor sequence a FUTURE_KEY. Regla: se escribe si la
+ * clave está vacía o si el candidato tiene mayor sequence que la copia guardada; así la
+ * copia siempre es el guardado futuro más nuevo visto y nunca se pierde uno por otro viejo.
+ * Nunca tira. Devuelve la sequence de la copia que quedó guardada (-Infinity si no hay).
  */
-export function saveGame(storage: KeyValueStorage, data: SaveData, now: number): SlotId | null {
+function preserveFuture(
+  storage: KeyValueStorage,
+  futures: { raw: string; rawSeq: number }[],
+): number {
+  try {
+    if (futures.length > 0) {
+      const top = futures.reduce((m, f) => (f.rawSeq > m.rawSeq ? f : m));
+      const stored = storage.getString(FUTURE_KEY);
+      if (
+        stored === undefined ||
+        (stored !== top.raw && top.rawSeq > rawSequenceOfString(stored))
+      ) {
+        storage.set(FUTURE_KEY, top.raw);
+      }
+    }
+    return rawSequenceOfString(storage.getString(FUTURE_KEY));
+  } catch {
+    return -Infinity; // sin copia confirmada
+  }
+}
+
+/**
+ * Escribe en el slot más viejo (o vacío, o rechazado). Un slot de versión futura solo es
+ * pisable si su crudo ya quedó copiado y confirmado en FUTURE_KEY; si no, no se toca.
+ * Devuelve el slot escrito, o la causa de que no se escribió:
+ * - `'future'`: ambos slots son futuros sin copia confirmada (esperado, no es un bug).
+ * - `'invalid'`: el estado no pasa `decodeSave` (bug: no se pisa un guardado bueno con datos
+ *   corruptos; el llamador debe reportarlo).
+ * La `sequence` nueva sale del máximo crudo + 1, así que es monótona aunque un slot esté rechazado.
+ * Si `storage.set` lanza, el error se propaga (el llamador lo captura).
+ */
+export function saveGame(
+  storage: KeyValueStorage,
+  data: SaveData,
+  now: number,
+): SlotId | 'future' | 'invalid' {
   const reads = { a: readSlot(storage, 'a'), b: readSlot(storage, 'b') };
+  const futures = [reads.a, reads.b].flatMap((r) => (r.kind === 'future' ? [r] : []));
+  const copied = futures.length > 0 ? preserveFuture(storage, futures) : -Infinity;
   const effective = (r: SlotRead) =>
-    r.kind === 'ok' ? r.save.sequence : r.kind === 'future' ? Infinity : -Infinity;
+    r.kind === 'ok'
+      ? r.save.sequence
+      : r.kind === 'future'
+        ? copied >= r.rawSeq && r.rawSeq > -Infinity
+          ? -Infinity
+          : Infinity
+        : -Infinity;
   const effA = effective(reads.a);
   const effB = effective(reads.b);
-  if (effA === Infinity && effB === Infinity) return null;
+  if (effA === Infinity && effB === Infinity) return 'future';
   const target: SlotId = effA <= effB ? 'a' : 'b';
   const rawSeq = (r: SlotRead) => (r.kind === 'empty' ? -Infinity : r.rawSeq);
   const sequence = Math.max(rawSeq(reads.a), rawSeq(reads.b), 0) + 1;
   const json = JSON.stringify(encodeSave(data, { sequence, savedAt: now }));
-  if (decodeSave(JSON.parse(json)) === null) return null;
+  if (decodeSave(JSON.parse(json)) === null) return 'invalid';
   storage.set(SLOT_KEYS[target], json);
   return target;
 }
 
-function newGame(corrupted: boolean, futureSave: boolean, corruptSlots: SlotId[]): LoadResult {
+function newGame(
+  corrupted: boolean,
+  futureSave: boolean,
+  corruptSlots: SlotId[],
+  errors: unknown[],
+): LoadResult {
   return {
     state: createInitialState(),
     pendingEvents: [],
@@ -97,6 +154,7 @@ function newGame(corrupted: boolean, futureSave: boolean, corruptSlots: SlotId[]
     corrupted,
     futureSave,
     corruptSlots,
+    errors,
   };
 }
 
@@ -106,24 +164,6 @@ function setIfEmpty(storage: KeyValueStorage, key: string, value: string): void 
     if (storage.getString(key) === undefined) storage.set(key, value);
   } catch {
     // preservar es best-effort: cargar la partida es más importante
-  }
-}
-
-/**
- * Copia el crudo del slot futuro de mayor sequence a FUTURE_KEY. Regla: se escribe si la
- * clave está vacía o si el candidato tiene mayor sequence que la copia guardada; así la
- * copia siempre es el guardado futuro más nuevo visto y nunca se pierde uno por otro viejo.
- */
-function preserveFuture(storage: KeyValueStorage, futures: { raw: string; rawSeq: number }[]) {
-  if (futures.length === 0) return;
-  const top = futures.reduce((m, f) => (f.rawSeq > m.rawSeq ? f : m));
-  try {
-    const stored = storage.getString(FUTURE_KEY);
-    if (stored === undefined || (stored !== top.raw && top.rawSeq > rawSequenceOfString(stored))) {
-      storage.set(FUTURE_KEY, top.raw);
-    }
-  } catch {
-    // best-effort
   }
 }
 
@@ -139,6 +179,9 @@ export function loadGame(storage: KeyValueStorage): LoadResult {
   const futures = reads.flatMap((r) => (r.read.kind === 'future' ? [r.read] : []));
   const futureSave = futures.length > 0;
   preserveFuture(storage, futures);
+  const errors = reads.flatMap((r) =>
+    r.read.kind === 'corrupt' && r.read.error !== undefined ? [r.read.error] : [],
+  );
   let best: { slot: SlotId; save: LoadedSave } | null = null;
   for (const { slot, read } of reads) {
     if (read.kind === 'ok' && (best === null || read.save.sequence > best.save.sequence)) {
@@ -153,6 +196,7 @@ export function loadGame(storage: KeyValueStorage): LoadResult {
     }
   }
   if (Object.keys(lost).length > 0) setIfEmpty(storage, CORRUPT_KEY, JSON.stringify(lost));
-  if (best) return { ...best.save, source: best.slot, corrupted: false, futureSave, corruptSlots };
-  return newGame(corruptSlots.length > 0, futureSave, corruptSlots);
+  if (best)
+    return { ...best.save, source: best.slot, corrupted: false, futureSave, corruptSlots, errors };
+  return newGame(corruptSlots.length > 0, futureSave, corruptSlots, errors);
 }

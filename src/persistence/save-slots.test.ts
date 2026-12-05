@@ -1,5 +1,6 @@
 import { D } from '@/engine';
 import { makeState } from '@/engine/testing';
+import * as serialize from './serialize';
 import { createMemoryStorage } from './storage';
 import { CORRUPT_KEY, FUTURE_KEY, SLOT_KEYS, loadGame, saveGame } from './save-slots';
 
@@ -109,7 +110,7 @@ describe('saveGame / loadGame', () => {
     save(storage, 1);
     const before = storage.getString(SLOT_KEYS.a);
     const bad = makeState({ resources: { energy: D(NaN) } });
-    expect(saveGame(storage, { state: bad, pendingEvents: [] }, 1)).toBeNull();
+    expect(saveGame(storage, { state: bad, pendingEvents: [] }, 1)).toBe('invalid');
     expect(storage.getString(SLOT_KEYS.a)).toBe(before);
     expect(storage.getString(SLOT_KEYS.b)).toBeUndefined();
   });
@@ -196,28 +197,87 @@ describe('saveGame / loadGame', () => {
     });
 
     it('still loads the valid slot next to a future one', () => {
-      const storage = createMemoryStorage({ [SLOT_KEYS.a]: futureRaw(1, 5) });
-      save(storage, 7); // va al slot b
+      const other = createMemoryStorage();
+      save(other, 7);
+      save(other, 8); // slot b válido
+      const storage = createMemoryStorage({
+        [SLOT_KEYS.a]: futureRaw(1, 5),
+        [SLOT_KEYS.b]: other.getString(SLOT_KEYS.b)!,
+      });
       const r = loadGame(storage);
       expect(r.source).toBe('b');
       expect(r.futureSave).toBe(true);
     });
 
-    it('saveGame never overwrites a future slot', () => {
-      const raw = futureRaw(1, 5);
-      const storage = createMemoryStorage({ [SLOT_KEYS.a]: raw });
-      expect(save(storage, 2)).toBe('b');
-      expect(save(storage, 3)).toBe('b');
-      expect(storage.getString(SLOT_KEYS.a)).toBe(raw);
+    it('saveGame rotates over a future slot once it is copied to FUTURE_KEY', () => {
+      const raw = futureRaw(1, 50);
+      const other = createMemoryStorage();
+      save(other, 1);
+      save(other, 2); // slot b válido con sequence 2
+      const storage = createMemoryStorage({
+        [SLOT_KEYS.a]: raw,
+        [SLOT_KEYS.b]: other.getString(SLOT_KEYS.b)!,
+      });
+      expect(save(storage, 3)).toBe('a');
+      expect(storage.getString(FUTURE_KEY)).toBe(raw);
+      expect(save(storage, 4)).toBe('b');
+      expect(save(storage, 5)).toBe('a');
+      expect(storage.getString(FUTURE_KEY)).toBe(raw);
+      expect(loadGame(storage).state.resources.energy.eq(5)).toBe(true);
     });
 
-    it('saveGame fails when both slots are future', () => {
-      const storage = createMemoryStorage({
-        [SLOT_KEYS.a]: futureRaw(1, 5),
-        [SLOT_KEYS.b]: futureRaw(1, 6),
-      });
-      expect(save(storage, 2)).toBeNull();
+    it('saveGame never overwrites a future slot that could not be copied', () => {
+      const raw = futureRaw(1, 5);
+      const base = createMemoryStorage({ [SLOT_KEYS.a]: raw });
+      const noCopy = {
+        getString: base.getString,
+        set: (k: string, v: string) => {
+          if (k === FUTURE_KEY) throw new Error('boom');
+          base.set(k, v);
+        },
+      };
+      expect(save(noCopy as never, 2)).toBe('b');
+      expect(save(noCopy as never, 3)).toBe('b');
+      expect(base.getString(SLOT_KEYS.a)).toBe(raw);
+      base.set(SLOT_KEYS.b, futureRaw(1, 6));
+      expect(save(noCopy as never, 4)).toBe('future');
     });
+  });
+
+  it('reports unexpected exceptions in errors but not plain rejections', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    storage.set(SLOT_KEYS.b, '{"broken');
+    expect(loadGame(storage).errors).toEqual([]);
+    const spy = jest.spyOn(serialize, 'decodeSave').mockImplementation(() => {
+      throw new Error('engine blew up');
+    });
+    try {
+      const r = loadGame(storage);
+      expect(r.corruptSlots).toEqual(['a', 'b']);
+      expect(r.errors).toHaveLength(1);
+      expect(String(r.errors[0])).toContain('engine blew up');
+    } finally {
+      spy.mockRestore();
+    }
+    const badGet = {
+      getString: () => {
+        throw new Error('io');
+      },
+      set: () => {},
+    };
+    expect(loadGame(badGet).errors).toHaveLength(2);
+  });
+
+  it('ignores unsafe raw sequences so the next sequence stays a safe integer', () => {
+    const storage = createMemoryStorage();
+    save(storage, 1);
+    storage.set(SLOT_KEYS.b, JSON.stringify({ sequence: Number.MAX_SAFE_INTEGER, state: 'x' }));
+    expect(save(storage, 2)).toBe('b');
+    expect(Number.isSafeInteger(loadGame(storage).sequence)).toBe(true);
+    const raw = JSON.parse(storage.getString(SLOT_KEYS.b)!);
+    storage.set(SLOT_KEYS.a, JSON.stringify({ ...raw, sequence: Number.MAX_SAFE_INTEGER }));
+    expect(loadGame(storage).corruptSlots).toEqual(['a']);
   });
 
   it('round-trips a whole game through the storage', () => {
