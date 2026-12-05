@@ -71,8 +71,20 @@ describe('summarize', () => {
       firstCrunchHours: 1.5,
       crunches: 5,
       planetHours: 8,
+      lastUniverseHours: 8,
       stalledHours: null,
     });
+  });
+
+  it('measures the last universe from its start to the planet', () => {
+    const universes = [
+      { startedAt: 0, eraReachedAt: {}, crunchAvailableAt: null, endedAt: 7 * 3600, gain: 1 },
+      { startedAt: 7 * 3600, eraReachedAt: {}, crunchAvailableAt: null, endedAt: null, gain: null },
+    ];
+    expect(
+      summarize(fakeReport({ universes, planetAt: 7.45 * 3600 })).lastUniverseHours,
+    ).toBeCloseTo(0.45);
+    expect(summarize(fakeReport({ universes, planetAt: null })).lastUniverseHours).toBeNull();
   });
 
   it('uses null for what was not reached', () => {

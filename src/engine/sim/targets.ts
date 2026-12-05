@@ -38,11 +38,14 @@ export interface SimSummary {
   firstCrunchHours: number | null;
   crunches: number;
   planetHours: number | null;
+  /** Duración del último universo (inicio a planeta); null si no llegó al planeta. */
+  lastUniverseHours: number | null;
   /** Cuándo se cortó por estancamiento (null si no se estancó). */
   stalledHours: number | null;
 }
 
 export function summarize(report: SimReport): SimSummary {
+  const last = report.universes[report.universes.length - 1];
   const era2 = report.universes[0]?.eraReachedAt[ERA_IDS[1]];
   return {
     era2Minutes: era2 === undefined ? null : era2 / 60,
@@ -50,6 +53,8 @@ export function summarize(report: SimReport): SimSummary {
       report.firstCrunchAvailableAt === null ? null : report.firstCrunchAvailableAt / 3600,
     crunches: report.crunches,
     planetHours: report.planetAt === null ? null : report.planetAt / 3600,
+    lastUniverseHours:
+      report.planetAt === null || !last ? null : (report.planetAt - last.startedAt) / 3600,
     stalledHours: report.stalled && report.stalledAt !== null ? report.stalledAt / 3600 : null,
   };
 }

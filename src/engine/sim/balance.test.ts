@@ -10,6 +10,8 @@ const GUARD = {
   firstCrunchHours: [0.5, 3],
   crunches: [3, 8],
   planetHours: [4, 14],
+  /** Acota el último universo: la inflación de un costo tardío no se esconde en el total. */
+  lastUniverseHours: [0, 2],
 } as const;
 
 /** Mismo paso que `npm run balance` (ver SimOptions.dt). */
