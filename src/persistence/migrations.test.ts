@@ -1,6 +1,6 @@
 import fixtureV1 from './__fixtures__/save-v1.json';
 import { CURRENT_SAVE_VERSION, migrate } from './migrations';
-import { decodeSave } from './serialize';
+import { decodeSave, encodeSave } from './serialize';
 
 describe('migrate', () => {
   it('passes a current save through unchanged', () => {
@@ -16,6 +16,9 @@ describe('migrate', () => {
     { saveVersion: 0 },
     { saveVersion: 1.5 },
     { saveVersion: '1' },
+    { saveVersion: -1 },
+    { saveVersion: NaN },
+    { saveVersion: Infinity },
     { saveVersion: CURRENT_SAVE_VERSION + 1 },
   ])('rejects %p', (raw) => {
     expect(migrate(raw)).toBeNull();
@@ -57,5 +60,21 @@ describe('save v1 fixture', () => {
     expect(loaded.state.prestige.constants.pending.fineStructure).toBe(-1);
     expect(loaded.state.prestige.permanentUpgrades).toEqual(['quantumFoam', 'eternalInflation']);
     expect(loaded.state.unlocked.eras).toContain('nucleosynthesis');
+  });
+
+  it('keeps every field of the fixture', () => {
+    const fixture = JSON.parse(JSON.stringify(fixtureV1));
+    const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixtureV1))))!;
+    const reEncoded = JSON.parse(
+      JSON.stringify(encodeSave(loaded, { sequence: loaded.sequence, savedAt: loaded.savedAt })),
+    );
+    // updateProgress puede sumar desbloqueos; es lo único que se tolera, y solo agregando.
+    const { upgrades: fixtureUpgrades, ...fixtureUnlocked } = fixture.state.unlocked;
+    const { upgrades: loadedUpgrades, ...loadedUnlocked } = reEncoded.state.unlocked;
+    expect(loadedUpgrades).toEqual(expect.arrayContaining(fixtureUpgrades));
+    expect(loadedUnlocked).toEqual(fixtureUnlocked);
+    delete fixture.state.unlocked;
+    delete reEncoded.state.unlocked;
+    expect(reEncoded).toEqual(fixture);
   });
 });
