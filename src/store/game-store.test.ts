@@ -268,3 +268,42 @@ describe('notices', () => {
     expect(useGameStore.getState().game.projects).toEqual(['rockyPlanet']);
   });
 });
+
+describe('applyOffline', () => {
+  it('credits offline production and queues the summary', () => {
+    resetGameStore(makeState({ generators: { fluctuation: 10 } }));
+    useGameStore.getState().applyOffline(3600);
+    const { game, notices } = useGameStore.getState();
+    expect(game.resources.energy.gt(0)).toBe(true);
+    expect(notices[0]).toMatchObject({ kind: 'offline' });
+  });
+
+  it('does nothing for a non-positive absence', () => {
+    const s = makeState({ generators: { fluctuation: 10 } });
+    resetGameStore(s);
+    const listener = jest.fn();
+    const unsubscribe = useGameStore.subscribe(listener);
+    useGameStore.getState().applyOffline(-10);
+    expect(useGameStore.getState().game).toBe(s);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('reports a discarded offline tick', () => {
+    resetGameStore(brokenState());
+    useGameStore.getState().applyOffline(100);
+    expect(reportError).toHaveBeenCalledWith('Discarded offline progress', { seconds: 100 });
+  });
+
+  it('follows the newest era when the absence opened one', () => {
+    useUiStore.getState().selectEra('quantum');
+    resetGameStore(makeState({ generators: { confinement: 1e9 } }));
+    useGameStore.getState().applyOffline(3600);
+    expect(useUiStore.getState().selectedEra).toBeNull();
+  });
+});
+
+it('resetGameStore can restore queued notices', () => {
+  resetGameStore(createInitialState(), [{ kind: 'saveCorrupted' }]);
+  expect(useGameStore.getState().notices).toEqual([{ kind: 'saveCorrupted' }]);
+});

@@ -31,6 +31,8 @@ export function NoticeHost() {
   // lo consumiría sin que se vea), y un <Modal> de RN puede no presentarse encima.
   const pathname = usePathname();
   if (!notice || pathname === '/settings') return null;
+  // Los avisos modales nuevos (offline, guardado corrupto) los muestra la Task 9.
+  if (notice.kind === 'offline' || notice.kind === 'saveCorrupted') return null;
 
   if (notice.kind === 'era') {
     return (

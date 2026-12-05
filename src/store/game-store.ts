@@ -8,29 +8,23 @@ import {
   createInitialState,
   progressEvents,
   setPendingConstant,
+  simulateOffline,
   singularityGain,
   tap,
   tick,
   unlockConstant,
   type ConstantId,
-  type Decimal,
-  type EraId,
   type GameState,
   type GeneratorId,
-  type MilestoneId,
   type PermanentUpgradeId,
   type ProjectId,
   type UpgradeId,
 } from '@/engine';
+import { noticesFromEvents, offlineNotices, type Notice } from './notices';
 import { reportError } from './report';
 import { useUiStore } from './ui-store';
 
-/** Algo nuevo para mostrarle al jugador: una era, un hito o un Big Crunch. */
-export type Notice =
-  | { kind: 'era'; id: EraId }
-  | { kind: 'milestone'; id: MilestoneId }
-  /** `crunch` = número de Big Crunch (identifica el aviso). */
-  | { kind: 'crunch'; gain: Decimal; crunch: number };
+export type { Notice } from './notices';
 
 interface GameStore {
   game: GameState;
@@ -47,6 +41,8 @@ interface GameStore {
   advance: (dtSeconds: number) => void;
   /** Descarta `notice` solo si sigue primero: un doble toque no se lleva el aviso siguiente. */
   dismissNotice: (notice: Notice) => void;
+  /** Acredita una ausencia de `seconds` (reloj de pared) y encola sus avisos. */
+  applyOffline: (seconds: number) => void;
 }
 
 /**
@@ -56,19 +52,11 @@ interface GameStore {
  */
 let lastTickDiscarded = false;
 
-function noticesBetween(prev: GameState, next: GameState): Notice[] {
-  const events = progressEvents(prev, next);
-  return [
-    ...events.eras.map((id): Notice => ({ kind: 'era', id })),
-    ...events.milestones.map((id): Notice => ({ kind: 'milestone', id })),
-  ];
-}
-
 export const useGameStore = create<GameStore>()((set, get) => {
   /** Guarda el nuevo estado (si cambió) y encola los avisos de lo que se alcanzó. */
   const commit = (prev: GameState, next: GameState) => {
     if (next === prev) return;
-    const added = noticesBetween(prev, next);
+    const added = noticesFromEvents(progressEvents(prev, next));
     if (added.length === 0) {
       set({ game: next });
       return;
@@ -104,7 +92,10 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const kept = get().notices.filter(
         (n) => n.kind !== 'era' || next.unlocked.eras.includes(n.id),
       );
-      set({ game: next, notices: [...kept, notice, ...noticesBetween(prev, next)] });
+      set({
+        game: next,
+        notices: [...kept, notice, ...noticesFromEvents(progressEvents(prev, next))],
+      });
       // El crunch achica las eras desbloqueadas: la era elegida puede quedar bloqueada.
       useUiStore.getState().followNewestEra();
     },
@@ -128,11 +119,25 @@ export const useGameStore = create<GameStore>()((set, get) => {
       if (notices[0] !== notice) return;
       set({ notices: notices.slice(1) });
     },
+    applyOffline: (seconds) => {
+      const prev = get().game;
+      const result = simulateOffline(prev, seconds);
+      if (result.discarded) {
+        reportError('Discarded offline progress', { seconds });
+        return;
+      }
+      if (result.state === prev) return;
+      set({ game: result.state, notices: [...get().notices, ...offlineNotices(result.summary)] });
+      if (result.summary.eras.length > 0) useUiStore.getState().followNewestEra();
+    },
   };
 });
 
-/** Reemplaza la partida actual (tests; en Fase 4, carga de guardado). */
-export function resetGameStore(game: GameState = createInitialState()): void {
+/** Reemplaza la partida y la cola de avisos (carga de guardado y tests). */
+export function resetGameStore(
+  game: GameState = createInitialState(),
+  notices: readonly Notice[] = [],
+): void {
   lastTickDiscarded = false;
-  useGameStore.setState({ game, notices: [] });
+  useGameStore.setState({ game, notices });
 }
