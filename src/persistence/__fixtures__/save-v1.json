@@ -1,0 +1,56 @@
+{
+  "saveVersion": 1,
+  "sequence": 7,
+  "savedAt": 1764892800000,
+  "state": {
+    "resources": {
+      "energy": "1234.5",
+      "quark": "321",
+      "hadron": "150",
+      "hydrogen": "42",
+      "helium": "0",
+      "atom": "0",
+      "gas": "0",
+      "star": "0",
+      "carbon": "0",
+      "oxygen": "0",
+      "heavyElement": "0"
+    },
+    "generators": {
+      "fluctuation": "25",
+      "quarkField": "10",
+      "confinement": "5",
+      "protonCapture": "2",
+      "heliumSynthesis": "0",
+      "recombination": "0",
+      "gasCloud": "0",
+      "stellarCollapse": "0",
+      "tripleAlpha": "0",
+      "oxygenFusion": "0",
+      "supernova": "0"
+    },
+    "upgrades": ["strongerFluctuations"],
+    "projects": [],
+    "milestones": ["quantumVacuum", "firstQuark", "firstHadron", "firstThreeMinutes"],
+    "unlocked": {
+      "eras": ["quantum", "nucleosynthesis"],
+      "generators": ["fluctuation", "quarkField", "confinement", "protonCapture"],
+      "upgrades": ["strongerFluctuations"],
+      "projects": []
+    },
+    "stats": { "playTimeSeconds": 900.5, "starsProduced": "0" },
+    "prestige": {
+      "singularities": "3",
+      "totalSingularities": "12",
+      "crunches": 2,
+      "lifetimeSeconds": 20000,
+      "constants": {
+        "active": { "gravity": 1, "fineStructure": 0, "darkEnergy": 0 },
+        "pending": { "gravity": 2, "fineStructure": -1, "darkEnergy": 0 }
+      },
+      "unlockedConstants": ["gravity", "fineStructure"],
+      "permanentUpgrades": ["quantumFoam", "eternalInflation"]
+    }
+  },
+  "pendingEvents": []
+}

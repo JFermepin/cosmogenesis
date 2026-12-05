@@ -8,4 +8,4 @@ export {
   type SaveEnvelope,
   type SaveMeta,
 } from './serialize';
-export { CURRENT_SAVE_VERSION } from './migrations';
+export { CURRENT_SAVE_VERSION, migrate } from './migrations';
