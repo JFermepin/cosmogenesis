@@ -9,9 +9,10 @@
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_APP_ENV": "preview" }
     },
-    "production": { "autoIncrement": true }
+    "production": { "autoIncrement": true, "env": { "EXPO_PUBLIC_APP_ENV": "production" } }
   },
   "submit": { "production": {} }
 }

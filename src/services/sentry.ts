@@ -8,7 +8,7 @@ export function initSentry(): void {
   if (!DSN || enabled) return;
   Sentry.init({
     dsn: DSN,
-    environment: __DEV__ ? 'development' : 'production',
+    environment: __DEV__ ? 'development' : (process.env.EXPO_PUBLIC_APP_ENV ?? 'production'),
     sendDefaultPii: false,
   });
   enabled = true;
