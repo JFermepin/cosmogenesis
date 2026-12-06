@@ -34,7 +34,14 @@
         }
       ],
       "expo-localization",
-      "@sentry/react-native/expo"
+      [
+        "@sentry/react-native/expo",
+        {
+          "organization": "jfgames",
+          "project": "cosmogenesis",
+          "url": "https://de.sentry.io/"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
