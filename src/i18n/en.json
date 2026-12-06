@@ -358,7 +358,7 @@
   },
   "errorBoundary": {
     "title": "Something went wrong",
-    "body": "Your progress is saved. Please try again.",
+    "body": "Your game is saved automatically; try again and, if the problem persists, restart the app.",
     "retry": "Try again"
   }
 }

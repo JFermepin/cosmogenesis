@@ -19,5 +19,9 @@ export function isSentryEnabled(): boolean {
 }
 
 export function sendTestError(): void {
-  Sentry.captureException(new Error('Cosmogenesis test error'));
+  try {
+    Sentry.captureException(new Error('Cosmogenesis test error'));
+  } catch {
+    // Reportar nunca debe romper la app.
+  }
 }

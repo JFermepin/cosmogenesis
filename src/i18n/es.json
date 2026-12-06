@@ -358,7 +358,7 @@
   },
   "errorBoundary": {
     "title": "Algo salió mal",
-    "body": "Tu progreso quedó guardado. Probá de nuevo.",
+    "body": "Tu partida se guarda automáticamente; reintentá y, si el problema sigue, reiniciá la app.",
     "retry": "Reintentar"
   }
 }
