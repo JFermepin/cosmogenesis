@@ -9,6 +9,10 @@ export interface BootResult {
   corruptSlots: SlotId[];
   /** Excepciones inesperadas al leer los slots (se reportan). */
   errors: unknown[];
+  /** Slots cuya lectura lanzó (error transitorio): si además arrancó de cero, no se debe guardar. */
+  unreadableSlots: SlotId[];
+  /** De dónde salió la partida ('new' = ningún slot cargó). */
+  source: SlotId | 'new';
   /** Hay un guardado de versión futura (copiado en save_future; no se reporta). */
   futureSave: boolean;
   /** El tick offline dio números inválidos y se descartó (se reporta). */
@@ -37,6 +41,8 @@ export function bootstrap(storage: KeyValueStorage, nowMs: number): BootResult {
     notices,
     corruptSlots: loaded.corruptSlots,
     errors: loaded.errors,
+    unreadableSlots: loaded.unreadableSlots,
+    source: loaded.source,
     futureSave: loaded.futureSave,
     offlineDiscarded: offline.discarded,
   };

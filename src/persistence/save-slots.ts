@@ -21,11 +21,20 @@ export interface LoadResult extends LoadedSave {
   corruptSlots: SlotId[];
   /** Excepciones inesperadas al leer (storage, engine); no incluye rechazos normales. */
   errors: unknown[];
+  /** Slots cuya lectura de storage lanzó (error transitorio, no contenido rechazado). */
+  unreadableSlots: SlotId[];
 }
 
 type SlotRead =
   | { kind: 'empty' }
-  | { kind: 'corrupt'; raw: string | undefined; rawSeq: number; error?: unknown }
+  | {
+      kind: 'corrupt';
+      raw: string | undefined;
+      rawSeq: number;
+      error?: unknown;
+      /** `storage.getString` lanzó: no sabemos qué hay en el slot. */
+      unreadable?: true;
+    }
   | { kind: 'future'; raw: string; rawSeq: number }
   | { kind: 'ok'; save: LoadedSave; rawSeq: number };
 
@@ -52,7 +61,7 @@ function readSlot(storage: KeyValueStorage, slot: SlotId): SlotRead {
   try {
     raw = storage.getString(SLOT_KEYS[slot]);
   } catch (error) {
-    return { kind: 'corrupt', raw: undefined, rawSeq: -Infinity, error };
+    return { kind: 'corrupt', raw: undefined, rawSeq: -Infinity, error, unreadable: true };
   }
   if (raw === undefined) return { kind: 'empty' };
   let parsed: unknown;
@@ -144,6 +153,7 @@ function newGame(
   futureSave: boolean,
   corruptSlots: SlotId[],
   errors: unknown[],
+  unreadableSlots: SlotId[],
 ): LoadResult {
   return {
     state: createInitialState(),
@@ -155,6 +165,7 @@ function newGame(
     futureSave,
     corruptSlots,
     errors,
+    unreadableSlots,
   };
 }
 
@@ -182,6 +193,9 @@ export function loadGame(storage: KeyValueStorage): LoadResult {
   const errors = reads.flatMap((r) =>
     r.read.kind === 'corrupt' && r.read.error !== undefined ? [r.read.error] : [],
   );
+  const unreadableSlots = reads
+    .filter((r) => r.read.kind === 'corrupt' && r.read.unreadable)
+    .map((r) => r.slot);
   let best: { slot: SlotId; save: LoadedSave } | null = null;
   for (const { slot, read } of reads) {
     if (read.kind === 'ok' && (best === null || read.save.sequence > best.save.sequence)) {
@@ -197,6 +211,14 @@ export function loadGame(storage: KeyValueStorage): LoadResult {
   }
   if (Object.keys(lost).length > 0) setIfEmpty(storage, CORRUPT_KEY, JSON.stringify(lost));
   if (best)
-    return { ...best.save, source: best.slot, corrupted: false, futureSave, corruptSlots, errors };
-  return newGame(corruptSlots.length > 0, futureSave, corruptSlots, errors);
+    return {
+      ...best.save,
+      source: best.slot,
+      corrupted: false,
+      futureSave,
+      corruptSlots,
+      errors,
+      unreadableSlots,
+    };
+  return newGame(corruptSlots.length > 0, futureSave, corruptSlots, errors, unreadableSlots);
 }

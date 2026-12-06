@@ -129,6 +129,51 @@ describe('saveNow before the game is loaded', () => {
   });
 });
 
+describe('transient read errors at startup', () => {
+  /** getString lanza la primera vez por cada slot y después funciona. */
+  function flakyOnce(base: KeyValueStorage): KeyValueStorage {
+    const failed = new Set<string>();
+    return {
+      getString: (key) => {
+        if ((key === SLOT_KEYS.a || key === SLOT_KEYS.b) && !failed.has(key)) {
+          failed.add(key);
+          throw new Error('transient read error');
+        }
+        return base.getString(key);
+      },
+      set: base.set,
+    };
+  }
+
+  it('does not overwrite the real save with an empty game', () => {
+    saveGame(mockStorage, { state: producing(), pendingEvents: [] }, 0);
+    saveGame(mockStorage, { state: producing(), pendingEvents: [] }, 1);
+    const before = [mockStorage.getString(SLOT_KEYS.a), mockStorage.getString(SLOT_KEYS.b)];
+    mockStorage = flakyOnce(mockStorage);
+    const { startGame, saveNow } = load();
+    startGame(10);
+    saveNow(11);
+    expect([mockStorage.getString(SLOT_KEYS.a), mockStorage.getString(SLOT_KEYS.b)]).toEqual(
+      before,
+    );
+    expect(mockReportError).toHaveBeenCalledWith('Save slot read error', expect.anything());
+    expect(mockReportError).toHaveBeenCalledWith('Saving disabled: save slots unreadable', {
+      slots: ['a', 'b'],
+    });
+  });
+
+  it('still saves after a content-rejected slot (not a read error)', () => {
+    mockStorage.set(SLOT_KEYS.a, 'not json');
+    mockStorage.set(SLOT_KEYS.b, 'not json');
+    const { startGame } = load();
+    startGame(1);
+    expect(
+      mockStorage.getString(SLOT_KEYS.a) !== 'not json' ||
+        mockStorage.getString(SLOT_KEYS.b) !== 'not json',
+    ).toBe(true);
+  });
+});
+
 describe('startGame', () => {
   it('starts a new game and saves right away', () => {
     const { startGame, useGameStore } = load();

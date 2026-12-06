@@ -52,6 +52,12 @@ export function startGame(now = Date.now()): void {
     for (const error of boot.errors) reportError('Save slot read error', { error: String(error) });
     if (boot.offlineDiscarded) reportError('Discarded offline progress', { phase: 'boot' });
     resetGameStore(boot.game, boot.notices);
+    // Si falló la lectura de un slot y arrancamos de cero, la partida real puede seguir ahí:
+    // guardar la vacía (sequence mayor) la pisaría. Se juega sin guardar hasta el próximo arranque.
+    if (boot.source === 'new' && boot.unreadableSlots.length > 0) {
+      reportError('Saving disabled: save slots unreadable', { slots: boot.unreadableSlots });
+      return;
+    }
     canSave = true;
     saveNow(now);
   } catch (error) {
