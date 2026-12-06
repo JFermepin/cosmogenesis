@@ -144,6 +144,9 @@ Resueltos: todos los pendientes de la revisión de Fase 3 que iban en la tarea 1
 - Tests directos de `mergeOfflineSummaries` y de render de `NoticeHost`.
 - `useGameLoop`/`usePersistence` corren fuera del `ErrorBoundary` (Sentry igual los captura; la pantalla quedaría en blanco).
 - Botón de prueba de Sentry solo en `__DEV__`.
+- Guardado bloqueado por slots ilegibles (`unreadableSlots`): hoy el jugador ve un universo vacío sin aviso (mostrar un aviso i18n); tests faltantes (ilegible + rechazado → bloqueado; ilegible + legible → guarda; unitario de `unreadableSlots`); con un slot ilegible y otro legible más viejo, el primer guardado puede pisar hasta un intervalo de autosave (aceptado, comentar en el código).
+- `save_corrupt` se escribe una sola vez en la vida de la app (rotar o guardar con timestamp); un slot `future` con `sequence` inválida no se puede pisar nunca.
+- Fijar las versiones de `react-native-mmkv` y `react-native-nitro-modules` (un `npm install` sin rebuild del dev build desfasa JS y nativo); `eas.json` perfil `development` sin `EXPO_PUBLIC_APP_ENV`.
 - Pruebas manuales 5 (hora atrasada) y 7 (modal de Recombinación tras cerrar) no confirmadas en el celular.
 
 ---
