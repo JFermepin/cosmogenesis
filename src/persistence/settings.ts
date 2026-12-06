@@ -11,9 +11,9 @@ export interface Settings {
 
 /** Nunca tira: un contenido roto da ajustes vacíos. */
 export function loadSettings(storage: KeyValueStorage): Settings {
-  const raw = storage.getString(SETTINGS_KEY);
-  if (raw === undefined) return {};
   try {
+    const raw = storage.getString(SETTINGS_KEY);
+    if (raw === undefined) return {};
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return {};
     return isLanguage(parsed.language) ? { language: parsed.language } : {};

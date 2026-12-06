@@ -12,6 +12,16 @@ describe('settings', () => {
     expect(loadSettings(storage)).toEqual({ language: 'es' });
   });
 
+  it('is empty if the storage throws while reading', () => {
+    const storage = {
+      getString: () => {
+        throw new Error('boom');
+      },
+      set: () => {},
+    };
+    expect(loadSettings(storage)).toEqual({});
+  });
+
   it.each(['{broken', '[]', '"es"', '{"language":"fr"}', '{"language":3}'])(
     'ignores invalid content %p',
     (raw) => {

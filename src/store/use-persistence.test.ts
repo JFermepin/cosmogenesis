@@ -9,6 +9,8 @@ const mockAppState = {
   remove: jest.fn(),
 };
 
+// OJO: este mock de `react` solo implementa useEffect; si el hook pasa a usar otro hook
+// (useRef, useCallback...) el test se rompe y hay que ampliarlo.
 let mockCleanup: (() => void) | undefined;
 jest.mock('react', () => ({
   useEffect: (fn: () => () => void) => {
@@ -39,6 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   mockCleanup?.();
   mockCleanup = undefined;
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
@@ -63,7 +66,6 @@ describe('usePersistence', () => {
     mockAppState.listener!('active');
     expect(applyOffline).toHaveBeenCalledWith(60);
     expect(saveNow).toHaveBeenCalledTimes(2);
-    jest.restoreAllMocks();
   });
 
   it('does not credit anything for active without a previous leave', () => {
@@ -71,7 +73,6 @@ describe('usePersistence', () => {
     jest.spyOn(useGameStore, 'getState').mockReturnValue({ applyOffline } as never);
     mockAppState.listener!('active');
     expect(applyOffline).not.toHaveBeenCalled();
-    jest.restoreAllMocks();
   });
 
   it('keeps the first leave time across inactive then background', () => {
@@ -83,7 +84,6 @@ describe('usePersistence', () => {
     jest.setSystemTime(10_000);
     mockAppState.listener!('active');
     expect(applyOffline).toHaveBeenCalledWith(10);
-    jest.restoreAllMocks();
   });
 
   it('cleans up the interval and the subscription', () => {
@@ -92,5 +92,18 @@ describe('usePersistence', () => {
     expect(mockAppState.remove).toHaveBeenCalled();
     jest.advanceTimersByTime(AUTOSAVE_MS);
     expect(saveNow).not.toHaveBeenCalled();
+  });
+
+  it('keeps the time away when the effect remounts between background and active', () => {
+    const applyOffline = jest.fn();
+    jest.spyOn(useGameStore, 'getState').mockReturnValue({ applyOffline } as never);
+    mockAppState.listener!('background');
+    mockCleanup?.();
+    jest.setSystemTime(30_000);
+    usePersistence();
+    mockAppState.listener!('active');
+    expect(applyOffline).toHaveBeenCalledWith(30);
+    mockAppState.listener!('active');
+    expect(applyOffline).toHaveBeenCalledTimes(1);
   });
 });

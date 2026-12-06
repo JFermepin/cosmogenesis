@@ -14,8 +14,15 @@ function reportOnce(key: string, message: string, context?: Record<string, unkno
   reportError(message, context);
 }
 
+/**
+ * Solo se guarda después de que startGame cargó la partida: si el arranque falló, el store
+ * tiene una partida vacía y guardarla pisaría la real.
+ */
+let canSave = false;
+
 /** Guarda la partida ya. Nunca tira: un fallo se reporta (una vez por causa y sesión). */
 export function saveNow(now = Date.now()): void {
+  if (!canSave) return;
   const { game, notices } = useGameStore.getState();
   try {
     const result = saveGame(
@@ -45,9 +52,10 @@ export function startGame(now = Date.now()): void {
     for (const error of boot.errors) reportError('Save slot read error', { error: String(error) });
     if (boot.offlineDiscarded) reportError('Discarded offline progress', { phase: 'boot' });
     resetGameStore(boot.game, boot.notices);
+    canSave = true;
     saveNow(now);
   } catch (error) {
-    // Nunca crashear al arrancar: se juega sin persistencia y se reporta.
+    // Nunca crashear al arrancar: se juega sin guardar hasta el próximo arranque y se reporta.
     reportError('Startup failed', { error: String(error) });
   }
 }

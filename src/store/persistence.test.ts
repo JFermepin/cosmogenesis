@@ -5,8 +5,18 @@ import type { KeyValueStorage } from '@/persistence';
 const mockSetLanguage = jest.fn(() => Promise.resolve());
 const mockReportError = jest.fn();
 let mockStorage: KeyValueStorage;
+let mockBootstrapFails = false;
 
 jest.mock('./app-storage', () => ({ appStorage: () => mockStorage }));
+jest.mock('./bootstrap', () => {
+  const actual = jest.requireActual('./bootstrap');
+  return {
+    bootstrap: (...args: unknown[]) => {
+      if (mockBootstrapFails) throw new Error('bootstrap boom');
+      return actual.bootstrap(...args);
+    },
+  };
+});
 jest.mock('./report', () => ({ reportError: (...args: unknown[]) => mockReportError(...args) }));
 jest.mock('@/i18n', () => ({
   setLanguage: (...args: unknown[]) => mockSetLanguage(...(args as [])),
@@ -25,6 +35,7 @@ function load() {
 
 beforeEach(() => {
   mockStorage = createMemoryStorage();
+  mockBootstrapFails = false;
   mockSetLanguage.mockClear();
   mockReportError.mockClear();
 });
@@ -42,7 +53,8 @@ function failingSet(base: KeyValueStorage): KeyValueStorage {
 
 describe('saveNow', () => {
   it('writes the current game to a slot', () => {
-    const { saveNow, resetGameStore } = load();
+    const { saveNow, startGame, resetGameStore } = load();
+    startGame(500);
     resetGameStore(producing());
     saveNow(1000);
     expect(mockStorage.getString(SLOT_KEYS.a) ?? mockStorage.getString(SLOT_KEYS.b)).toBeDefined();
@@ -50,7 +62,8 @@ describe('saveNow', () => {
 
   it('never throws and reports a storage failure only once', () => {
     mockStorage = failingSet(mockStorage);
-    const { saveNow } = load();
+    const { saveNow, startGame } = load();
+    startGame(0);
     expect(() => saveNow(1)).not.toThrow();
     saveNow(2);
     saveNow(3);
@@ -61,10 +74,58 @@ describe('saveNow', () => {
   it('does not report when both slots are from a future version', () => {
     const future = JSON.stringify({ saveVersion: 9999, sequence: 5 });
     mockStorage = createMemoryStorage({ [SLOT_KEYS.a]: future, [SLOT_KEYS.b]: future });
-    const { saveNow } = load();
+    const { saveNow, startGame } = load();
+    startGame(0);
     saveNow(1);
     saveNow(2);
     expect(mockReportError).not.toHaveBeenCalled();
+  });
+});
+
+describe('saveNow before the game is loaded', () => {
+  const real = () => saveGame(mockStorage, { state: producing(), pendingEvents: [] }, 0);
+
+  it('does not write anything if startGame failed', () => {
+    real();
+    const before = [mockStorage.getString(SLOT_KEYS.a), mockStorage.getString(SLOT_KEYS.b)];
+    mockBootstrapFails = true;
+    const { startGame, saveNow } = load();
+    startGame(1);
+    saveNow(2);
+    expect([mockStorage.getString(SLOT_KEYS.a), mockStorage.getString(SLOT_KEYS.b)]).toEqual(
+      before,
+    );
+    expect(mockReportError).toHaveBeenCalledTimes(1); // solo 'Startup failed'
+  });
+
+  it('does not write before startGame is called at all', () => {
+    const { saveNow } = load();
+    saveNow(1);
+    expect(mockStorage.getString(SLOT_KEYS.a)).toBeUndefined();
+    expect(mockStorage.getString(SLOT_KEYS.b)).toBeUndefined();
+  });
+
+  it('writes after a successful startGame', () => {
+    const { startGame, saveNow, resetGameStore } = load();
+    startGame(1);
+    mockStorage.set(SLOT_KEYS.a, 'x');
+    mockStorage.set(SLOT_KEYS.b, 'x');
+    resetGameStore(producing());
+    saveNow(2);
+    expect(
+      mockStorage.getString(SLOT_KEYS.a) === 'x' && mockStorage.getString(SLOT_KEYS.b) === 'x',
+    ).toBe(false);
+  });
+
+  it('a later successful startGame enables saving', () => {
+    mockBootstrapFails = true;
+    const { startGame, saveNow } = load();
+    startGame(1);
+    saveNow(2);
+    expect(mockStorage.getString(SLOT_KEYS.a)).toBeUndefined();
+    mockBootstrapFails = false;
+    startGame(3);
+    expect(mockStorage.getString(SLOT_KEYS.a) ?? mockStorage.getString(SLOT_KEYS.b)).toBeDefined();
   });
 });
 
@@ -111,6 +172,8 @@ describe('startGame', () => {
       },
     };
     const { startGame } = load();
+    expect(() => startGame(1)).not.toThrow();
+    mockBootstrapFails = true;
     expect(() => startGame(1)).not.toThrow();
     expect(mockReportError).toHaveBeenCalledWith('Startup failed', expect.anything());
   });
