@@ -1,10 +1,12 @@
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChipGroup } from '@/components/chip-group';
 import { SUPPORTED_LANGUAGES, currentLanguage } from '@/i18n';
+import { isSentryEnabled, sendTestError } from '@/services/sentry';
 import { persistLanguage } from '@/store/persistence';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
-import { colors, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 
 export function SettingsScreen() {
   const { t } = useTranslation();
@@ -42,6 +44,28 @@ function DevSpeedSetting() {
         onSelect={(key) => setDevSpeed(Number(key) as DevSpeed)}
       />
       <Text style={styles.hint}>{t('settings.devSpeedHint')}</Text>
+      <SentryTest />
+    </>
+  );
+}
+
+function SentryTest() {
+  const { t } = useTranslation();
+  const [sent, setSent] = useState(false);
+  if (!isSentryEnabled()) return <Text style={styles.hint}>{t('settings.sentryDisabled')}</Text>;
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          sendTestError();
+          setSent(true);
+        }}
+        style={styles.testButton}
+      >
+        <Text style={styles.testButtonText}>{t('settings.sentryTest')}</Text>
+      </Pressable>
+      {sent && <Text style={styles.hint}>{t('settings.sentryTestSent')}</Text>}
     </>
   );
 }
@@ -56,4 +80,14 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   hint: { color: colors.textMuted, fontSize: 13, marginTop: spacing.sm },
+  testButton: {
+    marginTop: spacing.lg,
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  testButtonText: { color: colors.accent, fontWeight: '600' },
 });

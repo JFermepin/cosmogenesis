@@ -351,6 +351,14 @@
     },
     "devSpeed": "Velocidad (solo desarrollo)",
     "devSpeedValue": "×{{value}}",
-    "devSpeedHint": "Multiplica el tiempo de juego para probar más rápido."
+    "devSpeedHint": "Multiplica el tiempo de juego para probar más rápido.",
+    "sentryTest": "Enviar error de prueba",
+    "sentryTestSent": "Error de prueba enviado.",
+    "sentryDisabled": "Sentry no está configurado (falta EXPO_PUBLIC_SENTRY_DSN)."
+  },
+  "errorBoundary": {
+    "title": "Algo salió mal",
+    "body": "Tu progreso quedó guardado. Probá de nuevo.",
+    "retry": "Reintentar"
   }
 }

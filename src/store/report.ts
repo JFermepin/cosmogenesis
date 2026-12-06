@@ -1,4 +1,7 @@
-/** Punto único de reporte de errores. En Fase 4 se conecta a Sentry. */
+import * as Sentry from '@sentry/react-native';
+
+/** Punto único de reporte de errores (Sentry; sin DSN, captureMessage no hace nada). */
 export function reportError(message: string, context?: Record<string, unknown>): void {
-  console.warn(`[cosmogenesis] ${message}`, context ?? {});
+  if (__DEV__) console.warn(`[cosmogenesis] ${message}`, context ?? {});
+  Sentry.captureMessage(message, { level: 'error', extra: context });
 }

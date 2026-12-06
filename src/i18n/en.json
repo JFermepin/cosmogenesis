@@ -351,6 +351,14 @@
     },
     "devSpeed": "Speed (development only)",
     "devSpeedValue": "×{{value}}",
-    "devSpeedHint": "Multiplies game time to test faster."
+    "devSpeedHint": "Multiplies game time to test faster.",
+    "sentryTest": "Send test error",
+    "sentryTestSent": "Test error sent.",
+    "sentryDisabled": "Sentry is not configured (EXPO_PUBLIC_SENTRY_DSN is missing)."
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "body": "Your progress is saved. Please try again.",
+    "retry": "Try again"
   }
 }
