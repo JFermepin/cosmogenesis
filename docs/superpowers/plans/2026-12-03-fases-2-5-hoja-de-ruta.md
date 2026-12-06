@@ -127,6 +127,25 @@ Contexto mobile: MMKV y Sentry incluyen código nativo, y **Expo Go no puede car
 - **Cola de avisos:** si se persiste, el aviso `crunch` lleva un `Decimal` y hay que serializarlo.
 - **Menores (cuando se vuelva a tocar balance):** exportar un `DEFAULT_DT` en vez de repetir `dt = 5` en `scripts/balance.ts` y `balance.test.ts`; `targets.ts` debe usar `CONSTANT_LEVELS` en vez de `[-3, 3]`; reemplazar los comentarios que citan "Task 11" por una descripción del contenido y re-medir el desvío por `dt`; las descripciones i18n de las permanentes repiten factores del contenido (interpolar `{{value}}` o testear la relación); medir también el "primer crunch real" del perfil base en el reporte (hoy el primer universo dura ~4 h); en la Fase 5, evaluar que el badge de Constantes se encienda solo cuando la ganancia alcanza para la próxima compra.
 
+### Estado al cerrar la Fase 4 (2026-12-06)
+Resueltos: todos los pendientes de la revisión de Fase 3 que iban en la tarea 1 (serialización con merge/filtrado de ids, `lifetimeSeconds`, `OFFLINE_EFFICIENCY_BASE = 0,5`, avisos serializables). Implementado: slots rotativos con `save_corrupt`/`save_future`, migraciones, offline (tope 8 h), autosave + background, Sentry con error boundary, builds de desarrollo en EAS (`com.jfgames.cosmogenesis.dev`). Probado en celular: guardado, offline, idioma y envío a Sentry.
+
+### Pendientes para la Fase 6
+- Cargar `EXPO_PUBLIC_SENTRY_DSN` y `SENTRY_AUTH_TOKEN` (ya cargados en EAS para production/preview/development; rotar el token, que se pegó en un chat) y confirmar que los source maps suben en un build de producción.
+- Mostrar `lifetimeSeconds` cuando haya pantalla de estadísticas.
+- Si se sube `CURRENT_SAVE_VERSION`, subir también `runtimeVersion` (si no, un OTA con migración llega a binarios viejos que lo tratan como `save_future`).
+
+### Pendientes menores (Fase 4)
+- Fast Refresh en desarrollo reejecuta `startGame` al editar `_layout.tsx` o `persistence.ts` (idea: flag global).
+- `'inactive'` en iOS acredita como offline el tiempo del centro de control (revisar al preparar iOS).
+- `save_future` con la misma `sequence` pero distinto contenido no se actualiza.
+- Instancia MMKV 'emergency' si `recover-on-error` descarta datos (opcional).
+- Cosméticos del modal offline: "8 h 0 min", fade al cerrar el último aviso, scroll al fusionar avisos.
+- Tests directos de `mergeOfflineSummaries` y de render de `NoticeHost`.
+- `useGameLoop`/`usePersistence` corren fuera del `ErrorBoundary` (Sentry igual los captura; la pantalla quedaría en blanco).
+- Botón de prueba de Sentry solo en `__DEV__`.
+- Pruebas manuales 5 (hora atrasada) y 7 (modal de Recombinación tras cerrar) no confirmadas en el celular.
+
 ---
 
 ## Fase 5 — Pulido visual y sonido
