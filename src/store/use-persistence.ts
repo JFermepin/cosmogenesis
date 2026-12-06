@@ -11,6 +11,20 @@ export const AUTOSAVE_MS = 15_000;
  */
 let leftAt: number | null = null;
 
+/** Solo para tests: el estado de módulo no debe filtrarse entre casos. */
+export function resetLeftAtForTests(): void {
+  leftAt = null;
+}
+
+/** Acredita el tiempo afuera (si lo hubo) y guarda. Limpia `leftAt`: nunca se acredita dos veces. */
+function resume(): void {
+  if (leftAt === null) return;
+  const away = (Date.now() - leftAt) / 1000;
+  leftAt = null;
+  useGameStore.getState().applyOffline(away);
+  saveNow();
+}
+
 /**
  * Autoguardado cada 15 s (solo con la app activa) y al salir a segundo plano. Android puede
  * matar la app en background sin avisar: por eso el arranque calcula el offline desde el
@@ -18,16 +32,14 @@ let leftAt: number | null = null;
  */
 export function usePersistence(): void {
   useEffect(() => {
+    // Si la Activity se recreó, el evento 'active' pudo llegar antes de montar este efecto.
+    if (AppState.currentState === 'active') resume();
     const interval = setInterval(() => {
       if (AppState.currentState === 'active') saveNow();
     }, AUTOSAVE_MS);
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') {
-        if (leftAt !== null) {
-          useGameStore.getState().applyOffline((Date.now() - leftAt) / 1000);
-          leftAt = null;
-          saveNow();
-        }
+        resume();
         return;
       }
       // inactive (iOS) o background: el game loop se pausa, el tiempo lo acredita el offline.

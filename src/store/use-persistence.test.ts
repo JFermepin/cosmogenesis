@@ -1,4 +1,4 @@
-import { AUTOSAVE_MS, usePersistence } from './use-persistence';
+import { AUTOSAVE_MS, resetLeftAtForTests, usePersistence } from './use-persistence';
 import { useGameStore } from './game-store';
 import { saveNow } from './persistence';
 
@@ -36,6 +36,7 @@ beforeEach(() => {
   mockAppState.currentState = 'active';
   jest.mocked(saveNow).mockClear();
   mockCleanup?.();
+  resetLeftAtForTests();
   usePersistence();
 });
 afterEach(() => {
@@ -105,5 +106,24 @@ describe('usePersistence', () => {
     expect(applyOffline).toHaveBeenCalledWith(30);
     mockAppState.listener!('active');
     expect(applyOffline).toHaveBeenCalledTimes(1);
+  });
+
+  it('credits the time away on mount if the active event arrived while unmounted', () => {
+    const applyOffline = jest.fn();
+    jest.spyOn(useGameStore, 'getState').mockReturnValue({ applyOffline } as never);
+    mockAppState.listener!('background');
+    mockCleanup?.();
+    jest.setSystemTime(30_000);
+    mockAppState.currentState = 'active'; // el evento se emitió sin hook montado
+    usePersistence();
+    expect(applyOffline).toHaveBeenCalledTimes(1);
+    expect(applyOffline).toHaveBeenCalledWith(30);
+    // una salida/regreso posterior acredita solo el intervalo nuevo
+    jest.setSystemTime(40_000);
+    mockAppState.listener!('background');
+    jest.setSystemTime(45_000);
+    mockAppState.listener!('active');
+    expect(applyOffline).toHaveBeenCalledTimes(2);
+    expect(applyOffline).toHaveBeenLastCalledWith(5);
   });
 });
