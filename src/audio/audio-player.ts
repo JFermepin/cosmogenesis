@@ -10,6 +10,8 @@ export interface AudioPlayer {
   pauseMusic(): void;
   resumeMusic(): void;
   stopMusic(): void;
+  /** Corta los efectos que estén sonando, para que el sistema no los retome después. */
+  stopEffects(): void;
 }
 
 export interface HapticsPlayer {

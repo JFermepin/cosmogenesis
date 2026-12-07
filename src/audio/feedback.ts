@@ -138,6 +138,7 @@ export function createFeedback({
     pause() {
       if (paused) return;
       paused = true;
+      safely(() => player.stopEffects());
       if (loaded !== null) safely(() => player.pauseMusic());
     },
     resume() {

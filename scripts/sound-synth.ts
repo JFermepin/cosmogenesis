@@ -415,9 +415,10 @@ export function renderSound(id: SoundId): Float64Array {
   return mix(voices, end + at(TAIL_SECONDS)).map((v) => limit(v * EFFECT_GAIN));
 }
 
+export const renderWav = (id: SoundId): Buffer => encodeWav(renderSound(id));
+
 /** WAV PCM de 16 bits, mono. */
-export function renderWav(id: SoundId): Buffer {
-  const samples = renderSound(id);
+export function encodeWav(samples: Float64Array): Buffer {
   const data = samples.length * 2;
   const wav = Buffer.alloc(44 + data);
   wav.write('RIFF', 0, 'ascii');

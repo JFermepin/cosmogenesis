@@ -1,12 +1,18 @@
+/**
+ * Sin el entorno de React Native: la síntesis es puro Node y así corre mucho más rápido.
+ *
+ * @jest-environment node
+ */
 /// <reference types="node" />
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { ALL_SOUND_IDS } from '../src/audio/sound-policy';
+import { ALL_SOUND_IDS, type SoundId } from '../src/audio/sound-policy';
 import { ERA_IDS } from '../src/engine/content/ids';
 import {
   MUSIC,
   SAMPLE_RATE,
+  encodeWav,
   mix,
   musicLoop,
   renderSound,
@@ -15,6 +21,14 @@ import {
 } from './sound-synth';
 
 const ROOT = path.join(__dirname, '..');
+
+const rendered = new Map<SoundId, Float64Array>();
+/** Cada sonido se sintetiza una sola vez para todos los casos. */
+function samplesOf(id: SoundId): Float64Array {
+  let samples = rendered.get(id);
+  if (!samples) rendered.set(id, (samples = renderSound(id)));
+  return samples;
+}
 
 function zeroCrossings(samples: Float64Array): number {
   let count = 0;
@@ -38,17 +52,14 @@ describe('sound synthesis', () => {
     expect(wav.readUInt32LE(40)).toBe(wav.length - 44);
   });
 
-  it('is deterministic, noise included', () => {
-    // Los que usan ruido, más un tono y un loop; "committed assets" cubre el resto.
-    const ids = ['buy-quantum', 'hot', 'supernova', 'crunch', 'nope', 'music-quantum'] as const;
-    for (const id of ids) {
-      expect(renderWav(id).equals(renderWav(id))).toBe(true);
-    }
+  // Para el resto lo cubre "committed assets": se generaron en otro proceso, byte a byte.
+  it('is deterministic with noise', () => {
+    expect(renderWav('crunch').equals(renderWav('crunch'))).toBe(true);
   });
 
   it('renders every sound audible and without clipping', () => {
     for (const id of ALL_SOUND_IDS) {
-      const level = peak(renderSound(id));
+      const level = peak(samplesOf(id));
       expect(level).toBeGreaterThan(0.02);
       expect(level).toBeLessThanOrEqual(1);
     }
@@ -56,27 +67,27 @@ describe('sound synthesis', () => {
 
   it('starts and ends every effect near silence', () => {
     for (const id of ALL_SOUND_IDS.filter((s) => !s.startsWith('music-'))) {
-      const samples = renderSound(id);
+      const samples = samplesOf(id);
       expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.001);
     }
   });
 
   it('raises the tap pitch with each step', () => {
     for (const era of ERA_IDS) {
-      const low = renderSound(`tap-${era}-0`);
-      const high = renderSound(`tap-${era}-6`);
+      const low = samplesOf(`tap-${era}-0`);
+      const high = samplesOf(`tap-${era}-6`);
       expect(high.length).toBe(low.length);
       expect(zeroCrossings(high)).toBeGreaterThan(zeroCrossings(low) * 1.7);
     }
   });
 
   it('slows the buy arpeggio down as the universe cools', () => {
-    const lengths = ERA_IDS.map((era) => renderSound(`buy-${era}`).length);
+    const lengths = ERA_IDS.map((era) => samplesOf(`buy-${era}`).length);
     expect(lengths).toEqual([...lengths].sort((a, b) => a - b));
   });
 
   it('makes bigger thresholds longer', () => {
-    const lengths = [10, 25, 50, 100].map((t) => renderSound(`threshold-quantum-${t}` as never));
+    const lengths = [10, 25, 50, 100].map((t) => samplesOf(`threshold-quantum-${t}` as never));
     for (let i = 1; i < lengths.length; i++) {
       expect(lengths[i].length).toBeGreaterThan(lengths[i - 1].length);
     }
@@ -94,7 +105,7 @@ describe('music loops', () => {
       const { length, stepSamples } = musicLoop(era);
       expect(stepSamples).toBe(Math.round((SAMPLE_RATE * 60) / bpm / div));
       expect(length).toBe(stepSamples * div * 4 * chords.length);
-      expect(renderSound(`music-${era}`).length).toBe(length);
+      expect(samplesOf(`music-${era}`).length).toBe(length);
     }
   });
 
@@ -112,7 +123,7 @@ describe('music loops', () => {
 
   it('has no click at the boundary', () => {
     for (const era of ERA_IDS) {
-      const samples = renderSound(`music-${era}`);
+      const samples = samplesOf(`music-${era}`);
       let largest = 0;
       for (let i = 1; i < samples.length; i++) {
         largest = Math.max(largest, Math.abs(samples[i] - samples[i - 1]));
@@ -128,7 +139,9 @@ describe('committed assets', () => {
     const dir = path.join(ROOT, 'assets', 'sounds');
     expect(fs.readdirSync(dir).sort()).toEqual(ALL_SOUND_IDS.map((id) => `${id}.wav`).sort());
     for (const id of ALL_SOUND_IDS) {
-      expect(fs.readFileSync(path.join(dir, `${id}.wav`)).equals(renderWav(id))).toBe(true);
+      expect(fs.readFileSync(path.join(dir, `${id}.wav`)).equals(encodeWav(samplesOf(id)))).toBe(
+        true,
+      );
     }
   });
 

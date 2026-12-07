@@ -16,12 +16,18 @@ export const MAX_EFFECT_PLAYERS = 16;
 /** Los estados de reproducción no se escuchan: que no crucen el puente a cada rato. */
 const PLAYER_OPTIONS = { updateInterval: 60_000 };
 
-export function createExpoAudioPlayer(onError: (error: unknown) => void): AudioPlayer {
+export interface ExpoAudioPlayer extends AudioPlayer {
+  /** Libera todos los reproductores nativos; la instancia queda inservible. */
+  release(): void;
+}
+
+export function createExpoAudioPlayer(onError: (error: unknown) => void): ExpoAudioPlayer {
   /** En orden de uso: el primero es el candidato a liberar. */
   const effects = new Map<SfxId, NativePlayer>();
   let music: NativePlayer | null = null;
   let musicPaused = false;
   let ready = false;
+  let released = false;
   let failed = false;
 
   function fail(error: unknown): void {
@@ -43,19 +49,28 @@ export function createExpoAudioPlayer(onError: (error: unknown) => void): AudioP
     return native;
   }
 
-  function effect(id: SfxId): NativePlayer {
-    let native = effects.get(id);
-    if (native) {
-      effects.delete(id);
-    } else {
-      native = load(id, EFFECT_VOLUME);
-      const oldest = effects.size >= MAX_EFFECT_PLAYERS ? effects.entries().next().value : null;
-      if (oldest) {
-        effects.delete(oldest[0]);
-        safely(() => oldest[1].release());
-      }
+  /**
+   * Libera los menos usados que no estén sonando. Si suenan todos se pasa del tope por un
+   * rato: es preferible a cortar un sonido a la mitad.
+   */
+  function trim(keep: SfxId): void {
+    for (const [id, native] of effects) {
+      if (effects.size <= MAX_EFFECT_PLAYERS) return;
+      if (id === keep) continue;
+      safely(() => {
+        if (native.playing) return;
+        effects.delete(id);
+        native.release();
+      });
     }
+  }
+
+  function effect(id: SfxId): NativePlayer {
+    const cached = effects.get(id);
+    const native = cached ?? load(id, EFFECT_VOLUME);
+    effects.delete(id);
     effects.set(id, native);
+    if (!cached) trim(id);
     return native;
   }
 
@@ -88,6 +103,7 @@ export function createExpoAudioPlayer(onError: (error: unknown) => void): AudioP
 
   return {
     playEffect(id) {
+      if (released) return;
       safely(() => {
         const native = effect(id);
         if (!ready) return;
@@ -97,9 +113,11 @@ export function createExpoAudioPlayer(onError: (error: unknown) => void): AudioP
       });
     },
     preload(ids) {
+      if (released) return;
       safely(() => ids.forEach(effect));
     },
     playMusic(id) {
+      if (released) return;
       releaseMusic();
       musicPaused = false;
       safely(() => {
@@ -117,5 +135,16 @@ export function createExpoAudioPlayer(onError: (error: unknown) => void): AudioP
       startMusic();
     },
     stopMusic: releaseMusic,
+    stopEffects() {
+      // También los que ya no figuran como `playing`: al pasar a segundo plano Android los
+      // marca para retomarlos, y `pause()` es lo que borra esa marca.
+      for (const native of effects.values()) safely(() => native.pause());
+    },
+    release() {
+      released = true;
+      releaseMusic();
+      for (const native of effects.values()) safely(() => native.release());
+      effects.clear();
+    },
   };
 }

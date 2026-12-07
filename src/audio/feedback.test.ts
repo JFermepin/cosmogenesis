@@ -9,6 +9,7 @@ function setup(settings: SoundSettings = ALL_ON) {
   const effects: string[] = [];
   const preloaded: string[][] = [];
   const haptics: string[] = [];
+  const stopped: boolean[] = [];
   const player: AudioPlayer = {
     playEffect: (id) => void effects.push(id),
     preload: (ids) => void preloaded.push([...ids]),
@@ -16,12 +17,13 @@ function setup(settings: SoundSettings = ALL_ON) {
     pauseMusic: () => void calls.push('pause'),
     resumeMusic: () => void calls.push('resume'),
     stopMusic: () => void calls.push('stop'),
+    stopEffects: () => void stopped.push(true),
   };
   const hapticsPlayer: HapticsPlayer = { play: (kind) => void haptics.push(kind) };
   const clock = { now: 1000 };
   const feedback = createFeedback({ player, haptics: hapticsPlayer, now: () => clock.now });
   feedback.setSettings(settings);
-  return { feedback, calls, effects, preloaded, haptics, clock };
+  return { feedback, calls, effects, preloaded, haptics, stopped, clock };
 }
 
 describe('feedback effects', () => {
@@ -106,6 +108,13 @@ describe('feedback effects', () => {
     expect(setup({ ...ALL_ON, sfx: false }).preloaded).toEqual([]);
   });
 
+  it('cuts the effects still sounding when the app is paused', () => {
+    const { feedback, stopped } = setup();
+    feedback.bigCrunch();
+    feedback.pause();
+    expect(stopped).toHaveLength(1);
+  });
+
   it('drops effects and haptics while paused', () => {
     const { feedback, effects, haptics } = setup();
     feedback.pause();
@@ -186,6 +195,7 @@ describe('feedback failures', () => {
         pauseMusic: boom,
         resumeMusic: boom,
         stopMusic: boom,
+        stopEffects: boom,
       },
       haptics: { play: boom },
       onError,

@@ -11,6 +11,7 @@ jest.mock('expo-audio', () => ({
 function fakeNative() {
   return {
     loop: false,
+    playing: false,
     volume: 1,
     play: jest.fn(),
     pause: jest.fn(),
@@ -80,6 +81,53 @@ describe('expo audio player', () => {
     expect(alive()).toHaveLength(MAX_EFFECT_PLAYERS);
     expect(created[0].release).toHaveBeenCalledTimes(1);
     expect(created.at(-1)?.release).not.toHaveBeenCalled();
+  });
+
+  it('never releases a player that is still sounding', async () => {
+    const player = await ready();
+    player.playEffect('crunch');
+    created[0].playing = true;
+    const effects = ALL_SOUND_IDS.filter((id): id is SfxId => id.startsWith('tap-'));
+    for (const id of effects) player.playEffect(id);
+    expect(created[0].release).not.toHaveBeenCalled();
+    expect(created[1].release).toHaveBeenCalled();
+    expect(alive()).toHaveLength(MAX_EFFECT_PLAYERS);
+  });
+
+  it('goes over the cap rather than cut a sound, and shrinks back later', async () => {
+    const player = await ready();
+    const effects = ALL_SOUND_IDS.filter((id): id is SfxId => id.startsWith('tap-'));
+    for (const id of effects.slice(0, MAX_EFFECT_PLAYERS)) player.playEffect(id);
+    for (const native of created) native.playing = true;
+    player.playEffect('hot');
+    expect(alive()).toHaveLength(MAX_EFFECT_PLAYERS + 1);
+    for (const native of created) native.playing = false;
+    player.playEffect('nope');
+    expect(alive()).toHaveLength(MAX_EFFECT_PLAYERS);
+  });
+
+  it('pauses every effect, even those the system already paused', async () => {
+    const player = await ready();
+    player.playEffect('crunch');
+    player.preload(['nope']);
+    player.stopEffects();
+    // En segundo plano `playing` ya es false: solo `pause()` evita que Android lo retome.
+    expect(created[0].pause).toHaveBeenCalled();
+    expect(created[1].pause).toHaveBeenCalled();
+  });
+
+  it('releases everything and stays inert', async () => {
+    const player = createExpoAudioPlayer(jest.fn());
+    player.playMusic('music-quantum');
+    player.preload(['nope']);
+    player.release();
+    await flush();
+    expect(alive()).toHaveLength(0);
+    player.playEffect('nope');
+    player.preload(['hot']);
+    player.playMusic('music-planet');
+    expect(created).toHaveLength(2);
+    expect(created.flatMap((p) => p.play.mock.calls)).toHaveLength(0);
   });
 
   it('preloads without playing', async () => {
