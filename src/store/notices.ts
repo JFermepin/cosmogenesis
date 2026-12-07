@@ -17,7 +17,9 @@ export type Notice =
   /** Resumen "Mientras no estabas…". */
   | { kind: 'offline'; summary: OfflineSummary }
   /** No se pudo cargar ningún guardado: se empezó de cero. */
-  | { kind: 'saveCorrupted' };
+  | { kind: 'saveCorrupted' }
+  /** No se pudo leer el guardado: en esta sesión no se guarda, para no pisarlo. */
+  | { kind: 'saveBlocked' };
 
 /** Desde esta ausencia se muestra el resumen offline; antes, avisos comunes. */
 export const OFFLINE_NOTICE_MIN_SECONDS = 60;
@@ -45,8 +47,8 @@ export function offlineNotices(summary: OfflineSummary): Notice[] {
 
 /** Los avisos que se muestran en el modal (el resto son toasts). */
 export function isModalNotice(notice: Notice): boolean {
-  if (notice.kind === 'offline' || notice.kind === 'saveCorrupted') return true;
-  return notice.kind === 'milestone' && hasEvent(notice.id);
+  if (notice.kind === 'milestone') return hasEvent(notice.id);
+  return notice.kind !== 'era' && notice.kind !== 'crunch';
 }
 
 /** Hitos con evento todavía en cola: lo único de la cola que se guarda. */

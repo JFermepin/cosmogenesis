@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
+  Animated,
   Modal,
   Platform,
   Pressable,
@@ -22,6 +23,7 @@ import { durationParts } from '@/utils/format-duration';
 const TOAST_MS = 3500;
 /** Con lector de pantalla, más tiempo para llegar al toast (WCAG 2.2.1). */
 const TOAST_SCREEN_READER_MS = 10_000;
+const MODAL_FADE_OUT_MS = 200;
 /** Alto del header de las tabs (estándar de cada plataforma), para que el toast no lo tape. */
 const HEADER_OFFSET = Platform.select({ ios: 44, default: 56 });
 
@@ -33,17 +35,17 @@ function noticeKey(notice: Notice): string {
       return `${notice.kind}:${notice.id}`;
     case 'crunch':
       return `crunch:${notice.crunch}`;
+    // En la cola hay un solo resumen: al fusionar otro no se remonta (no salta el scroll).
     case 'offline':
-      return `offline:${notice.summary.absentSeconds}`;
     case 'saveCorrupted':
-      return 'saveCorrupted';
+    case 'saveBlocked':
+      return notice.kind;
   }
 }
 
 export function NoticeHost() {
   // Referencia guardada en la cola: no cambia hasta que se descarta, así que no re-renderiza a 10 Hz.
   const notice = useGameStore((s) => s.notices[0]);
-  const dismissNotice = useGameStore((s) => s.dismissNotice);
   // Con Ajustes abierto la cola espera: en iOS ese modal nativo taparía al nuestro.
   // En la prueba de rendimiento también: un aviso encima falsearía la medición.
   const pathname = usePathname();
@@ -51,20 +53,56 @@ export function NoticeHost() {
   const modal = shown && isModalNotice(shown) ? shown : undefined;
   const toast = shown && !isModalNotice(shown) ? shown : undefined;
 
-  // Un solo <Modal> montado que cambia de contenido: dos <Modal> seguidos fallan en iOS.
   return (
     <>
-      <Modal
-        transparent
-        visible={modal !== undefined}
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => modal && dismissNotice(modal)}
-      >
-        {modal && <ModalContent key={noticeKey(modal)} notice={modal} />}
-      </Modal>
+      <NoticeModal notice={modal} />
       {toast && <ToastFor key={noticeKey(toast)} notice={toast} />}
     </>
+  );
+}
+
+/**
+ * Un solo <Modal> montado que cambia de contenido: dos <Modal> seguidos fallan en iOS.
+ * El fundido de salida es propio: al pasar a `visible={false}` Android desmonta el contenido
+ * en el acto, así que el modal sigue visible, con el último aviso, hasta que termina.
+ */
+function NoticeModal({ notice }: { notice: Notice | undefined }) {
+  const dismissNotice = useGameStore((s) => s.dismissNotice);
+  const [last, setLast] = useState(notice);
+  if (notice && notice !== last) setLast(notice);
+  const content = notice ?? last;
+  const [opacity] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    if (notice) {
+      opacity.setValue(1);
+      return;
+    }
+    const fade = Animated.timing(opacity, {
+      toValue: 0,
+      duration: MODAL_FADE_OUT_MS,
+      useNativeDriver: true,
+    });
+    fade.start(({ finished }) => {
+      if (finished) setLast(undefined);
+    });
+    return () => fade.stop();
+  }, [notice, opacity]);
+
+  return (
+    <Modal
+      transparent
+      visible={content !== undefined}
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => notice && dismissNotice(notice)}
+    >
+      {content && (
+        <Animated.View style={[styles.fill, { opacity }]}>
+          <ModalContent key={noticeKey(content)} notice={content} />
+        </Animated.View>
+      )}
+    </Modal>
   );
 }
 
@@ -105,14 +143,14 @@ function ModalContent({ notice }: { notice: Notice }) {
       </Dialog>
     );
   }
-  if (notice.kind === 'saveCorrupted') {
+  if (notice.kind === 'saveCorrupted' || notice.kind === 'saveBlocked') {
     return (
       <Dialog
-        title={t('saveCorrupted.title')}
-        action={t('saveCorrupted.action')}
+        title={t(`${notice.kind}.title`)}
+        action={t(`${notice.kind}.action`)}
         onAction={dismiss}
       >
-        <Text style={styles.body}>{t('saveCorrupted.body')}</Text>
+        <Text style={styles.body}>{t(`${notice.kind}.body`)}</Text>
       </Dialog>
     );
   }
@@ -156,7 +194,7 @@ function OfflineBody({ summary }: { summary: OfflineSummary }) {
   });
   const percent = Math.round(summary.efficiency.toNumber() * 100);
   return (
-    <ScrollView style={styles.scroll}>
+    <ScrollView testID="offline-scroll" style={styles.scroll}>
       <Text style={styles.body}>
         {t('offline.away', { value: duration(summary.absentSeconds) })}
       </Text>
@@ -290,13 +328,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toastText: { color: colors.text, fontWeight: '600', textAlign: 'center' },
+  fill: { flex: 1 },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.7)',
     justifyContent: 'center',
     padding: spacing.xl,
   },
-  dialog: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.xl },
+  dialog: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    maxHeight: '100%',
+  },
   title: { color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' },
   body: {
     color: colors.textMuted,
@@ -314,7 +358,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: spacing.xl,
   },
-  scroll: { maxHeight: 360, marginTop: spacing.md },
+  // Ocupa lo que pida el resumen y se achica (con scroll) si no entra en la pantalla.
+  scroll: { flexGrow: 0, flexShrink: 1, marginTop: spacing.md },
   list: { marginTop: spacing.md, marginBottom: spacing.sm },
   line: { color: colors.text, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   pressed: { opacity: 0.8 },

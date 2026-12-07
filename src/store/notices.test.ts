@@ -1,7 +1,9 @@
 import { D, type OfflineSummary } from '@/engine';
 import {
   OFFLINE_NOTICE_MIN_SECONDS,
+  enqueueNotices,
   isModalNotice,
+  mergeOfflineSummaries,
   noticesFromPendingEvents,
   offlineNotices,
   pendingEventsOf,
@@ -45,6 +47,7 @@ describe('isModalNotice', () => {
   it.each<[Notice, boolean]>([
     [{ kind: 'offline', summary: summary() }, true],
     [{ kind: 'saveCorrupted' }, true],
+    [{ kind: 'saveBlocked' }, true],
     [{ kind: 'milestone', id: 'lastScattering' }, true],
     [{ kind: 'milestone', id: 'firstQuark' }, false],
     [{ kind: 'era', id: 'stellar' }, false],
@@ -69,5 +72,62 @@ describe('pending events', () => {
     expect(noticesFromPendingEvents(['lastScattering'])).toEqual([
       { kind: 'milestone', id: 'lastScattering' },
     ]);
+  });
+});
+
+describe('mergeOfflineSummaries', () => {
+  const first = summary({
+    seconds: 100,
+    absentSeconds: 150,
+    efficiency: D(0.5),
+    gains: { energy: D(10), quark: D(2) },
+    eras: ['nucleosynthesis'],
+    milestones: ['firstThreeMinutes'],
+  });
+  const second = summary({
+    seconds: 200,
+    absentSeconds: 200,
+    efficiency: D(0.75),
+    gains: { energy: D(5), hadron: D(1) },
+    eras: ['nucleosynthesis', 'stellar'],
+    milestones: ['firstThreeMinutes', 'lastScattering'],
+  });
+  const merged = mergeOfflineSummaries(first, second);
+
+  it('adds the credited and the absent time', () => {
+    expect(merged).toMatchObject({ seconds: 300, absentSeconds: 350 });
+  });
+
+  it('adds the gains of both, resource by resource', () => {
+    expect(Object.keys(merged.gains).sort()).toEqual(['energy', 'hadron', 'quark']);
+    expect(merged.gains.energy!.eq(15)).toBe(true);
+    expect(merged.gains.quark!.eq(2)).toBe(true);
+    expect(merged.gains.hadron!.eq(1)).toBe(true);
+  });
+
+  it('keeps the efficiency of the latest absence', () => {
+    expect(merged.efficiency.eq(0.75)).toBe(true);
+  });
+
+  it('lists each era and milestone once, in order', () => {
+    expect(merged.eras).toEqual(['nucleosynthesis', 'stellar']);
+    expect(merged.milestones).toEqual(['firstThreeMinutes', 'lastScattering']);
+  });
+
+  it('does not mutate its inputs', () => {
+    expect(first.gains.energy!.eq(10)).toBe(true);
+    expect(first.eras).toEqual(['nucleosynthesis']);
+  });
+});
+
+describe('enqueueNotices', () => {
+  it('merges a new summary into the queued one, in place', () => {
+    const queue: Notice[] = [
+      { kind: 'saveCorrupted' },
+      { kind: 'offline', summary: summary({ seconds: 100 }) },
+    ];
+    const result = enqueueNotices(queue, [{ kind: 'offline', summary: summary({ seconds: 70 }) }]);
+    expect(result).toHaveLength(2);
+    expect(result[1]).toMatchObject({ kind: 'offline', summary: { seconds: 170 } });
   });
 });

@@ -1,0 +1,172 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import { D, OFFLINE_CAP_SECONDS, type OfflineSummary } from '@/engine';
+import { setLanguage } from '@/i18n';
+import es from '@/i18n/es.json';
+import { resetGameStore, useGameStore, type Notice } from '@/store/game-store';
+import { NoticeHost } from './notice-host';
+
+let mockPathname = '/';
+jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+const era: Notice = { kind: 'era', id: 'nucleosynthesis' };
+const nextEra: Notice = { kind: 'era', id: 'stellar' };
+const corrupted: Notice = { kind: 'saveCorrupted' };
+const eraText = (id: 'nucleosynthesis' | 'stellar') =>
+  es.notices.era.replace('{{value}}', es.era[id].name);
+
+const summary = (patch: Partial<OfflineSummary> = {}): OfflineSummary => ({
+  seconds: OFFLINE_CAP_SECONDS,
+  absentSeconds: 20 * 3600,
+  efficiency: D(0.5),
+  gains: { energy: D(10) },
+  eras: [],
+  milestones: [],
+  ...patch,
+});
+
+const queued = () => useGameStore.getState().notices;
+const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+
+let screenReader = false;
+beforeAll(() => setLanguage('es'));
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockPathname = '/';
+  screenReader = false;
+  jest
+    .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+    .mockImplementation(() => Promise.resolve(screenReader));
+  resetGameStore();
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
+async function show(...notices: Notice[]) {
+  resetGameStore(undefined, notices);
+  return render(<NoticeHost />);
+}
+
+describe('NoticeHost queue', () => {
+  it('shows only the first notice and the next one after dismissing it', async () => {
+    await show(era, nextEra);
+    expect(screen.getByText(eraText('nucleosynthesis'))).toBeOnTheScreen();
+    expect(screen.queryByText(eraText('stellar'))).toBeNull();
+    await fireEvent.press(screen.getByText(eraText('nucleosynthesis')));
+    expect(screen.getByText(eraText('stellar'))).toBeOnTheScreen();
+    expect(queued()).toEqual([nextEra]);
+  });
+
+  it('a modal waits for the player, and the toast behind it waits for the modal', async () => {
+    await show(corrupted, era);
+    await wait(60_000);
+    expect(queued()).toEqual([corrupted, era]);
+    await fireEvent.press(screen.getByText(es.saveCorrupted.action));
+    expect(screen.getByText(eraText('nucleosynthesis'))).toBeOnTheScreen();
+  });
+
+  it('tells the player that saving is blocked', async () => {
+    await show({ kind: 'saveBlocked' });
+    expect(screen.getByText(es.saveBlocked.title)).toBeOnTheScreen();
+    expect(screen.getByText(es.saveBlocked.body)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(es.saveBlocked.action));
+    expect(queued()).toEqual([]);
+  });
+});
+
+describe('NoticeHost toast timer', () => {
+  it('dismisses a toast after 3.5 s', async () => {
+    await show(era);
+    await wait(3499);
+    expect(queued()).toEqual([era]);
+    await wait(1);
+    expect(queued()).toEqual([]);
+  });
+
+  it('gives each toast its full time', async () => {
+    await show(era, nextEra);
+    await wait(3500);
+    await wait(3499);
+    expect(queued()).toEqual([nextEra]);
+    await wait(1);
+    expect(queued()).toEqual([]);
+  });
+
+  it('waits 10 s with a screen reader', async () => {
+    screenReader = true;
+    await show(era);
+    await wait(9999);
+    expect(queued()).toEqual([era]);
+    await wait(1);
+    expect(queued()).toEqual([]);
+  });
+});
+
+describe.each(['/settings', '/perf'])('NoticeHost on %s', (path) => {
+  it('holds the queue, without running any timer, until leaving', async () => {
+    mockPathname = path;
+    const view = await show(era);
+    await wait(60_000);
+    expect(screen.queryByText(eraText('nucleosynthesis'))).toBeNull();
+    expect(queued()).toEqual([era]);
+    mockPathname = '/';
+    await view.rerender(<NoticeHost />);
+    expect(screen.getByText(eraText('nucleosynthesis'))).toBeOnTheScreen();
+  });
+
+  it('holds modals too', async () => {
+    mockPathname = path;
+    await show(corrupted);
+    expect(screen.queryByText(es.saveCorrupted.title)).toBeNull();
+  });
+});
+
+describe('offline summary', () => {
+  it('names the cap as "8 h"', async () => {
+    await show({ kind: 'offline', summary: summary() });
+    expect(screen.getByText(es.offline.capped.replace('{{value}}', '8 h'))).toBeOnTheScreen();
+  });
+
+  it('keeps the content on screen while the last modal fades out', async () => {
+    await show({ kind: 'offline', summary: summary() });
+    await fireEvent.press(screen.getByText(es.offline.action));
+    expect(queued()).toEqual([]);
+    expect(screen.getByText(es.offline.title)).toBeOnTheScreen();
+    await wait(1000);
+    expect(screen.queryByText(es.offline.title)).toBeNull();
+  });
+
+  it('shows a modal that arrives during the fade', async () => {
+    await show(corrupted);
+    await fireEvent.press(screen.getByText(es.saveCorrupted.action));
+    await act(() => useGameStore.setState({ notices: [{ kind: 'saveBlocked' }] }));
+    await wait(1000);
+    expect(screen.getByText(es.saveBlocked.title)).toBeOnTheScreen();
+  });
+
+  it('scrolls a long summary and leaves the button outside the scroll', async () => {
+    await show({
+      kind: 'offline',
+      summary: summary({ eras: ['nucleosynthesis', 'stellar'] }),
+    });
+    const scroll = screen.getByTestId('offline-scroll');
+    expect(within(scroll).getByText(eraText('stellar'))).toBeOnTheScreen();
+    expect(within(scroll).queryByText(es.offline.action)).toBeNull();
+  });
+
+  it('keeps the same scroll view when another absence is merged into it', async () => {
+    await show({ kind: 'offline', summary: summary() });
+    const before = screen.getByTestId('offline-scroll');
+    await act(() =>
+      useGameStore.setState({
+        notices: [{ kind: 'offline', summary: summary({ absentSeconds: 40 * 3600 }) }],
+      }),
+    );
+    expect(screen.getByTestId('offline-scroll')).toBe(before);
+  });
+});

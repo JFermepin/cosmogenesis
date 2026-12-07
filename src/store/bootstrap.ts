@@ -9,8 +9,10 @@ export interface BootResult {
   corruptSlots: SlotId[];
   /** Excepciones inesperadas al leer los slots (se reportan). */
   errors: unknown[];
-  /** Slots cuya lectura lanzó (error transitorio): si además arrancó de cero, no se debe guardar. */
+  /** Slots cuya lectura lanzó (error transitorio). */
   unreadableSlots: SlotId[];
+  /** Falló la lectura de un slot y ningún otro cargó: no se debe guardar. */
+  savingBlocked: boolean;
   /** De dónde salió la partida ('new' = ningún slot cargó). */
   source: SlotId | 'new';
   /** Hay un guardado de versión futura (copiado en save_future; no se reporta). */
@@ -21,7 +23,8 @@ export interface BootResult {
 
 /**
  * Arranque: carga el guardado, acredita el tiempo desde que se guardó y arma la cola de
- * avisos (guardado corrupto → resumen offline → eventos restaurados → eventos offline).
+ * avisos (guardado bloqueado o corrupto → resumen offline → eventos restaurados → eventos
+ * offline).
  * Puro: el caller aplica el resultado y reporta.
  */
 export function bootstrap(storage: KeyValueStorage, nowMs: number): BootResult {
@@ -30,8 +33,18 @@ export function bootstrap(storage: KeyValueStorage, nowMs: number): BootResult {
   const away = loaded.source === 'new' ? 0 : (nowMs - loaded.savedAt) / 1000;
   const offline = simulateOffline(loaded.state, away);
   const fromOffline = offlineNotices(offline.summary);
+  // Si falló la lectura de un slot y arrancamos de cero, la partida real puede seguir ahí:
+  // guardar la vacía (sequence mayor) la pisaría. Se juega sin guardar hasta el próximo arranque.
+  // Con un slot ilegible y otro legible sí se guarda: si el ilegible era el más nuevo, el primer
+  // guardado puede pisarlo y se pierde hasta un intervalo de autoguardado (aceptado).
+  const savingBlocked = loaded.source === 'new' && loaded.unreadableSlots.length > 0;
+  const saveProblem: Notice[] = savingBlocked
+    ? [{ kind: 'saveBlocked' }]
+    : loaded.corrupted
+      ? [{ kind: 'saveCorrupted' }]
+      : [];
   const notices: Notice[] = [
-    ...(loaded.corrupted ? [{ kind: 'saveCorrupted' } as const] : []),
+    ...saveProblem,
     ...fromOffline.filter((n) => n.kind === 'offline'),
     ...noticesFromPendingEvents(loaded.pendingEvents),
     ...fromOffline.filter((n) => n.kind !== 'offline'),
@@ -42,6 +55,7 @@ export function bootstrap(storage: KeyValueStorage, nowMs: number): BootResult {
     corruptSlots: loaded.corruptSlots,
     errors: loaded.errors,
     unreadableSlots: loaded.unreadableSlots,
+    savingBlocked,
     source: loaded.source,
     futureSave: loaded.futureSave,
     offlineDiscarded: offline.discarded,
