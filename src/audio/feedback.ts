@@ -1,0 +1,151 @@
+import type { AudioPlayer, HapticsPlayer } from '@/audio/audio-player';
+import {
+  DEFAULT_SOUND_SETTINGS,
+  frequentSounds,
+  hapticFor,
+  musicFor,
+  soundFor,
+  tapAllowed,
+  type MusicId,
+  type SoundEvent,
+  type SoundSettings,
+  type Threshold,
+} from '@/audio/sound-policy';
+import type { EraId, MilestoneId } from '@/engine/content/ids';
+
+export interface FeedbackDeps {
+  player: AudioPlayer;
+  haptics: HapticsPlayer;
+  now?: () => number;
+  /** Se llama una sola vez, con el primer fallo: el sonido nunca rompe el juego. */
+  onError?: (error: unknown) => void;
+}
+
+export interface Feedback {
+  setSettings(settings: SoundSettings): void;
+  /** La era más nueva desbloqueada: define el timbre de los efectos y el loop de música. */
+  setEra(era: EraId): void;
+
+  tap(heat: number): void;
+  buy(): void;
+  /** Impacto del proyectil de una compra. */
+  land(): void;
+  buyFailed(): void;
+  redHot(): void;
+  /** Cambia a la era nueva y toca su fanfarria. */
+  newEra(era: EraId): void;
+  milestone(id: MilestoneId): void;
+  threshold(threshold: Threshold): void;
+  bigCrunch(): void;
+
+  /** La música suena solo entre `startMusic` y `stopMusic`, y con el ajuste encendido. */
+  startMusic(): void;
+  stopMusic(): void;
+  /** App en segundo plano: pausa la música y descarta efectos y vibración. */
+  pause(): void;
+  resume(): void;
+}
+
+export function createFeedback({
+  player,
+  haptics,
+  now = Date.now,
+  onError,
+}: FeedbackDeps): Feedback {
+  let settings: SoundSettings = DEFAULT_SOUND_SETTINGS;
+  let era: EraId = 'quantum';
+  let lastTapAt: number | null = null;
+  let musicStarted = false;
+  let paused = false;
+  /** El loop cargado en el reproductor, sonando o en pausa. */
+  let loaded: MusicId | null = null;
+  let failed = false;
+
+  function safely(action: () => void): void {
+    try {
+      action();
+    } catch (error) {
+      if (!failed) onError?.(error);
+      failed = true;
+    }
+  }
+
+  function emit(event: SoundEvent): void {
+    if (paused) return;
+    const sound = soundFor(event, era, settings);
+    if (sound) safely(() => player.playEffect(sound));
+    const haptic = hapticFor(event, settings);
+    if (haptic) safely(() => haptics.play(haptic));
+  }
+
+  function preload(): void {
+    if (settings.sfx) safely(() => player.preload(frequentSounds(era)));
+  }
+
+  /** Lleva el reproductor al loop que corresponde ahora. En pausa solo puede detenerlo. */
+  function syncMusic(): void {
+    const wanted = musicStarted ? musicFor(era, settings) : null;
+    if (wanted === null) {
+      if (loaded !== null) safely(() => player.stopMusic());
+      loaded = null;
+    } else if (!paused && wanted !== loaded) {
+      loaded = wanted;
+      safely(() => player.playMusic(wanted));
+    }
+  }
+
+  function setEra(next: EraId): void {
+    era = next;
+    preload();
+    syncMusic();
+  }
+
+  return {
+    setSettings(next) {
+      settings = { ...next };
+      preload();
+      syncMusic();
+    },
+    setEra,
+
+    tap(heat) {
+      const time = now();
+      if (paused || !tapAllowed(lastTapAt, time)) return;
+      lastTapAt = time;
+      emit({ type: 'tap', heat });
+    },
+    buy: () => emit({ type: 'buy' }),
+    land: () => emit({ type: 'land' }),
+    buyFailed: () => emit({ type: 'nope' }),
+    redHot: () => emit({ type: 'hot' }),
+    newEra(next) {
+      setEra(next);
+      emit({ type: 'newEra' });
+    },
+    // `stardust` es el hito de la supernova.
+    milestone: (id) => emit({ type: 'milestone', supernova: id === 'stardust' }),
+    threshold: (threshold) => emit({ type: 'threshold', threshold }),
+    bigCrunch: () => emit({ type: 'crunch' }),
+
+    startMusic() {
+      musicStarted = true;
+      syncMusic();
+    },
+    stopMusic() {
+      musicStarted = false;
+      syncMusic();
+    },
+    pause() {
+      if (paused) return;
+      paused = true;
+      if (loaded !== null) safely(() => player.pauseMusic());
+    },
+    resume() {
+      if (!paused) return;
+      paused = false;
+      const before = loaded;
+      syncMusic();
+      if (before !== null && loaded === before) safely(() => player.resumeMusic());
+    },
+  };
+}
