@@ -9,6 +9,9 @@ import { saveNow, startGame } from '@/store/persistence';
 import { AUTOSAVE_MS, resetLeftAtForTests } from '@/store/use-persistence';
 import RootLayout from '@/app/_layout';
 
+// El primer render en frío (sin caché de Jest) tarda varios segundos: transforma React Native.
+jest.setTimeout(30_000);
+
 /** Permite romper la interfaz desde el test. */
 let mockCrash: () => void;
 

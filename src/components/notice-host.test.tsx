@@ -6,6 +6,9 @@ import es from '@/i18n/es.json';
 import { resetGameStore, useGameStore, type Notice } from '@/store/game-store';
 import { NoticeHost } from './notice-host';
 
+// El primer render en frío (sin caché de Jest) tarda varios segundos: transforma React Native.
+jest.setTimeout(30_000);
+
 let mockPathname = '/';
 jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
 jest.mock('react-native-safe-area-context', () => ({

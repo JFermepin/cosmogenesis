@@ -4,6 +4,9 @@ import { resetGameStore } from '@/store/game-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { useSelectedEra } from './use-selected-era';
 
+// El primer render en frío (sin caché de Jest) tarda varios segundos: transforma React Native.
+jest.setTimeout(30_000);
+
 const withEras = (...eras: ('quantum' | 'nucleosynthesis' | 'stellar')[]) => {
   const state = makeState();
   return { ...state, unlocked: { ...state.unlocked, eras } };
