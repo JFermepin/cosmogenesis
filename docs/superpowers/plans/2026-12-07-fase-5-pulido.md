@@ -32,7 +32,7 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
 - [ ] ⚠️ **Usuario:** con el brillo al 50 %, sin cargar y sin otras apps, dejar la prueba 10 minutos tocando de a ratos. Con depuración USB: `adb shell dumpsys gfxinfo <paquete> reset` al empezar, `adb shell dumpsys gfxinfo <paquete>` al final, y `adb shell dumpsys battery` antes y después.
 - [ ] Anotar en `docs/perf/2026-12-fase-5.md`: modelo, configuración, frames lentos, percentiles y temperatura.
 
-**Criterio (los umbrales numéricos son propuesta de este plan):**
+**Criterio:**
 - 60 fps sostenidos: percentil 95 de frame ≤ 16,7 ms y menos del 5 % de frames lentos.
 - Temperatura de batería ≤ 40 °C a los 10 minutos y sin que el celular moleste en la mano.
 
@@ -43,6 +43,7 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
 
 Si con los tres pasos no alcanza, frenar y decidir con el usuario. La configuración que pase queda como constantes en `src/visuals/perf-budget.ts`.
 
+- [ ] ⚠️ **Usuario:** `eas build --profile development --platform android` e instalar. El dev build viejo no trae Skia, audio ni háptica; sin este, las tareas siguientes no arrancan en el celular.
 - [ ] Commit: `chore(perf): add the Skia performance spike and record results`.
 
 ---
@@ -129,7 +130,7 @@ Si con los tres pasos no alcanza, frenar y decidir con el usuario. La configurac
 **Archivos:** `scripts/generate-icons.ts`, `assets/images/*`, `app.json`.
 - ⚠️ **Usuario aprueba los PNG** antes del build.
 - Ícono adaptativo (foreground, background, monochrome), splash, `backgroundColor` oscuro (`expo-system-ui`). Reemplaza los colores claros de la plantilla.
-- ⚠️ **Usuario:** `eas build --profile development --platform android` e instalar (segundo y último rebuild de la fase).
+- ⚠️ **Usuario:** `eas build --profile development --platform android` e instalar (último build de desarrollo de la fase).
 
 ### Task 12: Cierre
 - Repetir las mediciones de la tarea 1 con el juego completo (perfil `perf`), en una partida avanzada y en un celular más viejo si hay.

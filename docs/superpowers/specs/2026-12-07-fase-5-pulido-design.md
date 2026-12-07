@@ -1,6 +1,6 @@
 # Fase 5 — Pulido visual y sonido: diseño
 
-**Estado:** 2026-12-07. La identidad está aprobada. Lo marcado como **propuesta** lo confirma el autor antes de la tarea que lo usa.
+**Estado:** 2026-12-07. La identidad y las decisiones de este documento están aprobadas por el autor. Quedan dos confirmaciones visuales: la fuente del cuerpo del Diario (comparando en el celular) y los PNG del ícono y el splash.
 
 **Documentos que mandan, en este orden:**
 1. [`2026-12-07-identidad-visual-design.md`](2026-12-07-identidad-visual-design.md): estética, paletas, escenas, golosina, sonido, accesibilidad y rendimiento. No se repite acá.
@@ -23,7 +23,7 @@
 | Ajustes `sfx`, `ambient`, `haptics` | **Cambia:** `sfx`, `music` (apagada por defecto), `haptics`, `shake` |
 | Drone de ambiente, encendido por defecto | **Se descarta:** lo reemplaza la música en loop opcional |
 | Audio CC0 con `CREDITS.md` | **Cambia:** chiptune generado por un script propio |
-| Un solo rebuild de EAS | **Cambia:** dos (la prueba de rendimiento va primero; ícono y splash, al final) |
+| Un solo rebuild de EAS | **Cambia:** tres builds (prueba de rendimiento; desarrollo con las librerías nuevas; desarrollo con ícono y splash) |
 | Estética "Cuerpo negro": paleta de temperatura, Jost, brillo difuso, ruido SkSL suave, sonidos senoidales | **Se descarta** |
 
 Siguen en la fase, sin cambios: los pendientes de UI de las fases 1–4 y los tests de componentes con React Native Testing Library.
@@ -69,7 +69,7 @@ La paleta sale de `era`, la era más nueva desbloqueada.
 
 **La escena sigue a la era más nueva, no al selector.** Mirar los generadores de una era anterior no cambia el fondo. Una compra en una era anterior hace proyectil, impacto y celebración, pero no agrega actor.
 
-**El toque (propuesta).** El engine solo produce energía al tocar, y el botón existe solo con la Era cuántica elegida.
+**El toque.** El engine solo produce energía al tocar, y el botón existe solo con la Era cuántica elegida.
 - Con la Era cuántica elegida, la zona del cosmos es el botón de toque: llama a `tap`, muestra "+N" y reemplaza a `TapButton`.
 - Con otra era elegida, tocar el cosmos es solo visual (partículas, onda, calor, sonido), sin "+N", porque no se gana nada.
 
@@ -87,11 +87,11 @@ La paleta sale de `era`, la era más nueva desbloqueada.
 
 Con "reducir movimiento": sin pausa de impacto, proyectiles ni partículas al contador; quedan el título en fundido, el "-costo" quieto y el sonido.
 
-**Otras pestañas (propuesta).** El mismo canvas, con la escena de la era atenuada al 35 %, a la mitad de velocidad y sin partículas ni actores. Con una capa oscura detrás del texto del Diario.
+**Otras pestañas.** El mismo canvas, con la escena de la era atenuada al 35 %, a la mitad de velocidad y sin partículas ni actores. Con una capa oscura detrás del texto del Diario.
 
-**Fuente del Diario (propuesta).** Títulos en Jersey 10 y cuerpo en la sans del sistema (Roboto en Android). Se compara en el celular contra una fuente pixel legible (Pixelify Sans) antes de fijarlo.
+**Fuente del Diario.** Títulos en Jersey 10 y cuerpo en la sans del sistema (Roboto en Android). Se compara en el celular contra una fuente pixel legible (Pixelify Sans) antes de fijarlo.
 
-**Ícono y splash (propuesta).** "Singularidad" en pixel art: un punto blanco y anillos tramados que atraviesan la paleta (azul cuántico → magenta → brasa) sobre `#0a0824`. Se genera con un script desde una grilla chica, escalada sin suavizar. Splash: el mismo motivo centrado. Se aprueba viendo los PNG antes del rebuild.
+**Ícono y splash.** "Singularidad" en pixel art: un punto blanco y anillos tramados que atraviesan la paleta (azul cuántico → magenta → brasa) sobre `#0a0824`. Se genera con un script desde una grilla chica, escalada sin suavizar. Splash: el mismo motivo centrado. Se aprueba viendo los PNG antes del rebuild.
 
 **Ajustes.** `sfx` (true), `music` (false), `haptics` (true), `shake` (true). Un campo faltante toma su valor por defecto.
 
