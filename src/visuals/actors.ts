@@ -1,0 +1,108 @@
+import { GENERATORS_BY_ERA, type EraId, type GameState, type GeneratorId } from '@/engine';
+import { THRESHOLDS, type Threshold } from './celebrations';
+
+export const MAX_ACTORS = 70;
+/** La era del planeta no tiene generadores: su disco de polvo es fijo. */
+export const PLANET_DUST = 24;
+
+export type OwnedGenerators = Readonly<GameState['generators']>;
+
+export type UnitActorKind = 'spark' | 'atom' | 'star' | 'dust';
+
+/** Actor especial ganado al llegar a un umbral de un generador. */
+export interface SpecialRef {
+  generator: GeneratorId;
+  threshold: Threshold;
+}
+
+interface ActorBase {
+  /** Estable entre llamadas: sirve de key y para detectar actores nuevos. */
+  id: string;
+  /** Posición base, 0..1 dentro de la zona del cosmos. */
+  x: number;
+  y: number;
+  /** Desfase de la animación, 0..1. */
+  phase: number;
+  /** Velocidad y sentido de giro, -1..1. */
+  speed: number;
+}
+
+export type Actor =
+  | (ActorBase & { kind: UnitActorKind; generator: GeneratorId | null })
+  | (ActorBase & SpecialRef & { kind: 'special' });
+
+const KIND_BY_ERA: Readonly<Record<EraId, UnitActorKind>> = {
+  quantum: 'spark',
+  nucleosynthesis: 'atom',
+  stellar: 'star',
+  planet: 'dust',
+};
+
+/** Número pseudoaleatorio 0..1 fijo para un texto (FNV-1a con mezcla final). */
+function hash(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 0x100000000;
+}
+
+/** Todo sale del id: comprar más no mueve a los que ya están. */
+function place(id: string): ActorBase {
+  return {
+    id,
+    x: 0.06 + hash(`${id}/x`) * 0.88,
+    y: 0.08 + hash(`${id}/y`) * 0.84,
+    phase: hash(`${id}/phase`),
+    speed: hash(`${id}/speed`) * 2 - 1,
+  };
+}
+
+export function specialsFor(era: EraId, owned: OwnedGenerators): SpecialRef[] {
+  return GENERATORS_BY_ERA[era].flatMap((generator) =>
+    THRESHOLDS.filter((threshold) => owned[generator].gte(threshold)).map((threshold) => ({
+      generator,
+      threshold,
+    })),
+  );
+}
+
+/**
+ * Actores de la escena: uno por unidad comprada de la era, más los especiales (al final, para
+ * dibujarse encima). Cada generador tiene un cupo fijo, que ya descuenta sus especiales: así el
+ * total no pasa de MAX_ACTORS y comprar nunca quita un actor ni tapa un especial.
+ */
+export function actorsFor(
+  era: EraId,
+  owned: OwnedGenerators,
+  specials: readonly SpecialRef[],
+): Actor[] {
+  const generators = GENERATORS_BY_ERA[era];
+  const kind = KIND_BY_ERA[era];
+
+  if (generators.length === 0) {
+    return Array.from({ length: PLANET_DUST }, (_, i) => ({
+      ...place(`${era}:${i}`),
+      kind,
+      generator: null,
+    }));
+  }
+
+  const quota = Math.floor(MAX_ACTORS / generators.length) - THRESHOLDS.length;
+  const units: Actor[] = generators.flatMap((generator) =>
+    Array.from({ length: Math.floor(owned[generator].min(quota).toNumber()) }, (_, i) => ({
+      ...place(`${generator}:${i}`),
+      kind,
+      generator,
+    })),
+  );
+  const special: Actor[] = specials
+    .filter(({ generator }) => generators.includes(generator))
+    .map(({ generator, threshold }) => ({
+      ...place(`${generator}:t${threshold}`),
+      kind: 'special',
+      generator,
+      threshold,
+    }));
+  return [...units, ...special];
+}
