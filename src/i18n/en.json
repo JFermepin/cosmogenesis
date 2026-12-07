@@ -297,8 +297,14 @@
     "body": "The save data was damaged, so a new universe has begun. Sorry about that.",
     "action": "Got it"
   },
+  "saveBlocked": {
+    "title": "We could not read your save",
+    "body": "To avoid overwriting it, anything you play now will not be saved. Close the app completely and open it again.",
+    "action": "Got it"
+  },
   "duration": {
     "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "hours": "{{hours}} h",
     "minutes": "{{minutes}} min",
     "seconds": "{{seconds}} s"
   },
@@ -348,6 +354,13 @@
     "languages": {
       "es": "Español",
       "en": "English"
+    },
+    "feedback": "Sound and effects",
+    "toggles": {
+      "sfx": "Sound effects",
+      "music": "Music",
+      "haptics": "Vibration",
+      "shake": "Screen shake"
     },
     "devSpeed": "Speed (development only)",
     "devSpeedValue": "×{{value}}",

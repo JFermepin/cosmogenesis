@@ -290,3 +290,19 @@ describe('saveGame / loadGame', () => {
     expect(loaded.unlocked).toEqual(state.unlocked);
   });
 });
+
+describe('unreadableSlots', () => {
+  it('lists only the slots whose read threw, not the empty or rejected ones', () => {
+    const base = createMemoryStorage({ [SLOT_KEYS.b]: 'not json' });
+    const flaky = {
+      getString: (key: string) => {
+        if (key === SLOT_KEYS.a) throw new Error('io');
+        return base.getString(key);
+      },
+      set: base.set,
+    };
+    expect(loadGame(flaky).unreadableSlots).toEqual(['a']);
+    expect(loadGame(base).unreadableSlots).toEqual([]);
+    expect(loadGame(createMemoryStorage()).unreadableSlots).toEqual([]);
+  });
+});

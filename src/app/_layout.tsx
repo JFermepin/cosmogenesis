@@ -6,11 +6,10 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as Sentry from '@sentry/react-native';
 import { ErrorFallback } from '@/components/error-fallback';
+import { GameRuntime } from '@/components/game-runtime';
 import { NoticeHost } from '@/components/notice-host';
 import { initSentry } from '@/services/sentry';
 import { startGame } from '@/store/persistence';
-import { useGameLoop } from '@/store/use-game-loop';
-import { usePersistence } from '@/store/use-persistence';
 import { colors } from '@/theme';
 
 // Antes de todo, para reportar también los errores del arranque.
@@ -34,8 +33,6 @@ const navigationTheme = {
 export const unstable_settings = { anchor: '(tabs)' };
 
 function RootLayout() {
-  useGameLoop();
-  usePersistence();
   const { t } = useTranslation();
 
   return (
@@ -43,6 +40,8 @@ function RootLayout() {
       <StatusBar style="light" />
       <View style={styles.root}>
         <Sentry.ErrorBoundary fallback={({ resetError }) => <ErrorFallback onRetry={resetError} />}>
+          {/* Primero: sus efectos corren antes que los de las pantallas. */}
+          <GameRuntime />
           <Stack
             screenOptions={{
               headerStyle: { backgroundColor: colors.background },

@@ -1,10 +1,11 @@
 import { setLanguage, type Language } from '@/i18n';
-import { loadSettings, saveGame, saveSettings } from '@/persistence';
+import { loadSettings, saveGame, saveSettings, type Settings, type ToggleKey } from '@/persistence';
 import { appStorage } from './app-storage';
 import { bootstrap } from './bootstrap';
 import { resetGameStore, useGameStore } from './game-store';
 import { pendingEventsOf } from './notices';
 import { reportError } from './report';
+import { useSettingsStore } from './settings-store';
 
 const reported = new Set<string>();
 /** Un solo reporte por sesión y causa: el autoguardado no debe inundar Sentry. */
@@ -38,27 +39,26 @@ export function saveNow(now = Date.now()): void {
 }
 
 /**
- * Arranque síncrono, antes del primer render: idioma guardado, partida, offline y avisos.
+ * Arranque síncrono, antes del primer render: ajustes guardados, partida, offline y avisos.
  * Guarda enseguida para que un cierre antes del primer autoguardado no acredite dos veces
  * la misma ausencia.
  */
 export function startGame(now = Date.now()): void {
   try {
     const storage = appStorage();
-    const { language } = loadSettings(storage);
+    const { language, ...toggles } = loadSettings(storage);
+    useSettingsStore.setState(toggles);
     if (language) void setLanguage(language);
     const boot = bootstrap(storage, now);
     for (const slot of boot.corruptSlots) reportError('Corrupt save slot', { slot });
     for (const error of boot.errors) reportError('Save slot read error', { error: String(error) });
     if (boot.offlineDiscarded) reportError('Discarded offline progress', { phase: 'boot' });
     resetGameStore(boot.game, boot.notices);
-    // Si falló la lectura de un slot y arrancamos de cero, la partida real puede seguir ahí:
-    // guardar la vacía (sequence mayor) la pisaría. Se juega sin guardar hasta el próximo arranque.
-    if (boot.source === 'new' && boot.unreadableSlots.length > 0) {
+    // El porqué del bloqueo está en bootstrap; el jugador lo ve en el aviso 'saveBlocked'.
+    canSave = !boot.savingBlocked;
+    if (boot.savingBlocked) {
       reportError('Saving disabled: save slots unreadable', { slots: boot.unreadableSlots });
-      return;
     }
-    canSave = true;
     saveNow(now);
   } catch (error) {
     // Nunca crashear al arrancar: se juega sin guardar hasta el próximo arranque y se reporta.
@@ -66,13 +66,24 @@ export function startGame(now = Date.now()): void {
   }
 }
 
-/** Cambia el idioma y lo guarda. Un fallo al guardar no es crítico: se reporta una vez. */
-export function persistLanguage(language: Language): void {
-  void setLanguage(language);
+/** Guarda solo los campos dados. Un fallo no es crítico: se reporta una vez. */
+function storeSettings(patch: Partial<Settings>): void {
   try {
     const storage = appStorage();
-    saveSettings(storage, { ...loadSettings(storage), language });
+    saveSettings(storage, { ...loadSettings(storage), ...patch });
   } catch (error) {
     reportOnce('settings-save', 'Saving settings failed', { error: String(error) });
   }
+}
+
+/** Cambia el idioma y lo guarda. */
+export function persistLanguage(language: Language): void {
+  void setLanguage(language);
+  storeSettings({ language });
+}
+
+/** Cambia un ajuste y lo guarda. */
+export function persistToggle(key: ToggleKey, value: boolean): void {
+  useSettingsStore.setState({ [key]: value });
+  storeSettings({ [key]: value });
 }

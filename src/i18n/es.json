@@ -297,8 +297,14 @@
     "body": "El guardado estaba dañado, así que empezó un universo nuevo. Perdón por las molestias.",
     "action": "Entendido"
   },
+  "saveBlocked": {
+    "title": "No pudimos leer tu partida",
+    "body": "Para no pisarla, lo que juegues ahora no se va a guardar. Cerrá la app por completo y volvé a abrirla.",
+    "action": "Entendido"
+  },
   "duration": {
     "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "hours": "{{hours}} h",
     "minutes": "{{minutes}} min",
     "seconds": "{{seconds}} s"
   },
@@ -348,6 +354,13 @@
     "languages": {
       "es": "Español",
       "en": "English"
+    },
+    "feedback": "Sonido y efectos",
+    "toggles": {
+      "sfx": "Efectos de sonido",
+      "music": "Música",
+      "haptics": "Vibración",
+      "shake": "Sacudidas de pantalla"
     },
     "devSpeed": "Velocidad (solo desarrollo)",
     "devSpeedValue": "×{{value}}",
