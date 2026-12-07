@@ -6,7 +6,7 @@ export interface CosmosStage {
   /** Era más nueva desbloqueada: decide la paleta. */
   era: EraId;
   stage: Stage;
-  /** 0..1 en pasos de 0,05: unidades compradas de la era actual, sobre 100. */
+  /** 0..1 en pasos de 0,05: unidades compradas de la era actual, sobre 100 (1 en planeta). */
   intensity: number;
   planetFormed: boolean;
 }
@@ -38,6 +38,8 @@ function stageOf(state: GameState): Stage {
 }
 
 function intensityOf(state: GameState, era: EraId): number {
+  // Una era sin generadores (planeta) no tiene qué contar: va a pleno.
+  if (GENERATORS_BY_ERA[era].length === 0) return 1;
   const units = GENERATORS_BY_ERA[era].reduce((sum, id) => sum.add(state.generators[id]), D(0));
   // 100 unidades = 20 pasos de 5; dividir enteros evita valores como 0.35000000000000003.
   return Math.floor(units.min(100).toNumber() / 5) / 20;

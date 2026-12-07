@@ -68,9 +68,28 @@ export function specialsFor(era: EraId, owned: OwnedGenerators): SpecialRef[] {
 }
 
 /**
+ * Reparte hasta `size` actores de unidad por turnos de índice (la unidad 0 de cada generador,
+ * después la 1…): así un generador con pocas unidades nunca se queda sin las suyas.
+ */
+function pickUnits(
+  generators: readonly GeneratorId[],
+  owned: OwnedGenerators,
+  size: number,
+): { generator: GeneratorId; index: number }[] {
+  const picked: { generator: GeneratorId; index: number }[] = [];
+  for (let index = 0; index < size; index++) {
+    for (const generator of generators) {
+      if (picked.length < size && owned[generator].gt(index)) picked.push({ generator, index });
+    }
+  }
+  return picked;
+}
+
+/**
  * Actores de la escena: uno por unidad comprada de la era, más los especiales (al final, para
- * dibujarse encima). Cada generador tiene un cupo fijo, que ya descuenta sus especiales: así el
- * total no pasa de MAX_ACTORS y comprar nunca quita un actor ni tapa un especial.
+ * dibujarse encima), hasta MAX_ACTORS. Los especiales entran siempre. Posición e id salen de
+ * (generador, índice), así que nada se mueve; solo con el tope lleno una compra puede cambiar
+ * qué unidades se ven.
  */
 export function actorsFor(
   era: EraId,
@@ -88,14 +107,6 @@ export function actorsFor(
     }));
   }
 
-  const quota = Math.floor(MAX_ACTORS / generators.length) - THRESHOLDS.length;
-  const units: Actor[] = generators.flatMap((generator) =>
-    Array.from({ length: Math.floor(owned[generator].min(quota).toNumber()) }, (_, i) => ({
-      ...place(`${generator}:${i}`),
-      kind,
-      generator,
-    })),
-  );
   const special: Actor[] = specials
     .filter(({ generator }) => generators.includes(generator))
     .map(({ generator, threshold }) => ({
@@ -104,5 +115,8 @@ export function actorsFor(
       generator,
       threshold,
     }));
+  const units: Actor[] = pickUnits(generators, owned, MAX_ACTORS - special.length).map(
+    ({ generator, index }) => ({ ...place(`${generator}:${index}`), kind, generator }),
+  );
   return [...units, ...special];
 }

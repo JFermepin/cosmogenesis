@@ -79,21 +79,46 @@ describe('actorsFor', () => {
   });
 
   it.each(['quantum', 'nucleosynthesis', 'stellar'] as const)(
-    'never moves or removes an actor when buying one more unit (%s)',
+    'never moves an actor, and removes none below the cap (%s)',
     (era) => {
       const counts: Partial<Record<GeneratorId, number>> = {};
+      const seen = new Map<string, unknown>();
       let previous = actors(era, owned(counts));
       for (let n = 1; n <= 110; n++) {
         for (const id of GENERATORS_BY_ERA[era]) {
           counts[id] = n;
           const next = actors(era, owned(counts));
-          const byId = new Map(next.map((a) => [a.id, a]));
-          for (const a of previous) expect(byId.get(a.id)).toEqual(a);
+          for (const a of next) {
+            if (seen.has(a.id)) expect(a).toEqual(seen.get(a.id));
+            seen.set(a.id, a);
+          }
+          if (next.length < MAX_ACTORS) {
+            const ids = new Set(next.map((a) => a.id));
+            for (const a of previous) expect(ids.has(a.id)).toBe(true);
+          }
           previous = next;
         }
       }
     },
   );
+
+  it('gives every purchase an actor until the era reaches the cap', () => {
+    // 60 unidades de un solo generador + sus especiales 10, 25 y 50.
+    expect(actors('stellar', owned({ gasCloud: 60 }))).toHaveLength(63);
+    expect(actors('stellar', owned({ gasCloud: 66 }))).toHaveLength(69);
+    expect(actors('stellar', owned({ gasCloud: 67 }))).toHaveLength(MAX_ACTORS);
+    expect(actors('stellar', owned({ gasCloud: 99 }))).toHaveLength(MAX_ACTORS);
+  });
+
+  it('shares the cap round-robin so no generator is starved', () => {
+    const list = actors('stellar', owned({ gasCloud: 500, stellarCollapse: 500, supernova: 3 }));
+    const units = (id: GeneratorId) =>
+      list.filter((a) => a.kind !== 'special' && a.generator === id).length;
+    expect(list).toHaveLength(MAX_ACTORS);
+    expect(units('supernova')).toBe(3);
+    // 70 - 8 especiales - 3 = 59 para repartir entre los dos grandes.
+    expect([units('gasCloud'), units('stellarCollapse')]).toEqual([30, 29]);
+  });
 
   it.each(ERA_IDS)('respects the cap and keeps every special visible (%s)', (era) => {
     const counts = everything(1e6);

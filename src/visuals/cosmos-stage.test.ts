@@ -156,4 +156,9 @@ describe('cosmosStage: intensity', () => {
     });
     expect(cosmosStage(nucleo).intensity).toBe(0.05);
   });
+
+  it('is full in the planet era, which has no generators', () => {
+    const state = makeState({ resources: eraResources('planet') });
+    expect(cosmosStage(state).intensity).toBe(1);
+  });
 });
