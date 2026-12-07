@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { router } from 'expo-router';
 import { ChipGroup } from '@/components/chip-group';
 import { SUPPORTED_LANGUAGES, currentLanguage } from '@/i18n';
 import { isSentryEnabled, sendTestError } from '@/services/sentry';
 import { persistLanguage } from '@/store/persistence';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing } from '@/theme';
+import { PERF_ENABLED } from '@/visuals/perf/enabled';
 
 export function SettingsScreen() {
   const { t } = useTranslation();
@@ -23,6 +25,15 @@ export function SettingsScreen() {
         selected={current}
         onSelect={(lang) => persistLanguage(lang)}
       />
+      {PERF_ENABLED && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/perf')}
+          style={styles.testButton}
+        >
+          <Text style={styles.testButtonText}>{t('settings.perfTest')}</Text>
+        </Pressable>
+      )}
       {__DEV__ && <DevSpeedSetting />}
     </ScrollView>
   );

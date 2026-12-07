@@ -354,7 +354,23 @@
     "devSpeedHint": "Multiplies game time to test faster.",
     "sentryTest": "Send test error",
     "sentryTestSent": "Test error sent.",
-    "sentryDisabled": "Sentry is not configured (EXPO_PUBLIC_SENTRY_DSN is missing)."
+    "sentryDisabled": "Sentry is not configured (EXPO_PUBLIC_SENTRY_DSN is missing).",
+    "perfTest": "Performance test"
+  },
+  "perf": {
+    "percentiles": "Frame (ms): p50 {{p50}} · p95 {{p95}} · p99 {{p99}}",
+    "slow": "Slow (> {{threshold}} ms): {{percent}}% ({{slow}} of {{frames}})",
+    "elapsed": "Measured time: {{time}} · pauses: {{pauses}}",
+    "config": "Pixel {{pixel}} dp · background {{fps}} fps · {{particles}} particles · {{width}}×{{height}}",
+    "error": "Error: {{message}}",
+    "pixelValue": "Pixel {{value}} dp",
+    "fpsValue": "Background {{value}} fps",
+    "particlesValue": "{{value}} particles",
+    "reset": "Reset measurement",
+    "close": "Exit",
+    "tapArea": "Tap the cosmos",
+    "cardAmount": "x{{value}}",
+    "buy": "Buy"
   },
   "errorBoundary": {
     "title": "Something went wrong",

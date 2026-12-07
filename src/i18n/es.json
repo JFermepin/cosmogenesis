@@ -354,7 +354,23 @@
     "devSpeedHint": "Multiplica el tiempo de juego para probar más rápido.",
     "sentryTest": "Enviar error de prueba",
     "sentryTestSent": "Error de prueba enviado.",
-    "sentryDisabled": "Sentry no está configurado (falta EXPO_PUBLIC_SENTRY_DSN)."
+    "sentryDisabled": "Sentry no está configurado (falta EXPO_PUBLIC_SENTRY_DSN).",
+    "perfTest": "Prueba de rendimiento"
+  },
+  "perf": {
+    "percentiles": "Frame (ms): p50 {{p50}} · p95 {{p95}} · p99 {{p99}}",
+    "slow": "Lentos (> {{threshold}} ms): {{percent}} % ({{slow}} de {{frames}})",
+    "elapsed": "Tiempo medido: {{time}} · pausas: {{pauses}}",
+    "config": "Píxel {{pixel}} dp · fondo {{fps}} fps · {{particles}} partículas · {{width}}×{{height}}",
+    "error": "Error: {{message}}",
+    "pixelValue": "Píxel {{value}} dp",
+    "fpsValue": "Fondo {{value}} fps",
+    "particlesValue": "{{value}} partículas",
+    "reset": "Reiniciar medición",
+    "close": "Salir",
+    "tapArea": "Tocar el cosmos",
+    "cardAmount": "x{{value}}",
+    "buy": "Comprar"
   },
   "errorBoundary": {
     "title": "Algo salió mal",

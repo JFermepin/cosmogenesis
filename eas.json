@@ -12,6 +12,11 @@
       "android": { "buildType": "apk" },
       "env": { "EXPO_PUBLIC_APP_ENV": "preview" }
     },
+    "perf": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_APP_ENV": "perf", "EXPO_PUBLIC_PERF": "1" }
+    },
     "production": { "autoIncrement": true, "env": { "EXPO_PUBLIC_APP_ENV": "production" } }
   },
   "submit": { "production": {} }
