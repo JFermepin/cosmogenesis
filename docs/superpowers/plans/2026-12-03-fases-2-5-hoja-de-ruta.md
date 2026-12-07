@@ -153,21 +153,33 @@ Resueltos: todos los pendientes de la revisión de Fase 3 que iban en la tarea 1
 
 ## Fase 5 — Pulido visual y sonido
 
-**Objetivo:** que se vea y se sienta como un juego terminado: cosmos animado que evoluciona, identidad visual, ícono, splash y sonido mínimo.
+**Objetivo:** que se vea y se sienta como un juego terminado, con la identidad **"Vacío CRT"** (pixel art, CRT, fondo animado por era, golosina alta y chiptune generado).
 
-### Decisiones de diseño
-- **Dirección visual y sonora primero, antes de escribir código de la fase:** sesión con `superpowers:brainstorming` + `frontend-design:frontend-design` (paleta, tipografía, tono, cómo se ve cada etapa del cosmos) y `expo:expo-design-system` para convertirla en tokens de `src/theme.ts`; en la misma sesión se define el sonido (estilo, qué eventos suenan, volumen por defecto, fuentes CC0 candidatas). Se le muestran opciones al usuario y se aprueban antes de implementar.
-- **El fondo no lee el estado completo:** `src/visuals/cosmos-stage.ts` (función pura y testeada) traduce el estado a parámetros visuales (`{ stage: 'plasma' | 'transparent' | 'nebula' | 'stellar' | 'planet', intensity: 0..1 }`); el componente Skia solo consume eso, así no se re-renderiza a 10 Hz.
-- **Presupuesto de rendimiento:** 60 fps en un Android de gama media; animación en el hilo de UI (Reanimated / Skia), cantidad de partículas acotada.
+**Documentos (mandan sobre esta hoja de ruta):**
+- Identidad: `docs/superpowers/specs/2026-12-07-identidad-visual-design.md`
+- Diseño de la fase: `docs/superpowers/specs/2026-12-07-fase-5-pulido-design.md`
+- Plan: `docs/superpowers/plans/2026-12-07-fase-5-pulido.md`
 
 ### Tareas
-1. **Dirección visual** — propuesta con `frontend-design` → aprobación del usuario → tokens en `src/theme.ts`, fuente con `expo-font`, restyle de componentes existentes, íconos de tabs (hoy los tabs no tienen `tabBarIcon`). Pendientes de la revisión de Fase 1: `backgroundColor` oscuro en `app.json` (con `expo-system-ui`), splash y fondo del ícono adaptativo siguen con los colores claros de la plantilla, y tipado de claves i18n (`src/i18n/i18next.d.ts` con `resources: { translation: typeof es }`).
-2. **Etapas del cosmos** — `src/visuals/cosmos-stage.ts` con tests (cada era/hito → etapa correcta, intensidad monotónica).
-3. **Fondo Skia** — `npx expo install @shopify/react-native-skia react-native-reanimated` (si no vienen con la plantilla); `src/visuals/cosmos-background.tsx` con partículas → niebla de plasma → transparencia → nebulosas → estrellas → planeta. Consultar `expo:expo-animation`.
-4. **Momento de Recombinación** — transición animada de "niebla" a "transparente" que reemplaza el modal simple de la Fase 2.
-5. **Micro-interacciones** — feedback al tocar (escala + partículas), `expo-haptics`, animación al comprar y al desbloquear. El botón de toque hoy usa `onPress` (se dispara al soltar; `onPressIn` daría toques falsos al empezar un scroll): evaluar `Gesture.Tap()` de react-native-gesture-handler + `android_ripple` + "+N" flotante con Reanimated.
-6. **Sonido mínimo** — `expo-audio`; sonidos de toque, compra y era (assets CC0, fuente y licencia anotadas en `assets/sounds/CREDITS.md`); interruptor de sonido en Ajustes, persistido.
-7. **Ícono y splash** — ícono adaptativo de Android (foreground + background), splash con `expo-splash-screen` vía `app.json`. ⚠️ Requiere rebuild del development build.
-8. **Cierre** — perfil de rendimiento en el celular (ojo: `freezeOnBlur` evita renders en tabs ocultas pero sus selectores de Zustand siguen corriendo a 10 Hz; mantenerlos baratos o suscribir solo la tab visible si las listas crecen) (⚠️ usuario: probar en su Android y, si puede, en uno más viejo), tests, typecheck, code review final del MVP.
+1. Prueba de rendimiento en Android de gama media (bloquea lo visual; ⚠️ build `perf` en EAS).
+2. Lógica visual pura (etapas, paletas, actores, calor, celebraciones, destellos).
+3. Sonido generado, política y reproductor.
+4. Ajustes: efectos, música, háptica, sacudidas.
+5. Tema, Jersey 10 e interfaz.
+6. Canvas Skia del cosmos.
+7. Golosina de toque y compra.
+8. Más ímpetu: pausa de impacto, partículas al contador, celebraciones 10/25/50/100.
+9. Transiciones de era, hitos y Big Crunch.
+10. Pendientes de la Fase 4 y tests de componentes.
+11. Ícono y splash en pixel art (⚠️ rebuild).
+12. Cierre.
 
-**Paralelizable:** sonido (tarea 6) ∥ fondo Skia (tareas 2–4), en worktrees separados.
+**Fuera de la fase:** mecánicas nuevas y cualquier cambio en el engine.
+
+**Paralelizable:** lógica visual (tarea 2) ∥ sonido (tarea 3), en worktrees separados.
+
+---
+
+## Después de publicar: fase de mecánicas (condicional)
+
+Solo si la retención del día 1 y del día 7 de la prueba cerrada en Play lo justifica. Candidatas: sinergias ligadas a las 3 constantes, bonificaciones por umbral de generadores y una racha de calor que sí recompense. Sin referencias directas a Balatro. Reabre engine y balance.

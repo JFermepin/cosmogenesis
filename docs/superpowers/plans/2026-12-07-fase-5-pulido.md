@@ -1,0 +1,138 @@
+# Fase 5 — Pulido visual y sonido: plan de implementación
+
+> **Para agentes:** usar superpowers:subagent-driven-development. Este plan fija alcance, archivos, interfaces, tests y criterios; **no trae el código completo** (salvo constantes y contratos), porque la tarea 1 puede cambiar cómo se dibuja el cosmos. Después de la tarea 1, ampliar las tareas 5–10 con superpowers:writing-plans si hace falta. Como hay decisiones abiertas, la revisión de cumplimiento va con `sonnet`.
+
+**Specs:** [`identidad`](../specs/2026-12-07-identidad-visual-design.md) y [`Fase 5`](../specs/2026-12-07-fase-5-pulido-design.md). Prototipo: [`vacio-crt-v2.html`](../specs/prototipos/2026-12-07-vacio-crt-v2.html) (muestra la sensación, no la implementación).
+
+## Convenciones
+Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
+- Rama `fase-5-pulido`.
+- `src/engine` no se toca en toda la fase. El revisor lo comprueba con `git diff main --stat -- src/engine` (vacío).
+- Lógica en `.ts` puro con TDD; los `.tsx` de Skia solo dibujan.
+- APIs de Skia, expo-audio y Reanimated: consultar la documentación de la versión instalada y las skills `expo:expo-animation` y `expo:expo-examples`; no suponerlas de memoria.
+
+---
+
+### Task 1: Prueba de rendimiento en Android de gama media ⚠️
+
+**Bloquea todo lo visual.** Nada de las tareas 5–10 empieza sin su resultado.
+
+**Archivos:** `src/visuals/perf/perf-scene.tsx`, `src/app/perf.tsx`, `docs/perf/2026-12-fase-5.md`, `package.json`, `eas.json`.
+
+- [ ] Instalar de una vez las dependencias nativas de la fase: `npx expo install @shopify/react-native-skia expo-audio expo-haptics`.
+- [ ] Pantalla de prueba, visible en Ajustes solo con `EXPO_PUBLIC_PERF=1`:
+  - Shader SkSL de la escena de plasma (la más cara) con tramado Bayer 4×4 y la paleta cuántica.
+  - **Render real a 1/4 de resolución** (píxel de 4 dp): superficie chica escalada sin suavizar. Redondear coordenadas en un shader a pantalla completa da el aspecto pero no ahorra GPU, y entonces el paso a 1/6 no serviría.
+  - Capa CRT estática encima.
+  - 300 partículas vivas, repuestas continuamente.
+  - Encima, tres tarjetas bamboleando, para medir la interfaz real.
+  - Controles: píxel 4/6 dp, fondo 60/30 fps, partículas 300/200/120.
+- [ ] Perfil `perf` en `eas.json` (como `preview`, APK interno, con `EXPO_PUBLIC_PERF=1`). Medir en un dev build no sirve: el modo desarrollo distorsiona los fps.
+- [ ] ⚠️ **Usuario:** `eas build --profile perf --platform android`, instalar, y decir qué modelo de celular es. Si es de gama alta, conseguir además uno de gama media.
+- [ ] ⚠️ **Usuario:** con el brillo al 50 %, sin cargar y sin otras apps, dejar la prueba 10 minutos tocando de a ratos. Con depuración USB: `adb shell dumpsys gfxinfo <paquete> reset` al empezar, `adb shell dumpsys gfxinfo <paquete>` al final, y `adb shell dumpsys battery` antes y después.
+- [ ] Anotar en `docs/perf/2026-12-fase-5.md`: modelo, configuración, frames lentos, percentiles y temperatura.
+
+**Criterio (los umbrales numéricos son propuesta de este plan):**
+- 60 fps sostenidos: percentil 95 de frame ≤ 16,7 ms y menos del 5 % de frames lentos.
+- Temperatura de batería ≤ 40 °C a los 10 minutos y sin que el celular moleste en la mano.
+
+**Si no se cumple, en este orden, volviendo a medir después de cada paso:**
+1. Fondo a 1/6 de resolución.
+2. Fondo animado a 30 fps.
+3. Tope de partículas: 200, luego 120.
+
+Si con los tres pasos no alcanza, frenar y decidir con el usuario. La configuración que pase queda como constantes en `src/visuals/perf-budget.ts`.
+
+- [ ] Commit: `chore(perf): add the Skia performance spike and record results`.
+
+---
+
+### Task 2: Lógica visual pura (TDD)
+**Archivos:** `src/visuals/{cosmos-stage,palettes,actors,heat,celebrations,flash-limiter}.ts` y sus tests.
+
+**Contratos:**
+- `cosmosStage(state): { era: EraId; stage: 'plasma' | 'transparent' | 'nebula' | 'stellar' | 'planet'; intensity: number; planetFormed: boolean }`. Tabla de etapas en el spec; intensidad 0..1 en pasos de 0,05.
+- `PALETTES: Record<EraId, 8 colores>` y velocidad 1,25 / 0,7 / 0,35 / 0,22.
+- `actorsFor(era, owned, specials)`: determinista, tope 70.
+- `heatOnTap(heat, msSinceLastTap)`: +0,09 si pasaron < 500 ms, si no +0,04, tope 1. `heatDecay(heat, msSinceLastTap, dt)`: −0,35/s tras 600 ms sin tocar, si no −0,05/s. "¡Al rojo vivo!" al llegar a 1; se rearma bajo 0,5.
+- `crossedThreshold(prevOwned, nextOwned): 10 | 25 | 50 | 100 | null`.
+- `allowFlash(history, now, kind)`: opacidad máx. 0,6 (Big Bang 0,9 y > 0,5 s), nunca más de 3 por segundo.
+
+**Tests:** cada era e hito da su etapa; intensidad monótona; mismos datos → mismos actores; bordes de cada umbral; el cuarto destello en un segundo se rechaza.
+
+### Task 3: Sonido generado, política y reproductor (TDD)
+**Archivos:** `scripts/generate-sounds.ts`, `assets/sounds/*`, `src/audio/{sound-policy,audio-player,expo-audio-player,feedback}.ts` y tests.
+- El script sintetiza en Node (cuadrada, triangular, ruido con filtro) las definiciones `SE`, `SND` y `MUS` del prototipo y escribe WAV. Salida determinista (ruido con semilla).
+- Sonidos por era: toque (el tono sube con el calor), compra, impacto, compra fallida, al rojo vivo, nueva era, hito (supernova con grave), Big Crunch, celebración de umbral y un loop de música.
+- `sound-policy`: qué suena según evento, era y ajustes; límite de repetición para el toque.
+- `feedback.tap() / buy() / …`: sonido + háptica según ajustes. Los tests usan un reproductor falso.
+- Efectos 0,6, música 0,25, `mixWithOthers`; la música se pausa en background.
+- Probar que el loop no tenga corte audible (⚠️ usuario, en la tarea 10).
+
+**Paralelizable con la tarea 2** (worktrees separados).
+
+### Task 4: Ajustes nuevos
+**Archivos:** `src/persistence/settings.ts` (+ test), `src/screens/settings/index.tsx`, `es.json`, `en.json`.
+- `Settings` suma `sfx`, `music`, `haptics`, `shake`; faltante o de otro tipo → defecto (`true, false, true, true`). Guardar el idioma no debe borrar los otros campos.
+- Botón de prueba de Sentry solo en `__DEV__`.
+
+### Task 5: Tema, tipografía e interfaz
+**Archivos:** `src/theme.ts`, componentes y pantallas existentes, `src/app/(tabs)/_layout.tsx`, i18n.
+- Tokens de la sección "Interfaz" de la identidad; tarjetas con borde, sombra dura y bamboleo; botón magenta con brillo que barre.
+- Jersey 10 (`@expo-google-fonts/jersey-10`). Verificar en el celular á é í ó ú ñ ¿ ¡ y los símbolos que usa el juego (α, Λ, ✦, exponentes); definir reemplazo para los que falten.
+- Íconos de tabs en pixel art; badge de Constantes solo cuando la ganancia alcanza para la próxima compra.
+- Pendientes: selector de era como radiogroup accesible que lleva el chip a la vista; teléfonos chicos; indicador de expansión en el Diario; tokens de la tarjeta del proyecto; claves i18n tipadas (`src/i18n/i18next.d.ts`).
+- Diario: comparar las dos fuentes de cuerpo en el celular (⚠️ usuario elige).
+
+### Task 6: Canvas del cosmos
+**Archivos:** `src/visuals/{cosmos-canvas,crt-overlay}.tsx`, `src/visuals/visual-events.ts` (+ test), `(tabs)/_layout.tsx`, `src/screens/universe/index.tsx`, `tap-button.tsx`.
+- Un canvas en el layout de tabs, con la configuración de `perf-budget.ts`. Tabs con fondo transparente.
+- Las cuatro escenas, actores, partículas y objeto central.
+- Zona de toque de ~196 px con `Gesture.Tap()`: según el spec, llama a `tap` solo con la Era cuántica elegida. Conserva nombre y rol accesibles de botón.
+- Atenuado fuera de Universo; pausado en background; con reducir movimiento, ~15 % de velocidad y sin partículas.
+- El canvas no se suscribe a `s.game`.
+
+### Task 7: Golosina de toque y compra
+**Archivos:** `src/visuals/fx-layer.tsx`, `tap` y `buy` en la UI (`generator-row.tsx`, `upgrade-row.tsx`, `project-row.tsx`), `resource-bar.tsx`.
+- Tabla "Golosina" de la identidad: onda, latido, "+N", contador que salta, sacudida; aplastado de tarjeta, destello del botón, salto de "x19", proyectil, actor nuevo; temblor en compra fallida.
+- Racha de calor (solo visual) y "¡Al rojo vivo!".
+- Tope de proyectiles y de textos simultáneos para que comprar muy rápido no acumule vistas.
+
+### Task 8: "Más ímpetu": compras que hacen más cosas
+**Archivos:** `fx-layer.tsx`, `cosmos-canvas.tsx`, `generator-row.tsx`, `resource-bar.tsx`, i18n.
+- Pausa de impacto de 40 ms (solo el reloj visual).
+- Resortes con más sobrepaso.
+- Partículas del impacto al contador del recurso producido.
+- "-costo" saliendo del contador del recurso gastado.
+- Celebraciones a 10/25/50/100: título, onda mayor, actor especial permanente y sonido; escalan con el umbral.
+- **Sin tocar el engine.** Con reducir movimiento: lo que indica el spec.
+- Test: cargar una partida con 100 unidades no celebra; comprar la décima sí, una sola vez.
+
+### Task 9: Eras, hitos y Big Crunch
+**Archivos:** `cosmos-canvas.tsx`, `fx-layer.tsx`, `notice-host.tsx`, `src/store/notices.ts` (+ tests), `src/screens/constants/crunch-confirm.tsx`.
+- Cambio de era: disolución tramada (~0,9 s), título que rebota y sacudida.
+- Animaciones propias de `firstHadron`, `lastScattering` (~3 s, reemplaza el modal), `stardust` y `firstWorld`. `stardust` antes de la disolución a planeta.
+- Big Crunch: caída al centro (~1,4 s) y "¡Big Bang!".
+- Eventos ocurridos offline o fuera de Universo: sin animación atrasada; se ve el estado final y el aviso de siempre.
+- Pendientes: alto del header medido para el toast.
+
+### Task 10: Pendientes de la Fase 4 y tests de componentes
+**Archivos:** `src/app/_layout.tsx`, `notice-host.tsx`, `src/store/persistence.ts`, tests, i18n, `package.json`, `eas.json`.
+- Aviso i18n cuando el guardado queda bloqueado (`unreadableSlots`), con los tres tests que faltan.
+- `<GameRuntime/>` con `useGameLoop` y `usePersistence` dentro del `ErrorBoundary`.
+- Modal offline: "8 h", fade al cerrar el último, scroll al fusionar. Tests de `mergeOfflineSummaries`.
+- React Native Testing Library: `NoticeHost` (cola, pausa en Ajustes, timers) y fallback de era elegida.
+- Fijar versiones exactas de `react-native-mmkv` y `react-native-nitro-modules`; `EXPO_PUBLIC_APP_ENV` en el perfil `development`.
+- ⚠️ **Usuario:** prueba en celular de sonido (loop sin corte, convive con su música), háptica y las pruebas manuales 5 y 7 de la Fase 4.
+
+### Task 11: Ícono y splash en pixel art ⚠️
+**Archivos:** `scripts/generate-icons.ts`, `assets/images/*`, `app.json`.
+- ⚠️ **Usuario aprueba los PNG** antes del build.
+- Ícono adaptativo (foreground, background, monochrome), splash, `backgroundColor` oscuro (`expo-system-ui`). Reemplaza los colores claros de la plantilla.
+- ⚠️ **Usuario:** `eas build --profile development --platform android` e instalar (segundo y último rebuild de la fase).
+
+### Task 12: Cierre
+- Repetir las mediciones de la tarea 1 con el juego completo (perfil `perf`), en una partida avanzada y en un celular más viejo si hay.
+- Recorrido con "reducir movimiento" y con "Sacudidas" apagado.
+- `npm test`, `npm run typecheck`, `git diff main --stat -- src/engine` vacío.
+- superpowers:requesting-code-review (`opus`), actualizar la hoja de ruta.
