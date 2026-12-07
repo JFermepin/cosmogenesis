@@ -349,6 +349,13 @@
       "es": "Español",
       "en": "English"
     },
+    "feedback": "Sonido y efectos",
+    "toggles": {
+      "sfx": "Efectos de sonido",
+      "music": "Música",
+      "haptics": "Vibración",
+      "shake": "Sacudidas de pantalla"
+    },
     "devSpeed": "Velocidad (solo desarrollo)",
     "devSpeedValue": "×{{value}}",
     "devSpeedHint": "Multiplica el tiempo de juego para probar más rápido.",

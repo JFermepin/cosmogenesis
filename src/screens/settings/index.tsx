@@ -1,14 +1,18 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 import { ChipGroup } from '@/components/chip-group';
 import { SUPPORTED_LANGUAGES, currentLanguage } from '@/i18n';
+import type { ToggleKey } from '@/persistence';
 import { isSentryEnabled, sendTestError } from '@/services/sentry';
-import { persistLanguage } from '@/store/persistence';
+import { persistLanguage, persistToggle } from '@/store/persistence';
+import { useSettingsStore } from '@/store/settings-store';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing } from '@/theme';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
+
+const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
 
 export function SettingsScreen() {
   const { t } = useTranslation();
@@ -25,6 +29,10 @@ export function SettingsScreen() {
         selected={current}
         onSelect={(lang) => persistLanguage(lang)}
       />
+      <Text style={styles.section}>{t('settings.feedback')}</Text>
+      {TOGGLES.map((key) => (
+        <ToggleRow key={key} setting={key} />
+      ))}
       {PERF_ENABLED && (
         <Pressable
           accessibilityRole="button"
@@ -36,6 +44,24 @@ export function SettingsScreen() {
       )}
       {__DEV__ && <DevSpeedSetting />}
     </ScrollView>
+  );
+}
+
+function ToggleRow({ setting }: { setting: ToggleKey }) {
+  const { t } = useTranslation();
+  const value = useSettingsStore((s) => s[setting]);
+  const label = t(`settings.toggles.${setting}`);
+  return (
+    <View style={styles.toggleRow}>
+      <Text style={styles.toggleLabel}>{label}</Text>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={(next) => persistToggle(setting, next)}
+        trackColor={{ false: colors.accentDisabled, true: colors.accent }}
+        thumbColor={colors.text}
+      />
+    </View>
   );
 }
 
@@ -90,6 +116,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    minHeight: 48,
+  },
+  toggleLabel: { color: colors.text, fontSize: 15, flexShrink: 1 },
   hint: { color: colors.textMuted, fontSize: 13, marginTop: spacing.sm },
   testButton: {
     marginTop: spacing.lg,

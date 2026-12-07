@@ -1,5 +1,12 @@
 import { makeState } from '@/engine/testing';
-import { SLOT_KEYS, SETTINGS_KEY, createMemoryStorage, saveGame } from '@/persistence';
+import {
+  DEFAULT_TOGGLES,
+  SLOT_KEYS,
+  SETTINGS_KEY,
+  createMemoryStorage,
+  loadSettings,
+  saveGame,
+} from '@/persistence';
 import type { KeyValueStorage } from '@/persistence';
 
 const mockSetLanguage = jest.fn(() => Promise.resolve());
@@ -26,11 +33,13 @@ jest.mock('@/i18n', () => ({
 function load() {
   let mod!: typeof import('./persistence');
   let store!: typeof import('./game-store');
+  let settings!: typeof import('./settings-store');
   jest.isolateModules(() => {
     mod = require('./persistence');
     store = require('./game-store');
+    settings = require('./settings-store');
   });
-  return { ...mod, ...store };
+  return { ...mod, ...store, ...settings };
 }
 
 beforeEach(() => {
@@ -199,6 +208,17 @@ describe('startGame', () => {
     expect(mockSetLanguage).toHaveBeenCalledWith('en');
   });
 
+  it('loads the saved toggles into the settings store', () => {
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ music: true, shake: false }));
+    const { startGame, useSettingsStore } = load();
+    startGame(1);
+    expect(useSettingsStore.getState()).toEqual({
+      ...DEFAULT_TOGGLES,
+      music: true,
+      shake: false,
+    });
+  });
+
   it('reports a corrupt slot and still starts', () => {
     mockStorage.set(SLOT_KEYS.a, 'not json');
     const { startGame, useGameStore } = load();
@@ -229,7 +249,20 @@ describe('persistLanguage', () => {
     const { persistLanguage } = load();
     persistLanguage('en');
     expect(mockSetLanguage).toHaveBeenCalledWith('en');
-    expect(JSON.parse(mockStorage.getString(SETTINGS_KEY)!)).toEqual({ language: 'en' });
+    expect(loadSettings(mockStorage).language).toBe('en');
+  });
+
+  it('does not erase the toggles', () => {
+    const { persistLanguage, persistToggle } = load();
+    persistToggle('music', true);
+    persistToggle('shake', false);
+    persistLanguage('en');
+    expect(loadSettings(mockStorage)).toEqual({
+      ...DEFAULT_TOGGLES,
+      language: 'en',
+      music: true,
+      shake: false,
+    });
   });
 
   it('does not throw when saving fails and reports it only once', () => {
@@ -238,6 +271,29 @@ describe('persistLanguage', () => {
     expect(() => persistLanguage('en')).not.toThrow();
     persistLanguage('es');
     expect(mockSetLanguage).toHaveBeenCalledTimes(2);
+    expect(mockReportError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('persistToggle', () => {
+  it('updates the store and storage without erasing the language or other toggles', () => {
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ language: 'en', haptics: false }));
+    const { persistToggle, useSettingsStore } = load();
+    persistToggle('sfx', false);
+    expect(useSettingsStore.getState().sfx).toBe(false);
+    expect(loadSettings(mockStorage)).toEqual({
+      ...DEFAULT_TOGGLES,
+      language: 'en',
+      haptics: false,
+      sfx: false,
+    });
+  });
+
+  it('applies the change even if saving fails, and reports it', () => {
+    mockStorage = failingSet(mockStorage);
+    const { persistToggle, useSettingsStore } = load();
+    expect(() => persistToggle('music', true)).not.toThrow();
+    expect(useSettingsStore.getState().music).toBe(true);
     expect(mockReportError).toHaveBeenCalledTimes(1);
   });
 });

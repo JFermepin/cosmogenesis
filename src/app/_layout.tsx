@@ -1,13 +1,16 @@
 import '@/i18n';
+import { useEffect } from 'react';
 import { Stack } from 'expo-router/stack';
 import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as Sentry from '@sentry/react-native';
+import { feedback } from '@/audio';
 import { ErrorFallback } from '@/components/error-fallback';
 import { NoticeHost } from '@/components/notice-host';
 import { initSentry } from '@/services/sentry';
+import { connectAudioSettings } from '@/store/connect-audio-settings';
 import { startGame } from '@/store/persistence';
 import { useGameLoop } from '@/store/use-game-loop';
 import { usePersistence } from '@/store/use-persistence';
@@ -36,6 +39,7 @@ export const unstable_settings = { anchor: '(tabs)' };
 function RootLayout() {
   useGameLoop();
   usePersistence();
+  useEffect(() => connectAudioSettings(feedback), []);
   const { t } = useTranslation();
 
   return (
