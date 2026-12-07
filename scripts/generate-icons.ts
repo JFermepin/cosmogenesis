@@ -1,12 +1,14 @@
 /// <reference types="node" />
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-
 import {
   BACKGROUND_HEX,
+  DESIGN_GRID,
   type Image,
   type Rgba,
+  composite,
   createImage,
+  drawBackdrop,
   drawMonochrome,
   drawMotif,
   encodePng,
@@ -22,22 +24,27 @@ const PREVIEW_PATH = fileURLToPath(
 
 const BACKGROUND = rgba(BACKGROUND_HEX);
 
-/** Motivo base: 38 celdas de diámetro en una grilla de 40. */
-const GRID = 40;
-const RADIUS = 19;
-
-const motif = drawMotif(GRID, RADIUS);
-// Capas adaptativas: 1024 px = 108 dp. Con celdas de 15 px el motivo queda con 30 dp de radio,
-// dentro de la zona segura de 33 dp que ninguna máscara de launcher recorta.
-const ADAPTIVE_CELL = 15;
-const foreground = upscaleOnCanvas(motif, ADAPTIVE_CELL, 1024);
-const background = createImage(1024, 1024, BACKGROUND);
-const monochrome = upscaleOnCanvas(drawMonochrome(GRID, RADIUS), ADAPTIVE_CELL, 1024);
-// Sin máscara propia, el motivo puede ocupar más.
-const icon = upscaleOnCanvas(motif, 22, 1024, BACKGROUND);
-// 40 celdas en 160 dp (imageWidth en app.json): 4 dp por celda, entero en todas las densidades.
-const splash = upscaleOnCanvas(motif, 16, GRID * 16);
-const favicon = upscaleOnCanvas(drawMotif(48, 22), 1, 48, BACKGROUND);
+// Capas adaptativas: 1024 px = 108 dp, de los que el launcher muestra los 72 centrales. El
+// diseño ocupa 48 celdas en esos 72 dp, así que la capa entera tiene 72 celdas de 14 px (1008 px,
+// centradas). El fondo lleva el halo y las estrellas; el frente, solo el agujero negro.
+const ADAPTIVE_GRID = (DESIGN_GRID * 108) / 72;
+const ADAPTIVE_CELL = 14;
+const foreground = upscaleOnCanvas(drawMotif(ADAPTIVE_GRID), ADAPTIVE_CELL, 1024);
+const background = upscaleOnCanvas(drawBackdrop(ADAPTIVE_GRID), ADAPTIVE_CELL, 1024, BACKGROUND);
+const monochrome = upscaleOnCanvas(drawMonochrome(ADAPTIVE_GRID), ADAPTIVE_CELL, 1024);
+// Ícono sin máscara propia (iOS y tiendas): 64 celdas de 16 px, con margen de cielo alrededor.
+const ICON_GRID = 64;
+const icon = upscaleOnCanvas(
+  composite(drawBackdrop(ICON_GRID), drawMotif(ICON_GRID)),
+  1024 / ICON_GRID,
+  1024,
+);
+// Splash: 48 celdas en 192 dp (imageWidth en app.json), 4 dp por celda. Android 12+ lo centra en
+// 288 dp y lo recorta con un círculo de 192 dp: el motivo no pasa de 23 celdas (92 dp) de radio.
+// Va sin fondo ni halo, así no queda ningún borde cuadrado sobre el color del splash.
+const splash = upscaleOnCanvas(drawMotif(DESIGN_GRID), 16, DESIGN_GRID * 16);
+// Favicon: la parte visible del ícono, a una celda por píxel.
+const favicon = composite(drawBackdrop(DESIGN_GRID), drawMotif(DESIGN_GRID));
 
 const assets: [string, Image, boolean][] = [
   ['icon.png', icon, true],
@@ -52,17 +59,6 @@ for (const [name, image, opaque] of assets) {
 }
 
 // --- Hoja de aprobación ---
-
-/** Compone `top` sobre `base` (misma medida). */
-function over(base: Image, top: Image): Image {
-  const out = createImage(base.width, base.height);
-  for (let i = 0; i < out.data.length; i += 4) {
-    const a = top.data[i + 3] / 255;
-    for (let c = 0; c < 3; c++) out.data[i + c] = top.data[i + c] * a + base.data[i + c] * (1 - a);
-    out.data[i + 3] = 255;
-  }
-  return out;
-}
 
 /** Cambia el color de lo opaco, como hace Android con el ícono temático. */
 function tint(source: Image, color: Rgba): Image {
@@ -116,9 +112,12 @@ const squircle = (u: number, v: number) => u ** 4 + v ** 4 <= 1;
 
 /** Lo que muestra el launcher: los 72 dp centrales de los 108. */
 const VISIBLE = (1024 * 72) / 108;
-const adaptive = over(background, foreground);
-const themed = over(createImage(1024, 1024, rgba('#d9e2ff')), tint(monochrome, rgba('#1b2a5c')));
-const themedDark = over(
+const adaptive = composite(background, foreground);
+const themed = composite(
+  createImage(1024, 1024, rgba('#d9e2ff')),
+  tint(monochrome, rgba('#1b2a5c')),
+);
+const themedDark = composite(
   createImage(1024, 1024, rgba('#2b2f3d')),
   tint(monochrome, rgba('#c9d6ff')),
 );
@@ -135,7 +134,14 @@ place(sheet, themedDark, { ...row1, x: 1028 }, circle);
 place(sheet, icon, { x: 32, y: 380, size: 512, crop: 1024 });
 
 const phone = createImage(360, 780, BACKGROUND);
-place(phone, splash, { x: 100, y: 310, size: 160, crop: splash.width });
+place(phone, splash, { x: 84, y: 294, size: 192, crop: splash.width });
+// Guía punteada: el círculo de 192 dp con el que Android 12+ recorta el splash.
+for (let step = 0; step < 120; step += 2) {
+  const angle = (step / 120) * Math.PI * 2;
+  const gx = Math.round(180 + Math.cos(angle) * 96);
+  const gy = Math.round(390 + Math.sin(angle) * 96);
+  phone.data.set(rgba('#3fe0d0'), (gy * phone.width + gx) * 4);
+}
 for (let y = 0; y < phone.height; y++) {
   sheet.data.set(
     phone.data.subarray(y * phone.width * 4, (y + 1) * phone.width * 4),
