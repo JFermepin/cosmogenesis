@@ -11,6 +11,14 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
 - Lógica en `.ts` puro con TDD; los `.tsx` de Skia solo dibujan.
 - APIs de Skia, expo-audio y Reanimated: consultar la documentación de la versión instalada y las skills `expo:expo-animation` y `expo:expo-examples`; no suponerlas de memoria.
 
+## Notas de ejecución (tareas 2 y 3, hechas)
+Decisiones y pendientes que las tareas siguientes tienen que respetar:
+- **`intensity`:** unidades de la era actual / 100; vale 1 en la era planeta. Vuelve a empezar en cada era.
+- **Tareas 6 y 9, hitos tras un Big Crunch:** los hitos se conservan y no se vuelven a emitir. La recombinación y la formación del planeta se disparan por el cambio de `stage` o `planetFormed` de `cosmosStage`, no por el evento del hito.
+- **Tarea 6:** usar `actor.id` como key (la posición en el array cambia). `cosmosStage`, `actorsFor` y `specialsFor` devuelven objetos nuevos: suscribirse con campos primitivos y memoizar. `allowFlash` no es worklet: llamarlo desde JS.
+- **Tarea 7, cablear el audio** (`import { feedback } from '@/audio'`; hoy nadie lo importa): `setSettings`, `setEra` y `startMusic` al arrancar; `pause`/`resume` con AppState; `setEra('quantum')` tras el Big Crunch.
+- **Tarea 10, escuchar en el celular:** volumen (los WAV compensan 0,6/0,25 para sonar como el prototipo; se ajusta en `scripts/sound-synth.ts` y `npm run sounds`), corte del loop y tirón al cambiar de era (crear reproductores bloquea el hilo JS).
+
 ---
 
 ### Task 1: Prueba de rendimiento en Android de gama media ⚠️
