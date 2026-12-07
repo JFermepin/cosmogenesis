@@ -59,7 +59,8 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "balance": "tsx scripts/balance.ts",
-    "sounds": "tsx scripts/generate-sounds.ts"
+    "sounds": "tsx scripts/generate-sounds.ts",
+    "icons": "tsx scripts/generate-icons.ts"
   },
   "private": true,
   "jest": {
