@@ -35,6 +35,14 @@
       ],
       "expo-localization",
       [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
         "@sentry/react-native/expo",
         {
           "organization": "jfgames",
