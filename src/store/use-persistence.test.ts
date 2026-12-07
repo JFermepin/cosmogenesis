@@ -1,5 +1,6 @@
+import { makeState } from '@/engine/testing';
 import { AUTOSAVE_MS, resetLeftAtForTests, usePersistence } from './use-persistence';
-import { useGameStore } from './game-store';
+import { resetGameStore, useGameStore } from './game-store';
 import { saveNow } from './persistence';
 
 type Listener = (state: string) => void;
@@ -125,5 +126,25 @@ describe('usePersistence', () => {
     mockAppState.listener!('active');
     expect(applyOffline).toHaveBeenCalledTimes(2);
     expect(applyOffline).toHaveBeenLastCalledWith(5);
+  });
+
+  it('credits the time spent unmounted (UI crash), even if the app went to the background', () => {
+    const applyOffline = jest.fn();
+    jest.spyOn(useGameStore, 'getState').mockReturnValue({ applyOffline } as never);
+    mockCleanup?.(); // la interfaz se cae con la app activa: ya no se escucha a AppState
+    jest.setSystemTime(2 * 3600_000);
+    usePersistence();
+    expect(applyOffline).toHaveBeenCalledTimes(1);
+    expect(applyOffline).toHaveBeenCalledWith(7200);
+    mockAppState.listener!('active');
+    expect(applyOffline).toHaveBeenCalledTimes(1);
+  });
+
+  it('an immediate remount shows no offline summary', () => {
+    resetGameStore(makeState({ generators: { fluctuation: 10 } }));
+    mockCleanup?.();
+    jest.setSystemTime(5);
+    usePersistence();
+    expect(useGameStore.getState().notices).toEqual([]);
   });
 });

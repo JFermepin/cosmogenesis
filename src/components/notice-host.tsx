@@ -83,10 +83,16 @@ function NoticeModal({ notice }: { notice: Notice | undefined }) {
       duration: MODAL_FADE_OUT_MS,
       useNativeDriver: true,
     });
-    fade.start(({ finished }) => {
-      if (finished) setLast(undefined);
+    // Termine o se interrumpa, el modal se cierra: si quedara visible en opacidad 0 bloquearía
+    // todos los toques. Salvo que lo corte este efecto (llegó otro aviso o se desmonta).
+    let superseded = false;
+    fade.start(() => {
+      if (!superseded) setLast(undefined);
     });
-    return () => fade.stop();
+    return () => {
+      superseded = true;
+      fade.stop();
+    };
   }, [notice, opacity]);
 
   return (

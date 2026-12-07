@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Animated } from 'react-native';
 import { D, OFFLINE_CAP_SECONDS, type OfflineSummary } from '@/engine';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
@@ -147,6 +147,17 @@ describe('offline summary', () => {
     await act(() => useGameStore.setState({ notices: [{ kind: 'saveBlocked' }] }));
     await wait(1000);
     expect(screen.getByText(es.saveBlocked.title)).toBeOnTheScreen();
+  });
+
+  it('closes the modal even if the fade is interrupted', async () => {
+    jest.spyOn(Animated, 'timing').mockReturnValue({
+      start: (done) => done?.({ finished: false }),
+      stop: () => {},
+      reset: () => {},
+    });
+    await show(corrupted);
+    await fireEvent.press(screen.getByText(es.saveCorrupted.action));
+    expect(screen.queryByText(es.saveCorrupted.title)).toBeNull();
   });
 
   it('scrolls a long summary and leaves the button outside the scroll', async () => {
