@@ -15,7 +15,7 @@
 | `sound-policy.ts` + interfaz `audio-player.ts` + facade `feedback` | **Se mantiene** |
 | Pausar el canvas fuera de foco y en background | **Se mantiene** |
 | `expo-haptics`; volúmenes fijos (efectos 0,6, fondo 0,25); `mixWithOthers` | **Se mantiene** |
-| Ícono "Singularidad" | **Cambia:** mismo concepto, en pixel art |
+| Ícono "Singularidad" | **Cambia:** agujero negro con disco de acreción, en pixel art |
 | Ventana del cosmos dentro de Universo | **Cambia:** canvas de pantalla completa; los ~196 px de arriba responden al toque |
 | Un canvas, ≤ 150 puntos + 64 partículas de toque | **Cambia:** render a 1/4 de resolución, ~300 partículas, tope según la prueba de rendimiento |
 | Recombinación como overlay a pantalla completa | **Cambia:** disolución tramada dentro del canvas (~3 s) con título |
@@ -91,7 +91,7 @@ Con "reducir movimiento": sin pausa de impacto, proyectiles ni partículas al co
 
 **Fuente del Diario.** Títulos en Jersey 10 y cuerpo en la sans del sistema (Roboto en Android). Se compara en el celular contra una fuente pixel legible (Pixelify Sans) antes de fijarlo.
 
-**Ícono y splash.** "Singularidad" en pixel art: un punto blanco y anillos tramados que atraviesan la paleta (azul cuántico → magenta → brasa) sobre `#0a0824`. Se genera con un script desde una grilla chica, escalada sin suavizar. Splash: el mismo motivo centrado. Se aprueba viendo los PNG antes del rebuild.
+**Ícono y splash.** Agujero negro con su disco de acreción en pixel art sobre `#0a0824`, elegido por el autor entre ocho opciones ([hoja](prototipos/2026-12-07-icono-opciones.png), opción C); reemplaza a los anillos "Singularidad", que se descartaron por genéricos. Se genera con `npm run icons` desde una grilla chica, escalada sin suavizar. Splash: el mismo motivo centrado.
 
 **Ajustes.** `sfx` (true), `music` (false), `haptics` (true), `shake` (true). Un campo faltante toma su valor por defecto.
 
