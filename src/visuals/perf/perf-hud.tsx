@@ -37,6 +37,12 @@ export function PerfHud({
           p95: data.p95.toFixed(1),
           p99: data.p99.toFixed(1),
         })}
+        {data.frames > 0 && (
+          <Text style={data.passed ? styles.pass : styles.error}>
+            {' '}
+            {t(data.passed ? 'perf.pass' : 'perf.fail')}
+          </Text>
+        )}
       </Text>
       <Text style={styles.text}>
         {t('perf.slow', {
@@ -47,10 +53,18 @@ export function PerfHud({
         })}
       </Text>
       <Text style={styles.text}>
-        {t('perf.elapsed', { time: formatTime(data.totalMs), pauses: data.pauses })}
+        {t('perf.ui', { p95: data.uiP95.toFixed(1), percent: data.uiSlowPercent.toFixed(2) })}
+      </Text>
+      <Text style={styles.text}>
+        {t('perf.elapsed', {
+          hz: data.displayHz,
+          time: formatTime(data.totalMs),
+          pauses: data.pauses,
+        })}
       </Text>
       <Text style={styles.text}>
         {t('perf.config', {
+          surface: t(`perf.surface.${config.surface}`),
           pixel: config.pixelDp,
           fps: config.bgFps,
           particles: config.particles,
@@ -68,5 +82,6 @@ export function PerfHud({
 const styles = StyleSheet.create({
   box: { backgroundColor: '#000000b3', borderRadius: 6, padding: 8 },
   text: { color: '#ffffff', fontSize: 12, fontVariant: ['tabular-nums'] },
+  pass: { color: '#7dff9b', fontWeight: '700' },
   error: { color: '#ff7a7a', fontSize: 12 },
 });

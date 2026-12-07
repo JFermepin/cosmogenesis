@@ -24,10 +24,14 @@ import {
   type SkSurface,
 } from '@shopify/react-native-skia';
 
-import { nextDue } from './frame-stats';
+import { isDue } from './frame-stats';
 import { PLASMA_SKSL, QUANTUM_ACCENTS, QUANTUM_LEVELS } from './plasma-shader';
 
+export type SurfaceType = 'TextureView' | 'SurfaceView';
+
 export interface SceneConfig {
+  /** Vista de Android que respalda el canvas de fondo. */
+  surface: SurfaceType;
   pixelDp: number;
   bgFps: number;
   particles: number;
@@ -77,8 +81,6 @@ export interface Renderer {
   picture: SkPicture | null;
   uniforms: number[];
   phase: number;
-  nextScene: number;
-  nextBackground: number;
   lastScene: number;
   lastBackground: number;
   particles: Particle[];
@@ -121,8 +123,6 @@ export function createRenderer(): Renderer {
     picture: null,
     uniforms,
     phase: 0,
-    nextScene: 0,
-    nextBackground: 0,
     lastScene: 0,
     lastBackground: 0,
     particles: [],
@@ -167,7 +167,7 @@ function ensureSurface(r: Renderer, config: SceneConfig, layout: SceneLayout): v
   r.lowHeight = lowHeight;
   r.cell = cell;
   // La superficie nueva está vacía: hay que pintar el fondo ya.
-  r.nextBackground = 0;
+  r.lastBackground = 0;
 }
 
 function renderBackground(r: Renderer, layout: SceneLayout, now: number): void {
@@ -269,9 +269,12 @@ function drawCore(r: Renderer, canvas: SkCanvas, layout: SceneLayout, now: numbe
   );
 }
 
+/** Tope de la escena: a 120 Hz dibuja 60 veces por segundo (a 90 Hz, las 90). */
+const SCENE_FPS = 60;
+
 /**
- * Devuelve la picture nueva para mostrar, o `null` si todavía no toca dibujar. La escena va como
- * máximo a 60 fps (aunque la pantalla sea de 90 o 120 Hz) y el fondo a `config.bgFps`.
+ * Devuelve la picture nueva para mostrar, o `null` si todavía no toca dibujar. La escena va con
+ * tope `SCENE_FPS` y el fondo con tope `config.bgFps`. `displayMs` es la duración de un vsync.
  * Quien llama debe pasarla por `commitPicture` después de mostrarla.
  */
 export function renderScene(
@@ -280,20 +283,15 @@ export function renderScene(
   config: SceneConfig,
   layout: SceneLayout,
   tap: SceneTap,
+  displayMs: number,
 ): SkPicture | null {
   'worklet';
-  const sceneDue = nextDue(r.nextScene, now, 1000 / 60);
-  if (sceneDue === null) return null;
-  r.nextScene = sceneDue;
+  if (!isDue(r.lastScene, now, SCENE_FPS, displayMs)) return null;
   const dt = r.lastScene ? Math.min(0.05, (now - r.lastScene) / 1000) : 0;
   r.lastScene = now;
 
   ensureSurface(r, config, layout);
-  const backgroundDue = nextDue(r.nextBackground, now, 1000 / config.bgFps);
-  if (backgroundDue !== null) {
-    r.nextBackground = backgroundDue;
-    renderBackground(r, layout, now);
-  }
+  if (isDue(r.lastBackground, now, config.bgFps, displayMs)) renderBackground(r, layout, now);
   updateParticles(r, config, layout, tap, dt);
 
   const canvas = r.recorder.beginRecording();

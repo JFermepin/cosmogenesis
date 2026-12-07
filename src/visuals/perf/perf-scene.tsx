@@ -1,7 +1,8 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { PixelRatio, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Canvas, Picture, type SkPicture } from '@shopify/react-native-skia';
 import { router } from 'expo-router';
+import { useKeepAwake } from 'expo-keep-awake';
 import { useTranslation } from 'react-i18next';
 import Animated, { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,10 +10,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChipGroup } from '@/components/chip-group';
 import { CrtOverlay } from './crt-overlay';
 import { PerfHud } from './perf-hud';
-import type { SceneConfig, SceneLayout, SceneTap } from './perf-renderer';
+import type { SceneConfig, SceneLayout, SceneTap, SurfaceType } from './perf-renderer';
 import { usePerfLoop } from './use-perf-loop';
 
 const COSMOS_HEIGHT = 196;
+const SURFACES: SurfaceType[] = ['TextureView', 'SurfaceView'];
 const PIXEL_SIZES = [4, 6];
 const BACKGROUND_FPS = [60, 30];
 const PARTICLE_CAPS = [300, 200, 120];
@@ -25,14 +27,27 @@ const WOBBLE = {
 };
 
 /**
- * Canvas de fondo, detrás de la interfaz, como lo usará el juego. `opaque` hace que en Android sea
- * un SurfaceView (el camino más barato): las vistas de React Native se componen encima.
- * `memo`: no debe volver a renderizar mientras el hilo de UI reemplaza y libera pictures.
+ * Canvas de fondo, detrás de la interfaz, como lo usará el juego. En Android puede estar respaldado
+ * por un SurfaceView (el camino más barato) o un TextureView (se anima junto con la pantalla).
+ * El contenido va memoizado: cambiar de superficie no debe volver a grabar la escena, porque el
+ * hilo de UI reemplaza y libera pictures todo el tiempo.
  */
-const Background = memo(function Background({ picture }: { picture: SharedValue<SkPicture> }) {
+const Background = memo(function Background({
+  picture,
+  surface,
+}: {
+  picture: SharedValue<SkPicture>;
+  surface: SurfaceType;
+}) {
+  const content = useMemo(() => <Picture picture={picture} />, [picture]);
   return (
-    <Canvas style={StyleSheet.absoluteFill} opaque pointerEvents="none">
-      <Picture picture={picture} />
+    <Canvas
+      style={StyleSheet.absoluteFill}
+      opaque
+      android={{ surfaceType: surface }}
+      pointerEvents="none"
+    >
+      {content}
     </Canvas>
   );
 });
@@ -71,8 +86,11 @@ function Card({ id, index }: { id: (typeof CARDS)[number]; index: number }) {
 export function PerfScene() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // Los 10 minutos de la prueba no deben cortarse por el apagado de pantalla.
+  useKeepAwake();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [selected, setSelected] = useState<SceneConfig>({
+    surface: 'TextureView',
     pixelDp: 4,
     bgFps: 60,
     particles: 300,
@@ -116,7 +134,7 @@ export function PerfScene() {
         updateBox({ width, height });
       }}
     >
-      <Background picture={picture} />
+      <Background picture={picture} surface={selected.surface} />
       <View style={[styles.content, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View
           style={styles.cosmos}
@@ -145,6 +163,14 @@ export function PerfScene() {
           {CARDS.map((id, index) => (
             <Card key={id} id={id} index={index} />
           ))}
+          <ChipGroup
+            options={SURFACES.map((value) => ({
+              key: value,
+              label: t(`perf.surface.${value}`),
+            }))}
+            selected={selected.surface}
+            onSelect={(surface) => choose({ surface })}
+          />
           <ChipGroup
             options={PIXEL_SIZES.map((value) => ({
               key: String(value),

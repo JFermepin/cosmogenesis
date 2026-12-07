@@ -3,7 +3,15 @@ import { Skia, type SkPicture } from '@shopify/react-native-skia';
 import { useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 
-import { addFrame, createStats, percentile, slowPercent, type FrameStats } from './frame-stats';
+import {
+  addFrame,
+  createStats,
+  displayPeriod,
+  passes,
+  percentile,
+  slowPercent,
+  type FrameStats,
+} from './frame-stats';
 import {
   commitPicture,
   createRenderer,
@@ -16,12 +24,18 @@ import {
 } from './perf-renderer';
 
 export interface PerfReport {
+  /** p50 a `slow`: intervalos entre frames dibujados de la escena. Es lo que decide. */
   p50: number;
   p95: number;
   p99: number;
   slowPercent: number;
   slow: number;
   frames: number;
+  passed: boolean;
+  /** Intervalos entre vsyncs del hilo de UI (donde se mueven las tarjetas). Informativo. */
+  uiP95: number;
+  uiSlowPercent: number;
+  displayHz: number;
   pauses: number;
   totalMs: number;
   lowWidth: number;
@@ -36,6 +50,10 @@ export const EMPTY_REPORT: PerfReport = {
   slowPercent: 0,
   slow: 0,
   frames: 0,
+  passed: false,
+  uiP95: 0,
+  uiSlowPercent: 0,
+  displayHz: 0,
   pauses: 0,
   totalMs: 0,
   lowWidth: 0,
@@ -46,12 +64,18 @@ export const EMPTY_REPORT: PerfReport = {
 /** Los primeros instantes tras reiniciar (compilar el shader, crear la superficie) no cuentan. */
 const WARMUP_MS = 500;
 const REPORT_EVERY_MS = 1000;
+/** Cada cuántos vsyncs se vuelve a estimar la frecuencia de la pantalla. */
+const DISPLAY_SAMPLES = 30;
 
 interface Loop {
   renderer: Renderer | null;
-  stats: FrameStats;
+  scene: FrameStats;
+  ui: FrameStats;
+  samples: number[];
+  displayMs: number;
   key: string;
   last: number;
+  lastRender: number;
   countFrom: number;
   nextReport: number;
   failed: boolean;
@@ -84,9 +108,13 @@ export function usePerfLoop({ config, layout, tap, resetId }: PerfLoopInputs) {
     if (state === null) {
       state = {
         renderer: null,
-        stats: createStats(),
+        scene: createStats(),
+        ui: createStats(),
+        samples: [],
+        displayMs: 1000 / 60,
         key: '',
         last: 0,
+        lastRender: 0,
         countFrom: 0,
         nextReport: 0,
         failed: false,
@@ -96,23 +124,42 @@ export function usePerfLoop({ config, layout, tap, resetId }: PerfLoopInputs) {
     if (state.failed) return;
 
     const current = config.get();
-    const key = `${current.pixelDp}/${current.bgFps}/${current.particles}/${resetId.get()}`;
+    const key = `${current.surface}/${current.pixelDp}/${current.bgFps}/${current.particles}/${resetId.get()}`;
     if (key !== state.key) {
       state.key = key;
-      state.stats = createStats();
+      state.scene = createStats();
+      state.ui = createStats();
       state.countFrom = timestamp + WARMUP_MS;
       state.nextReport = 0;
     }
-    if (state.last > 0 && timestamp >= state.countFrom) {
-      addFrame(state.stats, timestamp - state.last);
+    const counting = timestamp >= state.countFrom;
+    if (state.last > 0) {
+      const interval = timestamp - state.last;
+      if (counting) addFrame(state.ui, interval);
+      if (interval < REPORT_EVERY_MS) state.samples.push(interval);
+      if (state.samples.length >= DISPLAY_SAMPLES) {
+        state.displayMs = displayPeriod(state.samples);
+        state.samples.length = 0;
+      }
     }
     state.last = timestamp;
 
     // Un error en el hilo de UI cerraría la app: mejor mostrarlo en el HUD.
     try {
       if (state.renderer === null) state.renderer = createRenderer();
-      const next = renderScene(state.renderer, timestamp, current, size, tap.get());
+      const next = renderScene(
+        state.renderer,
+        timestamp,
+        current,
+        size,
+        tap.get(),
+        state.displayMs,
+      );
       if (next !== null) {
+        if (counting && state.lastRender > 0) {
+          addFrame(state.scene, timestamp - state.lastRender);
+        }
+        state.lastRender = timestamp;
         picture.set(next);
         commitPicture(state.renderer, next);
       }
@@ -124,7 +171,7 @@ export function usePerfLoop({ config, layout, tap, resetId }: PerfLoopInputs) {
 
     if (timestamp >= state.nextReport) {
       state.nextReport = timestamp + REPORT_EVERY_MS;
-      const stats = state.stats;
+      const stats = state.scene;
       report.set({
         p50: percentile(stats, 50),
         p95: percentile(stats, 95),
@@ -132,8 +179,12 @@ export function usePerfLoop({ config, layout, tap, resetId }: PerfLoopInputs) {
         slowPercent: slowPercent(stats),
         slow: stats.slow,
         frames: stats.frames,
-        pauses: stats.pauses,
-        totalMs: stats.totalMs,
+        passed: passes(stats),
+        uiP95: percentile(state.ui, 95),
+        uiSlowPercent: slowPercent(state.ui),
+        displayHz: Math.round(1000 / state.displayMs),
+        pauses: state.ui.pauses,
+        totalMs: state.ui.totalMs,
         lowWidth: state.renderer.lowWidth,
         lowHeight: state.renderer.lowHeight,
         error: null,

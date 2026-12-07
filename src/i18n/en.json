@@ -358,10 +358,14 @@
     "perfTest": "Performance test"
   },
   "perf": {
-    "percentiles": "Frame (ms): p50 {{p50}} · p95 {{p95}} · p99 {{p99}}",
+    "percentiles": "SCENE (ms): p50 {{p50}} · p95 {{p95}} · p99 {{p99}}",
     "slow": "Slow (> {{threshold}} ms): {{percent}}% ({{slow}} of {{frames}})",
-    "elapsed": "Measured time: {{time}} · pauses: {{pauses}}",
-    "config": "Pixel {{pixel}} dp · background {{fps}} fps · {{particles}} particles · {{width}}×{{height}}",
+    "ui": "Interface (informative): p95 {{p95}} ms · slow {{percent}}%",
+    "elapsed": "Display {{hz}} Hz · measured {{time}} · pauses: {{pauses}}",
+    "config": "{{surface}} · pixel {{pixel}} dp · background {{fps}} fps · {{particles}} particles · {{width}}×{{height}}",
+    "pass": "PASS",
+    "fail": "FAIL",
+    "surface": { "TextureView": "TextureView", "SurfaceView": "SurfaceView" },
     "error": "Error: {{message}}",
     "pixelValue": "Pixel {{value}} dp",
     "fpsValue": "Background {{value}} fps",

@@ -45,8 +45,9 @@ export function NoticeHost() {
   const notice = useGameStore((s) => s.notices[0]);
   const dismissNotice = useGameStore((s) => s.dismissNotice);
   // Con Ajustes abierto la cola espera: en iOS ese modal nativo taparía al nuestro.
+  // En la prueba de rendimiento también: un aviso encima falsearía la medición.
   const pathname = usePathname();
-  const shown = pathname === '/settings' ? undefined : notice;
+  const shown = pathname === '/settings' || pathname === '/perf' ? undefined : notice;
   const modal = shown && isModalNotice(shown) ? shown : undefined;
   const toast = shown && !isModalNotice(shown) ? shown : undefined;
 

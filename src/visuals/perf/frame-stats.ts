@@ -4,8 +4,10 @@
  * Ojo: un worklet solo puede llamar a funciones definidas MÁS ARRIBA en el archivo.
  */
 
-/** Frame lento: más de 16,7 ms, con margen para el jitter del vsync. */
+/** Frame lento (y límite del p95): 16,7 ms de 60 fps más un margen por el jitter del vsync. */
 export const SLOW_FRAME_MS = 16.7 + 1.5;
+/** Para aprobar: menos de este porcentaje de frames lentos. */
+const MAX_SLOW_PERCENT = 5;
 /** Un hueco así no es un frame lento: la app estuvo en segundo plano o con la pantalla apagada. */
 const PAUSE_MS = 1000;
 const BINS_PER_MS = 10;
@@ -56,13 +58,35 @@ export function slowPercent(stats: FrameStats): number {
   return stats.frames === 0 ? 0 : (stats.slow * 100) / stats.frames;
 }
 
-/**
- * Limita un dibujo a un ritmo dado (60 o 30 fps) en pantallas de cualquier frecuencia.
- * Devuelve el próximo vencimiento si toca dibujar en `now`, o `null` si todavía no.
- */
-export function nextDue(next: number, now: number, periodMs: number): number | null {
+/** Criterio de fluidez. Se aplica a los intervalos entre frames dibujados de la escena. */
+export function passes(stats: FrameStats): boolean {
   'worklet';
-  if (now < next - 2) return null;
-  const following = next + periodMs;
-  return following <= now ? now + periodMs : following;
+  return (
+    stats.frames > 0 &&
+    percentile(stats, 95) <= SLOW_FRAME_MS &&
+    slowPercent(stats) < MAX_SLOW_PERCENT
+  );
+}
+
+/**
+ * Duración de un vsync de la pantalla, estimada con los últimos intervalos. Usa el percentil 20
+ * para que los frames perdidos (el doble o el triple) no la inflen.
+ */
+export function displayPeriod(samples: number[]): number {
+  'worklet';
+  if (samples.length === 0) return 1000 / 60;
+  const sorted = samples.slice().sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length * 0.2)];
+}
+
+/**
+ * Limita un dibujo a `capFps` dibujando cada N vsyncs enteros. Se mide desde el último dibujo
+ * (no desde un calendario fijo), así una pantalla apenas más rápida que el tope no pierde un frame
+ * cada tanto. N se redondea hacia abajo: nunca queda por debajo del tope (a 90 Hz, un tope de 60
+ * dibuja los 90 en vez de alternar 11 y 22 ms).
+ */
+export function isDue(last: number, now: number, capFps: number, displayMs: number): boolean {
+  'worklet';
+  const ticks = Math.max(1, Math.floor(1000 / capFps / displayMs + 0.15));
+  return last === 0 || now - last >= (ticks - 0.5) * displayMs;
 }
