@@ -6,15 +6,12 @@ import { Card } from '@/components/card';
 import { PixelIcon } from '@/components/pixel-icon';
 import { CHEVRON_DOWN, CHEVRON_RIGHT } from '@/components/tab-icons';
 import { useGameStore } from '@/store/game-store';
-import { useUiStore } from '@/store/ui-store';
 import { colors, spacing, type } from '@/theme';
 
 export function JournalEntry({ id, index }: { id: MilestoneId; index: number }) {
   const { t } = useTranslation();
   const reached = useGameStore((s) => s.game.milestones.includes(id));
   const [expanded, setExpanded] = useState(false);
-  const journalFont = useUiStore((s) => s.journalFont);
-  const pixel = journalFont === 'pixelify';
 
   if (!reached) {
     return (
@@ -50,13 +47,7 @@ export function JournalEntry({ id, index }: { id: MilestoneId; index: number }) 
             size={10}
           />
         </View>
-        <Text
-          style={[
-            styles.body,
-            pixel && { fontFamily: 'PixelifySans_400Regular', fontSize: 17, lineHeight: 24 },
-          ]}
-          numberOfLines={expanded ? undefined : 2}
-        >
+        <Text style={[type.body, styles.body]} numberOfLines={expanded ? undefined : 2}>
           {t(`journal.${id}.body`)}
         </Text>
       </Card>
@@ -77,5 +68,5 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   titleText: { flexShrink: 1 },
-  body: { color: colors.textMuted, fontSize: 15, lineHeight: 22, marginTop: spacing.sm },
+  body: { color: colors.textMuted, lineHeight: 24, marginTop: spacing.sm },
 });

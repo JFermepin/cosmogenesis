@@ -4,7 +4,6 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/jersey-10": "^0.4.1",
-    "@expo-google-fonts/pixelify-sans": "^0.4.2",
     "@expo/ui": "~58.1.0",
     "@sentry/react-native": "~8.28.1",
     "@shopify/react-native-skia": "2.14.0",

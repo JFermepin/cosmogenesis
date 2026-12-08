@@ -8,7 +8,7 @@ import type { ToggleKey } from '@/persistence';
 import { isSentryEnabled, sendTestError } from '@/services/sentry';
 import { persistLanguage, persistToggle } from '@/store/persistence';
 import { useSettingsStore } from '@/store/settings-store';
-import { DEV_SPEEDS, useUiStore, type DevSpeed, type JournalFont } from '@/store/ui-store';
+import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
 
@@ -83,30 +83,7 @@ function DevSpeedSetting() {
         onSelect={(key) => setDevSpeed(Number(key) as DevSpeed)}
       />
       <Text style={[type.muted, styles.hint]}>{t('settings.devSpeedHint')}</Text>
-      <JournalFontSetting />
       <SentryTest />
-    </>
-  );
-}
-
-const JOURNAL_FONTS: readonly JournalFont[] = ['system', 'pixelify'];
-
-function JournalFontSetting() {
-  const { t } = useTranslation();
-  const journalFont = useUiStore((s) => s.journalFont);
-  const setJournalFont = useUiStore((s) => s.setJournalFont);
-  return (
-    <>
-      <Text style={[type.heading, styles.section]}>{t('settings.journalFont')}</Text>
-      <ChipGroup
-        options={JOURNAL_FONTS.map((font) => ({
-          key: font,
-          label: t(font === 'system' ? 'settings.journalFontSystem' : 'settings.journalFontPixel'),
-        }))}
-        selected={journalFont}
-        onSelect={setJournalFont}
-        accessibilityLabel={t('settings.journalFont')}
-      />
     </>
   );
 }
