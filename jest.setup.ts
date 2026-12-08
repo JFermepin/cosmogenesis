@@ -6,6 +6,7 @@ jest.mock('@sentry/react-native', () => ({
   ErrorBoundary: ({ children }: { children: unknown }) => children,
 }));
 
+// Agregar al mock lo que use cada componente nuevo.
 // Reanimated (y worklets) necesitan el runtime nativo: en Jest se reemplazan por un mock m�nimo.
 // Las animaciones CSS (`animationName`, `steps`) no se simulan; las pruebas no miran movimiento.
 jest.mock('react-native-reanimated', () => {
@@ -13,7 +14,7 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     default: { View },
-    useReducedMotion: () => false,
+    useReducedMotion: jest.fn(() => false),
     steps: () => 'steps',
   };
 });

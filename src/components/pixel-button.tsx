@@ -14,6 +14,8 @@ export interface PixelButtonProps {
   onPress: () => void;
   /** Alcanza el saldo: magenta con brillo. Si no, violeta apagado (pero se puede tocar). */
   ready: boolean;
+  /** Acción siempre válida con estilo apagado (cancelar): sin brillo y sin anunciarse deshabilitada. */
+  secondary?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
@@ -23,24 +25,26 @@ export function PixelButton({
   label,
   onPress,
   ready,
+  secondary = false,
   accessibilityLabel,
   accessibilityHint,
   style,
 }: PixelButtonProps) {
   const reduceMotion = useReducedMotion();
+  const lit = ready && !secondary;
   const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: !ready }}
+      accessibilityState={secondary ? undefined : { disabled: !ready }}
       onPress={onPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      style={[styles.button, ready ? styles.ready : styles.idle, pressed && styles.pressed, style]}
+      style={[styles.button, lit ? styles.ready : styles.idle, pressed && styles.pressed, style]}
     >
-      {ready && !reduceMotion && (
+      {lit && !reduceMotion && (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -55,7 +59,7 @@ export function PixelButton({
         />
       )}
       <View pointerEvents="none">
-        <Text style={[type.button, ready ? styles.readyText : styles.idleText]}>{label}</Text>
+        <Text style={[type.button, lit ? styles.readyText : styles.idleText]}>{label}</Text>
       </View>
     </Pressable>
   );

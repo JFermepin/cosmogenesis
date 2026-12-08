@@ -51,7 +51,8 @@ export function CrunchConfirm({ onClose }: { onClose: () => void }) {
           </ScrollView>
           <View style={styles.actions}>
             <PixelButton
-              ready={false}
+              ready
+              secondary
               label={t('crunch.cancel')}
               onPress={onClose}
               style={styles.action}
