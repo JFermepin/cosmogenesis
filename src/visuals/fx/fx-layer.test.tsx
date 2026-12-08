@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react-native';
 import { withTiming } from 'react-native-reanimated';
 import { FxLayer } from './fx-layer';
-import { useFxStore } from './fx-store';
+import { FX_CAPS, useFxStore } from './fx-store';
 
 jest.setTimeout(30_000);
 jest.mock('react-native-worklets', () => ({
@@ -12,7 +12,9 @@ jest.mock('../layout-registry', () => ({ cosmosZoneTop: () => 100 }));
 
 const at = { x: 10, y: 10 };
 
+const instant = jest.mocked(withTiming).getMockImplementation()!;
 beforeEach(() => useFxStore.setState({ items: [], flash: null }));
+afterEach(() => jest.mocked(withTiming).mockImplementation(instant));
 
 describe('FxLayer lifecycle', () => {
   it('removes every kind of item when its animation ends, landing a projectile once', async () => {
@@ -49,12 +51,27 @@ describe('FxLayer lifecycle', () => {
   });
 
   it('does not land a projectile twice when the cap already landed it', async () => {
-    const land = jest.fn();
+    const callbacks: ((finished: boolean) => void)[] = [];
+    jest.mocked(withTiming).mockImplementation(((
+      value: unknown,
+      _c: unknown,
+      done?: (f: boolean) => void,
+    ) => {
+      if (done) callbacks.push(done);
+      return value;
+    }) as never);
+    const lands = Array.from({ length: FX_CAPS.projectile + 1 }, () => jest.fn());
     await render(<FxLayer />);
     await act(async () => {
-      const fx = useFxStore.getState();
-      for (let i = 0; i < 8; i++) fx.add({ kind: 'projectile', from: at, to: at, land });
+      lands.forEach((land) =>
+        useFxStore.getState().add({ kind: 'projectile', from: at, to: at, land }),
+      );
     });
-    expect(land).toHaveBeenCalledTimes(8);
+    // El tope expulsó al primero y lo aterrizó; los demás siguen volando.
+    expect(lands[0]).toHaveBeenCalledTimes(1);
+    expect(useFxStore.getState().items).toHaveLength(FX_CAPS.projectile);
+    await act(async () => callbacks.forEach((done) => done(true)));
+    lands.forEach((land) => expect(land).toHaveBeenCalledTimes(1));
+    expect(useFxStore.getState().items).toEqual([]);
   });
 });
