@@ -94,8 +94,10 @@ export function startDissolve(clock: SceneClock, fromEra: EraId, fromFog: number
   clock.fromFog = fromFog;
 }
 
-export function stepClock(clock: SceneClock, dt: number, input: ClockInput): void {
+/** `rawDt` negativo o no finito cuenta como 0 (sin return temprano: con 0 el reloj sigue igual). */
+export function stepClock(clock: SceneClock, rawDt: number, input: ClockInput): void {
   'worklet';
+  const dt = rawDt > 0 && rawDt < Infinity ? rawDt : 0;
   const rm = input.reduceMotion;
   clock.msSinceTap += dt * 1000;
   clock.heat = heatDecay(clock.heat, clock.msSinceTap, dt);

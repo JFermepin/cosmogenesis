@@ -46,6 +46,10 @@ export interface EventQueue {
 /** Más que esto sin consumir solo pasa con el canvas en pausa: los viejos ya no importan. */
 export const MAX_QUEUED = 32;
 
+/**
+ * Los ids crecen dentro de una misma cola. No se reemplaza la cola por `EMPTY_QUEUE` mientras haya
+ * un consumidor con `lastId`: si se reemplaza, el consumidor tiene que reiniciar su `lastId` a 0.
+ */
 export const EMPTY_QUEUE: EventQueue = { nextId: 1, items: [] };
 
 export function pushEvent(queue: EventQueue, event: VisualEvent): EventQueue {
@@ -56,7 +60,12 @@ export function pushEvent(queue: EventQueue, event: VisualEvent): EventQueue {
   return { nextId: queue.nextId + 1, items };
 }
 
+/** Resultado compartido cuando no hay nada nuevo: no se aloca por frame. No mutar. */
+const NO_EVENTS: QueuedEvent[] = [];
+
 export function eventsAfter(queue: EventQueue, lastId: number): QueuedEvent[] {
   'worklet';
+  const { items } = queue;
+  if (items.length === 0 || items[items.length - 1].id <= lastId) return NO_EVENTS;
   return queue.items.filter((item) => item.id > lastId);
 }

@@ -30,4 +30,13 @@ describe('particle pool', () => {
     expect(pool.items).toHaveLength(120);
     expect(pool.cursor).toBeLessThan(120);
   });
+
+  it('ignores NaN and negative time steps', () => {
+    const pool = createPool(2);
+    burst(pool, 1, 1, 1, 20, [7], 1, fixed);
+    const { x, y } = pool.items[0];
+    stepParticles(pool, NaN);
+    stepParticles(pool, -1);
+    expect(pool.items[0]).toMatchObject({ x, y, life: 1 });
+  });
 });

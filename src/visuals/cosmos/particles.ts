@@ -41,7 +41,7 @@ export function resizePool(pool: ParticlePool, capacity: number): void {
   pool.cursor = capacity > 0 ? pool.cursor % capacity : 0;
 }
 
-/** Usa las partículas por turno: si no alcanzan, reemplaza las más viejas. */
+/** Round-robin con cursor circular: pisa la partícula siguiente aunque esté viva, haya o no muertas. */
 export function burst(
   pool: ParticlePool,
   x: number,
@@ -72,7 +72,7 @@ export function burst(
 
 export function stepParticles(pool: ParticlePool, dt: number): void {
   'worklet';
-  if (dt <= 0) return;
+  if (!(dt > 0)) return;
   const drag = Math.pow(DRAG_PER_SECOND, dt);
   for (let i = 0; i < pool.items.length; i++) {
     const p = pool.items[i];

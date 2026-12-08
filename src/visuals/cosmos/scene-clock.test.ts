@@ -72,8 +72,10 @@ describe('stepClock', () => {
     expect(clock.dissolve).toBe(1);
     const reduced = createClock('nucleosynthesis', 1);
     startDissolve(reduced, 'quantum', 1);
-    run(reduced, 0.3, input({ reduceMotion: true }));
-    expect(reduced.dissolve).toBe(1);
+    run(reduced, 0.2, input({ reduceMotion: true }));
+    expect(reduced.dissolve).toBeLessThan(1);
+    run(reduced, 0.05, input({ reduceMotion: true }));
+    expect(reduced.dissolve).toBeCloseTo(1, 9);
   });
 
   it('snaps the fog without a window and clears it in about 3 s inside one', () => {
@@ -116,5 +118,15 @@ describe('stepClock', () => {
     stepClock(cold, 0.1, input());
     stepClock(hot, 0.1, input());
     expect(hot.spin).toBeGreaterThan(cold.spin * 2);
+  });
+
+  it('treats negative and non-finite time steps as 0', () => {
+    for (const bad of [-1, NaN, Infinity, -Infinity]) {
+      const clock = createClock('quantum', 1);
+      run(clock, 0.5);
+      const before = { ...clock };
+      stepClock(clock, bad, input());
+      expect(clock).toEqual(before);
+    }
   });
 });
