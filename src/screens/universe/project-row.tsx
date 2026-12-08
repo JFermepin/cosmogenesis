@@ -1,11 +1,13 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { D, PROJECTS, canBuyProject, type ProjectId } from '@/engine';
+import { Card } from '@/components/card';
+import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
-import { colors, radius, spacing } from '@/theme';
+import { colors, spacing, type } from '@/theme';
 
-export function ProjectRow({ id }: { id: ProjectId }) {
+export function ProjectRow({ id, index }: { id: ProjectId; index: number }) {
   const { t } = useTranslation();
   const format = useFormat();
   const def = PROJECTS[id];
@@ -17,61 +19,21 @@ export function ProjectRow({ id }: { id: ProjectId }) {
   const resource = t(`resource.${def.cost.resource}`);
 
   return (
-    <View style={styles.row}>
-      <Text style={styles.name}>{name}</Text>
-      <Text style={styles.description}>{t(`project.${id}.description`)}</Text>
+    <Card index={index} borderColor={colors.number}>
+      <Text style={type.heading}>{name}</Text>
+      <Text style={type.muted}>{t(`project.${id}.description`)}</Text>
       {owned ? (
-        <Text style={styles.completed}>{t('projects.completed')}</Text>
+        <Text style={[type.number, { marginTop: spacing.md, textAlign: 'center' }]}>
+          {t('projects.completed')}
+        </Text>
       ) : (
-        <Pressable
-          accessibilityRole="button"
+        <PixelButton
+          ready={affordable}
+          onPress={() => affordable && buy(id)}
+          label={t('projects.buy', { cost, resource })}
           accessibilityLabel={t('projects.buyA11y', { name, cost, resource })}
-          accessibilityState={{ disabled: !affordable }}
-          disabled={!affordable}
-          onPress={() => buy(id)}
-          style={({ pressed }) => [
-            styles.buy,
-            !affordable && styles.buyDisabled,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.buyText, !affordable && styles.buyTextDisabled]}>
-            {t('projects.buy', { cost, resource })}
-          </Text>
-        </Pressable>
+        />
       )}
-    </View>
+    </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    backgroundColor: colors.surface,
-    borderColor: colors.energy,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  name: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  description: { color: colors.textMuted, fontSize: 13, marginTop: spacing.xs },
-  completed: {
-    color: colors.energy,
-    fontWeight: '700',
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
-  buy: {
-    backgroundColor: colors.energy,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    marginTop: spacing.md,
-  },
-  buyDisabled: { backgroundColor: colors.accentDisabled },
-  pressed: { opacity: 0.8 },
-  buyText: { color: colors.background, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  buyTextDisabled: { color: colors.textMuted },
-});

@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, type } from '@/theme';
 
 export interface ChipOption<K extends string> {
   key: K;
@@ -35,7 +35,9 @@ export function ChipGroup<K extends string>({ options, selected, onSelect }: Chi
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.label, active && styles.labelActive]}>{option.label}</Text>
+            <Text style={[type.body, styles.label, active && styles.labelActive]}>
+              {option.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -47,17 +49,22 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 0 },
   row: { gap: spacing.sm },
   chip: {
-    backgroundColor: colors.surface,
-    borderColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceAlt,
+    borderColor: colors.border,
+    borderWidth: 2,
+    borderRadius: radius.sm,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     minHeight: 48,
     justifyContent: 'center',
   },
-  chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipActive: { backgroundColor: colors.accent, borderColor: colors.accentShadow },
   pressed: { opacity: 0.8 },
-  label: { color: colors.textMuted, fontWeight: '600' },
-  labelActive: { color: colors.background },
+  label: { color: colors.textMuted },
+  labelActive: {
+    color: colors.text,
+    textShadowColor: colors.accentShadow,
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 0.1,
+  },
 });

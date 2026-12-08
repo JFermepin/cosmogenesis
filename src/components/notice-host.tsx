@@ -13,11 +13,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { MILESTONES, OFFLINE_CAP_SECONDS, RESOURCE_IDS, type OfflineSummary } from '@/engine';
 import { useGameStore, type Notice } from '@/store/game-store';
 import { isModalNotice } from '@/store/notices';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, type } from '@/theme';
 import { durationParts } from '@/utils/format-duration';
 
 const TOAST_MS = 3500;
@@ -156,7 +157,7 @@ function ModalContent({ notice }: { notice: Notice }) {
         action={t(`${notice.kind}.action`)}
         onAction={dismiss}
       >
-        <Text style={styles.body}>{t(`${notice.kind}.body`)}</Text>
+        <Text style={[type.body, styles.body]}>{t(`${notice.kind}.body`)}</Text>
       </Dialog>
     );
   }
@@ -169,7 +170,7 @@ function ModalContent({ notice }: { notice: Notice }) {
         action={t(`notices.${event}.action`)}
         onAction={dismiss}
       >
-        <Text style={styles.body}>{t(`notices.${event}.body`)}</Text>
+        <Text style={[type.body, styles.body]}>{t(`notices.${event}.body`)}</Text>
       </Dialog>
     );
   }
@@ -201,33 +202,33 @@ function OfflineBody({ summary }: { summary: OfflineSummary }) {
   const percent = Math.round(summary.efficiency.toNumber() * 100);
   return (
     <ScrollView testID="offline-scroll" style={styles.scroll}>
-      <Text style={styles.body}>
+      <Text style={[type.body, styles.body]}>
         {t('offline.away', { value: duration(summary.absentSeconds) })}
       </Text>
       {summary.absentSeconds > summary.seconds && (
-        <Text style={styles.body}>
+        <Text style={[type.body, styles.body]}>
           {t('offline.capped', { value: duration(OFFLINE_CAP_SECONDS) })}
         </Text>
       )}
-      <Text style={styles.body}>{t('offline.efficiency', { value: percent })}</Text>
+      <Text style={[type.body, styles.body]}>{t('offline.efficiency', { value: percent })}</Text>
       <View style={styles.list}>
         {gains.length === 0 ? (
-          <Text style={styles.line}>{t('offline.nothing')}</Text>
+          <Text style={[type.body, styles.line]}>{t('offline.nothing')}</Text>
         ) : (
           gains.map((g) => (
-            <Text key={g.id} style={styles.line}>
+            <Text key={g.id} style={[type.body, styles.line]}>
               {g.text}
             </Text>
           ))
         )}
       </View>
       {summary.eras.map((id) => (
-        <Text key={id} style={styles.line}>
+        <Text key={id} style={[type.body, styles.line]}>
           {t('notices.era', { value: t(`era.${id}.name`) })}
         </Text>
       ))}
       {summary.milestones.map((id) => (
-        <Text key={id} style={styles.line}>
+        <Text key={id} style={[type.body, styles.line]}>
           {t('notices.milestone', { value: t(`journal.${id}.title`) })}
         </Text>
       ))}
@@ -249,17 +250,11 @@ function Dialog({
   return (
     <View style={styles.backdrop}>
       <View style={styles.dialog} accessibilityViewIsModal>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[type.title, styles.title]} accessibilityRole="header">
           {title}
         </Text>
         {children}
-        <Pressable
-          accessibilityRole="button"
-          onPress={onAction}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-        >
-          <Text style={styles.actionText}>{action}</Text>
-        </Pressable>
+        <PixelButton ready label={action} onPress={onAction} style={styles.action} />
       </View>
     </View>
   );
@@ -315,7 +310,7 @@ function Toast({
         onPress={() => dismissNotice(notice)}
         style={styles.toast}
       >
-        <Text style={styles.toastText}>{text}</Text>
+        <Text style={[type.body, styles.toastText]}>{text}</Text>
       </Pressable>
     </View>
   );
@@ -324,16 +319,17 @@ function Toast({
 const styles = StyleSheet.create({
   toastWrap: { position: 'absolute', left: spacing.md, right: spacing.md, alignItems: 'center' },
   toast: {
-    backgroundColor: colors.surfaceAlt,
-    borderColor: colors.accent,
-    borderWidth: 1,
+    backgroundColor: colors.surfaceSolid,
+    borderColor: colors.border,
+    borderWidth: 2,
     borderRadius: radius.md,
+    boxShadow: `0px 4px 0px ${colors.shadow}`,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
     minHeight: 48,
     justifyContent: 'center',
   },
-  toastText: { color: colors.text, fontWeight: '600', textAlign: 'center' },
+  toastText: { textAlign: 'center' },
   fill: { flex: 1 },
   backdrop: {
     flex: 1,
@@ -342,32 +338,19 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   dialog: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceSolid,
+    borderColor: colors.border,
+    borderWidth: 2,
+    borderRadius: radius.md,
+    boxShadow: `0px 4px 0px ${colors.shadow}`,
     padding: spacing.xl,
     maxHeight: '100%',
   },
-  title: { color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' },
-  body: {
-    color: colors.textMuted,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
-  action: {
-    backgroundColor: colors.accent,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    minHeight: 48,
-    justifyContent: 'center',
-    marginTop: spacing.xl,
-  },
+  title: { textAlign: 'center' },
+  body: { color: colors.textMuted, marginTop: spacing.md, textAlign: 'center' },
+  action: { marginTop: spacing.xl },
   // Ocupa lo que pida el resumen y se achica (con scroll) si no entra en la pantalla.
   scroll: { flexGrow: 0, flexShrink: 1, marginTop: spacing.md },
   list: { marginTop: spacing.md, marginBottom: spacing.sm },
-  line: { color: colors.text, fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  pressed: { opacity: 0.8 },
-  actionText: { color: colors.background, fontWeight: '700' },
+  line: { textAlign: 'center' },
 });

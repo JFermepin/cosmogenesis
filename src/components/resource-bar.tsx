@@ -10,7 +10,7 @@ import {
 } from '@/engine';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, type } from '@/theme';
 
 /** Recursos visibles de la era, en orden de contenido (con más de 3, usa dos filas). */
 export function ResourceBar({ era }: { era: EraId }) {
@@ -38,11 +38,11 @@ function ResourceItem({ id, half }: { id: ResourceId; half: boolean }) {
       accessible
       accessibilityLabel={t('resourceBar.a11y', { resource: name, amount, rate })}
     >
-      <Text style={styles.label}>{name}</Text>
-      <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={type.muted}>{name}</Text>
+      <Text style={[type.number, styles.amount]} numberOfLines={1} adjustsFontSizeToFit>
         {amount}
       </Text>
-      <Text style={styles.rate}>{t('resourceBar.rate', { value: rate })}</Text>
+      <Text style={[type.muted, styles.rate]}>{t('resourceBar.rate', { value: rate })}</Text>
     </View>
   );
 }
@@ -58,13 +58,14 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: '30%',
     backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 2,
     borderRadius: radius.md,
     padding: spacing.sm,
     alignItems: 'center',
   },
   /** Con 4 recursos, 2 × 2 en vez de 3 + 1. */
   half: { flexBasis: '45%' },
-  label: { color: colors.textMuted, fontSize: 12 },
-  amount: { color: colors.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  rate: { color: colors.textMuted, fontSize: 11, fontVariant: ['tabular-nums'] },
+  amount: { fontVariant: ['tabular-nums'] },
+  rate: { fontSize: 14, fontVariant: ['tabular-nums'] },
 });

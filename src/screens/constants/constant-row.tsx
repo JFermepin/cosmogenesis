@@ -11,12 +11,14 @@ import {
   type ConstantEffectView,
   type ConstantId,
 } from '@/engine';
+import { Card } from '@/components/card';
+import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, type } from '@/theme';
 import { signedLevel } from './level';
 
-export function ConstantRow({ id }: { id: ConstantId }) {
+export function ConstantRow({ id, index = 0 }: { id: ConstantId; index?: number }) {
   const { t } = useTranslation();
   const format = useFormat();
   // La regla de orden y saldo vive en el engine; acá solo se elige qué mostrar.
@@ -28,14 +30,14 @@ export function ConstantRow({ id }: { id: ConstantId }) {
   const name = t(`constant.${id}.name`);
 
   if (status !== 'unlocked') {
-    const index = CONSTANT_IDS.indexOf(id);
-    const previous = index > 0 ? CONSTANT_IDS[index - 1] : undefined;
+    const position = CONSTANT_IDS.indexOf(id);
+    const previous = position > 0 ? CONSTANT_IDS[position - 1] : undefined;
     const cost = format(D(CONSTANTS[id].unlockCost), 'ceil');
     const canUnlock = status === 'available';
     return (
-      <View style={styles.row}>
-        <Text style={styles.name}>{name}</Text>
-        <Text style={styles.description}>{t(`constant.${id}.description`)}</Text>
+      <Card index={index}>
+        <Text style={type.heading}>{name}</Text>
+        <Text style={type.muted}>{t(`constant.${id}.description`)}</Text>
         {status === 'needsPrevious' && previous !== undefined ? (
           <View style={[styles.lockedRow, styles.requiresPrevious]}>
             <LockIcon label={t('constants.lockedA11y')} />
@@ -44,30 +46,14 @@ export function ConstantRow({ id }: { id: ConstantId }) {
             </Text>
           </View>
         ) : (
-          <Pressable
-            accessibilityRole="button"
+          <PixelButton
+            ready={canUnlock}
+            onPress={() => canUnlock && unlock(id)}
+            label={t('constants.unlock', { value: cost })}
             accessibilityLabel={t('constants.unlockA11y', { name, value: cost })}
-            accessibilityState={{ disabled: !canUnlock }}
-            disabled={!canUnlock}
-            onPress={() => unlock(id)}
-            style={({ pressed }) => [
-              styles.unlock,
-              !canUnlock && styles.unlockDisabled,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.lockedRow}>
-              <LockIcon
-                label={t('constants.lockedA11y')}
-                color={canUnlock ? colors.background : colors.textMuted}
-              />
-              <Text style={[styles.unlockText, !canUnlock && styles.unlockTextDisabled]}>
-                {t('constants.unlock', { value: cost })}
-              </Text>
-            </View>
-          </Pressable>
+          />
         )}
-      </View>
+      </Card>
     );
   }
 
@@ -87,15 +73,15 @@ export function ConstantRow({ id }: { id: ConstantId }) {
   };
 
   return (
-    <View style={styles.row}>
+    <Card index={index}>
       <View style={styles.header}>
-        <Text style={styles.name}>{name}</Text>
-        <Text style={styles.active}>
+        <Text style={[type.heading, styles.name]}>{name}</Text>
+        <Text style={[type.muted, styles.active]}>
           {t('constants.activeLevel', { value: signedLevel(active) })}
         </Text>
       </View>
-      <Text style={styles.description}>{t(`constant.${id}.description`)}</Text>
-      <Text style={styles.nextLabel}>{t('constants.nextLevel')}</Text>
+      <Text style={type.muted}>{t(`constant.${id}.description`)}</Text>
+      <Text style={[type.muted, styles.nextLabel]}>{t('constants.nextLevel')}</Text>
       <View
         style={styles.stepper}
         accessible
@@ -111,7 +97,7 @@ export function ConstantRow({ id }: { id: ConstantId }) {
           disabled={atMin}
           onPress={() => step(-1)}
         />
-        <Text style={styles.level}>{signedLevel(pending)}</Text>
+        <Text style={[type.number, styles.level]}>{signedLevel(pending)}</Text>
         <StepButton
           glyph="+"
           label={t('constants.increase', { name })}
@@ -120,14 +106,14 @@ export function ConstantRow({ id }: { id: ConstantId }) {
         />
       </View>
       {effects.every((e) => e.neutral) ? (
-        <Text style={styles.hint}>{t('constants.neutral')}</Text>
+        <Text style={[type.muted, styles.hint]}>{t('constants.neutral')}</Text>
       ) : (
         effects.map((e) => {
           const text = effectText(e);
           return (
             <Text
               key={`${e.type}:${e.generators.join(',')}`}
-              style={[styles.effect, e.beneficial ? styles.good : styles.bad]}
+              style={[type.body, styles.effect, e.beneficial ? styles.good : styles.bad]}
               accessibilityLabel={t(
                 e.beneficial ? 'constants.benefitA11y' : 'constants.drawbackA11y',
                 { value: text },
@@ -139,7 +125,7 @@ export function ConstantRow({ id }: { id: ConstantId }) {
           );
         })
       )}
-    </View>
+    </Card>
   );
 }
 
@@ -183,27 +169,18 @@ function StepButton({
         pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.stepGlyph, disabled && styles.stepGlyphDisabled]}>{glyph}</Text>
+      <Text style={[type.button, styles.stepGlyph, disabled && styles.stepGlyphDisabled]}>
+        {glyph}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  name: { color: colors.text, fontSize: 16, fontWeight: '700', flexShrink: 1 },
-  active: {
-    marginLeft: spacing.sm,
-    color: colors.textMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  description: { color: colors.textMuted, fontSize: 13, marginTop: spacing.xs },
-  nextLabel: { color: colors.textMuted, fontSize: 12, marginTop: spacing.md, textAlign: 'center' },
+  name: { flexShrink: 1 },
+  active: { marginLeft: spacing.sm, fontVariant: ['tabular-nums'] },
+  nextLabel: { marginTop: spacing.md, textAlign: 'center' },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -214,26 +191,21 @@ const styles = StyleSheet.create({
   stepButton: {
     width: 48,
     height: 48,
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
     backgroundColor: colors.surfaceAlt,
+    borderWidth: 2,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepDisabled: { opacity: 0.4 },
-  stepGlyph: { color: colors.text, fontSize: 22, fontWeight: '700' },
+  stepGlyph: { fontSize: 24 },
   stepGlyphDisabled: { color: colors.textMuted },
-  level: {
-    color: colors.text,
-    fontSize: 22,
-    fontWeight: '700',
-    minWidth: 40,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
-  effect: { fontSize: 13, marginTop: spacing.sm, fontVariant: ['tabular-nums'] },
+  level: { minWidth: 40, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  effect: { marginTop: spacing.sm, fontVariant: ['tabular-nums'] },
   good: { color: colors.good },
   bad: { color: colors.bad },
-  hint: { color: colors.textMuted, fontSize: 13, marginTop: spacing.md, textAlign: 'center' },
+  hint: { marginTop: spacing.md, textAlign: 'center' },
   lockedRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -241,18 +213,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   requiresPrevious: { marginTop: spacing.md },
-  lockedHint: { color: colors.textMuted, fontSize: 13, flexShrink: 1 },
-  unlock: {
-    backgroundColor: colors.accent,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    marginTop: spacing.md,
-  },
-  unlockDisabled: { backgroundColor: colors.accentDisabled },
-  unlockText: { color: colors.background, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  unlockTextDisabled: { color: colors.textMuted },
+  lockedHint: { ...type.muted, flexShrink: 1 },
   pressed: { opacity: 0.8 },
 });

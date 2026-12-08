@@ -6,7 +6,7 @@ import { EraSelector } from '@/components/era-selector';
 import { ResourceBar } from '@/components/resource-bar';
 import { useSelectedEra } from '@/hooks/use-selected-era';
 import { useGameStore } from '@/store/game-store';
-import { colors, spacing } from '@/theme';
+import { spacing, type } from '@/theme';
 import { GeneratorRow } from './generator-row';
 import { ProjectRow } from './project-row';
 import { TapButton } from './tap-button';
@@ -39,14 +39,14 @@ export function UniverseScreen() {
       <ResourceBar era={era} />
       <ScrollView contentContainerStyle={styles.content}>
         {era === TAP_ERA && <TapButton />}
-        {generators.map((id) => (
-          <GeneratorRow key={id} id={id} />
+        {generators.map((id, i) => (
+          <GeneratorRow key={id} id={id} index={i} />
         ))}
-        {projects.map((id) => (
-          <ProjectRow key={id} id={id} />
+        {projects.map((id, i) => (
+          <ProjectRow key={id} id={id} index={generators.length + i} />
         ))}
         {planetLocked && (
-          <Text style={styles.hint}>
+          <Text style={[type.muted, styles.hint]}>
             {t('universe.rockyPlanetHint', { name: t('permanent.protoplanetaryDisk.name') })}
           </Text>
         )}
@@ -58,5 +58,5 @@ export function UniverseScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: spacing.md },
-  hint: { color: colors.textMuted, fontSize: 13, marginTop: spacing.md, textAlign: 'center' },
+  hint: { marginTop: spacing.md, textAlign: 'center' },
 });

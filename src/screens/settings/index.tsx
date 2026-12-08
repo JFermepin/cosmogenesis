@@ -9,7 +9,7 @@ import { isSentryEnabled, sendTestError } from '@/services/sentry';
 import { persistLanguage, persistToggle } from '@/store/persistence';
 import { useSettingsStore } from '@/store/settings-store';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, type } from '@/theme';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
 
 const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
@@ -20,7 +20,7 @@ export function SettingsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.section}>{t('settings.language')}</Text>
+      <Text style={[type.heading, styles.section]}>{t('settings.language')}</Text>
       <ChipGroup
         options={SUPPORTED_LANGUAGES.map((lang) => ({
           key: lang,
@@ -29,7 +29,7 @@ export function SettingsScreen() {
         selected={current}
         onSelect={(lang) => persistLanguage(lang)}
       />
-      <Text style={styles.section}>{t('settings.feedback')}</Text>
+      <Text style={[type.heading, styles.section]}>{t('settings.feedback')}</Text>
       {TOGGLES.map((key) => (
         <ToggleRow key={key} setting={key} />
       ))}
@@ -39,7 +39,7 @@ export function SettingsScreen() {
           onPress={() => router.push('/perf')}
           style={styles.testButton}
         >
-          <Text style={styles.testButtonText}>{t('settings.perfTest')}</Text>
+          <Text style={[type.body, styles.testButtonText]}>{t('settings.perfTest')}</Text>
         </Pressable>
       )}
       {__DEV__ && <DevSpeedSetting />}
@@ -53,7 +53,7 @@ function ToggleRow({ setting }: { setting: ToggleKey }) {
   const label = t(`settings.toggles.${setting}`);
   return (
     <View style={styles.toggleRow}>
-      <Text style={styles.toggleLabel}>{label}</Text>
+      <Text style={[type.body, styles.toggleLabel]}>{label}</Text>
       <Switch
         accessibilityLabel={label}
         value={value}
@@ -71,7 +71,7 @@ function DevSpeedSetting() {
   const setDevSpeed = useUiStore((s) => s.setDevSpeed);
   return (
     <>
-      <Text style={styles.section}>{t('settings.devSpeed')}</Text>
+      <Text style={[type.heading, styles.section]}>{t('settings.devSpeed')}</Text>
       <ChipGroup
         options={DEV_SPEEDS.map((speed) => ({
           key: String(speed),
@@ -80,7 +80,7 @@ function DevSpeedSetting() {
         selected={String(devSpeed)}
         onSelect={(key) => setDevSpeed(Number(key) as DevSpeed)}
       />
-      <Text style={styles.hint}>{t('settings.devSpeedHint')}</Text>
+      <Text style={[type.muted, styles.hint]}>{t('settings.devSpeedHint')}</Text>
       <SentryTest />
     </>
   );
@@ -89,7 +89,8 @@ function DevSpeedSetting() {
 function SentryTest() {
   const { t } = useTranslation();
   const [sent, setSent] = useState(false);
-  if (!isSentryEnabled()) return <Text style={styles.hint}>{t('settings.sentryDisabled')}</Text>;
+  if (!isSentryEnabled())
+    return <Text style={[type.muted, styles.hint]}>{t('settings.sentryDisabled')}</Text>;
   return (
     <>
       <Pressable
@@ -100,9 +101,9 @@ function SentryTest() {
         }}
         style={styles.testButton}
       >
-        <Text style={styles.testButtonText}>{t('settings.sentryTest')}</Text>
+        <Text style={[type.body, styles.testButtonText]}>{t('settings.sentryTest')}</Text>
       </Pressable>
-      {sent && <Text style={styles.hint}>{t('settings.sentryTestSent')}</Text>}
+      {sent && <Text style={[type.muted, styles.hint]}>{t('settings.sentryTestSent')}</Text>}
     </>
   );
 }
@@ -110,9 +111,6 @@ function SentryTest() {
 const styles = StyleSheet.create({
   content: { padding: spacing.lg },
   section: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
@@ -123,16 +121,16 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: 48,
   },
-  toggleLabel: { color: colors.text, fontSize: 15, flexShrink: 1 },
-  hint: { color: colors.textMuted, fontSize: 13, marginTop: spacing.sm },
+  toggleLabel: { flexShrink: 1 },
+  hint: { marginTop: spacing.sm },
   testButton: {
     marginTop: spacing.lg,
     minHeight: 48,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.accent,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  testButtonText: { color: colors.accent, fontWeight: '600' },
+  testButtonText: { color: colors.accent },
 });

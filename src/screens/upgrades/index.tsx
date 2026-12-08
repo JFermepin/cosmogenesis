@@ -6,7 +6,7 @@ import { EraSelector } from '@/components/era-selector';
 import { ResourceBar } from '@/components/resource-bar';
 import { useSelectedEra } from '@/hooks/use-selected-era';
 import { useGameStore } from '@/store/game-store';
-import { colors, spacing } from '@/theme';
+import { spacing, type } from '@/theme';
 import { UpgradeRow } from './upgrade-row';
 
 export function UpgradesScreen() {
@@ -31,9 +31,11 @@ export function UpgradesScreen() {
       <ResourceBar era={era} />
       <ScrollView contentContainerStyle={styles.content}>
         {ids.length === 0 ? (
-          <Text style={styles.empty}>{t(allBought ? 'upgrades.allBought' : 'upgrades.empty')}</Text>
+          <Text style={[type.muted, styles.empty]}>
+            {t(allBought ? 'upgrades.allBought' : 'upgrades.empty')}
+          </Text>
         ) : (
-          ids.map((id) => <UpgradeRow key={id} id={id} />)
+          ids.map((id, i) => <UpgradeRow key={id} id={id} index={i} />)
         )}
       </ScrollView>
     </View>
@@ -43,5 +45,5 @@ export function UpgradesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: spacing.md },
-  empty: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xl },
+  empty: { textAlign: 'center', marginTop: spacing.xl },
 });
