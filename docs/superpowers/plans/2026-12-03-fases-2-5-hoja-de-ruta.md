@@ -178,8 +178,32 @@ Resueltos: todos los pendientes de la revisión de Fase 3 que iban en la tarea 1
 
 **Paralelizable:** lógica visual (tarea 2) ∥ sonido (tarea 3), en worktrees separados.
 
+### Estado al cerrar la Fase 5 (2026-12-08)
+- **Tareas:** todas hechas, revisadas y probadas en el celular con Expo Go: tema, cosmos, golosina, eras, sonido, háptica, ícono y splash. El detalle está en el plan de la fase, en la sección "Estado".
+- **Revisión de cierre:** hecha con Opus sobre `main..fase-5-pulido`, sin issues críticos. Los arreglos están en los commits `2261a86` y siguientes.
+- **Rendimiento:** pasa a la nueva **Fase 7 (Rendimiento)**, por decisión del autor. Ahí se hace la medición del Galaxy A55 con el APK `perf` del juego completo.
+- **Build de desarrollo:** abandonado. Se prueba con Expo Go (`npm run go`). Nada nuevo puede requerir nativo fuera de Expo Go sin decidirlo con el autor.
+
+### Pendientes para las Fases 6 y 7
+- **Rendimiento (Fase 7):**
+  - Animaciones trabadas en Expo Go a ×100 con compras rápidas y cambios de era, sin medir todavía.
+  - `setEra` del audio crea reproductores de golpe en el Big Crunch y en cada era (posible tirón). Además se llama dos veces en un cambio de era en vivo.
+  - El código de `perf` va en el bundle de producción.
+  - El perfil `development` de `eas.json` quedó sin uso.
+- **Probar en un APK** (`preview` o `perf`), porque en Expo Go no se ve:
+  - el guardado con MMKV y el modal offline (en Expo Go se usa `file-storage`);
+  - el ícono adaptativo, el splash y el fondo `#0a0824`;
+  - que los timers pausados en segundo plano no hagan sonar fanfarrias fuera de contexto al volver.
+- **Tests:** el mock global de Reanimated resuelve `withTiming` al instante. Para probar los estados intermedios (proyectil en vuelo, cupos), agregar un `flushAnimations()`.
+- **Guardado en Expo Go:** `file-storage.ts` no escribe de forma atómica. Es solo para desarrollo.
+- **Avisos:** un hito con evento ya manejado que espera su título se pierde si Android mata la app en esos segundos (el Diario lo conserva). También queda la deuda menor de títulos y accesibilidad anotada en el plan de la Fase 5.
+
 ---
 
-## Después de publicar: fase de mecánicas (condicional)
-
-Solo si la retención del día 1 y del día 7 de la prueba cerrada en Play lo justifica. Candidatas: sinergias ligadas a las 3 constantes, bonificaciones por umbral de generadores y una racha de calor que sí recompense. Sin referencias directas a Balatro. Reabre engine y balance.
+## Fases siguientes (hoja de ruta del spec, sección 8, actualizada el 2026-12-08)
+- **Fase 6, Ajustes y mecánicas.** Va **antes** de publicar, por decisión del autor. Mejoras y cambios del autor sobre el juego ya construido, diseñados en un chat aparte con Opus (brainstorming → plan). Reabre engine y balance.
+  - Candidatas anotadas antes: sinergias ligadas a las 3 constantes, bonificaciones por umbral de generadores y una racha de calor que sí recompense. Sin referencias directas a Balatro.
+  - En paralelo, el autor adelanta los trámites de Google Play: cuenta, 12 testers y nombre final.
+- **Fase 7, Rendimiento.** Juego completo en el celular, con el APK `perf`.
+- **Fase 8, Publicación Android.** Checklist en `2026-12-03-fase-6-publicacion-checklist.md`.
+- **Fase 9, Post-MVP.**
