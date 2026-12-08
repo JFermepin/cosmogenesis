@@ -1,20 +1,26 @@
-import { useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, View, type ColorValue } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AppState, StyleSheet, View, type ColorValue } from 'react-native';
 import { Tabs, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import { feedback } from '@/audio';
 import { PixelIcon } from '@/components/pixel-icon';
 import { SettingsButton } from '@/components/settings-button';
 import { TAB_ICONS } from '@/components/tab-icons';
 import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
 import { useGameStore } from '@/store/game-store';
+import { setLiveHandler } from '@/store/live-handler';
+import { reportError } from '@/store/report';
+import { useUiStore } from '@/store/ui-store';
 import { colors, fonts, hardShadow } from '@/theme';
 import { CosmosCanvas } from '@/visuals/cosmos-canvas';
 import { CrtOverlay } from '@/visuals/crt-overlay';
 import { FxLayer } from '@/visuals/fx/fx-layer';
+import { useFxStore } from '@/visuals/fx/fx-store';
 import { setCanvasFrame } from '@/visuals/layout-registry';
+import { createLiveHandler } from '@/visuals/live-dispatch';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
-import { uiShake } from '@/visuals/visual-bus';
+import { emitVisual, uiShake } from '@/visuals/visual-bus';
 
 const icon =
   (name: keyof typeof TAB_ICONS) =>
@@ -31,6 +37,49 @@ export default function TabsLayout() {
   // Fuera de las pestañas (p. ej. Ajustes, a pantalla completa) el canvas no se ve: se pausa.
   const active = TAB_PATHS.includes(pathname);
   useCosmosHost(pathname !== '/');
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const reduceMotion = useReducedMotion();
+  const reduceMotionRef = useRef(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
+  useEffect(() => {
+    const active = () => AppState.currentState === 'active';
+    setLiveHandler(
+      createLiveHandler({
+        isLive: () => pathnameRef.current === '/' && active(),
+        isActive: active,
+        reduceMotion: () => reduceMotionRef.current,
+        emit: emitVisual,
+        title: (cue) => {
+          const text =
+            cue.key === 'fx.newEra'
+              ? t('fx.newEra', { value: t(`era.${cue.era}.name`) })
+              : cue.key === 'fx.milestone'
+                ? t('fx.milestone', { value: t(`journal.${cue.id}.title`) })
+                : t('fx.bigBang');
+          const tone =
+            cue.key === 'fx.newEra' ? 'era' : cue.key === 'fx.milestone' ? 'milestone' : 'bigBang';
+          useFxStore.getState().add({ kind: 'title', text, tone, size: 38 });
+        },
+        flash: (kind) => useFxStore.getState().flashScreen(kind),
+        sound: (cue) => {
+          if (cue.kind === 'newEra') feedback.newEra(cue.era);
+          else if (cue.kind === 'milestone') feedback.milestone(cue.id);
+          else feedback.bigCrunch();
+        },
+        // Fuera de la acción del jugador: un fallo acá no puede llegar al juego, solo se reporta.
+        schedule: (run, ms) =>
+          setTimeout(() => {
+            try {
+              run();
+            } catch (error) {
+              reportError('live step failed', { error: String(error) });
+            }
+          }, ms),
+      }),
+    );
+    return () => setLiveHandler(null);
+  }, [t]);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const shakeStyle = useAnimatedStyle(() => {
@@ -56,6 +105,15 @@ export default function TabsLayout() {
             freezeOnBlur: true,
             headerStyle: { backgroundColor: 'transparent' },
             headerShadowVisible: false,
+            // Mide el alto real del header (con la barra de estado) para ubicar los avisos.
+            headerBackground: () => (
+              <View
+                style={StyleSheet.absoluteFill}
+                onLayout={({ nativeEvent }) =>
+                  useUiStore.getState().setHeaderHeight(nativeEvent.layout.height)
+                }
+              />
+            ),
             headerTintColor: colors.text,
             headerTitleStyle: { fontFamily: fonts.pixel, fontSize: 26, ...hardShadow },
             headerRight: () => <SettingsButton />,

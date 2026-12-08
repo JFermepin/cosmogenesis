@@ -26,6 +26,14 @@ export const OFFLINE_NOTICE_MIN_SECONDS = 60;
 
 const hasEvent = (id: MilestoneId) => MILESTONES[id].event !== undefined;
 
+/** Lo que queda de `events` sin lo que ya animó el live handler. */
+export function withoutHandled(events: ProgressEvents, handled: ProgressEvents): ProgressEvents {
+  return {
+    eras: events.eras.filter((id) => !handled.eras.includes(id)),
+    milestones: events.milestones.filter((id) => !handled.milestones.includes(id)),
+  };
+}
+
 export function noticesFromEvents(events: ProgressEvents): Notice[] {
   return [
     ...events.eras.map((id): Notice => ({ kind: 'era', id })),

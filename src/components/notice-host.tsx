@@ -18,6 +18,7 @@ import { useFormat } from '@/hooks/use-format';
 import { MILESTONES, OFFLINE_CAP_SECONDS, RESOURCE_IDS, type OfflineSummary } from '@/engine';
 import { useGameStore, type Notice } from '@/store/game-store';
 import { isModalNotice } from '@/store/notices';
+import { useUiStore } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { durationParts } from '@/utils/format-duration';
 
@@ -289,6 +290,8 @@ function Toast({
   const { t } = useTranslation();
   const dismissNotice = useGameStore((s) => s.dismissNotice);
   const insets = useSafeAreaInsets();
+  // El alto medido del header ya incluye la barra de estado.
+  const headerHeight = useUiStore((s) => s.headerHeight);
   const screenReader = useScreenReaderEnabled();
   const duration = screenReader ? TOAST_SCREEN_READER_MS : TOAST_MS;
 
@@ -303,7 +306,10 @@ function Toast({
   }, [dismissNotice, notice, duration]);
 
   return (
-    <View pointerEvents="box-none" style={[styles.toastWrap, { top: insets.top + HEADER_OFFSET }]}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.toastWrap, { top: headerHeight ?? insets.top + HEADER_OFFSET }]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityHint={t('notices.dismissHint')}

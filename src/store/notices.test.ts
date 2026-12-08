@@ -7,6 +7,7 @@ import {
   noticesFromPendingEvents,
   offlineNotices,
   pendingEventsOf,
+  withoutHandled,
   type Notice,
 } from './notices';
 
@@ -129,5 +130,16 @@ describe('enqueueNotices', () => {
     const result = enqueueNotices(queue, [{ kind: 'offline', summary: summary({ seconds: 70 }) }]);
     expect(result).toHaveLength(2);
     expect(result[1]).toMatchObject({ kind: 'offline', summary: { seconds: 170 } });
+  });
+});
+
+describe('withoutHandled', () => {
+  it('removes the handled eras and milestones', () => {
+    expect(
+      withoutHandled(
+        { eras: ['nucleosynthesis'], milestones: ['firstHadron', 'lastScattering'] },
+        { eras: ['nucleosynthesis'], milestones: ['lastScattering'] },
+      ),
+    ).toEqual({ eras: [], milestones: ['firstHadron'] });
   });
 });

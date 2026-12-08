@@ -1,6 +1,14 @@
-import { D, PROJECTS, constantLevels, createInitialState, singularityGain } from '@/engine';
+import {
+  D,
+  PROJECTS,
+  constantLevels,
+  createInitialState,
+  singularityGain,
+  type GameState,
+} from '@/engine';
 import { eraResources, makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore, type Notice } from './game-store';
+import { setLiveHandler, type LiveChange } from './live-handler';
 import { reportError } from './report';
 import { resetUiStore, useUiStore } from './ui-store';
 
@@ -332,4 +340,73 @@ describe('applyOffline', () => {
 it('resetGameStore can restore queued notices', () => {
   resetGameStore(createInitialState(), [{ kind: 'saveCorrupted' }]);
   expect(useGameStore.getState().notices).toEqual([{ kind: 'saveCorrupted' }]);
+});
+
+/** El mismo estado que usa el test "a tick queues new eras first…": un tick dispara era e hitos. */
+const onTheEdge = () => makeState({ generators: { confinement: 4000 } });
+
+describe('live handler', () => {
+  afterEach(() => setLiveHandler(null));
+
+  it('runs before the new state is stored', () => {
+    let seen: GameState | null = null;
+    setLiveHandler((change) => {
+      seen = useGameStore.getState().game;
+      expect(change.prev).toBe(seen);
+      expect(change.crunch).toBe(false);
+      return { eras: [], milestones: [] };
+    });
+    useGameStore.getState().tap();
+    expect(seen).not.toBeNull();
+    expect(useGameStore.getState().game).not.toBe(seen);
+  });
+
+  it('does not queue what it handled, and the UI still follows the new era', () => {
+    useUiStore.getState().selectEra('quantum');
+    resetGameStore(onTheEdge());
+    setLiveHandler((change: LiveChange) => ({
+      eras: change.events.eras,
+      milestones: change.events.milestones.filter((id) => id === 'firstHadron'),
+    }));
+    useGameStore.getState().advance(1);
+    expect(useGameStore.getState().notices).toEqual([
+      { kind: 'milestone', id: 'firstThreeMinutes' },
+    ]);
+    expect(useUiStore.getState().selectedEra).toBeNull();
+  });
+
+  it('is not called for offline progress', () => {
+    resetGameStore(onTheEdge());
+    const handler = jest.fn(() => ({ eras: [], milestones: [] }));
+    setLiveHandler(handler);
+    useGameStore.getState().applyOffline(3600);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('a failing handler is reported and the notices are queued as usual', () => {
+    resetGameStore(onTheEdge());
+    setLiveHandler(() => {
+      throw new Error('boom');
+    });
+    useGameStore.getState().advance(1);
+    expect(useGameStore.getState().notices).toHaveLength(3);
+    expect(reportError).toHaveBeenCalledWith('live handler failed', expect.anything());
+  });
+
+  it('the crunch calls it with crunch: true', () => {
+    resetGameStore(makeState({ resources: eraResources('stellar'), starsProduced: 10_000 }));
+    const handler = jest.fn(() => ({ eras: [], milestones: [] }));
+    setLiveHandler(handler);
+    useGameStore.getState().bigCrunch();
+    expect(handler).toHaveBeenCalledWith(expect.objectContaining({ crunch: true }));
+  });
+
+  it('a failing handler does not break the crunch', () => {
+    resetGameStore(makeState({ resources: eraResources('stellar'), starsProduced: 10_000 }));
+    setLiveHandler(() => {
+      throw new Error('boom');
+    });
+    useGameStore.getState().bigCrunch();
+    expect(useGameStore.getState().game.prestige.crunches).toBe(1);
+  });
 });

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CONSTANT_IDS, singularityGain } from '@/engine';
@@ -21,6 +22,8 @@ export function CrunchConfirm({ onClose }: { onClose: () => void }) {
   // no quedan dos Modal abiertos a la vez.
   const confirm = () => {
     onClose();
+    // A Universo primero: la caída y el Big Bang se ven a pleno, no atenuados.
+    router.navigate('/');
     bigCrunch();
   };
 

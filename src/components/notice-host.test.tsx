@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 import { D, OFFLINE_CAP_SECONDS, type OfflineSummary } from '@/engine';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore, useGameStore, type Notice } from '@/store/game-store';
+import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { NoticeHost } from './notice-host';
 
 // El primer render en frío (sin caché de Jest) tarda varios segundos: transforma React Native.
@@ -44,6 +45,7 @@ beforeEach(() => {
     .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
     .mockImplementation(() => Promise.resolve(screenReader));
   resetGameStore();
+  resetUiStore();
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -182,5 +184,14 @@ describe('offline summary', () => {
       }),
     );
     expect(screen.getByTestId('offline-scroll')).toBe(before);
+  });
+});
+
+describe('NoticeHost toast position', () => {
+  it('places the toast under the measured header', async () => {
+    useUiStore.setState({ headerHeight: 80 });
+    await show(era);
+    const wrap = screen.getByText(eraText('nucleosynthesis')).parent!.parent!;
+    expect(StyleSheet.flatten(wrap.props.style).top).toBe(80);
   });
 });

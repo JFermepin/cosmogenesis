@@ -237,7 +237,10 @@
     "gain": "+{{value}}",
     "spend": "-{{value}}",
     "redHot": "Red hot!",
-    "threshold": "{{value}} × {{name}}!"
+    "threshold": "{{value}} × {{name}}!",
+    "newEra": "New era!\n{{value}}",
+    "milestone": "{{value}}!",
+    "bigBang": "Big Bang!\nNew universe"
   },
   "universe": {
     "tap": "Disturb the vacuum",

@@ -20,7 +20,14 @@ import {
   type ProjectId,
   type UpgradeId,
 } from '@/engine';
-import { enqueueNotices, noticesFromEvents, offlineNotices, type Notice } from './notices';
+import { callLiveHandler } from './live-handler';
+import {
+  enqueueNotices,
+  noticesFromEvents,
+  offlineNotices,
+  withoutHandled,
+  type Notice,
+} from './notices';
 import { reportError } from './report';
 import { useUiStore } from './ui-store';
 
@@ -56,13 +63,14 @@ export const useGameStore = create<GameStore>()((set, get) => {
   /** Guarda el nuevo estado (si cambió) y encola los avisos de lo que se alcanzó. */
   const commit = (prev: GameState, next: GameState) => {
     if (next === prev) return;
-    const added = noticesFromEvents(progressEvents(prev, next));
-    if (added.length === 0) {
-      set({ game: next });
-      return;
-    }
-    set({ game: next, notices: [...get().notices, ...added] });
-    if (added.some((n) => n.kind === 'era')) useUiStore.getState().followNewestEra();
+    const events = progressEvents(prev, next);
+    // Antes de `set`: el canvas tiene que recibir sus eventos antes que el estado nuevo.
+    const handled = callLiveHandler({ prev, next, events, crunch: false });
+    const added = noticesFromEvents(withoutHandled(events, handled));
+    if (added.length === 0) set({ game: next });
+    else set({ game: next, notices: [...get().notices, ...added] });
+    // La interfaz sigue a la era nueva aunque su aviso lo haya reemplazado la animación.
+    if (events.eras.length > 0) useUiStore.getState().followNewestEra();
   };
 
   /** Aplica una transición del engine; si devuelve la misma referencia, no notifica. */
@@ -82,6 +90,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const prev = get().game;
       const next = bigCrunch(prev);
       if (next === prev) return;
+      const events = progressEvents(prev, next);
+      callLiveHandler({ prev, next, events, crunch: true });
       const notice: Notice = {
         kind: 'crunch',
         gain: singularityGain(prev),
@@ -94,7 +104,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       );
       set({
         game: next,
-        notices: [...kept, notice, ...noticesFromEvents(progressEvents(prev, next))],
+        notices: [...kept, notice, ...noticesFromEvents(events)],
       });
       // El crunch achica las eras desbloqueadas: la era elegida puede quedar bloqueada.
       useUiStore.getState().followNewestEra();
