@@ -8,6 +8,7 @@ import Animated, { useSharedValue, type SharedValue } from 'react-native-reanima
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChipGroup } from '@/components/chip-group';
+import { PERF_BUDGET } from '../perf-budget';
 import { CrtOverlay } from './crt-overlay';
 import { PerfHud } from './perf-hud';
 import type { SceneConfig, SceneLayout, SceneTap, SurfaceType } from './perf-renderer';
@@ -89,12 +90,7 @@ export function PerfScene() {
   // Los 10 minutos de la prueba no deben cortarse por el apagado de pantalla.
   useKeepAwake();
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [selected, setSelected] = useState<SceneConfig>({
-    surface: 'TextureView',
-    pixelDp: 4,
-    bgFps: 60,
-    particles: 300,
-  });
+  const [selected, setSelected] = useState<SceneConfig>({ ...PERF_BUDGET });
   const config = useSharedValue(selected);
   const layout = useSharedValue<SceneLayout>({
     width: 0,

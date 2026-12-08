@@ -47,8 +47,12 @@ function hash(text: string): number {
   return ((h ^ (h >>> 16)) >>> 0) / 0x100000000;
 }
 
+export const unitActorId = (generator: GeneratorId, index: number) => `${generator}:${index}`;
+export const specialActorId = (generator: GeneratorId, threshold: Threshold) =>
+  `${generator}:t${threshold}`;
+
 /** Todo sale del id: comprar más no mueve a los que ya están. */
-function place(id: string): ActorBase {
+export function placeActor(id: string): ActorBase {
   return {
     id,
     x: 0.06 + hash(`${id}/x`) * 0.88,
@@ -101,7 +105,7 @@ export function actorsFor(
 
   if (generators.length === 0) {
     return Array.from({ length: PLANET_DUST }, (_, i) => ({
-      ...place(`${era}:${i}`),
+      ...placeActor(`${era}:${i}`),
       kind,
       generator: null,
     }));
@@ -110,13 +114,13 @@ export function actorsFor(
   const special: Actor[] = specials
     .filter(({ generator }) => generators.includes(generator))
     .map(({ generator, threshold }) => ({
-      ...place(`${generator}:t${threshold}`),
+      ...placeActor(specialActorId(generator, threshold)),
       kind: 'special',
       generator,
       threshold,
     }));
   const units: Actor[] = pickUnits(generators, owned, MAX_ACTORS - special.length).map(
-    ({ generator, index }) => ({ ...place(`${generator}:${index}`), kind, generator }),
+    ({ generator, index }) => ({ ...placeActor(unitActorId(generator, index)), kind, generator }),
   );
   return [...units, ...special];
 }

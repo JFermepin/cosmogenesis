@@ -27,3 +27,11 @@ export function updateRedHot(armed: boolean, heat: number): RedHot {
   if (armed && heat >= 1) return { armed: false, fired: true };
   return { armed: armed || heat < 0.5, fired: false };
 }
+
+/** El calor `msSinceLastTap` después del último toque, de una vez (lo usa el hilo JS). */
+export function heatAfter(heat: number, msSinceLastTap: number): number {
+  'worklet';
+  const slow = Math.min(msSinceLastTap, 600);
+  const fast = Math.max(0, msSinceLastTap - 600);
+  return Math.max(0, heat - (0.05 * slow) / 1000 - (0.35 * fast) / 1000);
+}

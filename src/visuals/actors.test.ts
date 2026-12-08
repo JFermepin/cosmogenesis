@@ -1,5 +1,20 @@
-import { D, ERA_IDS, GENERATOR_IDS, GENERATORS_BY_ERA, type GeneratorId } from '@/engine';
-import { MAX_ACTORS, actorsFor, specialsFor, type OwnedGenerators } from './actors';
+import {
+  D,
+  ERA_IDS,
+  GENERATOR_IDS,
+  GENERATORS_BY_ERA,
+  createInitialState,
+  type GeneratorId,
+} from '@/engine';
+import {
+  MAX_ACTORS,
+  actorsFor,
+  placeActor,
+  specialActorId,
+  specialsFor,
+  unitActorId,
+  type OwnedGenerators,
+} from './actors';
 
 function owned(counts: Partial<Record<GeneratorId, number>> = {}): OwnedGenerators {
   return Object.fromEntries(GENERATOR_IDS.map((id) => [id, D(counts[id] ?? 0)])) as OwnedGenerators;
@@ -138,5 +153,17 @@ describe('actorsFor', () => {
     expect(list.length).toBeGreaterThan(0);
     expect(list.every((a) => a.kind === 'dust')).toBe(true);
     expect(actors('planet', everything(100))).toEqual(list);
+  });
+});
+
+describe('actor ids', () => {
+  it('match the ids actorsFor produces', () => {
+    const own = { ...createInitialState().generators, fluctuation: D(10) };
+    const actors = actorsFor('quantum', own, [{ generator: 'fluctuation', threshold: 10 }]);
+    const ids = actors.map((actor) => actor.id);
+    expect(ids).toContain(unitActorId('fluctuation', 9));
+    expect(ids).toContain(specialActorId('fluctuation', 10));
+    const unit = actors.find((actor) => actor.id === unitActorId('fluctuation', 9))!;
+    expect(placeActor(unit.id)).toMatchObject({ x: unit.x, y: unit.y });
   });
 });

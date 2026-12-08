@@ -11,7 +11,7 @@ export interface CosmosStage {
   planetFormed: boolean;
 }
 
-function newestEra(state: GameState): EraId {
+export function newestEra(state: GameState): EraId {
   return ERA_IDS.reduce<EraId>(
     (newest, id) =>
       state.unlocked.eras.includes(id) && ERAS[id].order > ERAS[newest].order ? id : newest,

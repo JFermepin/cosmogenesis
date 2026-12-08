@@ -1,4 +1,4 @@
-import { heatDecay, heatOnTap, updateRedHot } from './heat';
+import { heatAfter, heatDecay, heatOnTap, updateRedHot } from './heat';
 
 describe('heatOnTap', () => {
   it('adds more for a quick tap than for a slow one', () => {
@@ -37,5 +37,23 @@ describe('updateRedHot', () => {
   it('rearms only below 0.5', () => {
     expect(updateRedHot(false, 0.5)).toEqual({ armed: false, fired: false });
     expect(updateRedHot(false, 0.49)).toEqual({ armed: true, fired: false });
+  });
+});
+
+describe('heatAfter', () => {
+  it('cools slowly for 600 ms and fast after', () => {
+    expect(heatAfter(1, 600)).toBeCloseTo(0.97, 6);
+    expect(heatAfter(1, 1600)).toBeCloseTo(0.62, 6);
+  });
+
+  it('never goes below 0', () => {
+    expect(heatAfter(0.1, 10_000)).toBe(0);
+  });
+
+  it('matches stepping heatDecay', () => {
+    let heat = 1;
+    const dt = 1 / 120;
+    for (let i = 1; i <= 120; i++) heat = heatDecay(heat, i * dt * 1000, dt);
+    expect(heat).toBeCloseTo(heatAfter(1, 1000), 2);
   });
 });

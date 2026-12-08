@@ -1,0 +1,33 @@
+import { burst, createPool, liveCount, resizePool, stepParticles } from './particles';
+
+/** Generador fijo para que el test sea determinista. */
+const fixed = () => 0.5;
+
+describe('particle pool', () => {
+  it('never holds more than its capacity', () => {
+    const pool = createPool(300);
+    burst(pool, 0, 0, 400, 20, [5, 6, 7], 1, fixed);
+    expect(pool.items).toHaveLength(300);
+    expect(liveCount(pool)).toBe(300);
+  });
+
+  it('moves, slows down and dies', () => {
+    const pool = createPool(10);
+    burst(pool, 0, 0, 1, 20, [7], 0.5, fixed);
+    const particle = pool.items[0];
+    const speed = Math.hypot(particle.vx, particle.vy);
+    stepParticles(pool, 0.1);
+    expect(Math.hypot(particle.x, particle.y)).toBeGreaterThan(0);
+    expect(Math.hypot(particle.vx, particle.vy)).toBeLessThan(speed);
+    for (let i = 0; i < 5; i++) stepParticles(pool, 0.1);
+    expect(liveCount(pool)).toBe(0);
+  });
+
+  it('resizes without losing the cursor', () => {
+    const pool = createPool(300);
+    burst(pool, 0, 0, 250, 20, [7], 1, fixed);
+    resizePool(pool, 120);
+    expect(pool.items).toHaveLength(120);
+    expect(pool.cursor).toBeLessThan(120);
+  });
+});
