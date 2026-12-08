@@ -32,15 +32,13 @@ export const purchaseFx = createPurchaseFx({
   spend: (resource, text) => {
     const at = anchorCenter(`resource:${resource}`);
     if (at) {
-      useFxStore
-        .getState()
-        .add({
-          kind: 'float',
-          at,
-          text: i18n.t('fx.spend', { value: text }),
-          size: 22,
-          tone: 'spend',
-        });
+      useFxStore.getState().add({
+        kind: 'float',
+        at,
+        text: i18n.t('fx.spend', { value: text }),
+        size: 22,
+        tone: 'spend',
+      });
     }
   },
   trail: (from, resource) => {

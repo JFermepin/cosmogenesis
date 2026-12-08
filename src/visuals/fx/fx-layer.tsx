@@ -158,10 +158,7 @@ const TRAIL_MS = 520;
 /** 8 cuadrados por una curva cuadrática de `from` a `to`; al llegar el último, el contador salta. */
 const TrailFx = memo(function TrailFx({ item }: { item: Of<'trail'> }) {
   const { id, from, to, resource } = item;
-  const mid = useMemo(
-    () => ({ x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 40 }),
-    [from, to],
-  );
+  const mid = useMemo(() => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - 40 }), [from, to]);
   return (
     <>
       {Array.from({ length: TRAIL_DOTS }, (_, i) => (

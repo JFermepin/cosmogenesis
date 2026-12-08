@@ -68,6 +68,8 @@ export function createPurchaseFx(deps: PurchaseDeps) {
         deps.celebrate(id, plan.threshold);
       };
       if (!animate) {
+        // Sin movimiento `trail` solo hace saltar el contador.
+        deps.trail(from, GENERATORS[id].produces.resource);
         celebrate();
         return true;
       }

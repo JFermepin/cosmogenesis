@@ -93,6 +93,14 @@ describe('celebrations', () => {
     expect(d.feedback.threshold).toHaveBeenCalledWith(10);
   });
 
+  it('without motion the counter still bumps once', () => {
+    resetGameStore(withEnergy(createInitialState()));
+    const d = deps();
+    d.reduceMotion.mockReturnValue(true);
+    createPurchaseFx(d).buyGenerator('fluctuation', { x: 3, y: 4 });
+    expect(d.trail).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the spent cost and sends particles to the produced resource', () => {
     resetGameStore(withEnergy(createInitialState()));
     const d = deps();
