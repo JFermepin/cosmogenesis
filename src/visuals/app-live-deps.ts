@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { Feedback } from '@/audio/feedback';
 import { useGameStore } from '@/store/game-store';
 import { enqueueNotices, modalShowing } from '@/store/notices';
@@ -5,11 +6,9 @@ import { useFxStore } from './fx/fx-store';
 import type { LiveDeps } from './live-dispatch';
 import type { VisualEvent } from './visual-events';
 
-type Translate = (key: string, options?: Record<string, string>) => string;
-
 export interface AppLiveEnv {
   getPathname: () => string;
-  getT: () => Translate;
+  getT: () => TFunction;
   reduceMotion: () => boolean;
   /** Si la app está en primer plano. */
   isAppActive: () => boolean;

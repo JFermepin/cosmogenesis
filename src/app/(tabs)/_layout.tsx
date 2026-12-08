@@ -52,7 +52,7 @@ export default function TabsLayout() {
       createLiveHandler(
         createAppLiveDeps({
           getPathname: () => pathnameRef.current,
-          getT: () => (key, options) => tRef.current(key as never, options ?? {}),
+          getT: () => tRef.current,
           reduceMotion: () => reduceMotionRef.current,
           isAppActive: () => AppState.currentState === 'active',
           emitVisual,

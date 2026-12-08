@@ -1,3 +1,5 @@
+import i18n from '@/i18n';
+import { useFxStore } from './fx/fx-store';
 import { eraResources, makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
@@ -25,7 +27,7 @@ beforeEach(() => {
     createLiveHandler(
       createAppLiveDeps({
         getPathname: () => pathname,
-        getT: () => (key: string) => key,
+        getT: () => i18n.t,
         reduceMotion: () => false,
         isAppActive: () => true,
         emitVisual,
@@ -96,5 +98,31 @@ describe('live handler wiring', () => {
     const { notices } = useGameStore.getState();
     expect(notices).toContainEqual({ kind: 'era', id: 'planet' });
     expect(notices).toContainEqual({ kind: 'milestone', id: 'stardust' });
+  });
+});
+
+describe('live titles with the real translations', () => {
+  const titles = () => {
+    const { items, waitingTitles } = useFxStore.getState();
+    return [
+      ...items.flatMap((i) => (i.kind === 'title' ? [i.text] : [])),
+      ...waitingTitles.flatMap((w) => (w.item.kind === 'title' ? [w.item.text] : [])),
+    ];
+  };
+
+  it.each(['es', 'en'] as const)('shows no raw keys in %s', async (lng) => {
+    await i18n.changeLanguage(lng);
+    useFxStore.setState({ items: [], waitingTitles: [] });
+    stardustAndPlanet();
+    jest.advanceTimersByTime(3000);
+    useGameStore.getState().bigCrunch();
+    jest.advanceTimersByTime(1400);
+    const shown = titles();
+    // Hito, era y Big Bang.
+    expect(shown.length).toBeGreaterThanOrEqual(3);
+    for (const text of shown) {
+      expect(text).not.toMatch(/fx\.|era\.|journal\./);
+    }
+    await i18n.changeLanguage('es');
   });
 });
