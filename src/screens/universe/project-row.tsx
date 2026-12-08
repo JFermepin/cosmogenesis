@@ -1,77 +1,55 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { D, PROJECTS, canBuyProject, type ProjectId } from '@/engine';
+import { Card } from '@/components/card';
+import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
-import { colors, radius, spacing } from '@/theme';
+import { purchaseFx } from '@/visuals/fx/purchase-fx';
+import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
+import { colors, spacing, type } from '@/theme';
 
-export function ProjectRow({ id }: { id: ProjectId }) {
+export function ProjectRow({ id, index }: { id: ProjectId; index: number }) {
   const { t } = useTranslation();
   const format = useFormat();
   const def = PROJECTS[id];
   const owned = useGameStore((s) => s.game.projects.includes(id));
   const affordable = useGameStore((s) => canBuyProject(s.game, id));
-  const buy = useGameStore((s) => s.buyProject);
+  const buttonRef = useRef<ComponentRef<typeof View>>(null);
+  const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
   const name = t(`project.${id}.name`);
   const cost = format(D(def.cost.amount), 'ceil');
   const resource = t(`resource.${def.cost.resource}`);
 
+  const onBuy = () => {
+    // `from`: centro del botón, o del cosmos si no se pudo medir.
+    measureBuyOrigin(buttonRef.current, (from) => {
+      const bought = purchaseFx.buyProject(id, from);
+      setKicks((k) => (bought ? { ...k, ok: k.ok + 1 } : { ...k, nope: k.nope + 1 }));
+    });
+  };
+
   return (
-    <View style={styles.row}>
-      <Text style={styles.name}>{name}</Text>
-      <Text style={styles.description}>{t(`project.${id}.description`)}</Text>
+    <Card index={index} squash={kicks.ok} borderColor={colors.number}>
+      <Text style={type.heading}>{name}</Text>
+      <Text style={type.muted}>{t(`project.${id}.description`)}</Text>
       {owned ? (
-        <Text style={styles.completed}>{t('projects.completed')}</Text>
+        <Text style={[type.number, { marginTop: spacing.md, textAlign: 'center' }]}>
+          {t('projects.completed')}
+        </Text>
       ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('projects.buyA11y', { name, cost, resource })}
-          accessibilityState={{ disabled: !affordable }}
-          disabled={!affordable}
-          onPress={() => buy(id)}
-          style={({ pressed }) => [
-            styles.buy,
-            !affordable && styles.buyDisabled,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.buyText, !affordable && styles.buyTextDisabled]}>
-            {t('projects.buy', { cost, resource })}
-          </Text>
-        </Pressable>
+        <View ref={buttonRef} collapsable={false}>
+          <PixelButton
+            ready={affordable}
+            onPress={onBuy}
+            flash={kicks.ok}
+            nope={kicks.nope}
+            label={t('projects.buy', { cost, resource })}
+            accessibilityLabel={t('projects.buyA11y', { name, cost, resource })}
+          />
+        </View>
       )}
-    </View>
+    </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    backgroundColor: colors.surface,
-    borderColor: colors.energy,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  name: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  description: { color: colors.textMuted, fontSize: 13, marginTop: spacing.xs },
-  completed: {
-    color: colors.energy,
-    fontWeight: '700',
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
-  buy: {
-    backgroundColor: colors.energy,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    marginTop: spacing.md,
-  },
-  buyDisabled: { backgroundColor: colors.accentDisabled },
-  pressed: { opacity: 0.8 },
-  buyText: { color: colors.background, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  buyTextDisabled: { color: colors.textMuted },
-});

@@ -17,12 +17,22 @@ export type Notice =
   /** Resumen "Mientras no estabas…". */
   | { kind: 'offline'; summary: OfflineSummary }
   /** No se pudo cargar ningún guardado: se empezó de cero. */
-  | { kind: 'saveCorrupted' };
+  | { kind: 'saveCorrupted' }
+  /** No se pudo leer el guardado: en esta sesión no se guarda, para no pisarlo. */
+  | { kind: 'saveBlocked' };
 
 /** Desde esta ausencia se muestra el resumen offline; antes, avisos comunes. */
 export const OFFLINE_NOTICE_MIN_SECONDS = 60;
 
 const hasEvent = (id: MilestoneId) => MILESTONES[id].event !== undefined;
+
+/** Lo que queda de `events` sin lo que ya animó el live handler. */
+export function withoutHandled(events: ProgressEvents, handled: ProgressEvents): ProgressEvents {
+  return {
+    eras: events.eras.filter((id) => !handled.eras.includes(id)),
+    milestones: events.milestones.filter((id) => !handled.milestones.includes(id)),
+  };
+}
 
 export function noticesFromEvents(events: ProgressEvents): Notice[] {
   return [
@@ -45,8 +55,13 @@ export function offlineNotices(summary: OfflineSummary): Notice[] {
 
 /** Los avisos que se muestran en el modal (el resto son toasts). */
 export function isModalNotice(notice: Notice): boolean {
-  if (notice.kind === 'offline' || notice.kind === 'saveCorrupted') return true;
-  return notice.kind === 'milestone' && hasEvent(notice.id);
+  if (notice.kind === 'milestone') return hasEvent(notice.id);
+  return notice.kind !== 'era' && notice.kind !== 'crunch';
+}
+
+/** Hay un modal a la vista: es el primero de la cola (el resto espera). */
+export function modalShowing(notices: readonly Notice[]): boolean {
+  return notices.length > 0 && isModalNotice(notices[0]);
 }
 
 /** Hitos con evento todavía en cola: lo único de la cola que se guarda. */

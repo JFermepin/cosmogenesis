@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
+  Animated,
   Modal,
   Platform,
   Pressable,
@@ -12,16 +13,19 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { MILESTONES, OFFLINE_CAP_SECONDS, RESOURCE_IDS, type OfflineSummary } from '@/engine';
 import { useGameStore, type Notice } from '@/store/game-store';
 import { isModalNotice } from '@/store/notices';
-import { colors, radius, spacing } from '@/theme';
+import { useUiStore } from '@/store/ui-store';
+import { colors, radius, spacing, type } from '@/theme';
 import { durationParts } from '@/utils/format-duration';
 
 const TOAST_MS = 3500;
 /** Con lector de pantalla, más tiempo para llegar al toast (WCAG 2.2.1). */
 const TOAST_SCREEN_READER_MS = 10_000;
+const MODAL_FADE_OUT_MS = 200;
 /** Alto del header de las tabs (estándar de cada plataforma), para que el toast no lo tape. */
 const HEADER_OFFSET = Platform.select({ ios: 44, default: 56 });
 
@@ -33,37 +37,80 @@ function noticeKey(notice: Notice): string {
       return `${notice.kind}:${notice.id}`;
     case 'crunch':
       return `crunch:${notice.crunch}`;
+    // En la cola hay un solo resumen: al fusionar otro no se remonta (no salta el scroll).
     case 'offline':
-      return `offline:${notice.summary.absentSeconds}`;
     case 'saveCorrupted':
-      return 'saveCorrupted';
+    case 'saveBlocked':
+      return notice.kind;
   }
 }
 
 export function NoticeHost() {
   // Referencia guardada en la cola: no cambia hasta que se descarta, así que no re-renderiza a 10 Hz.
   const notice = useGameStore((s) => s.notices[0]);
-  const dismissNotice = useGameStore((s) => s.dismissNotice);
   // Con Ajustes abierto la cola espera: en iOS ese modal nativo taparía al nuestro.
+  // En la prueba de rendimiento también: un aviso encima falsearía la medición.
   const pathname = usePathname();
-  const shown = pathname === '/settings' ? undefined : notice;
+  const shown = pathname === '/settings' || pathname === '/perf' ? undefined : notice;
   const modal = shown && isModalNotice(shown) ? shown : undefined;
   const toast = shown && !isModalNotice(shown) ? shown : undefined;
 
-  // Un solo <Modal> montado que cambia de contenido: dos <Modal> seguidos fallan en iOS.
   return (
     <>
-      <Modal
-        transparent
-        visible={modal !== undefined}
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => modal && dismissNotice(modal)}
-      >
-        {modal && <ModalContent key={noticeKey(modal)} notice={modal} />}
-      </Modal>
+      <NoticeModal notice={modal} />
       {toast && <ToastFor key={noticeKey(toast)} notice={toast} />}
     </>
+  );
+}
+
+/**
+ * Un solo <Modal> montado que cambia de contenido: dos <Modal> seguidos fallan en iOS.
+ * El fundido de salida es propio: al pasar a `visible={false}` Android desmonta el contenido
+ * en el acto, así que el modal sigue visible, con el último aviso, hasta que termina.
+ */
+function NoticeModal({ notice }: { notice: Notice | undefined }) {
+  const dismissNotice = useGameStore((s) => s.dismissNotice);
+  const [last, setLast] = useState(notice);
+  if (notice && notice !== last) setLast(notice);
+  const content = notice ?? last;
+  const [opacity] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    if (notice) {
+      opacity.setValue(1);
+      return;
+    }
+    const fade = Animated.timing(opacity, {
+      toValue: 0,
+      duration: MODAL_FADE_OUT_MS,
+      useNativeDriver: true,
+    });
+    // Termine o se interrumpa, el modal se cierra: si quedara visible en opacidad 0 bloquearía
+    // todos los toques. Salvo que lo corte este efecto (llegó otro aviso o se desmonta).
+    let superseded = false;
+    fade.start(() => {
+      if (!superseded) setLast(undefined);
+    });
+    return () => {
+      superseded = true;
+      fade.stop();
+    };
+  }, [notice, opacity]);
+
+  return (
+    <Modal
+      transparent
+      visible={content !== undefined}
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => notice && dismissNotice(notice)}
+    >
+      {content && (
+        <Animated.View style={[styles.fill, { opacity }]}>
+          <ModalContent key={noticeKey(content)} notice={content} />
+        </Animated.View>
+      )}
+    </Modal>
   );
 }
 
@@ -104,14 +151,14 @@ function ModalContent({ notice }: { notice: Notice }) {
       </Dialog>
     );
   }
-  if (notice.kind === 'saveCorrupted') {
+  if (notice.kind === 'saveCorrupted' || notice.kind === 'saveBlocked') {
     return (
       <Dialog
-        title={t('saveCorrupted.title')}
-        action={t('saveCorrupted.action')}
+        title={t(`${notice.kind}.title`)}
+        action={t(`${notice.kind}.action`)}
         onAction={dismiss}
       >
-        <Text style={styles.body}>{t('saveCorrupted.body')}</Text>
+        <Text style={[type.body, styles.body]}>{t(`${notice.kind}.body`)}</Text>
       </Dialog>
     );
   }
@@ -124,7 +171,7 @@ function ModalContent({ notice }: { notice: Notice }) {
         action={t(`notices.${event}.action`)}
         onAction={dismiss}
       >
-        <Text style={styles.body}>{t(`notices.${event}.body`)}</Text>
+        <Text style={[type.body, styles.body]}>{t(`notices.${event}.body`)}</Text>
       </Dialog>
     );
   }
@@ -155,34 +202,34 @@ function OfflineBody({ summary }: { summary: OfflineSummary }) {
   });
   const percent = Math.round(summary.efficiency.toNumber() * 100);
   return (
-    <ScrollView style={styles.scroll}>
-      <Text style={styles.body}>
+    <ScrollView testID="offline-scroll" style={styles.scroll}>
+      <Text style={[type.body, styles.body]}>
         {t('offline.away', { value: duration(summary.absentSeconds) })}
       </Text>
       {summary.absentSeconds > summary.seconds && (
-        <Text style={styles.body}>
+        <Text style={[type.body, styles.body]}>
           {t('offline.capped', { value: duration(OFFLINE_CAP_SECONDS) })}
         </Text>
       )}
-      <Text style={styles.body}>{t('offline.efficiency', { value: percent })}</Text>
+      <Text style={[type.body, styles.body]}>{t('offline.efficiency', { value: percent })}</Text>
       <View style={styles.list}>
         {gains.length === 0 ? (
-          <Text style={styles.line}>{t('offline.nothing')}</Text>
+          <Text style={[type.body, styles.line]}>{t('offline.nothing')}</Text>
         ) : (
           gains.map((g) => (
-            <Text key={g.id} style={styles.line}>
+            <Text key={g.id} style={[type.body, styles.line]}>
               {g.text}
             </Text>
           ))
         )}
       </View>
       {summary.eras.map((id) => (
-        <Text key={id} style={styles.line}>
+        <Text key={id} style={[type.body, styles.line]}>
           {t('notices.era', { value: t(`era.${id}.name`) })}
         </Text>
       ))}
       {summary.milestones.map((id) => (
-        <Text key={id} style={styles.line}>
+        <Text key={id} style={[type.body, styles.line]}>
           {t('notices.milestone', { value: t(`journal.${id}.title`) })}
         </Text>
       ))}
@@ -204,17 +251,11 @@ function Dialog({
   return (
     <View style={styles.backdrop}>
       <View style={styles.dialog} accessibilityViewIsModal>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[type.title, styles.title]} accessibilityRole="header">
           {title}
         </Text>
         {children}
-        <Pressable
-          accessibilityRole="button"
-          onPress={onAction}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-        >
-          <Text style={styles.actionText}>{action}</Text>
-        </Pressable>
+        <PixelButton ready label={action} onPress={onAction} style={styles.action} />
       </View>
     </View>
   );
@@ -249,6 +290,8 @@ function Toast({
   const { t } = useTranslation();
   const dismissNotice = useGameStore((s) => s.dismissNotice);
   const insets = useSafeAreaInsets();
+  // El alto medido del header ya incluye la barra de estado.
+  const headerHeight = useUiStore((s) => s.headerHeight);
   const screenReader = useScreenReaderEnabled();
   const duration = screenReader ? TOAST_SCREEN_READER_MS : TOAST_MS;
 
@@ -263,14 +306,17 @@ function Toast({
   }, [dismissNotice, notice, duration]);
 
   return (
-    <View pointerEvents="box-none" style={[styles.toastWrap, { top: insets.top + HEADER_OFFSET }]}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.toastWrap, { top: headerHeight ?? insets.top + HEADER_OFFSET }]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityHint={t('notices.dismissHint')}
         onPress={() => dismissNotice(notice)}
         style={styles.toast}
       >
-        <Text style={styles.toastText}>{text}</Text>
+        <Text style={[type.body, styles.toastText]}>{text}</Text>
       </Pressable>
     </View>
   );
@@ -279,43 +325,38 @@ function Toast({
 const styles = StyleSheet.create({
   toastWrap: { position: 'absolute', left: spacing.md, right: spacing.md, alignItems: 'center' },
   toast: {
-    backgroundColor: colors.surfaceAlt,
-    borderColor: colors.accent,
-    borderWidth: 1,
+    backgroundColor: colors.surfaceSolid,
+    borderColor: colors.border,
+    borderWidth: 2,
     borderRadius: radius.md,
+    boxShadow: `0px 4px 0px ${colors.shadow}`,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
     minHeight: 48,
     justifyContent: 'center',
   },
-  toastText: { color: colors.text, fontWeight: '600', textAlign: 'center' },
+  toastText: { textAlign: 'center' },
+  fill: { flex: 1 },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.7)',
     justifyContent: 'center',
     padding: spacing.xl,
   },
-  dialog: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.xl },
-  title: { color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' },
-  body: {
-    color: colors.textMuted,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
-  action: {
-    backgroundColor: colors.accent,
+  dialog: {
+    backgroundColor: colors.surfaceSolid,
+    borderColor: colors.border,
+    borderWidth: 2,
     borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    minHeight: 48,
-    justifyContent: 'center',
-    marginTop: spacing.xl,
+    boxShadow: `0px 4px 0px ${colors.shadow}`,
+    padding: spacing.xl,
+    maxHeight: '100%',
   },
-  scroll: { maxHeight: 360, marginTop: spacing.md },
+  title: { textAlign: 'center' },
+  body: { color: colors.textMuted, marginTop: spacing.md, textAlign: 'center' },
+  action: { marginTop: spacing.xl },
+  // Ocupa lo que pida el resumen y se achica (con scroll) si no entra en la pantalla.
+  scroll: { flexGrow: 0, flexShrink: 1, marginTop: spacing.md },
   list: { marginTop: spacing.md, marginBottom: spacing.sm },
-  line: { color: colors.text, fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  pressed: { opacity: 0.8 },
-  actionText: { color: colors.background, fontWeight: '700' },
+  line: { textAlign: 'center' },
 });

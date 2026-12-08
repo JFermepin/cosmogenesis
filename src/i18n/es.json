@@ -233,6 +233,15 @@
       "description": "Alrededor de las estrellas jóvenes gira un disco de gas y polvo donde se forman los planetas. Habilita el planeta rocoso."
     }
   },
+  "fx": {
+    "gain": "+{{value}}",
+    "spend": "-{{value}}",
+    "redHot": "¡Al rojo vivo!",
+    "threshold": "¡{{value}} × {{name}}!",
+    "newEra": "¡Nueva era!\n{{value}}",
+    "milestone": "¡{{value}}!",
+    "bigBang": "¡Big Bang!\nUniverso nuevo"
+  },
   "universe": {
     "tap": "Perturbar el vacío",
     "tapHint": "+{{value}} de energía",
@@ -297,8 +306,14 @@
     "body": "El guardado estaba dañado, así que empezó un universo nuevo. Perdón por las molestias.",
     "action": "Entendido"
   },
+  "saveBlocked": {
+    "title": "No pudimos leer tu partida",
+    "body": "Para no pisarla, lo que juegues ahora no se va a guardar. Cerrá la app por completo y volvé a abrirla.",
+    "action": "Entendido"
+  },
   "duration": {
     "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "hours": "{{hours}} h",
     "minutes": "{{minutes}} min",
     "seconds": "{{seconds}} s"
   },
@@ -349,12 +364,44 @@
       "es": "Español",
       "en": "English"
     },
+    "feedback": "Sonido y efectos",
+    "toggles": {
+      "sfx": "Efectos de sonido",
+      "music": "Música",
+      "haptics": "Vibración",
+      "shake": "Sacudidas de pantalla"
+    },
     "devSpeed": "Velocidad (solo desarrollo)",
     "devSpeedValue": "×{{value}}",
     "devSpeedHint": "Multiplica el tiempo de juego para probar más rápido.",
     "sentryTest": "Enviar error de prueba",
     "sentryTestSent": "Error de prueba enviado.",
-    "sentryDisabled": "Sentry no está configurado (falta EXPO_PUBLIC_SENTRY_DSN)."
+    "sentryDisabled": "Sentry no está configurado (falta EXPO_PUBLIC_SENTRY_DSN).",
+    "perfTest": "Prueba de rendimiento"
+  },
+  "eraSelector": { "a11y": "Era" },
+  "perf": {
+    "surfaceA11y": "Superficie",
+    "pixelA11y": "Tamaño del píxel",
+    "fpsA11y": "Cuadros del fondo",
+    "particlesA11y": "Partículas",
+    "percentiles": "ESCENA (ms): p50 {{p50}} · p95 {{p95}} · p99 {{p99}}",
+    "slow": "Lentos (> {{threshold}} ms): {{percent}} % ({{slow}} de {{frames}})",
+    "ui": "Interfaz (informativo): p95 {{p95}} ms · lentos {{percent}} %",
+    "elapsed": "Pantalla {{hz}} Hz · medido {{time}} · pausas: {{pauses}}",
+    "config": "{{surface}} · píxel {{pixel}} dp · fondo {{fps}} fps · {{particles}} partículas · {{width}}×{{height}}",
+    "pass": "APRUEBA",
+    "fail": "NO APRUEBA",
+    "surface": { "TextureView": "TextureView", "SurfaceView": "SurfaceView" },
+    "error": "Error: {{message}}",
+    "pixelValue": "Píxel {{value}} dp",
+    "fpsValue": "Fondo {{value}} fps",
+    "particlesValue": "{{value}} partículas",
+    "reset": "Reiniciar medición",
+    "close": "Salir",
+    "tapArea": "Tocar el cosmos",
+    "cardAmount": "x{{value}}",
+    "buy": "Comprar"
   },
   "errorBoundary": {
     "title": "Algo salió mal",

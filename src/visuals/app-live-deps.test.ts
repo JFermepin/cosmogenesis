@@ -1,0 +1,128 @@
+import i18n from '@/i18n';
+import { useFxStore } from './fx/fx-store';
+import { eraResources, makeState } from '@/engine/testing';
+import { resetGameStore, useGameStore } from '@/store/game-store';
+import { setLiveHandler } from '@/store/live-handler';
+import { createAppLiveDeps } from './app-live-deps';
+import { createLiveHandler } from './live-dispatch';
+import { createScheduler } from './live-schedule';
+
+jest.mock('@/store/report', () => ({ reportError: jest.fn() }));
+
+let pathname = '/';
+const emitVisual = jest.fn();
+const feedback = { newEra: jest.fn(), milestone: jest.fn(), bigCrunch: jest.fn() };
+let scheduler = createScheduler(jest.fn());
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  pathname = '/';
+  emitVisual.mockClear();
+  feedback.newEra.mockClear();
+  feedback.milestone.mockClear();
+  feedback.bigCrunch.mockClear();
+  scheduler = createScheduler(jest.fn());
+  resetGameStore();
+  setLiveHandler(
+    createLiveHandler(
+      createAppLiveDeps({
+        getPathname: () => pathname,
+        getT: () => i18n.t,
+        reduceMotion: () => false,
+        isAppActive: () => true,
+        emitVisual,
+        feedback,
+        schedule: scheduler.schedule,
+      }),
+    ),
+  );
+});
+
+afterEach(() => {
+  scheduler.clear();
+  setLiveHandler(null);
+  jest.useRealTimers();
+});
+
+/** Una supernova que a la vez desbloquea la era `planet`: la era espera 1400 ms. */
+function stardustAndPlanet() {
+  resetGameStore(
+    makeState({
+      resources: { ...eraResources('stellar'), heavyElement: 0.99 },
+      generators: { supernova: 1 },
+      starsProduced: 10_000,
+    }),
+  );
+  useGameStore.getState().advance(1);
+}
+
+const hasEraNotice = () =>
+  useGameStore.getState().notices.some((n) => n.kind === 'era' && n.id === 'planet');
+
+describe('live handler wiring', () => {
+  it('animates the deferred era and queues no notice while it stays live', () => {
+    stardustAndPlanet();
+    expect(feedback.milestone).toHaveBeenCalledWith('stardust');
+    expect(feedback.newEra).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(3000);
+    expect(feedback.newEra).toHaveBeenCalledWith('planet');
+    expect(hasEraNotice()).toBe(false);
+  });
+
+  it('re-queues the era notice when a modal opens before the deferred step', () => {
+    stardustAndPlanet();
+    useGameStore.setState((s) => ({ notices: [...s.notices, { kind: 'saveCorrupted' }] }));
+    jest.advanceTimersByTime(1400);
+    // El título de la era espera al del hito (3000 ms): ahí falla y re-encola su aviso.
+    jest.advanceTimersByTime(3000);
+    expect(feedback.newEra).not.toHaveBeenCalled();
+    expect(hasEraNotice()).toBe(true);
+  });
+
+  it('a Big Crunch discards the deferred steps of the old universe', () => {
+    stardustAndPlanet();
+    useGameStore.getState().bigCrunch();
+    expect(feedback.bigCrunch).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(5000);
+    expect(feedback.newEra).not.toHaveBeenCalled();
+    expect(hasEraNotice()).toBe(false);
+  });
+
+  it('animates nothing outside the Universe tab and notices come out as usual', () => {
+    pathname = '/settings';
+    stardustAndPlanet();
+    jest.advanceTimersByTime(5000);
+    expect(emitVisual).not.toHaveBeenCalled();
+    expect(feedback.milestone).not.toHaveBeenCalled();
+    expect(feedback.newEra).not.toHaveBeenCalled();
+    const { notices } = useGameStore.getState();
+    expect(notices).toContainEqual({ kind: 'era', id: 'planet' });
+    expect(notices).toContainEqual({ kind: 'milestone', id: 'stardust' });
+  });
+});
+
+describe('live titles with the real translations', () => {
+  const titles = () => {
+    const { items, waitingTitles } = useFxStore.getState();
+    return [
+      ...items.flatMap((i) => (i.kind === 'title' ? [i.text] : [])),
+      ...waitingTitles.flatMap((w) => (w.item.kind === 'title' ? [w.item.text] : [])),
+    ];
+  };
+
+  it.each(['es', 'en'] as const)('shows no raw keys in %s', async (lng) => {
+    await i18n.changeLanguage(lng);
+    useFxStore.setState({ items: [], waitingTitles: [] });
+    stardustAndPlanet();
+    jest.advanceTimersByTime(3000);
+    useGameStore.getState().bigCrunch();
+    jest.advanceTimersByTime(1400);
+    const shown = titles();
+    // Hito, era y Big Bang.
+    expect(shown.length).toBeGreaterThanOrEqual(3);
+    for (const text of shown) {
+      expect(text).not.toMatch(/fx\.|era\.|journal\./);
+    }
+    await i18n.changeLanguage('es');
+  });
+});

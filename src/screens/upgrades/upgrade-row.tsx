@@ -1,67 +1,48 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { D, UPGRADES, canBuyUpgrade, type UpgradeId } from '@/engine';
+import { Card } from '@/components/card';
+import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
-import { colors, radius, spacing } from '@/theme';
+import { purchaseFx } from '@/visuals/fx/purchase-fx';
+import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
+import { type } from '@/theme';
 
-export function UpgradeRow({ id }: { id: UpgradeId }) {
+export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
   const { t } = useTranslation();
   const format = useFormat();
   const def = UPGRADES[id];
   const affordable = useGameStore((s) => canBuyUpgrade(s.game, id));
-  const buy = useGameStore((s) => s.buyUpgrade);
+  const buttonRef = useRef<ComponentRef<typeof View>>(null);
+  const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
   const cost = format(D(def.cost.amount), 'ceil');
   const resource = t(`resource.${def.cost.resource}`);
+  const name = t(`upgrade.${id}.name`);
+
+  const onBuy = () => {
+    // `from`: centro del botón, o del cosmos si no se pudo medir.
+    measureBuyOrigin(buttonRef.current, (from) => {
+      const bought = purchaseFx.buyUpgrade(id, from);
+      setKicks((k) => (bought ? { ...k, ok: k.ok + 1 } : { ...k, nope: k.nope + 1 }));
+    });
+  };
 
   return (
-    <View style={styles.row}>
-      <Text style={styles.name}>{t(`upgrade.${id}.name`)}</Text>
-      <Text style={styles.description}>{t(`upgrade.${id}.description`)}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('upgrades.buyA11y', {
-          name: t(`upgrade.${id}.name`),
-          cost,
-          resource,
-        })}
-        accessibilityState={{ disabled: !affordable }}
-        disabled={!affordable}
-        onPress={() => buy(id)}
-        style={({ pressed }) => [
-          styles.buy,
-          !affordable && styles.buyDisabled,
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={[styles.buyText, !affordable && styles.buyTextDisabled]}>
-          {t('upgrades.buy', { cost, resource })}
-        </Text>
-      </Pressable>
-    </View>
+    <Card index={index} squash={kicks.ok}>
+      <Text style={type.heading}>{name}</Text>
+      <Text style={type.muted}>{t(`upgrade.${id}.description`)}</Text>
+      <View ref={buttonRef} collapsable={false}>
+        <PixelButton
+          ready={affordable}
+          onPress={onBuy}
+          flash={kicks.ok}
+          nope={kicks.nope}
+          label={t('upgrades.buy', { cost, resource })}
+          accessibilityLabel={t('upgrades.buyA11y', { name, cost, resource })}
+        />
+      </View>
+    </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  name: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  description: { color: colors.textMuted, fontSize: 13, marginTop: spacing.xs },
-  buy: {
-    backgroundColor: colors.accent,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    marginTop: spacing.md,
-  },
-  buyDisabled: { backgroundColor: colors.accentDisabled },
-  pressed: { opacity: 0.8 },
-  buyTextDisabled: { color: colors.textMuted },
-  buyText: { color: colors.background, fontWeight: '700', fontVariant: ['tabular-nums'] },
-});

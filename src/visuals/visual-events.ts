@@ -1,0 +1,71 @@
+import type { Threshold } from './celebrations';
+
+/** Punto en dp desde la esquina del canvas del cosmos (y de la capa de efectos). */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Lo que el canvas tiene que animar. Las coordenadas van en dp del canvas. Las cantidades de
+ * partículas, ondas y sacudidas salen del prototipo; el renderer las ignora con reducir movimiento.
+ */
+export type VisualEvent =
+  /** Toque: estallido, onda, latido del núcleo y sacudida leve. `heat` 0..1. */
+  | { type: 'tap'; x: number; y: number; heat: number }
+  /** Sale un proyectil: los actores `hide` no se dibujan hasta su `land` (o 1,5 s). */
+  | { type: 'launch'; hide: string[] }
+  /** Llega el proyectil: aparecen los actores, estallido, onda y pausa de impacto. */
+  | { type: 'land'; x: number; y: number; reveal: string[]; threshold: Threshold | null }
+  | { type: 'shake'; amount: number }
+  /** "¡Al rojo vivo!": explosión desde el núcleo. */
+  | { type: 'redHot' }
+  /** `count` explosiones en puntos al azar de la zona (hitos, era nueva). */
+  | { type: 'bursts'; count: number; shake: number }
+  /** El próximo cambio de era se disuelve en vez de cortar. Si había una escena congelada, termina. */
+  | { type: 'dissolve' }
+  /** La niebla de la nucleosíntesis se despeja de a poco (recombinación). */
+  | { type: 'fog' }
+  /** El planeta crece desde cero. */
+  | { type: 'planet' }
+  /** Supernova en una estrella; `holdMs` > 0 congela la escena hasta la próxima disolución. */
+  | { type: 'supernova'; holdMs: number }
+  /** Big Crunch: todo cae al centro y renace con el Big Bang. */
+  | { type: 'crunch' };
+
+export interface QueuedEvent {
+  id: number;
+  event: VisualEvent;
+}
+
+export interface EventQueue {
+  nextId: number;
+  items: QueuedEvent[];
+}
+
+/** Más que esto sin consumir solo pasa con el canvas en pausa: los viejos ya no importan. */
+export const MAX_QUEUED = 32;
+
+/**
+ * Los ids crecen dentro de una misma cola. No se reemplaza la cola por `EMPTY_QUEUE` mientras haya
+ * un consumidor con `lastId`: si se reemplaza, el consumidor tiene que reiniciar su `lastId` a 0.
+ */
+export const EMPTY_QUEUE: EventQueue = { nextId: 1, items: [] };
+
+export function pushEvent(queue: EventQueue, event: VisualEvent): EventQueue {
+  'worklet';
+  const start = Math.max(0, queue.items.length - MAX_QUEUED + 1);
+  const items = queue.items.slice(start);
+  items.push({ id: queue.nextId, event });
+  return { nextId: queue.nextId + 1, items };
+}
+
+/** Resultado compartido cuando no hay nada nuevo: no se aloca por frame. No mutar. */
+const NO_EVENTS: QueuedEvent[] = [];
+
+export function eventsAfter(queue: EventQueue, lastId: number): QueuedEvent[] {
+  'worklet';
+  const { items } = queue;
+  if (items.length === 0 || items[items.length - 1].id <= lastId) return NO_EVENTS;
+  return queue.items.filter((item) => item.id > lastId);
+}

@@ -1,5 +1,14 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   GENERATORS,
   canBuyGenerator,
@@ -7,11 +16,16 @@ import {
   productionPerSecond,
   type GeneratorId,
 } from '@/engine';
+import { Card } from '@/components/card';
+import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
-import { colors, radius, spacing } from '@/theme';
+import { spacing, type } from '@/theme';
+import { SPRINGS } from '@/visuals/fx/motion';
+import { purchaseFx } from '@/visuals/fx/purchase-fx';
+import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
 
-export function GeneratorRow({ id }: { id: GeneratorId }) {
+export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) {
   const { t } = useTranslation();
   const format = useFormat();
   const def = GENERATORS[id];
@@ -19,89 +33,65 @@ export function GeneratorRow({ id }: { id: GeneratorId }) {
   const rate = useGameStore((s) => format(productionPerSecond(s.game, id)));
   const cost = useGameStore((s) => format(generatorCost(s.game, id), 'ceil'));
   const affordable = useGameStore((s) => canBuyGenerator(s.game, id));
-  const buy = useGameStore((s) => s.buyGenerator);
+  const buttonRef = useRef<ComponentRef<typeof View>>(null);
+  const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
+  const name = t(`generator.${id}.name`);
+  const resource = t(`resource.${def.cost.resource}`);
+
+  const onBuy = () => {
+    // `from`: centro del botón, o del cosmos si no se pudo medir.
+    measureBuyOrigin(buttonRef.current, (from) => {
+      const bought = purchaseFx.buyGenerator(id, from, (spent) => format(spent, 'ceil'));
+      setKicks((k) => (bought ? { ...k, ok: k.ok + 1 } : { ...k, nope: k.nope + 1 }));
+    });
+  };
 
   return (
-    <View style={styles.row}>
+    <Card index={index} squash={kicks.ok}>
       <View style={styles.header}>
-        <Text style={styles.name}>{t(`generator.${id}.name`)}</Text>
-        <Text style={styles.owned}>{t('generators.owned', { value: owned })}</Text>
+        <Text style={[type.heading, styles.name]}>{name}</Text>
+        <OwnedCount text={t('generators.owned', { value: owned })} jump={kicks.ok} />
       </View>
-      <Text style={styles.description}>{t(`generator.${id}.description`)}</Text>
-      <Text style={styles.rate}>
-        {t('generators.rate', {
-          value: rate,
-          resource: t(`resource.${def.produces.resource}`),
-        })}
+      <Text style={type.muted}>{t(`generator.${id}.description`)}</Text>
+      <Text style={[type.body, styles.rate]}>
+        {t('generators.rate', { value: rate, resource: t(`resource.${def.produces.resource}`) })}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('generators.buyA11y', {
-          name: t(`generator.${id}.name`),
-          cost,
-          resource: t(`resource.${def.cost.resource}`),
-        })}
-        accessibilityState={{ disabled: !affordable }}
-        disabled={!affordable}
-        onPress={() => buy(id)}
-        style={({ pressed }) => [
-          styles.buy,
-          !affordable && styles.buyDisabled,
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={[styles.buyText, !affordable && styles.buyTextDisabled]}>
-          {t('generators.buy', {
-            cost,
-            resource: t(`resource.${def.cost.resource}`),
-          })}
-        </Text>
-      </Pressable>
-    </View>
+      {/* collapsable={false}: en Android hace falta para que measureInWindow mida la vista. */}
+      <View ref={buttonRef} collapsable={false}>
+        <PixelButton
+          ready={affordable}
+          onPress={onBuy}
+          flash={kicks.ok}
+          nope={kicks.nope}
+          label={t('generators.buy', { cost, resource })}
+          accessibilityLabel={t('generators.buyA11y', { name, cost, resource })}
+        />
+      </View>
+    </Card>
   );
 }
 
+/** La cantidad ("x19") salta al comprar. */
+function OwnedCount({ text, jump }: { text: string; jump: number }) {
+  const reduceMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+  const tilt = useSharedValue(0);
+  const last = useRef(jump);
+  useEffect(() => {
+    if (jump === last.current) return;
+    last.current = jump;
+    if (reduceMotion) return;
+    scale.set(withSequence(withTiming(1.8, { duration: 0 }), withSpring(1, SPRINGS.bouncy)));
+    tilt.set(withSequence(withTiming(-8, { duration: 0 }), withSpring(0, SPRINGS.bouncy)));
+  }, [jump, reduceMotion, scale, tilt]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }, { rotate: `${tilt.get()}deg` }],
+  }));
+  return <Animated.Text style={[type.amount, style]}>{text}</Animated.Text>;
+}
+
 const styles = StyleSheet.create({
-  row: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-  },
-  name: { color: colors.text, fontSize: 16, fontWeight: '700', flexShrink: 1 },
-  owned: {
-    marginLeft: spacing.sm,
-    color: colors.accent,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  description: { color: colors.textMuted, fontSize: 13, marginTop: spacing.xs },
-  rate: {
-    color: colors.text,
-    fontSize: 13,
-    marginTop: spacing.sm,
-    fontVariant: ['tabular-nums'],
-  },
-  buy: {
-    backgroundColor: colors.accent,
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    marginTop: spacing.md,
-  },
-  buyDisabled: { backgroundColor: colors.accentDisabled },
-  pressed: { opacity: 0.8 },
-  buyTextDisabled: { color: colors.textMuted },
-  buyText: {
-    color: colors.background,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  name: { flexShrink: 1, marginRight: spacing.sm },
+  rate: { marginTop: spacing.xs },
 });

@@ -1,9 +1,11 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CONSTANT_IDS, singularityGain } from '@/engine';
+import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, type } from '@/theme';
 import { signedLevel } from './level';
 
 /** Confirmación del Big Crunch: ganancia, qué se conserva y cómo cambian las constantes. */
@@ -20,6 +22,8 @@ export function CrunchConfirm({ onClose }: { onClose: () => void }) {
   // no quedan dos Modal abiertos a la vez.
   const confirm = () => {
     onClose();
+    // A Universo primero: la caída y el Big Bang se ven a pleno, no atenuados.
+    router.navigate('/');
     bigCrunch();
   };
 
@@ -29,16 +33,16 @@ export function CrunchConfirm({ onClose }: { onClose: () => void }) {
         <View style={styles.dialog} accessibilityViewIsModal>
           {/* Con fuente grande el texto se desplaza y los botones quedan siempre a la vista. */}
           <ScrollView style={styles.scroll}>
-            <Text style={styles.title} accessibilityRole="header">
+            <Text style={[type.title, styles.title]} accessibilityRole="header">
               {t('crunch.confirmTitle')}
             </Text>
-            <Text style={styles.body}>{t('crunch.confirmGain', { value: gain })}</Text>
-            <Text style={styles.body}>{t('crunch.confirmKeeps')}</Text>
+            <Text style={[type.body, styles.body]}>{t('crunch.confirmGain', { value: gain })}</Text>
+            <Text style={[type.body, styles.body]}>{t('crunch.confirmKeeps')}</Text>
             {changes.length === 0 ? (
-              <Text style={styles.body}>{t('crunch.confirmNoChanges')}</Text>
+              <Text style={[type.body, styles.body]}>{t('crunch.confirmNoChanges')}</Text>
             ) : (
               changes.map((id) => (
-                <Text key={id} style={styles.change}>
+                <Text key={id} style={[type.body, styles.change]}>
                   {t('crunch.confirmChange', {
                     name: t(`constant.${id}.name`),
                     from: signedLevel(constants.active[id]),
@@ -49,20 +53,19 @@ export function CrunchConfirm({ onClose }: { onClose: () => void }) {
             )}
           </ScrollView>
           <View style={styles.actions}>
-            <Pressable
-              accessibilityRole="button"
+            <PixelButton
+              ready
+              secondary
+              label={t('crunch.cancel')}
               onPress={onClose}
-              style={({ pressed }) => [styles.action, styles.cancel, pressed && styles.pressed]}
-            >
-              <Text style={styles.cancelText}>{t('crunch.cancel')}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+              style={styles.action}
+            />
+            <PixelButton
+              ready
+              label={t('crunch.confirm')}
               onPress={confirm}
-              style={({ pressed }) => [styles.action, styles.confirm, pressed && styles.pressed]}
-            >
-              <Text style={styles.confirmText}>{t('crunch.confirm')}</Text>
-            </Pressable>
+              style={styles.action}
+            />
           </View>
         </View>
       </View>
@@ -78,39 +81,18 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   dialog: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceSolid,
+    borderColor: colors.border,
+    borderWidth: 2,
+    borderRadius: radius.md,
+    boxShadow: `0px 4px 0px ${colors.shadow}`,
     padding: spacing.xl,
     maxHeight: '100%',
   },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  title: { color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' },
-  body: {
-    color: colors.textMuted,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
-  change: {
-    color: colors.text,
-    fontSize: 15,
-    marginTop: spacing.sm,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
+  title: { textAlign: 'center' },
+  body: { color: colors.textMuted, marginTop: spacing.md, textAlign: 'center' },
+  change: { marginTop: spacing.sm, textAlign: 'center', fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xl },
-  action: {
-    flex: 1,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-  },
-  cancel: { backgroundColor: colors.surfaceAlt },
-  confirm: { backgroundColor: colors.accent },
-  pressed: { opacity: 0.8 },
-  cancelText: { color: colors.text, fontWeight: '700' },
-  confirmText: { color: colors.background, fontWeight: '700' },
+  action: { flex: 1 },
 });

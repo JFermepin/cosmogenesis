@@ -1,0 +1,112 @@
+import type { Decimal } from '@/engine';
+import {
+  canBuyGenerator,
+  canBuyProject,
+  canBuyUpgrade,
+  GENERATORS,
+  generatorCost,
+  type GeneratorId,
+  type ProjectId,
+  type ResourceId,
+  type UpgradeId,
+} from '@/engine';
+import type { Feedback } from '@/audio/feedback';
+import { useGameStore } from '@/store/game-store';
+import { newestEra } from '../cosmos-stage';
+import type { Threshold } from '../celebrations';
+import { planPurchase } from '../purchase-plan';
+import type { Point, VisualEvent } from '../visual-events';
+
+export interface PurchaseDeps {
+  emit: (event: VisualEvent) => void;
+  feedback: Pick<Feedback, 'buy' | 'buyFailed' | 'land' | 'threshold'>;
+  /** Lanza el proyectil de `from` a `to` (dp del canvas) y llama a `land` al llegar. */
+  launch: (from: Point, to: Point, land: () => void) => void;
+  reduceMotion: () => boolean;
+  /** Convierte 0..1 de la zona a dp del canvas; y el centro del cosmos. */
+  zoneToCanvas: (p: Point) => Point;
+  core: () => Point;
+  /** Título, sonido y escala de la celebración de un umbral. */
+  celebrate: (generator: GeneratorId, threshold: Threshold) => void;
+  /** "-costo" saliendo del contador del recurso gastado. */
+  spend: (resource: ResourceId, text: string) => void;
+  /** Partículas del impacto al contador del recurso producido; el contador salta al llegar. */
+  trail: (from: Point, resource: ResourceId) => void;
+}
+
+/**
+ * Compras con efectos. El evento `launch` sale ANTES de comprar: así el canvas esconde el actor
+ * nuevo antes de recibir el estado que lo agrega (si no, se vería un frame y desaparecería).
+ */
+export function createPurchaseFx(deps: PurchaseDeps) {
+  const store = () => useGameStore.getState();
+
+  function fly(from: Point, to: Point, reveal: string[], onLand?: () => void): void {
+    deps.launch(from, to, () => {
+      deps.emit({ type: 'land', x: to.x, y: to.y, reveal, threshold: null });
+      deps.feedback.land();
+      onLand?.();
+    });
+  }
+
+  return {
+    /** `from`: centro del botón en dp del canvas; `formatCost`: formatea el costo, que se calcula al comprar. Devuelve si compró. */
+    buyGenerator(id: GeneratorId, from: Point, formatCost?: (cost: Decimal) => string): boolean {
+      const { game } = store();
+      if (!canBuyGenerator(game, id)) {
+        deps.feedback.buyFailed();
+        return false;
+      }
+      const before = game.generators[id];
+      // El costo se lee antes de gastar: la fila puede tener un valor viejo.
+      const costText = formatCost?.(generatorCost(game, id));
+      const plan = planPurchase(id, before, before.add(1), newestEra(game))!;
+      const animate = !deps.reduceMotion();
+      if (animate && plan.hide.length > 0) deps.emit({ type: 'launch', hide: plan.hide });
+      store().buyGenerator(id);
+      deps.feedback.buy();
+      if (costText) deps.spend(GENERATORS[id].cost.resource, costText);
+      const celebrate = () => {
+        if (plan.threshold === null) return;
+        deps.feedback.threshold(plan.threshold);
+        deps.celebrate(id, plan.threshold);
+      };
+      if (!animate) {
+        // Sin movimiento `trail` solo hace saltar el contador.
+        deps.trail(from, GENERATORS[id].produces.resource);
+        celebrate();
+        return true;
+      }
+      const to = deps.zoneToCanvas(plan.target);
+      deps.launch(from, to, () => {
+        deps.emit({ type: 'land', x: to.x, y: to.y, reveal: plan.hide, threshold: plan.threshold });
+        deps.feedback.land();
+        deps.trail(to, GENERATORS[id].produces.resource);
+        celebrate();
+      });
+      return true;
+    },
+
+    buyUpgrade(id: UpgradeId, from: Point): boolean {
+      if (!canBuyUpgrade(store().game, id)) {
+        deps.feedback.buyFailed();
+        return false;
+      }
+      store().buyUpgrade(id);
+      deps.feedback.buy();
+      if (!deps.reduceMotion()) fly(from, deps.core(), []);
+      return true;
+    },
+
+    buyProject(id: ProjectId, from: Point): boolean {
+      if (!canBuyProject(store().game, id)) {
+        deps.feedback.buyFailed();
+        return false;
+      }
+      store().buyProject(id);
+      deps.feedback.buy();
+      if (!deps.reduceMotion()) fly(from, deps.core(), []);
+      return true;
+    },
+  };
+}

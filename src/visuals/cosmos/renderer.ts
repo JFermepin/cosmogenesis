@@ -1,0 +1,862 @@
+/**
+ * Dibujo del cosmos en el hilo de UI (worklets). El fondo es un shader SkSL sobre una superficie
+ * GPU chica (un píxel de textura por píxel gordo) que se estira sin suavizar; encima van estrellas,
+ * pares, núcleo, actores, ondas, supernova, planeta y partículas como puntos ajustados a la misma
+ * grilla. Usa las mismas APIs de Skia que `perf/perf-renderer.ts`, que ya se probó en el celular,
+ * y la misma regla: lo que se crea por frame (shader, imagen, picture) se libera con `dispose()`.
+ *
+ * Unidades: todo se calcula en celdas (píxeles gordos) y se pasa a dp al agregar el punto.
+ * Ojo: un worklet solo puede llamar a funciones definidas MÁS ARRIBA en el archivo.
+ */
+import {
+  FilterMode,
+  MipmapMode,
+  PointMode,
+  Skia,
+  StrokeCap,
+  type SkCanvas,
+  type SkColor,
+  type SkImage,
+  type SkPaint,
+  type SkPicture,
+  type SkPictureRecorder,
+  type SkRuntimeEffect,
+  type SkSurface,
+} from '@shopify/react-native-skia';
+import type { EraId } from '@/engine';
+import type { Actor } from '../actors';
+import type { Stage } from '../cosmos-stage';
+import { PALETTES } from '../palettes';
+import { isDue } from '../perf/frame-stats';
+import type { SceneConfig } from '../perf/perf-renderer';
+import { eventsAfter, type EventQueue, type VisualEvent } from '../visual-events';
+import { burst, createPool, resizePool, stepParticles, type ParticlePool } from './particles';
+import { COSMOS_SKSL, SCENE_IDS } from './scene-shader';
+import {
+  FOG_WINDOW_SECONDS,
+  HITSTOP_SECONDS,
+  PLANET_GROW_SECONDS,
+  createClock,
+  crunchDone,
+  crunchK,
+  startDissolve,
+  stepClock,
+  type SceneClock,
+} from './scene-clock';
+import type { CosmosLayout, SceneInput, UiShake } from './types';
+
+const WHITE = 8;
+/** Los lotes 9..17 son los mismos colores en puntos de 2 × 2 celdas. */
+const BIG = 9;
+const SCENE_FPS = 60;
+const MAX_RINGS = 8;
+const MAX_PAIRS = 24;
+const STAR_COUNT = 46;
+const HIDE_MS = 1500;
+const BORN_SECONDS = 0.5;
+/** Tras un evento `dissolve`, cuánto se espera el cambio de era para disolverlo. */
+const DISSOLVE_WAIT_MS = 1000;
+/** Margen de una escena congelada por la supernova si la disolución no llega. */
+const HOLD_SLACK_MS = 500;
+const DIM_ALPHA = 0.65;
+/** Brillo que suma la intensidad (unidades de la era) al fondo. */
+const GLOW = 0.08;
+const BURST_COLORS = [5, 6, 7];
+const NOVA_COLORS = [5, 6, 7, WHITE];
+const UNIFORM_COUNT = 12 + 18 + 18;
+
+interface Ring {
+  x: number;
+  y: number;
+  /** Segundos vividos y duración. */
+  l: number;
+  m: number;
+  /** Radio final, en celdas. */
+  R: number;
+}
+
+interface Pair {
+  x: number;
+  y: number;
+  a: number;
+  l: number;
+  m: number;
+}
+
+interface Star {
+  /** 0..1 del canvas. */
+  x: number;
+  y: number;
+  p: number;
+  big: boolean;
+}
+
+interface Batch {
+  pool: { x: number; y: number }[];
+  used: number;
+  list: { x: number; y: number }[];
+}
+
+interface Frozen {
+  input: SceneInput;
+  actors: Actor[];
+  /** Momento (ms) en que se suelta solo; Infinity = lo suelta el fin del crunch. */
+  until: number;
+}
+
+export interface CosmosRenderer {
+  effect: SkRuntimeEffect;
+  recorder: SkPictureRecorder;
+  shaderPaint: SkPaint;
+  pointPaint: SkPaint;
+  dimPaint: SkPaint;
+  colors: Record<EraId, SkColor[]>;
+  paletteUniforms: Record<EraId, number[]>;
+  uniforms: number[];
+  surface: SkSurface | null;
+  surfaceCanvas: SkCanvas | null;
+  lowWidth: number;
+  lowHeight: number;
+  cell: number;
+  image: SkImage | null;
+  picture: SkPicture | null;
+  lastScene: number;
+  lastBackground: number;
+  clock: SceneClock;
+  pool: ParticlePool;
+  rings: Ring[];
+  pairs: Pair[];
+  pairAcc: number;
+  stars: Star[];
+  nova: { x: number; y: number; t: number } | null;
+  lastEventId: number;
+  hidden: { id: string; until: number }[];
+  born: { id: string; at: number }[];
+  drawnEra: EraId | null;
+  dissolveUntil: number;
+  frozen: Frozen | null;
+  lastInput: SceneInput | null;
+  lastActors: Actor[];
+  batches: Batch[];
+  /** Geometría del frame, en celdas. */
+  wCells: number;
+  hCells: number;
+  zx: number;
+  zy: number;
+  zw: number;
+  zh: number;
+  cx: number;
+  cy: number;
+  /** Caída al centro del crunch, 0..1. */
+  k: number;
+  shake: UiShake;
+}
+
+/**
+ * `lastEventId`: id del último evento de la cola al crear el renderer. La cola sobrevive al
+ * desmontaje del canvas; así un renderer nuevo no repite eventos viejos.
+ */
+export function createCosmosRenderer(capacity: number, lastEventId: number): CosmosRenderer {
+  'worklet';
+  const effect = Skia.RuntimeEffect.Make(COSMOS_SKSL);
+  if (effect === null) throw new Error('cosmos SkSL failed to compile');
+  const colors = {} as Record<EraId, SkColor[]>;
+  const paletteUniforms = {} as Record<EraId, number[]>;
+  const eras = Object.keys(PALETTES) as EraId[];
+  for (let e = 0; e < eras.length; e++) {
+    const era = eras[e];
+    const list: SkColor[] = [];
+    const flat: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      const color = Skia.Color(PALETTES[era][i]);
+      list.push(color);
+      if (i < 6) flat.push(color[0], color[1], color[2]);
+    }
+    list.push(Skia.Color('#ffffff'));
+    colors[era] = list;
+    paletteUniforms[era] = flat;
+  }
+  const uniforms: number[] = [];
+  for (let i = 0; i < UNIFORM_COUNT; i++) uniforms.push(0);
+  const stars: Star[] = [];
+  for (let i = 0; i < STAR_COUNT; i++) {
+    stars.push({
+      x: Math.random(),
+      y: Math.random(),
+      p: Math.random() * 6,
+      big: Math.random() < 0.25,
+    });
+  }
+  const batches: Batch[] = [];
+  for (let i = 0; i < BIG * 2; i++) batches.push({ pool: [], used: 0, list: [] });
+  const pointPaint = Skia.Paint();
+  pointPaint.setAntiAlias(false);
+  pointPaint.setStrokeCap(StrokeCap.Square);
+  const dimPaint = Skia.Paint();
+  dimPaint.setColor(Skia.Color(`rgba(0, 0, 0, ${DIM_ALPHA})`));
+  return {
+    effect,
+    recorder: Skia.PictureRecorder(),
+    shaderPaint: Skia.Paint(),
+    pointPaint,
+    dimPaint,
+    colors,
+    paletteUniforms,
+    uniforms,
+    surface: null,
+    surfaceCanvas: null,
+    lowWidth: 0,
+    lowHeight: 0,
+    cell: 4,
+    image: null,
+    picture: null,
+    lastScene: 0,
+    lastBackground: 0,
+    clock: createClock('quantum', 1),
+    pool: createPool(capacity),
+    rings: [],
+    pairs: [],
+    pairAcc: 0,
+    stars,
+    nova: null,
+    lastEventId,
+    hidden: [],
+    born: [],
+    drawnEra: null,
+    dissolveUntil: 0,
+    frozen: null,
+    lastInput: null,
+    lastActors: [],
+    batches,
+    wCells: 0,
+    hCells: 0,
+    zx: 0,
+    zy: 0,
+    zw: 0,
+    zh: 0,
+    cx: 0,
+    cy: 0,
+    k: 0,
+    shake: { x: 0, y: 0, r: 0 },
+  };
+}
+
+function ensureSurface(r: CosmosRenderer, config: SceneConfig, layout: CosmosLayout): void {
+  'worklet';
+  const cell = Math.max(1, Math.round(config.pixelDp * layout.density)) / layout.density;
+  const lowWidth = Math.ceil(layout.width / cell);
+  const lowHeight = Math.ceil(layout.height / cell);
+  if (r.surface && r.lowWidth === lowWidth && r.lowHeight === lowHeight && r.cell === cell) return;
+  r.surface?.dispose();
+  r.surface = Skia.Surface.MakeOffscreen(lowWidth, lowHeight);
+  if (!r.surface) throw new Error('Skia.Surface.MakeOffscreen returned null');
+  r.surfaceCanvas = r.surface.getCanvas();
+  r.lowWidth = lowWidth;
+  r.lowHeight = lowHeight;
+  r.cell = cell;
+  r.lastBackground = 0;
+}
+
+function measure(r: CosmosRenderer, layout: CosmosLayout): void {
+  'worklet';
+  const c = r.cell;
+  r.wCells = layout.width / c;
+  r.hCells = layout.height / c;
+  r.zx = layout.zoneX / c;
+  r.zy = layout.zoneY / c;
+  r.zw = layout.zoneWidth / c;
+  r.zh = layout.zoneHeight / c;
+  r.cx = r.zx + r.zw / 2;
+  r.cy = r.zy + r.zh / 2;
+}
+
+function addPoint(r: CosmosRenderer, color: number, x: number, y: number, big: boolean): void {
+  'worklet';
+  const X = x + (r.cx - x) * r.k;
+  const Y = y + (r.cy - y) * r.k;
+  const batch = r.batches[color + (big ? BIG : 0)];
+  let point = batch.pool[batch.used];
+  if (point === undefined) {
+    point = { x: 0, y: 0 };
+    batch.pool.push(point);
+  }
+  // Un punto de 1 celda se centra en la celda; uno de 2 × 2, en la esquina compartida.
+  const offset = big ? 1 : 0.5;
+  point.x = (Math.round(X) + offset) * r.cell;
+  point.y = (Math.round(Y) + offset) * r.cell;
+  batch.used++;
+}
+
+function addCross(r: CosmosRenderer, color: number, x: number, y: number, arm: number): void {
+  'worklet';
+  for (let i = -arm; i <= arm; i++) {
+    addPoint(r, color, x + i, y, false);
+    if (i !== 0) addPoint(r, color, x, y + i, false);
+  }
+}
+
+function flushBatches(r: CosmosRenderer, canvas: SkCanvas, colors: SkColor[]): void {
+  'worklet';
+  for (let i = 0; i < r.batches.length; i++) {
+    const batch = r.batches[i];
+    if (batch.used === 0) continue;
+    batch.list.length = 0;
+    for (let j = 0; j < batch.used; j++) batch.list.push(batch.pool[j]);
+    r.pointPaint.setColor(colors[i % BIG]);
+    r.pointPaint.setStrokeWidth(i >= BIG ? r.cell * 2 : r.cell);
+    canvas.drawPoints(PointMode.Points, batch.list, r.pointPaint);
+    batch.used = 0;
+  }
+}
+
+function discardBatches(r: CosmosRenderer): void {
+  'worklet';
+  for (let i = 0; i < r.batches.length; i++) r.batches[i].used = 0;
+}
+
+function addRing(r: CosmosRenderer, x: number, y: number, duration: number, radius: number): void {
+  'worklet';
+  if (r.rings.length >= MAX_RINGS) r.rings.shift();
+  r.rings.push({ x, y, l: 0, m: duration, R: radius });
+}
+
+function kick(r: CosmosRenderer, input: SceneInput, amount: number): void {
+  'worklet';
+  if (input.shake) r.clock.shake = Math.max(r.clock.shake, amount);
+}
+
+function randomInZone(r: CosmosRenderer): { x: number; y: number } {
+  'worklet';
+  return {
+    x: r.zx + r.zw * (0.1 + Math.random() * 0.8),
+    y: r.zy + r.zh * (0.1 + Math.random() * 0.8),
+  };
+}
+
+function bigBang(r: CosmosRenderer, input: SceneInput): void {
+  'worklet';
+  r.frozen = null;
+  r.clock.crunch = -1;
+  r.clock.dissolve = 1;
+  r.drawnEra = input.era;
+  r.hidden = [];
+  r.born = [];
+  r.nova = null;
+  if (input.reduceMotion) return;
+  burst(r.pool, r.cx, r.cy, 220, 60, BURST_COLORS, 1.6);
+  addRing(r, r.cx, r.cy, 1, 60);
+  r.clock.punch = 1;
+  kick(r, input, 1);
+}
+
+function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, now: number): void {
+  'worklet';
+  const rm = input.reduceMotion;
+  switch (event.type) {
+    case 'tap': {
+      r.clock.heat = event.heat;
+      r.clock.msSinceTap = 0;
+      if (rm) return;
+      const x = event.x / r.cell;
+      const y = event.y / r.cell;
+      const h = event.heat;
+      burst(r.pool, x, y, Math.round(12 + h * 30), 18 + h * 20, BURST_COLORS, 0.7 + h * 0.4);
+      addRing(r, x, y, 0.45, 8 + h * 10);
+      r.clock.punch = 1;
+      kick(r, input, 0.08 + h * 0.17);
+      return;
+    }
+    case 'launch':
+      for (let i = 0; i < event.hide.length; i++) {
+        r.hidden.push({ id: event.hide[i], until: now + HIDE_MS });
+      }
+      kick(r, input, 0.2);
+      return;
+    case 'land': {
+      if (r.hidden.length > 0) r.hidden = r.hidden.filter((h) => !event.reveal.includes(h.id));
+      for (let i = 0; i < event.reveal.length; i++) {
+        r.born.push({ id: event.reveal[i], at: r.clock.time });
+      }
+      if (rm) return;
+      const x = event.x / r.cell;
+      const y = event.y / r.cell;
+      const t = event.threshold ?? 0;
+      burst(r.pool, x, y, 26 + t, 24 + t * 0.2, BURST_COLORS, 0.9 + t / 200);
+      addRing(r, x, y, 0.5 + t / 200, 10 + t * 0.3);
+      r.clock.punch = Math.max(r.clock.punch, 0.6);
+      r.clock.hitstop = HITSTOP_SECONDS;
+      if (t > 0) kick(r, input, 0.3 + t / 200);
+      return;
+    }
+    case 'shake':
+      kick(r, input, event.amount);
+      return;
+    case 'redHot':
+      if (rm) return;
+      burst(r.pool, r.cx, r.cy, 60, 40, BURST_COLORS, 1.2);
+      kick(r, input, 0.5);
+      return;
+    case 'bursts':
+      if (!rm) {
+        for (let i = 0; i < event.count; i++) {
+          const p = randomInZone(r);
+          burst(r.pool, p.x, p.y, 22, 28, BURST_COLORS, 1.2);
+        }
+      }
+      kick(r, input, event.shake);
+      return;
+    case 'dissolve':
+      r.dissolveUntil = now + DISSOLVE_WAIT_MS;
+      if (r.frozen !== null && r.clock.crunch < 0) r.frozen = null;
+      return;
+    case 'fog':
+      r.clock.fogWindow = FOG_WINDOW_SECONDS;
+      return;
+    case 'planet':
+      r.clock.planetBorn = r.clock.time;
+      return;
+    case 'supernova': {
+      const cast = r.frozen ? r.frozen.actors : r.lastActors;
+      let x = r.cx;
+      let y = r.cy;
+      const stars = cast.filter((a) => a.kind === 'star');
+      if (stars.length > 0) {
+        const star = stars[Math.floor(Math.random() * stars.length)];
+        x = r.zx + star.x * r.zw;
+        y = r.zy + star.y * r.zh;
+      }
+      if (event.holdMs > 0 && r.lastInput !== null) {
+        r.frozen = {
+          input: r.lastInput,
+          actors: r.lastActors,
+          until: now + event.holdMs + HOLD_SLACK_MS,
+        };
+      }
+      kick(r, input, 0.6);
+      if (rm) return;
+      r.nova = { x, y, t: 0 };
+      burst(r.pool, x, y, 90, 45, NOVA_COLORS, 1.5);
+      return;
+    }
+    case 'crunch':
+      r.clock.crunch = 0;
+      // El evento llega antes que el estado nuevo: lo dibujado en el frame anterior es el universo viejo.
+      if (r.lastInput !== null) {
+        r.frozen = { input: r.lastInput, actors: r.lastActors, until: Infinity };
+      }
+      kick(r, input, 1.4);
+      return;
+  }
+}
+
+function renderBackground(r: CosmosRenderer, scene: SceneInput): void {
+  'worklet';
+  const c = r.clock;
+  const u = r.uniforms;
+  u[0] = r.wCells;
+  u[1] = r.cx;
+  u[2] = r.cy;
+  u[3] = c.phase;
+  u[4] = c.heat;
+  u[5] = r.k;
+  u[6] = SCENE_IDS[scene.era];
+  u[7] = c.fog;
+  u[8] = SCENE_IDS[c.fromEra];
+  u[9] = c.fromFog;
+  u[10] = c.dissolve;
+  u[11] = scene.intensity * GLOW;
+  const palette = r.paletteUniforms[scene.era];
+  const from = r.paletteUniforms[c.fromEra];
+  for (let i = 0; i < 18; i++) {
+    u[12 + i] = palette[i];
+    u[30 + i] = from[i];
+  }
+  const shader = r.effect.makeShader(u);
+  r.shaderPaint.setShader(shader);
+  r.surfaceCanvas!.drawPaint(r.shaderPaint);
+  r.shaderPaint.setShader(null);
+  shader.dispose();
+  r.surface!.flush();
+  const previous = r.image;
+  r.image = r.surface!.makeImageSnapshot();
+  // La picture anterior guarda su propia referencia: soltar la nuestra es seguro.
+  previous?.dispose();
+}
+
+function starAlpha(stage: Stage, fog: number): number {
+  'worklet';
+  if (stage === 'plasma' || stage === 'transparent') return 1 - fog;
+  return stage === 'nebula' ? 0.4 : 1;
+}
+
+function drawStars(r: CosmosRenderer, alpha: number, t: number): void {
+  'worklet';
+  if (alpha <= 0.05) return;
+  const tick = Math.floor(t * 12) * 0.618;
+  for (let i = 0; i < r.stars.length; i++) {
+    const s = r.stars[i];
+    // Cada estrella se ve con probabilidad `alpha`, cambiando ~12 veces por segundo.
+    if ((s.p * 7.31 + tick) % 1 > alpha) continue;
+    const x = s.x * r.wCells;
+    const y = s.y * r.hCells;
+    const twinkle = Math.sin(t * 1.5 + s.p);
+    addPoint(r, twinkle > 0.2 ? 7 : 5, x, y, false);
+    if (s.big && twinkle > 0.8) addCross(r, 5, x, y, 1);
+  }
+}
+
+function drawPairs(r: CosmosRenderer, era: EraId, dt: number, fog: number, enabled: boolean): void {
+  'worklet';
+  const rate = era === 'quantum' ? 10 : era === 'nucleosynthesis' ? 4 * fog : 0;
+  if (enabled) r.pairAcc += dt * rate;
+  while (r.pairAcc > 1) {
+    r.pairAcc--;
+    if (r.pairs.length < MAX_PAIRS) {
+      const p = randomInZone(r);
+      r.pairs.push({
+        x: p.x,
+        y: p.y,
+        a: Math.random() * Math.PI * 2,
+        l: 0,
+        m: 0.5 + Math.random() * 0.5,
+      });
+    }
+  }
+  for (let i = r.pairs.length - 1; i >= 0; i--) {
+    const p = r.pairs[i];
+    p.l += dt;
+    if (p.l >= p.m) {
+      r.pairs.splice(i, 1);
+      continue;
+    }
+    const d = Math.sin(Math.min(1, p.l / p.m) * Math.PI) * 3;
+    const dx = Math.cos(p.a) * d;
+    const dy = Math.sin(p.a) * d;
+    addPoint(r, 7, p.x + dx, p.y + dy, false);
+    addPoint(r, 6, p.x - dx, p.y - dy, false);
+  }
+}
+
+function drawCore(r: CosmosRenderer, era: EraId, t: number, rm: boolean): void {
+  'worklet';
+  const punch = r.clock.punch;
+  if (era === 'quantum') {
+    addCross(r, 7, r.cx, r.cy, Math.round(3 + (rm ? 0 : Math.sin(t * 6)) + punch * 4));
+    addPoint(r, WHITE, r.cx, r.cy, false);
+    return;
+  }
+  if (era === 'nucleosynthesis') {
+    const s = 1 + Math.round(punch * 2);
+    for (let dx = -s; dx < s; dx++)
+      for (let dy = -s; dy < s; dy++) addPoint(r, 7, r.cx + dx, r.cy + dy, false);
+    for (let j = 0; j < 3; j++) {
+      const a = t * 2.5 + j * 2.09;
+      addPoint(
+        r,
+        6,
+        r.cx + Math.cos(a) * (6 + punch * 3),
+        r.cy + Math.sin(a) * (3.5 + punch * 2),
+        false,
+      );
+    }
+    return;
+  }
+  addCross(r, 7, r.cx, r.cy, 2 + Math.round(punch * 3));
+  addPoint(r, WHITE, r.cx, r.cy, false);
+  if (era === 'planet') {
+    for (let j = 0; j < 40; j++) {
+      const a = (j / 40) * Math.PI * 2 + t * 0.1;
+      addPoint(r, 3, r.cx + Math.cos(a) * 22, r.cy + Math.sin(a) * 6, false);
+    }
+  }
+}
+
+function isHidden(r: CosmosRenderer, id: string): boolean {
+  'worklet';
+  for (let i = 0; i < r.hidden.length; i++) if (r.hidden[i].id === id) return true;
+  return false;
+}
+
+function bornAt(r: CosmosRenderer, id: string): number {
+  'worklet';
+  for (let i = 0; i < r.born.length; i++) if (r.born[i].id === id) return r.born[i].at;
+  return -Infinity;
+}
+
+function drawActors(r: CosmosRenderer, actors: Actor[], t: number): void {
+  'worklet';
+  for (let i = 0; i < actors.length; i++) {
+    const actor = actors[i];
+    if (r.hidden.length > 0 && isHidden(r, actor.id)) continue;
+    const ax = r.zx + actor.x * r.zw;
+    const ay = r.zy + actor.y * r.zh;
+    const phase = actor.phase * Math.PI * 2;
+    switch (actor.kind) {
+      case 'spark': {
+        // Orbita el núcleo en una elipse aplastada, más rápido con el calor.
+        const dx = ax - r.cx;
+        const dy = (ay - r.cy) / 0.6;
+        const radius = Math.max(5, Math.hypot(dx, dy));
+        const w = (actor.speed < 0 ? -1 : 1) * (0.8 + Math.abs(actor.speed));
+        const a = Math.atan2(dy, dx) + w * r.clock.spin;
+        addPoint(r, 7, r.cx + Math.cos(a) * radius, r.cy + Math.sin(a) * radius * 0.6, false);
+        break;
+      }
+      case 'atom': {
+        const pace = 0.5 + Math.abs(actor.speed);
+        const x = ax + Math.sin(t * 0.4 * pace + phase) * 3;
+        const y = ay + Math.cos(t * 0.33 * pace + phase) * 2;
+        addPoint(r, 7, x, y, false);
+        const o = Math.floor(t * 4 + actor.phase * 4) % 4;
+        addPoint(
+          r,
+          6,
+          x + (o === 0 ? 2 : o === 2 ? -2 : 0),
+          y + (o === 1 ? 2 : o === 3 ? -2 : 0),
+          false,
+        );
+        break;
+      }
+      case 'star': {
+        const age = t - bornAt(r, actor.id);
+        if (age < BORN_SECONDS) {
+          addCross(r, WHITE, ax, ay, Math.round(4 * (1 - age * 2)) + 1);
+        } else {
+          const s = Math.sin(t * 3 + phase);
+          addPoint(r, s > -0.3 ? 7 : 6, ax, ay, false);
+          if (s > 0.6) addCross(r, 5, ax, ay, 1);
+        }
+        break;
+      }
+      case 'dust': {
+        const rr = 0.45 + actor.x * 0.6;
+        const w = 0.3 + Math.abs(actor.speed) * 0.4;
+        const a = phase + w * t;
+        addPoint(
+          r,
+          rr > 0.8 ? 5 : 7,
+          r.cx + Math.cos(a) * 24 * rr,
+          r.cy + Math.sin(a) * 6.5 * rr,
+          false,
+        );
+        break;
+      }
+      case 'special': {
+        const arm = actor.threshold >= 100 ? 3 : actor.threshold >= 25 ? 2 : 1;
+        addCross(r, Math.sin(t * 4 + phase) > 0 ? 7 : 5, ax, ay, arm);
+        addPoint(r, WHITE, ax, ay, false);
+        if (actor.threshold >= 50) {
+          for (let j = 0; j < 8; j++) {
+            const a = (j / 8) * Math.PI * 2 + t;
+            addPoint(r, 6, ax + Math.cos(a) * (arm + 2), ay + Math.sin(a) * (arm + 2), false);
+          }
+        }
+        break;
+      }
+    }
+  }
+}
+
+function drawPlanet(r: CosmosRenderer, scene: SceneInput, t: number): void {
+  'worklet';
+  if (scene.era !== 'planet' || !scene.planetFormed) return;
+  const grow = Math.min(1, (t - r.clock.planetBorn) / PLANET_GROW_SECONDS);
+  const a = t * 0.35;
+  const X = r.cx + Math.cos(a) * 17;
+  const Y = r.cy + Math.sin(a) * 4.6;
+  const radius = 1 + grow * 3.5;
+  for (let yy = -4; yy <= 4; yy++) {
+    for (let xx = -4; xx <= 4; xx++) {
+      if (xx * xx + yy * yy > radius * radius) continue;
+      const shade = xx + yy < -2 ? 5 : xx + yy < 2 ? 4 : 3;
+      addPoint(r, shade, X + xx, Y + yy, false);
+    }
+  }
+}
+
+function drawRings(r: CosmosRenderer, dt: number): void {
+  'worklet';
+  for (let i = r.rings.length - 1; i >= 0; i--) {
+    const ring = r.rings[i];
+    ring.l += dt;
+    if (ring.l >= ring.m) {
+      r.rings.splice(i, 1);
+      continue;
+    }
+    const u = ring.l / ring.m;
+    const radius = u * ring.R;
+    const count = Math.min(240, Math.max(10, Math.round(radius * 6)));
+    const shift = Math.floor(ring.l * 30);
+    for (let j = 0; j < count; j++) {
+      if ((j + shift) % 2 === 0) continue;
+      const a = (j / count) * Math.PI * 2;
+      addPoint(
+        r,
+        u < 0.4 ? 7 : 5,
+        ring.x + Math.cos(a) * radius,
+        ring.y + Math.sin(a) * radius,
+        false,
+      );
+    }
+  }
+}
+
+function drawNova(r: CosmosRenderer, dt: number): void {
+  'worklet';
+  const nova = r.nova;
+  if (nova === null) return;
+  nova.t += dt;
+  const u = nova.t / 1.4;
+  if (u >= 1) {
+    r.nova = null;
+    return;
+  }
+  const radius = u * 34;
+  const count = Math.min(240, Math.max(16, Math.round(radius * 7)));
+  for (let j = 0; j < count; j++) {
+    if (Math.random() >= 1 - u * 0.7) continue;
+    const a = (j / count) * Math.PI * 2;
+    addPoint(
+      r,
+      u < 0.3 ? WHITE : 7,
+      nova.x + Math.cos(a) * radius,
+      nova.y + Math.sin(a) * radius,
+      false,
+    );
+  }
+  addCross(r, WHITE, nova.x, nova.y, Math.round(5 * (1 - u)) + 1);
+}
+
+function drawParticles(r: CosmosRenderer, t: number): void {
+  'worklet';
+  const blink = Math.floor(t * 20) % 2 === 1;
+  const items = r.pool.items;
+  for (let i = 0; i < items.length; i++) {
+    const p = items[i];
+    if (p.life <= 0) continue;
+    if (p.life > 0.15 || blink) addPoint(r, p.color, p.x, p.y, p.big);
+  }
+}
+
+function updateShake(r: CosmosRenderer, input: SceneInput): void {
+  'worklet';
+  const s = input.shake ? r.clock.shake : 0;
+  if (s <= 0) {
+    r.shake.x = 0;
+    r.shake.y = 0;
+    r.shake.r = 0;
+    return;
+  }
+  r.shake.x = (Math.random() - 0.5) * 12 * s;
+  r.shake.y = (Math.random() - 0.5) * 12 * s;
+  r.shake.r = (Math.random() - 0.5) * 1.5 * s;
+}
+
+/**
+ * Devuelve la picture nueva, o `null` si todavía no toca dibujar (tope de 60 fps para la escena y
+ * `config.bgFps` para el fondo). Quien llama debe pasarla por `commitPicture` después de mostrarla.
+ */
+export function renderCosmos(
+  r: CosmosRenderer,
+  now: number,
+  config: SceneConfig,
+  layout: CosmosLayout,
+  input: SceneInput,
+  actors: Actor[],
+  queue: EventQueue,
+  displayMs: number,
+): SkPicture | null {
+  'worklet';
+  if (!isDue(r.lastScene, now, SCENE_FPS, displayMs)) return null;
+  const dt = r.lastScene ? Math.min(0.05, (now - r.lastScene) / 1000) : 0;
+  r.lastScene = now;
+  ensureSurface(r, config, layout);
+  resizePool(r.pool, config.particles);
+  measure(r, layout);
+  const rm = input.reduceMotion;
+
+  const events = eventsAfter(queue, r.lastEventId);
+  for (let i = 0; i < events.length; i++) {
+    r.lastEventId = events[i].id;
+    applyEvent(r, events[i].event, input, now);
+  }
+  if (r.clock.crunch >= 0 && crunchDone(r.clock, rm)) bigBang(r, input);
+  else if (r.frozen !== null && r.clock.crunch < 0 && now > r.frozen.until) r.frozen = null;
+  if (r.hidden.length > 0) r.hidden = r.hidden.filter((h) => h.until > now);
+  if (r.born.length > 0) r.born = r.born.filter((b) => r.clock.time - b.at < BORN_SECONDS + 0.5);
+
+  const scene = r.frozen ? r.frozen.input : input;
+  const cast = r.frozen ? r.frozen.actors : actors;
+  if (r.drawnEra !== scene.era) {
+    if (r.drawnEra !== null && now < r.dissolveUntil)
+      startDissolve(r.clock, r.drawnEra, r.clock.fog);
+    r.drawnEra = scene.era;
+  }
+  stepClock(r.clock, dt, {
+    era: scene.era,
+    dimmed: input.dimmed,
+    reduceMotion: rm,
+    fogTarget: scene.stage === 'plasma' ? 1 : 0,
+  });
+  r.k = crunchK(r.clock, rm);
+  const vdt = r.clock.hitstop > 0 ? 0 : dt;
+
+  if (isDue(r.lastBackground, now, config.bgFps, displayMs)) {
+    r.lastBackground = now;
+    renderBackground(r, scene);
+  }
+  stepParticles(r.pool, vdt);
+
+  const t = r.clock.time;
+  const canvas = r.recorder.beginRecording();
+  canvas.drawImageRectOptions(
+    r.image!,
+    { x: 0, y: 0, width: r.lowWidth, height: r.lowHeight },
+    { x: 0, y: 0, width: r.lowWidth * r.cell, height: r.lowHeight * r.cell },
+    FilterMode.Nearest,
+    MipmapMode.None,
+  );
+  if (input.dimmed) {
+    canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
+  }
+  // Pares, ondas y supernova avanzan siempre; con la escena atenuada solo se descarta su dibujo.
+  drawPairs(r, scene.era, vdt, r.clock.fog, !rm && !input.dimmed);
+  drawRings(r, vdt);
+  drawNova(r, vdt);
+  if (input.dimmed) discardBatches(r);
+  drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
+  if (!input.dimmed) {
+    drawActors(r, cast, t);
+    drawParticles(r, t);
+  }
+  drawPlanet(r, scene, t);
+  drawCore(r, scene.era, t, rm);
+  flushBatches(r, canvas, r.colors[scene.era]);
+  updateShake(r, input);
+  r.lastInput = input;
+  r.lastActors = actors;
+  return r.recorder.finishRecordingAsPicture();
+}
+
+/** Libera la picture anterior una vez que la nueva ya está asignada. */
+export function commitPicture(r: CosmosRenderer, picture: SkPicture): void {
+  'worklet';
+  r.picture?.dispose();
+  r.picture = picture;
+}
+
+/** La última picture no se libera: la pantalla todavía puede estar mostrándola. */
+export function disposeRenderer(r: CosmosRenderer): void {
+  'worklet';
+  r.image?.dispose();
+  r.surface?.dispose();
+  r.shaderPaint?.dispose();
+  r.pointPaint?.dispose();
+  r.dimPaint?.dispose();
+  r.recorder?.dispose();
+  r.effect?.dispose();
+  r.picture = null;
+  r.image = null;
+  r.surface = null;
+  r.surfaceCanvas = null;
+}

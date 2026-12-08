@@ -233,6 +233,15 @@
       "description": "Young stars are surrounded by a disk of gas and dust where planets form. Unlocks the rocky planet."
     }
   },
+  "fx": {
+    "gain": "+{{value}}",
+    "spend": "-{{value}}",
+    "redHot": "Red hot!",
+    "threshold": "{{value}} × {{name}}!",
+    "newEra": "New era!\n{{value}}",
+    "milestone": "{{value}}!",
+    "bigBang": "Big Bang!\nNew universe"
+  },
   "universe": {
     "tap": "Disturb the vacuum",
     "tapHint": "+{{value}} energy",
@@ -297,8 +306,14 @@
     "body": "The save data was damaged, so a new universe has begun. Sorry about that.",
     "action": "Got it"
   },
+  "saveBlocked": {
+    "title": "We could not read your save",
+    "body": "To avoid overwriting it, anything you play now will not be saved. Close the app completely and open it again.",
+    "action": "Got it"
+  },
   "duration": {
     "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "hours": "{{hours}} h",
     "minutes": "{{minutes}} min",
     "seconds": "{{seconds}} s"
   },
@@ -349,12 +364,44 @@
       "es": "Español",
       "en": "English"
     },
+    "feedback": "Sound and effects",
+    "toggles": {
+      "sfx": "Sound effects",
+      "music": "Music",
+      "haptics": "Vibration",
+      "shake": "Screen shake"
+    },
     "devSpeed": "Speed (development only)",
     "devSpeedValue": "×{{value}}",
     "devSpeedHint": "Multiplies game time to test faster.",
     "sentryTest": "Send test error",
     "sentryTestSent": "Test error sent.",
-    "sentryDisabled": "Sentry is not configured (EXPO_PUBLIC_SENTRY_DSN is missing)."
+    "sentryDisabled": "Sentry is not configured (EXPO_PUBLIC_SENTRY_DSN is missing).",
+    "perfTest": "Performance test"
+  },
+  "eraSelector": { "a11y": "Era" },
+  "perf": {
+    "surfaceA11y": "Surface",
+    "pixelA11y": "Pixel size",
+    "fpsA11y": "Background frame rate",
+    "particlesA11y": "Particles",
+    "percentiles": "SCENE (ms): p50 {{p50}} · p95 {{p95}} · p99 {{p99}}",
+    "slow": "Slow (> {{threshold}} ms): {{percent}}% ({{slow}} of {{frames}})",
+    "ui": "Interface (informative): p95 {{p95}} ms · slow {{percent}}%",
+    "elapsed": "Display {{hz}} Hz · measured {{time}} · pauses: {{pauses}}",
+    "config": "{{surface}} · pixel {{pixel}} dp · background {{fps}} fps · {{particles}} particles · {{width}}×{{height}}",
+    "pass": "PASS",
+    "fail": "FAIL",
+    "surface": { "TextureView": "TextureView", "SurfaceView": "SurfaceView" },
+    "error": "Error: {{message}}",
+    "pixelValue": "Pixel {{value}} dp",
+    "fpsValue": "Background {{value}} fps",
+    "particlesValue": "{{value}} particles",
+    "reset": "Reset measurement",
+    "close": "Exit",
+    "tapArea": "Tap the cosmos",
+    "cardAmount": "x{{value}}",
+    "buy": "Buy"
   },
   "errorBoundary": {
     "title": "Something went wrong",

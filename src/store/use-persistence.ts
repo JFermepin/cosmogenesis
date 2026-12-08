@@ -6,8 +6,9 @@ import { saveNow } from './persistence';
 export const AUTOSAVE_MS = 15_000;
 
 /**
- * Momento en que la app salió de 'active'. A nivel de módulo: si Android recrea la Activity
- * sin matar el proceso el efecto se remonta y no debe perderse el tiempo afuera.
+ * Momento desde el que falta acreditar tiempo: la app salió de 'active' o el hook se desmontó.
+ * A nivel de módulo, para que sobreviva al remontaje (Activity recreada por Android sin matar
+ * el proceso, o "Reintentar" después de que se cayó la interfaz).
  */
 let leftAt: number | null = null;
 
@@ -49,6 +50,8 @@ export function usePersistence(): void {
     return () => {
       clearInterval(interval);
       subscription.remove();
+      // Desmontado no corre el loop ni se escucha a AppState: lo acredita el próximo montaje.
+      leftAt ??= Date.now();
     };
   }, []);
 }

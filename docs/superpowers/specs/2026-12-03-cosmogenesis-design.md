@@ -130,6 +130,8 @@ src/
 2. **Contenido:** 4 eras, Diario cósmico, i18n ES/EN.
 3. **Prestige:** Big Crunch, constantes con trade-offs, simulador de balance.
 4. **Persistencia y offline.**
-5. **Pulido visual:** cosmos con Skia, ícono, splash, sonido mínimo.
-6. **Publicación Android:** cuenta Google Play (USD 25), test cerrado (12 testers × 14 días), lanzamiento.
-7. **Post-MVP:** v1.1 con monetización, iOS (USD 99/año), post en r/incremental_games.
+5. **Pulido visual:** cosmos con Skia, ícono, splash, sonido mínimo. Con su cierre queda terminado el MVP.
+6. **Ajustes y mecánicas** (agregada el 2026-12-08): mejoras y cambios del autor sobre el juego ya construido, diseñados en un chat aparte (brainstorming → plan). Va antes de publicar para no migrar partidas de jugadores reales. En paralelo, el autor adelanta los trámites de la publicación que no dependen del código (cuenta de Google Play, 12 testers, nombre final; ver el [checklist](../plans/2026-12-03-fase-6-publicacion-checklist.md)).
+7. **Rendimiento** (agregada el 2026-12-08): se prueba en el celular con el juego completo y con APK de medición (perfil `perf`), no con Expo Go. Incluye la medición del Galaxy A55 pendiente de la Fase 5. Objetivo: todo fluido y sin tirones en gama media. Solo se ajusta lo que se mide.
+8. **Publicación Android:** cuenta Google Play (USD 25), test cerrado (12 testers × 14 días), lanzamiento. El checklist conserva su nombre de archivo original ("fase-6").
+9. **Post-MVP:** v1.1 con monetización, iOS (USD 99/año), post en r/incremental_games.

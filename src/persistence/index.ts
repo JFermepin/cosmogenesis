@@ -18,4 +18,12 @@ export {
   type LoadResult,
   type SlotId,
 } from './save-slots';
-export { SETTINGS_KEY, loadSettings, saveSettings, type Settings } from './settings';
+export {
+  DEFAULT_TOGGLES,
+  SETTINGS_KEY,
+  loadSettings,
+  saveSettings,
+  type Settings,
+  type ToggleKey,
+  type Toggles,
+} from './settings';
