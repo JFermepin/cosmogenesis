@@ -16,11 +16,15 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
 |---|---|
 | 1. Rendimiento | Código hecho y revisado. S24 Ultra aprueba (control). **Falta medir el Galaxy A55** y crear `src/visuals/perf-budget.ts` con la configuración y la superficie que aprueben ([procedimiento y tabla](../../perf/2026-12-fase-5.md)) |
 | 2, 3, 4, 10, 11 | Hechas, revisadas e integradas en `fase-5-pulido`. El ícono es el agujero negro (opción C) |
-| 5 a 9 | Sin empezar: esperan el A55. Ampliarlas antes con superpowers:writing-plans |
+| 5 a 9 | Ampliadas en [`2026-12-08-fase-5-tareas-5-a-9.md`](2026-12-08-fase-5-tareas-5-a-9.md). Ya no esperan el A55 (ver abajo) |
 | 12. Cierre | Sin empezar |
 
+- **Decisión del autor (2026-12-08): las tareas 5 a 9 no esperan la medición del A55.** Usan una configuración **provisoria** en `src/visuals/perf-budget.ts`: TextureView, píxel de 4 dp, fondo a 60 fps y 300 partículas. Es la que aprobó el S24 Ultra (gama alta; los números no se anotaron). Todo lo visual lee de ese archivo y de ningún otro lado. El A55 se mide después; si no aprueba, se cambia solo `perf-budget.ts`, siguiendo el orden de la tarea 1, y se vuelve a medir. La tarea 12 no cierra la fase sin esa medición.
 - **De la tarea 10 faltan las pruebas manuales** en el celular (modal offline, pruebas 5 y 7 de la Fase 4); las de sonido y háptica, después de la tarea 7.
-- **Build de desarrollo:** con Skia, EAS (plan gratuito) se quedó sin memoria tres veces. El perfil `development` ahora compila solo `arm64` con `--max-workers=2` (`73979e4`); falta confirmar que alcanza. Si falla, compilar en la PC del autor: falta instalar Android Studio (NDK 27.1.12297006, CMake 3.22.1) y JDK 17, y conviene `subst` a una ruta corta y sin espacios.
+- **Build de desarrollo: abandonado (2026-12-08).** Con Skia, el plan gratuito de EAS se quedó sin memoria una y otra vez, y el autor decidió dejar de intentarlo. **En el celular se prueba con Expo Go:** `npm run go` (`expo start --go`, commit `f24b5c8`). Expo Go no trae MMKV: ahí el guardado usa `src/persistence/file-storage.ts`, y nuestros builds siguen con MMKV.
+  - **Regla para todo lo que se agregue:** tiene que funcionar en Expo Go. Solo JS puro o librerías que Expo Go ya trae, en la versión que fija `npx expo install`. Skia, Reanimated, Worklets, Gesture Handler, expo-audio, expo-haptics, expo-font y expo-splash-screen están incluidas; `@expo-google-fonts/*` es JS. Nada de librerías nativas nuevas, config plugins que cambien el nativo ni `eas build --profile development`. Antes de agregar una dependencia, confirmar que Expo Go la incluye; si no, frenar y decidirlo con el autor.
+  - **Rendimiento:** Expo Go corre en modo desarrollo y no sirve para medir fps ni temperatura. Las mediciones (A55 y tarea 12) se hacen con el APK del perfil `perf`, que sí compila en EAS (build `74b3317a`; para medir el juego completo hay que generar uno nuevo).
+  - El último paso de la tarea 11 (otro build de desarrollo) queda sin efecto. El ícono y el splash propios no se ven en Expo Go; se ven en el APK `perf` o de `preview`.
 - **El autor quiere conversar mecánicas nuevas.** La identidad las dejó fuera de esta fase; si las reabre, va en un chat de diseño aparte.
 
 ## Notas de ejecución (tareas 2 y 3, hechas)
@@ -96,6 +100,8 @@ Si con los tres pasos no alcanza, frenar y decidir con el usuario. La configurac
 **Archivos:** `src/persistence/settings.ts` (+ test), `src/screens/settings/index.tsx`, `es.json`, `en.json`.
 - `Settings` suma `sfx`, `music`, `haptics`, `shake`; faltante o de otro tipo → defecto (`true, false, true, true`). Guardar el idioma no debe borrar los otros campos.
 - Botón de prueba de Sentry solo en `__DEV__`.
+
+> **Tareas 5 a 9:** lo que sigue es el resumen original. Para ejecutarlas manda el plan ampliado, [`2026-12-08-fase-5-tareas-5-a-9.md`](2026-12-08-fase-5-tareas-5-a-9.md).
 
 ### Task 5: Tema, tipografía e interfaz
 **Archivos:** `src/theme.ts`, componentes y pantallas existentes, `src/app/(tabs)/_layout.tsx`, i18n.
