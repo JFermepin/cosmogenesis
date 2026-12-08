@@ -50,15 +50,22 @@ export function cosmosZoneTop(): number {
   return current?.zoneY ?? 0;
 }
 
-const anchors = new Map<string, Rect>();
+const anchors = new Map<string, { rect: Rect; owner: unknown }>();
 
-/** Rectángulo de ventana de un contador de recurso (`resource:<id>`); null lo borra. */
-export function setAnchor(key: string, rect: Rect | null): void {
-  if (rect === null) anchors.delete(key);
-  else anchors.set(key, rect);
+/**
+ * Rectángulo de ventana de un contador de recurso (`resource:<id>`). Las barras de Universo y de
+ * Mejoras comparten la clave: cada una registra con su `owner` (token estable por instancia).
+ */
+export function setAnchor(key: string, rect: Rect, owner: unknown): void {
+  anchors.set(key, { rect, owner });
+}
+
+/** Borra el ancla solo si sigue siendo de `owner` (el blur de una barra no pisa a la otra). */
+export function clearAnchor(key: string, owner: unknown): void {
+  if (anchors.get(key)?.owner === owner) anchors.delete(key);
 }
 
 export function anchorCenter(key: string): Point | null {
-  const rect = anchors.get(key);
+  const rect = anchors.get(key)?.rect;
   return rect ? windowToCanvas(rect.x + rect.width / 2, rect.y + rect.height / 2) : null;
 }

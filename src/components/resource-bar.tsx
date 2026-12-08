@@ -24,7 +24,10 @@ import { colors, radius, spacing, type } from '@/theme';
 import { useFxStore } from '@/visuals/fx/fx-store';
 import { SPRINGS } from '@/visuals/fx/motion';
 import { measureInWindowOnce } from '@/visuals/fx/measure';
-import { setAnchor } from '@/visuals/layout-registry';
+import { clearAnchor, setAnchor } from '@/visuals/layout-registry';
+
+/** Lo que dura la transición entre pestañas, con margen. */
+const SETTLE_MS = 450;
 
 /** Recursos visibles de la era, en orden de contenido, siempre en una sola fila. */
 export function ResourceBar({ era }: { era: EraId }) {
@@ -62,20 +65,26 @@ function ResourceItem({ id }: { id: ResourceId }) {
   // Ancla del contador para los "-costo" y las estelas. Solo vale la barra de la pestaña a la vista.
   const ref = useRef<ComponentRef<typeof Animated.View>>(null);
   const focused = useRef(false);
+  // Token estable por instancia: la barra de Universo y la de Mejoras comparten la clave.
+  const owner = useRef({}).current;
   const measure = useCallback(() => {
     measureInWindowOnce(ref.current, (rect) => {
-      if (focused.current && rect) setAnchor(`resource:${id}`, rect);
+      if (focused.current && rect) setAnchor(`resource:${id}`, rect, owner);
     });
-  }, [id]);
+  }, [id, owner]);
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
       measure();
+      // Otra vez al terminar la transición: si la barra se movió sin disparar onLayout, se corrige.
+      // (InteractionManager ya no existe en React Native 0.88: se usa un temporizador.)
+      const task = setTimeout(measure, SETTLE_MS);
       return () => {
         focused.current = false;
-        setAnchor(`resource:${id}`, null);
+        clearTimeout(task);
+        clearAnchor(`resource:${id}`, owner);
       };
-    }, [id, measure]),
+    }, [id, owner, measure]),
   );
   const bumpStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }, { rotate: `${tilt.get()}deg` }],

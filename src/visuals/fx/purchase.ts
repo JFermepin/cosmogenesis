@@ -1,8 +1,10 @@
+import type { Decimal } from '@/engine';
 import {
   canBuyGenerator,
   canBuyProject,
   canBuyUpgrade,
   GENERATORS,
+  generatorCost,
   type GeneratorId,
   type ProjectId,
   type ResourceId,
@@ -48,14 +50,16 @@ export function createPurchaseFx(deps: PurchaseDeps) {
   }
 
   return {
-    /** `from`: centro del botón en dp del canvas; `costText`: costo ya formateado. Devuelve si compró. */
-    buyGenerator(id: GeneratorId, from: Point, costText?: string): boolean {
+    /** `from`: centro del botón en dp del canvas; `formatCost`: formatea el costo, que se calcula al comprar. Devuelve si compró. */
+    buyGenerator(id: GeneratorId, from: Point, formatCost?: (cost: Decimal) => string): boolean {
       const { game } = store();
       if (!canBuyGenerator(game, id)) {
         deps.feedback.buyFailed();
         return false;
       }
       const before = game.generators[id];
+      // El costo se lee antes de gastar: la fila puede tener un valor viejo.
+      const costText = formatCost?.(generatorCost(game, id));
       const plan = planPurchase(id, before, before.add(1), newestEra(game))!;
       const animate = !deps.reduceMotion();
       if (animate && plan.hide.length > 0) deps.emit({ type: 'launch', hide: plan.hide });

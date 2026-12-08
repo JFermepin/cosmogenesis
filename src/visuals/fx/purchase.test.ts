@@ -104,8 +104,12 @@ describe('celebrations', () => {
   it('shows the spent cost and sends particles to the produced resource', () => {
     resetGameStore(withEnergy(createInitialState()));
     const d = deps();
-    createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 }, '15');
-    expect(d.spend).toHaveBeenCalledWith(expect.any(String), '15');
+    createPurchaseFx(d).buyGenerator(
+      'fluctuation',
+      { x: 0, y: 0 },
+      (cost) => `<${cost.toString()}>`,
+    );
+    expect(d.spend).toHaveBeenCalledWith(expect.any(String), '<40>');
     d.landings[0]();
     expect(d.trail).toHaveBeenCalledTimes(1);
   });

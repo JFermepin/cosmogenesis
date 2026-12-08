@@ -1,4 +1,4 @@
-import { FX_CAPS, addFx, type FxItem } from './fx-store';
+import { FX_CAPS, addFx, useFxStore, type FxItem } from './fx-store';
 
 const float = (id: number): FxItem => ({
   id,
@@ -35,5 +35,17 @@ describe('addFx', () => {
     for (let i = 1; i <= FX_CAPS.projectile; i++) items = addFx(items, projectile(i)).items;
     const result = addFx(items, projectile(99));
     expect(result.dropped?.id).toBe(1);
+  });
+});
+
+describe('useFxStore trail cap', () => {
+  it('bumps the counter of a trail pushed out by the cap', () => {
+    useFxStore.setState({ items: [], bumps: {} });
+    const trail = { kind: 'trail' as const, from: { x: 0, y: 0 }, to: { x: 1, y: 1 } };
+    for (let i = 0; i < FX_CAPS.trail; i++)
+      useFxStore.getState().add({ ...trail, resource: 'energy' });
+    expect(useFxStore.getState().bumps.energy).toBeUndefined();
+    useFxStore.getState().add({ ...trail, resource: 'energy' });
+    expect(useFxStore.getState().bumps.energy).toBe(1);
   });
 });

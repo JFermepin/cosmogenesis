@@ -64,6 +64,8 @@ export const useFxStore = create<FxStore>()((set, get) => ({
     const result = addFx(get().items, { ...item, id: nextId++ } as FxItem);
     set({ items: result.items });
     if (result.dropped?.kind === 'projectile') result.dropped.land();
+    // Una estela expulsada por el cupo no llega: el contador salta igual, una vez por compra.
+    if (result.dropped?.kind === 'trail') get().bump(result.dropped.resource);
   },
   remove: (id) => set({ items: get().items.filter((item) => item.id !== id) }),
   land: (id) => {
