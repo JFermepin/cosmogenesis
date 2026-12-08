@@ -14,10 +14,10 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
 ## Estado al 2026-12-08 (tareas 5 a 9 cerradas)
 | Tarea | Estado |
 |---|---|
-| 1. Rendimiento | Código hecho y revisado. S24 Ultra aprueba (control). **Falta medir el Galaxy A55** y crear `src/visuals/perf-budget.ts` con la configuración y la superficie que aprueben ([procedimiento y tabla](../../perf/2026-12-fase-5.md)) |
+| 1. Rendimiento | Código hecho y revisado. S24 Ultra aprueba (control). `perf-budget.ts` existe con la configuración provisoria. **La medición del Galaxy A55 pasa a la Fase 7 (Rendimiento)** ([procedimiento y tabla](../../perf/2026-12-fase-5.md)) |
 | 2, 3, 4, 10, 11 | Hechas, revisadas e integradas en `fase-5-pulido`. El ícono es el agujero negro (opción C) |
 | 5 a 9 | Hechas, revisadas y probadas en el celular con Expo Go (2026-12-08). Plan: [`2026-12-08-fase-5-tareas-5-a-9.md`](2026-12-08-fase-5-tareas-5-a-9.md). Ver "Resultado de las tareas 5 a 9" |
-| 12. Cierre | Sin empezar. Incluye la revisión de rendimiento en el celular (ver abajo) |
+| 12. Cierre | Sin empezar. Sin mediciones de rendimiento: pasan a la Fase 7 (ver la tarea 12) |
 
 ### Resultado de las tareas 5 a 9 (2026-12-08)
 - **Commits:**
@@ -35,8 +35,7 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
   - 5b: el cuerpo del Diario queda en **Jersey 10** (`type.body`, color `textMuted`, interlineado 24), como las tarjetas de recursos. Pixelify Sans se descartó y se desinstaló.
   - 6b y 9: recorridos completos sin fallas.
 - **Rendimiento:** en Expo Go, con la velocidad ×100, algunas animaciones se traban al comprar muy rápido o en un cambio de era. Expo Go corre en modo desarrollo y no sirve para juzgarlo.
-  - **Decisión del autor:** no se optimiza ahora. La revisión de rendimiento en el celular queda como última etapa de la fase (tarea 12), con el APK `perf` del juego completo y el A55.
-  - Hasta entonces se sigue con lo visual y lo mecánico.
+  - **Decisión del autor:** no se optimiza ahora. La revisión de rendimiento tiene su propia fase, la 7 (Rendimiento), después de la 6 (Ajustes y mecánicas), porque los ajustes van a cambiar el juego. Se hace con el APK `perf` del juego completo y el A55. Ver la hoja de ruta del spec, sección 8.
 - **Desvíos de los planes que siguen vigentes:**
   - `PixelButton.secondary`: es una acción siempre válida con estilo apagado y no se anuncia deshabilitada.
   - Mock global mínimo de Reanimated en `jest.setup.ts`. El mock oficial no funciona en este entorno; se amplía con lo justo.
@@ -194,7 +193,8 @@ Si con los tres pasos no alcanza, frenar y decidir con el usuario. La configurac
 - ⚠️ **Usuario:** `eas build --profile development --platform android` e instalar (último build de desarrollo de la fase).
 
 ### Task 12: Cierre
-- Repetir las mediciones de la tarea 1 con el juego completo (perfil `perf`), en una partida avanzada y en un celular más viejo si hay.
+- ~~Repetir las mediciones de la tarea 1 con el juego completo~~: pasan a la Fase 7 (Rendimiento), decisión del autor del 2026-12-08.
+- Pruebas manuales pendientes de la tarea 10 (modal offline, pruebas 5 y 7 de la Fase 4, sonido).
 - Recorrido con "reducir movimiento" y con "Sacudidas" apagado.
 - `npm test`, `npm run typecheck`, `git diff main --stat -- src/engine` vacío.
 - superpowers:requesting-code-review (`opus`), actualizar la hoja de ruta.
