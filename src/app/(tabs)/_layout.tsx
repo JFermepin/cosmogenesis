@@ -11,6 +11,7 @@ import { useGameStore } from '@/store/game-store';
 import { colors, fonts, hardShadow } from '@/theme';
 import { CosmosCanvas } from '@/visuals/cosmos-canvas';
 import { CrtOverlay } from '@/visuals/crt-overlay';
+import { FxLayer } from '@/visuals/fx/fx-layer';
 import { setCanvasFrame } from '@/visuals/layout-registry';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import { uiShake } from '@/visuals/visual-bus';
@@ -94,6 +95,7 @@ export default function TabsLayout() {
           />
         </Tabs>
       </Animated.View>
+      <FxLayer />
       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
     </View>
   );

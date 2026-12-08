@@ -11,9 +11,9 @@ import { tapCosmos } from '@/visuals/tap';
 import { cosmosZoneHeight } from './cosmos-zone-height';
 
 /** Posición del toque en la ventana: zona registrada + posición dentro de la zona. */
-function tapInZone(locationX: number, locationY: number, producing: boolean): void {
+function tapInZone(locationX: number, locationY: number, gain: string | null): void {
   const zone = cosmosZoneWindow();
-  tapCosmos((zone?.x ?? 0) + locationX, (zone?.y ?? 0) + locationY, producing);
+  tapCosmos((zone?.x ?? 0) + locationX, (zone?.y ?? 0) + locationY, gain);
 }
 
 const TAP_ERA = RESOURCES[TAP_RESOURCE].era;
@@ -54,10 +54,12 @@ export function CosmosZone({ era }: { era: EraId }) {
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={() => {
           // El lector de pantalla no da coordenadas: el toque va al centro de la zona.
-          ref.current?.measureInWindow((x, y, w, h) => tapCosmos(x + w / 2, y + h / 2, producing));
+          ref.current?.measureInWindow((x, y, w, h) =>
+            tapCosmos(x + w / 2, y + h / 2, producing ? value : null),
+          );
         }}
         onPressIn={({ nativeEvent }) =>
-          tapInZone(nativeEvent.locationX, nativeEvent.locationY, producing)
+          tapInZone(nativeEvent.locationX, nativeEvent.locationY, producing ? value : null)
         }
       />
       <View style={styles.selector} pointerEvents="box-none">

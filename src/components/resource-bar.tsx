@@ -1,5 +1,14 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import {
   ERA_RESOURCES,
@@ -11,6 +20,8 @@ import {
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
+import { useFxStore } from '@/visuals/fx/fx-store';
+import { SPRINGS } from '@/visuals/fx/motion';
 
 /** Recursos visibles de la era, en orden de contenido, siempre en una sola fila. */
 export function ResourceBar({ era }: { era: EraId }) {
@@ -32,9 +43,25 @@ function ResourceItem({ id }: { id: ResourceId }) {
   const amount = useGameStore((s) => format(s.game.resources[id]));
   const rate = useGameStore((s) => format(resourceRatePerSecond(s.game, id)));
   const name = t(`resource.${id}`);
+  const reduceMotion = useReducedMotion();
+  const bumps = useFxStore((s) => s.bumps[id] ?? 0);
+  const lastBumps = useRef(bumps);
+  const scale = useSharedValue(1);
+  const tilt = useSharedValue(0);
+  useEffect(() => {
+    if (bumps === lastBumps.current) return;
+    lastBumps.current = bumps;
+    scale.set(withSequence(withTiming(1.3, { duration: 0 }), withSpring(1, SPRINGS.bouncy)));
+    if (!reduceMotion) {
+      tilt.set(withSequence(withTiming(-3, { duration: 0 }), withSpring(0, SPRINGS.bouncy)));
+    }
+  }, [bumps, reduceMotion, scale, tilt]);
+  const bumpStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }, { rotate: `${tilt.get()}deg` }],
+  }));
   return (
-    <View
-      style={styles.item}
+    <Animated.View
+      style={[styles.item, bumpStyle]}
       accessible
       accessibilityLabel={t('resourceBar.a11y', { resource: name, amount, rate })}
     >
@@ -45,7 +72,7 @@ function ResourceItem({ id }: { id: ResourceId }) {
         {amount}
       </Text>
       <Text style={[type.muted, styles.rate]}>{t('resourceBar.rate', { value: rate })}</Text>
-    </View>
+    </Animated.View>
   );
 }
 

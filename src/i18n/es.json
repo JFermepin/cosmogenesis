@@ -233,6 +233,11 @@
       "description": "Alrededor de las estrellas jóvenes gira un disco de gas y polvo donde se forman los planetas. Habilita el planeta rocoso."
     }
   },
+  "fx": {
+    "gain": "+{{value}}",
+    "spend": "-{{value}}",
+    "redHot": "¡Al rojo vivo!"
+  },
   "universe": {
     "tap": "Perturbar el vacío",
     "tapHint": "+{{value}} de energía",

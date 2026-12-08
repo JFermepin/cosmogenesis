@@ -233,6 +233,11 @@
       "description": "Young stars are surrounded by a disk of gas and dust where planets form. Unlocks the rocky planet."
     }
   },
+  "fx": {
+    "gain": "+{{value}}",
+    "spend": "-{{value}}",
+    "redHot": "Red hot!"
+  },
   "universe": {
     "tap": "Disturb the vacuum",
     "tapHint": "+{{value}} energy",

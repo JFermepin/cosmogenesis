@@ -10,11 +10,34 @@ jest.mock('@sentry/react-native', () => ({
 // Reanimated (y worklets) necesitan el runtime nativo: en Jest se reemplazan por un mock m�nimo.
 // Las animaciones CSS (`animationName`, `steps`) no se simulan; las pruebas no miran movimiento.
 jest.mock('react-native-reanimated', () => {
-  const { View } = require('react-native');
+  const { useRef } = require('react');
+  const { Text, View } = require('react-native');
+  const noop = (value: unknown) => value;
   return {
     __esModule: true,
-    default: { View },
+    default: { View, Text, createAnimatedComponent: (component: unknown) => component },
     useReducedMotion: jest.fn(() => false),
     steps: () => 'steps',
+    Easing: { linear: 'linear', quad: 'quad', out: noop, steps: () => 'steps' },
+    // Un valor compartido de mentira: guarda el último valor asignado.
+    useSharedValue: (initial: unknown) => {
+      const ref = useRef(null as any);
+      if (ref.current === null) {
+        const shared = {
+          value: initial,
+          get: () => shared.value,
+          set: (next: unknown) => {
+            shared.value = next;
+          },
+        };
+        ref.current = shared;
+      }
+      return ref.current;
+    },
+    useAnimatedStyle: () => ({}),
+    withTiming: noop,
+    withSpring: noop,
+    withSequence: (...values: unknown[]) => values[values.length - 1],
+    interpolate: noop,
   };
 });

@@ -49,7 +49,15 @@ jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 jest.mock('@/components/notice-host', () => ({ NoticeHost: () => null }));
 jest.mock('@/services/sentry', () => ({ initSentry: jest.fn() }));
 jest.mock('@/store/persistence', () => ({ startGame: jest.fn(), saveNow: jest.fn() }));
-jest.mock('@/audio', () => ({ feedback: { setSettings: jest.fn() } }));
+jest.mock('@/audio', () => ({
+  feedback: {
+    setSettings: jest.fn(),
+    setEra: jest.fn(),
+    startMusic: jest.fn(),
+    pause: jest.fn(),
+    resume: jest.fn(),
+  },
+}));
 
 /** Se lee antes de cualquier render: startGame corre al importar el layout. */
 const startedOnImport = jest.mocked(startGame).mock.calls.length;

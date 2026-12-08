@@ -1,5 +1,14 @@
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   GENERATORS,
   canBuyGenerator,
@@ -12,6 +21,9 @@ import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { spacing, type } from '@/theme';
+import { SPRINGS } from '@/visuals/fx/motion';
+import { purchaseFx } from '@/visuals/fx/purchase-fx';
+import { windowToCanvas } from '@/visuals/layout-registry';
 
 export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) {
   const { t } = useTranslation();
@@ -21,29 +33,61 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
   const rate = useGameStore((s) => format(productionPerSecond(s.game, id)));
   const cost = useGameStore((s) => format(generatorCost(s.game, id), 'ceil'));
   const affordable = useGameStore((s) => canBuyGenerator(s.game, id));
-  const buy = useGameStore((s) => s.buyGenerator);
+  const buttonRef = useRef<ComponentRef<typeof View>>(null);
+  const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
   const name = t(`generator.${id}.name`);
   const resource = t(`resource.${def.cost.resource}`);
 
+  const onBuy = () => {
+    // `from` es el centro del botón: de ahí sale el proyectil.
+    buttonRef.current?.measureInWindow((x, y, w, h) => {
+      const bought = purchaseFx.buyGenerator(id, windowToCanvas(x + w / 2, y + h / 2));
+      setKicks((k) => (bought ? { ...k, ok: k.ok + 1 } : { ...k, nope: k.nope + 1 }));
+    });
+  };
+
   return (
-    <Card index={index}>
+    <Card index={index} squash={kicks.ok}>
       <View style={styles.header}>
         <Text style={[type.heading, styles.name]}>{name}</Text>
-        <Text style={type.amount}>{t('generators.owned', { value: owned })}</Text>
+        <OwnedCount text={t('generators.owned', { value: owned })} jump={kicks.ok} />
       </View>
       <Text style={type.muted}>{t(`generator.${id}.description`)}</Text>
       <Text style={[type.body, styles.rate]}>
         {t('generators.rate', { value: rate, resource: t(`resource.${def.produces.resource}`) })}
       </Text>
-      <PixelButton
-        ready={affordable}
-        // Sin saldo no hace nada todavía; la tarea 7 suma el temblor y el sonido.
-        onPress={() => affordable && buy(id)}
-        label={t('generators.buy', { cost, resource })}
-        accessibilityLabel={t('generators.buyA11y', { name, cost, resource })}
-      />
+      {/* collapsable={false}: en Android hace falta para que measureInWindow mida la vista. */}
+      <View ref={buttonRef} collapsable={false}>
+        <PixelButton
+          ready={affordable}
+          onPress={onBuy}
+          flash={kicks.ok}
+          nope={kicks.nope}
+          label={t('generators.buy', { cost, resource })}
+          accessibilityLabel={t('generators.buyA11y', { name, cost, resource })}
+        />
+      </View>
     </Card>
   );
+}
+
+/** La cantidad ("x19") salta al comprar. */
+function OwnedCount({ text, jump }: { text: string; jump: number }) {
+  const reduceMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+  const tilt = useSharedValue(0);
+  const last = useRef(jump);
+  useEffect(() => {
+    if (jump === last.current) return;
+    last.current = jump;
+    if (reduceMotion) return;
+    scale.set(withSequence(withTiming(1.8, { duration: 0 }), withSpring(1, SPRINGS.bouncy)));
+    tilt.set(withSequence(withTiming(-8, { duration: 0 }), withSpring(0, SPRINGS.bouncy)));
+  }, [jump, reduceMotion, scale, tilt]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }, { rotate: `${tilt.get()}deg` }],
+  }));
+  return <Animated.Text style={[type.amount, style]}>{text}</Animated.Text>;
 }
 
 const styles = StyleSheet.create({
