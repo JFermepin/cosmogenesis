@@ -25,6 +25,10 @@ export function setCosmosZone(rect: Rect): void {
   publish();
 }
 
+export function cosmosZoneWindow(): Rect | null {
+  return zone;
+}
+
 export function windowToCanvas(x: number, y: number): Point {
   return { x: x - (frame?.x ?? 0), y: y - (frame?.y ?? 0) };
 }

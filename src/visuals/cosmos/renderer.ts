@@ -152,8 +152,14 @@ export interface CosmosRenderer {
   shake: UiShake;
 }
 
-export function createCosmosRenderer(capacity: number): CosmosRenderer {
+/**
+ * `lastEventId`: id del último evento de la cola al crear el renderer. La cola sobrevive al
+ * desmontaje del canvas; así un renderer nuevo no repite eventos viejos.
+ */
+export function createCosmosRenderer(capacity: number, lastEventId: number): CosmosRenderer {
   'worklet';
+  const effect = Skia.RuntimeEffect.Make(COSMOS_SKSL);
+  if (effect === null) throw new Error('cosmos SkSL failed to compile');
   const colors = {} as Record<EraId, SkColor[]>;
   const paletteUniforms = {} as Record<EraId, number[]>;
   const eras = Object.keys(PALETTES) as EraId[];
@@ -189,7 +195,7 @@ export function createCosmosRenderer(capacity: number): CosmosRenderer {
   const dimPaint = Skia.Paint();
   dimPaint.setColor(Skia.Color(`rgba(0, 0, 0, ${DIM_ALPHA})`));
   return {
-    effect: Skia.RuntimeEffect.Make(COSMOS_SKSL)!,
+    effect,
     recorder: Skia.PictureRecorder(),
     shaderPaint: Skia.Paint(),
     pointPaint,
@@ -213,7 +219,7 @@ export function createCosmosRenderer(capacity: number): CosmosRenderer {
     pairAcc: 0,
     stars,
     nova: null,
-    lastEventId: 0,
+    lastEventId,
     hidden: [],
     born: [],
     drawnEra: null,
@@ -301,6 +307,11 @@ function flushBatches(r: CosmosRenderer, canvas: SkCanvas, colors: SkColor[]): v
     canvas.drawPoints(PointMode.Points, batch.list, r.pointPaint);
     batch.used = 0;
   }
+}
+
+function discardBatches(r: CosmosRenderer): void {
+  'worklet';
+  for (let i = 0; i < r.batches.length; i++) r.batches[i].used = 0;
 }
 
 function addRing(r: CosmosRenderer, x: number, y: number, duration: number, radius: number): void {
@@ -769,10 +780,8 @@ export function renderCosmos(
     r.lastEventId = events[i].id;
     applyEvent(r, events[i].event, input, now);
   }
-  if (r.frozen !== null) {
-    if (r.clock.crunch >= 0 && crunchDone(r.clock, rm)) bigBang(r, input);
-    else if (r.clock.crunch < 0 && now > r.frozen.until) r.frozen = null;
-  }
+  if (r.clock.crunch >= 0 && crunchDone(r.clock, rm)) bigBang(r, input);
+  else if (r.frozen !== null && r.clock.crunch < 0 && now > r.frozen.until) r.frozen = null;
   if (r.hidden.length > 0) r.hidden = r.hidden.filter((h) => h.until > now);
   if (r.born.length > 0) r.born = r.born.filter((b) => r.clock.time - b.at < BORN_SECONDS + 0.5);
 
@@ -810,12 +819,14 @@ export function renderCosmos(
   if (input.dimmed) {
     canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
   }
+  // Pares, ondas y supernova avanzan siempre; con la escena atenuada solo se descarta su dibujo.
+  drawPairs(r, scene.era, vdt, r.clock.fog, !rm && !input.dimmed);
+  drawRings(r, vdt);
+  drawNova(r, vdt);
+  if (input.dimmed) discardBatches(r);
   drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
   if (!input.dimmed) {
-    drawPairs(r, scene.era, vdt, r.clock.fog, !rm);
     drawActors(r, cast, t);
-    drawRings(r, vdt);
-    drawNova(r, vdt);
     drawParticles(r, t);
   }
   drawPlanet(r, scene, t);
@@ -839,11 +850,11 @@ export function disposeRenderer(r: CosmosRenderer): void {
   'worklet';
   r.image?.dispose();
   r.surface?.dispose();
-  r.shaderPaint.dispose();
-  r.pointPaint.dispose();
-  r.dimPaint.dispose();
-  r.recorder.dispose();
-  r.effect.dispose();
+  r.shaderPaint?.dispose();
+  r.pointPaint?.dispose();
+  r.dimPaint?.dispose();
+  r.recorder?.dispose();
+  r.effect?.dispose();
   r.picture = null;
   r.image = null;
   r.surface = null;

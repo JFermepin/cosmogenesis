@@ -21,12 +21,14 @@ const icon =
     <PixelIcon grid={TAB_ICONS[name]} color={color} size={22} />
   );
 
+const TAB_PATHS = ['/', '/upgrades', '/constants', '/journal'];
+
 export default function TabsLayout() {
   const { t } = useTranslation();
   const badge = useGameStore((s) => crunchUnlocksPurchase(s.game));
   const pathname = usePathname();
-  // Con Ajustes abierto (modal a pantalla completa) el canvas no se ve: se pausa.
-  const active = pathname !== '/settings';
+  // Fuera de las pestañas (p. ej. Ajustes, a pantalla completa) el canvas no se ve: se pausa.
+  const active = TAB_PATHS.includes(pathname);
   useCosmosHost(pathname !== '/');
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -37,6 +39,7 @@ export default function TabsLayout() {
   return (
     <View
       ref={rootRef}
+      collapsable={false}
       style={styles.root}
       onLayout={({ nativeEvent }) => {
         setSize({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });

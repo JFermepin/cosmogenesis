@@ -3,6 +3,7 @@ import { AppState, StyleSheet } from 'react-native';
 import { Canvas, Picture, Skia, type SkPicture } from '@shopify/react-native-skia';
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { colors } from '@/theme';
 import { reportError } from '@/store/report';
 import {
   commitPicture,
@@ -13,6 +14,7 @@ import {
 } from './cosmos/renderer';
 import { displayPeriod } from './perf/frame-stats';
 import { PERF_BUDGET } from './perf-budget';
+import type { EventQueue } from './visual-events';
 import { cosmosLayout, sceneActors, sceneInput, uiShake, visualQueue } from './visual-bus';
 
 const DISPLAY_SAMPLES = 30;
@@ -24,6 +26,12 @@ interface Loop {
   last: number;
   failed: boolean;
   shaking: boolean;
+}
+
+function lastQueuedId(queue: EventQueue): number {
+  'worklet';
+  const { items } = queue;
+  return items.length === 0 ? 0 : items[items.length - 1].id;
 }
 
 function reportFailure(message: string): void {
@@ -38,7 +46,11 @@ function reportFailure(message: string): void {
 export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boolean }) {
   const [empty] = useState<SkPicture>(() => {
     const recorder = Skia.PictureRecorder();
-    recorder.beginRecording();
+    const canvas = recorder.beginRecording();
+    const paint = Skia.Paint();
+    paint.setColor(Skia.Color(colors.background));
+    canvas.drawPaint(paint);
+    paint.dispose();
     return recorder.finishRecordingAsPicture();
   });
   const picture = useSharedValue<SkPicture>(empty);
@@ -48,7 +60,7 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
   const frame = useFrameCallback(({ timestamp }) => {
     'worklet';
     const layout = cosmosLayout.get();
-    if (stopped.get() || layout.width === 0) return;
+    if (stopped.get() || layout.width === 0 || layout.height === 0) return;
     let state = loop.get();
     if (state === null) {
       state = {
@@ -72,7 +84,11 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
     }
     state.last = timestamp;
     try {
-      if (state.renderer === null) state.renderer = createCosmosRenderer(PERF_BUDGET.particles);
+      if (state.renderer === null)
+        state.renderer = createCosmosRenderer(
+          PERF_BUDGET.particles,
+          lastQueuedId(visualQueue.get()),
+        );
       const next = renderCosmos(
         state.renderer,
         timestamp,
@@ -98,7 +114,12 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
   }, false);
 
   useEffect(() => {
-    const update = () => frame.setActive(active && AppState.currentState === 'active');
+    const update = () => {
+      const state = AppState.currentState;
+      const on = active && state !== 'background' && state !== 'inactive';
+      frame.setActive(on);
+      if (!on) uiShake.set({ x: 0, y: 0, r: 0 });
+    };
     update();
     const subscription = AppState.addEventListener('change', update);
     return () => subscription.remove();
@@ -111,9 +132,13 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
       scheduleOnUI(() => {
         'worklet';
         stopped.set(true);
-        const state = loop.get();
-        if (state?.renderer) disposeRenderer(state.renderer);
-        loop.set(null);
+        try {
+          const state = loop.get();
+          if (state?.renderer) disposeRenderer(state.renderer);
+          loop.set(null);
+        } catch {
+          // El desmontaje nunca debe lanzar en el hilo de UI.
+        }
       });
     };
   }, [loop, stopped]);
