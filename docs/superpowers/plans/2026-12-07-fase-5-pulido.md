@@ -11,13 +11,48 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
 - Lógica en `.ts` puro con TDD; los `.tsx` de Skia solo dibujan.
 - APIs de Skia, expo-audio y Reanimated: consultar la documentación de la versión instalada y las skills `expo:expo-animation` y `expo:expo-examples`; no suponerlas de memoria.
 
-## Estado al 2026-12-08
+## Estado al 2026-12-08 (tareas 5 a 9 cerradas)
 | Tarea | Estado |
 |---|---|
 | 1. Rendimiento | Código hecho y revisado. S24 Ultra aprueba (control). **Falta medir el Galaxy A55** y crear `src/visuals/perf-budget.ts` con la configuración y la superficie que aprueben ([procedimiento y tabla](../../perf/2026-12-fase-5.md)) |
 | 2, 3, 4, 10, 11 | Hechas, revisadas e integradas en `fase-5-pulido`. El ícono es el agujero negro (opción C) |
-| 5 a 9 | Ampliadas en [`2026-12-08-fase-5-tareas-5-a-9.md`](2026-12-08-fase-5-tareas-5-a-9.md). Ya no esperan el A55 (ver abajo) |
-| 12. Cierre | Sin empezar |
+| 5 a 9 | Hechas, revisadas y probadas en el celular con Expo Go (2026-12-08). Plan: [`2026-12-08-fase-5-tareas-5-a-9.md`](2026-12-08-fase-5-tareas-5-a-9.md). Ver "Resultado de las tareas 5 a 9" |
+| 12. Cierre | Sin empezar. Incluye la revisión de rendimiento en el celular (ver abajo) |
+
+### Resultado de las tareas 5 a 9 (2026-12-08)
+- **Commits:**
+  - 5a: `8ee0368`, `88b17b5`.
+  - 5b: `8b0844f`, `3d87976`, `e6fefc0`.
+  - 6a: `ee7fb6d`, `eb251c5`.
+  - 6b: `e042246`, `d70d304`.
+  - 7: `88196c6`, `5489ba3`, `2ee12e3`.
+  - 8: `72c0751`, `6f0f9c0`, `aa6e10f`.
+  - 9: `401bdfe`, `82f92f6`, `b50a63c`.
+  - Los commits `fix`/`test` posteriores a cada `feat` salen de las revisiones.
+- **Verificación:** 80 suites y 1275 tests en verde, typecheck limpio, `git diff main --stat -- src/engine` vacío.
+- **Pruebas en el celular (Expo Go):** todas aprobadas por el autor.
+  - 5a: Jersey 10 muestra todos los glifos (á é í ó ú ñ ¿ ¡ α Λ ✦ · × → … y exponentes); ninguno cae en la fuente del sistema.
+  - 5b: el cuerpo del Diario queda en **Jersey 10** (`type.body`, color `textMuted`, interlineado 24), como las tarjetas de recursos. Pixelify Sans se descartó y se desinstaló.
+  - 6b y 9: recorridos completos sin fallas.
+- **Rendimiento:** en Expo Go, con la velocidad ×100, algunas animaciones se traban al comprar muy rápido o en un cambio de era. Expo Go corre en modo desarrollo y no sirve para juzgarlo.
+  - **Decisión del autor:** no se optimiza ahora. La revisión de rendimiento en el celular queda como última etapa de la fase (tarea 12), con el APK `perf` del juego completo y el A55.
+  - Hasta entonces se sigue con lo visual y lo mecánico.
+- **Desvíos de los planes que siguen vigentes:**
+  - `PixelButton.secondary`: es una acción siempre válida con estilo apagado y no se anuncia deshabilitada.
+  - Mock global mínimo de Reanimated en `jest.setup.ts`. El mock oficial no funciona en este entorno; se amplía con lo justo.
+  - Toque: se calcula con la zona registrada más `locationX/Y`. Las mediciones pasan por `measureInWindowOnce` (`src/visuals/fx/measure.ts`), que responde una vez o da `null`.
+  - Las anclas de `layout-registry` tienen dueño.
+  - Avisos: el modal de fin del MVP (`firstWorld`) se encola aunque se anime. Los títulos en vivo van escalonados, con la era primero. Si un título diferido no puede verse, su aviso se re-encola. No se anima nada bajo un modal.
+- **Deuda anotada (no bloquea):**
+  - `useReducedMotion` de Reanimated se lee al arrancar: cambiar "Quitar animaciones" con la app abierta no se refleja.
+  - Con reducir movimiento, el toque no tiene feedback visual y la barra de recursos mantiene el escalado.
+  - Atenuado del fondo en otras pestañas: estrellas, núcleo y planeta quedan a brillo pleno.
+  - Botones sin saldo con `accessibilityState.disabled`, por decisión del plan. Verificar con TalkBack que se puedan activar.
+  - `loop.set(null)` va dentro del `try` del dispose del canvas: moverlo a `finally`.
+  - Hay dos casos de títulos que se pueden perder o superponer:
+    - un título en espera se descarta a los 3 s justos;
+    - títulos de ticks distintos no se escalonan.
+  - `setEra` del audio se llama dos veces en un cambio de era en vivo (`preload` doble).
 
 - **Decisión del autor (2026-12-08): las tareas 5 a 9 no esperan la medición del A55.** Usan una configuración **provisoria** en `src/visuals/perf-budget.ts`: TextureView, píxel de 4 dp, fondo a 60 fps y 300 partículas. Es la que aprobó el S24 Ultra (gama alta; los números no se anotaron). Todo lo visual lee de ese archivo y de ningún otro lado. El A55 se mide después; si no aprueba, se cambia solo `perf-budget.ts`, siguiendo el orden de la tarea 1, y se vuelve a medir. La tarea 12 no cierra la fase sin esa medición.
 - **De la tarea 10 faltan las pruebas manuales** en el celular (modal offline, pruebas 5 y 7 de la Fase 4); las de sonido y háptica, después de la tarea 7.
