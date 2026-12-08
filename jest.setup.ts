@@ -35,7 +35,11 @@ jest.mock('react-native-reanimated', () => {
       return ref.current;
     },
     useAnimatedStyle: () => ({}),
-    withTiming: noop,
+    // Termina al instante: el callback de fin corre con `finished = true`.
+    withTiming: jest.fn((value: unknown, _config?: unknown, done?: (finished: boolean) => void) => {
+      done?.(true);
+      return value;
+    }),
     withSpring: noop,
     withSequence: (...values: unknown[]) => values[values.length - 1],
     interpolate: noop,

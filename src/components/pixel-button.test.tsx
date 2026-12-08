@@ -21,4 +21,13 @@ describe('PixelButton', () => {
     await fireEvent.press(button);
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  it('renders when flash and nope change', async () => {
+    const { rerender } = await render(
+      <PixelButton ready label="Comprar" onPress={jest.fn()} flash={0} nope={0} />,
+    );
+    await rerender(<PixelButton ready label="Comprar" onPress={jest.fn()} flash={1} nope={0} />);
+    await rerender(<PixelButton ready label="Comprar" onPress={jest.fn()} flash={1} nope={1} />);
+    expect(screen.getByRole('button')).toBeOnTheScreen();
+  });
 });

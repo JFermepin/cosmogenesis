@@ -23,7 +23,7 @@ import { useGameStore } from '@/store/game-store';
 import { spacing, type } from '@/theme';
 import { SPRINGS } from '@/visuals/fx/motion';
 import { purchaseFx } from '@/visuals/fx/purchase-fx';
-import { windowToCanvas } from '@/visuals/layout-registry';
+import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
 
 export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) {
   const { t } = useTranslation();
@@ -39,9 +39,9 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
   const resource = t(`resource.${def.cost.resource}`);
 
   const onBuy = () => {
-    // `from` es el centro del botón: de ahí sale el proyectil.
-    buttonRef.current?.measureInWindow((x, y, w, h) => {
-      const bought = purchaseFx.buyGenerator(id, windowToCanvas(x + w / 2, y + h / 2));
+    // `from`: centro del botón, o del cosmos si no se pudo medir.
+    measureBuyOrigin(buttonRef.current, (from) => {
+      const bought = purchaseFx.buyGenerator(id, from);
       setKicks((k) => (bought ? { ...k, ok: k.ok + 1 } : { ...k, nope: k.nope + 1 }));
     });
   };

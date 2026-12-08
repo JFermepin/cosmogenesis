@@ -59,14 +59,10 @@ const FloatFx = memo(function FloatFx({ item }: { item: Of<'float'> }) {
   useEffect(() => {
     const duration = reduceMotion ? 600 : gain ? 950 : 800;
     p.set(
-      withTiming(
-        1,
-        { duration, easing: gain ? Easing.out(Easing.quad) : Easing.linear },
-        (finished) => {
-          'worklet';
-          if (finished) scheduleOnRN(finish, id);
-        },
-      ),
+      withTiming(1, { duration, easing: gain ? Easing.out(Easing.quad) : Easing.linear }, () => {
+        'worklet';
+        scheduleOnRN(finish, id);
+      }),
     );
   }, [p, id, gain, reduceMotion]);
 
@@ -118,9 +114,10 @@ const ProjectileFx = memo(function ProjectileFx({ item }: { item: Of<'projectile
 
   useEffect(() => {
     p.set(
-      withTiming(1, { duration: FLIGHT_MS, easing: Easing.steps(14) }, (finished) => {
+      withTiming(1, { duration: FLIGHT_MS, easing: Easing.steps(14) }, () => {
         'worklet';
-        if (finished) scheduleOnRN(landProjectile, id);
+        // También si la animación se cancela: el proyectil aterriza una vez y libera su cupo.
+        scheduleOnRN(landProjectile, id);
       }),
     );
   }, [p, id]);
@@ -159,9 +156,9 @@ const TitleFx = memo(function TitleFx({ item }: { item: Of<'title'> }) {
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(text);
     p.set(
-      withTiming(1, { duration: TITLE_MS[tone], easing: Easing.linear }, (finished) => {
+      withTiming(1, { duration: TITLE_MS[tone], easing: Easing.linear }, () => {
         'worklet';
-        if (finished) scheduleOnRN(finish, id);
+        scheduleOnRN(finish, id);
       }),
     );
   }, [p, id, text, tone]);
