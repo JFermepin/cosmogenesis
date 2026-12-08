@@ -54,7 +54,7 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
   - `setEra` del audio se llama dos veces en un cambio de era en vivo (`preload` doble).
 
 - **Decisión del autor (2026-12-08): las tareas 5 a 9 no esperan la medición del A55.** Usan una configuración **provisoria** en `src/visuals/perf-budget.ts`: TextureView, píxel de 4 dp, fondo a 60 fps y 300 partículas. Es la que aprobó el S24 Ultra (gama alta; los números no se anotaron). Todo lo visual lee de ese archivo y de ningún otro lado. El A55 se mide después; si no aprueba, se cambia solo `perf-budget.ts`, siguiendo el orden de la tarea 1, y se vuelve a medir. La tarea 12 no cierra la fase sin esa medición.
-- **De la tarea 10 faltan las pruebas manuales** en el celular (modal offline, pruebas 5 y 7 de la Fase 4); las de sonido y háptica, después de la tarea 7.
+- **Pruebas manuales de la tarea 10: hechas (2026-12-08, Expo Go).** El autor las aprobó: modal offline, música y sonido, y las pruebas 5 (hora atrasada) y 7 (el modal de Recombinación vuelve tras cerrar la app) de la Fase 4. Desde la tarea 9, la prueba 7 se hace en otra pestaña, porque en Universo la recombinación se anima sin modal. Falta confirmar la háptica.
 - **Build de desarrollo: abandonado (2026-12-08).** Con Skia, el plan gratuito de EAS se quedó sin memoria una y otra vez, y el autor decidió dejar de intentarlo. **En el celular se prueba con Expo Go:** `npm run go` (`expo start --go`, commit `f24b5c8`). Expo Go no trae MMKV: ahí el guardado usa `src/persistence/file-storage.ts`, y nuestros builds siguen con MMKV.
   - **Regla para todo lo que se agregue:** tiene que funcionar en Expo Go. Solo JS puro o librerías que Expo Go ya trae, en la versión que fija `npx expo install`. Skia, Reanimated, Worklets, Gesture Handler, expo-audio, expo-haptics, expo-font y expo-splash-screen están incluidas; `@expo-google-fonts/*` es JS. Nada de librerías nativas nuevas, config plugins que cambien el nativo ni `eas build --profile development`. Antes de agregar una dependencia, confirmar que Expo Go la incluye; si no, frenar y decidirlo con el autor.
   - **Rendimiento:** Expo Go corre en modo desarrollo y no sirve para medir fps ni temperatura. Las mediciones (A55 y tarea 12) se hacen con el APK del perfil `perf`, que sí compila en EAS (build `74b3317a`; para medir el juego completo hay que generar uno nuevo).
@@ -194,7 +194,7 @@ Si con los tres pasos no alcanza, frenar y decidir con el usuario. La configurac
 
 ### Task 12: Cierre
 - ~~Repetir las mediciones de la tarea 1 con el juego completo~~: pasan a la Fase 7 (Rendimiento), decisión del autor del 2026-12-08.
-- Pruebas manuales pendientes de la tarea 10 (modal offline, pruebas 5 y 7 de la Fase 4, sonido).
+- ~~Pruebas manuales pendientes de la tarea 10~~: hechas el 2026-12-08. Solo falta confirmar la háptica en el celular.
 - Recorrido con "reducir movimiento" y con "Sacudidas" apagado.
 - `npm test`, `npm run typecheck`, `git diff main --stat -- src/engine` vacío.
 - superpowers:requesting-code-review (`opus`), actualizar la hoja de ruta.
