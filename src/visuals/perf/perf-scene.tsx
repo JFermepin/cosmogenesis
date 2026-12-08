@@ -169,6 +169,7 @@ export function PerfScene() {
               label: t(`perf.surface.${value}`),
             }))}
             selected={selected.surface}
+            accessibilityLabel={t('perf.surfaceA11y')}
             onSelect={(surface) => choose({ surface })}
           />
           <ChipGroup
@@ -177,6 +178,7 @@ export function PerfScene() {
               label: t('perf.pixelValue', { value }),
             }))}
             selected={String(selected.pixelDp)}
+            accessibilityLabel={t('perf.pixelA11y')}
             onSelect={(key) => choose({ pixelDp: Number(key) })}
           />
           <ChipGroup
@@ -185,6 +187,7 @@ export function PerfScene() {
               label: t('perf.fpsValue', { value }),
             }))}
             selected={String(selected.bgFps)}
+            accessibilityLabel={t('perf.fpsA11y')}
             onSelect={(key) => choose({ bgFps: Number(key) })}
           />
           <ChipGroup
@@ -193,6 +196,7 @@ export function PerfScene() {
               label: t('perf.particlesValue', { value }),
             }))}
             selected={String(selected.particles)}
+            accessibilityLabel={t('perf.particlesA11y')}
             onSelect={(key) => choose({ particles: Number(key) })}
           />
           <View style={styles.actions}>

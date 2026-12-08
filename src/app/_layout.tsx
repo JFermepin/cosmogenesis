@@ -1,6 +1,7 @@
 import '@/i18n';
 import { useEffect } from 'react';
 import { Jersey10_400Regular, useFonts } from '@expo-google-fonts/jersey-10';
+import { PixelifySans_400Regular } from '@expo-google-fonts/pixelify-sans';
 import * as SplashScreen from 'expo-splash-screen';
 import { Stack } from 'expo-router/stack';
 import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation';
@@ -41,7 +42,10 @@ export const unstable_settings = { anchor: '(tabs)' };
 
 function RootLayout() {
   const { t } = useTranslation();
-  const [fontsLoaded, fontError] = useFonts({ Jersey10_400Regular });
+  const [fontsLoaded, fontError] = useFonts({
+    Jersey10_400Regular,
+    PixelifySans_400Regular,
+  });
   useEffect(() => {
     if (fontError) reportError('font failed', { error: String(fontError) });
     if (fontsLoaded || fontError) SplashScreen.hideAsync().catch(() => {});

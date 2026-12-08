@@ -22,6 +22,7 @@ export function EraSelector() {
       <ChipGroup
         options={eras.map((id) => ({ key: id, label: t(`era.${id}.name`) }))}
         selected={selected}
+        accessibilityLabel={t('eraSelector.a11y')}
         onSelect={selectEra}
       />
     </View>

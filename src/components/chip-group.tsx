@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text } from 'react-native';
 import { colors, radius, spacing, type } from '@/theme';
 
 export interface ChipOption<K extends string> {
@@ -10,16 +11,31 @@ interface ChipGroupProps<K extends string> {
   options: readonly ChipOption<K>[];
   selected: K;
   onSelect: (key: K) => void;
+  accessibilityLabel: string;
 }
 
-export function ChipGroup<K extends string>({ options, selected, onSelect }: ChipGroupProps<K>) {
+export function ChipGroup<K extends string>({
+  options,
+  selected,
+  onSelect,
+  accessibilityLabel,
+}: ChipGroupProps<K>) {
+  const scroll = useRef<ScrollViewInstance>(null);
+  const offsets = useRef(new Map<K, number>());
+  useEffect(() => {
+    const x = offsets.current.get(selected);
+    if (x !== undefined)
+      scroll.current?.scrollTo({ x: Math.max(0, x - spacing.md), animated: true });
+  }, [selected]);
   return (
     <ScrollView
+      ref={scroll}
       horizontal
       showsHorizontalScrollIndicator={false}
       style={styles.scroll}
       contentContainerStyle={styles.row}
       accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
     >
       {options.map((option) => {
         const active = option.key === selected;
@@ -28,6 +44,7 @@ export function ChipGroup<K extends string>({ options, selected, onSelect }: Chi
             key={option.key}
             accessibilityRole="radio"
             accessibilityState={{ checked: active }}
+            onLayout={({ nativeEvent }) => offsets.current.set(option.key, nativeEvent.layout.x)}
             onPress={() => onSelect(option.key)}
             style={({ pressed }) => [
               styles.chip,

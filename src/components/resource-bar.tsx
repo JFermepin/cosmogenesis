@@ -12,7 +12,7 @@ import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
 
-/** Recursos visibles de la era, en orden de contenido (con más de 3, usa dos filas). */
+/** Recursos visibles de la era, en orden de contenido, siempre en una sola fila. */
 export function ResourceBar({ era }: { era: EraId }) {
   const ids = useGameStore(
     useShallow((s) => visibleResources(s.game).filter((id) => ERA_RESOURCES[era].includes(id))),
@@ -20,13 +20,13 @@ export function ResourceBar({ era }: { era: EraId }) {
   return (
     <View style={styles.bar}>
       {ids.map((id) => (
-        <ResourceItem key={id} id={id} half={ids.length === 4} />
+        <ResourceItem key={id} id={id} />
       ))}
     </View>
   );
 }
 
-function ResourceItem({ id, half }: { id: ResourceId; half: boolean }) {
+function ResourceItem({ id }: { id: ResourceId }) {
   const { t } = useTranslation();
   const format = useFormat();
   const amount = useGameStore((s) => format(s.game.resources[id]));
@@ -34,11 +34,13 @@ function ResourceItem({ id, half }: { id: ResourceId; half: boolean }) {
   const name = t(`resource.${id}`);
   return (
     <View
-      style={[styles.item, half && styles.half]}
+      style={styles.item}
       accessible
       accessibilityLabel={t('resourceBar.a11y', { resource: name, amount, rate })}
     >
-      <Text style={type.muted}>{name}</Text>
+      <Text style={type.muted} numberOfLines={1}>
+        {name}
+      </Text>
       <Text style={[type.number, styles.amount]} numberOfLines={1} adjustsFontSizeToFit>
         {amount}
       </Text>
@@ -50,13 +52,12 @@ function ResourceItem({ id, half }: { id: ResourceId; half: boolean }) {
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.sm,
     padding: spacing.md,
   },
   item: {
     flexGrow: 1,
-    flexBasis: '30%',
+    flexBasis: 0,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 2,
@@ -64,8 +65,6 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     alignItems: 'center',
   },
-  /** Con 4 recursos, 2 × 2 en vez de 3 + 1. */
-  half: { flexBasis: '45%' },
   amount: { fontVariant: ['tabular-nums'] },
   rate: { fontSize: 14, fontVariant: ['tabular-nums'] },
 });
