@@ -14,7 +14,12 @@ function fakeAppState(current: string) {
 
 describe('connectAudioLifecycle', () => {
   it('starts the music and pauses in the background', () => {
-    const feedback = { startMusic: jest.fn(), pause: jest.fn(), resume: jest.fn() };
+    const feedback = {
+      startMusic: jest.fn(),
+      stopMusic: jest.fn(),
+      pause: jest.fn(),
+      resume: jest.fn(),
+    };
     const appState = fakeAppState('active');
     const disconnect = connectAudioLifecycle(feedback, appState);
     expect(feedback.startMusic).toHaveBeenCalledTimes(1);
@@ -27,8 +32,27 @@ describe('connectAudioLifecycle', () => {
   });
 
   it('starts paused if the app is not active', () => {
-    const feedback = { startMusic: jest.fn(), pause: jest.fn(), resume: jest.fn() };
+    const feedback = {
+      startMusic: jest.fn(),
+      stopMusic: jest.fn(),
+      pause: jest.fn(),
+      resume: jest.fn(),
+    };
     connectAudioLifecycle(feedback, fakeAppState('background'));
     expect(feedback.pause).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops the music and the listener on disconnect', () => {
+    const feedback = {
+      startMusic: jest.fn(),
+      stopMusic: jest.fn(),
+      pause: jest.fn(),
+      resume: jest.fn(),
+    };
+    const appState = fakeAppState('active');
+    connectAudioLifecycle(feedback, appState)();
+    expect(feedback.stopMusic).toHaveBeenCalledTimes(1);
+    appState.emit('background');
+    expect(feedback.pause).not.toHaveBeenCalled();
   });
 });

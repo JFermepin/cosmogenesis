@@ -1,0 +1,58 @@
+import type { Feedback } from '@/audio/feedback';
+import { useGameStore } from '@/store/game-store';
+import { enqueueNotices, modalShowing } from '@/store/notices';
+import { useFxStore } from './fx/fx-store';
+import type { LiveDeps } from './live-dispatch';
+import type { VisualEvent } from './visual-events';
+
+type Translate = (key: string, options?: Record<string, string>) => string;
+
+export interface AppLiveEnv {
+  getPathname: () => string;
+  getT: () => Translate;
+  reduceMotion: () => boolean;
+  /** Si la app está en primer plano. */
+  isAppActive: () => boolean;
+  emitVisual: (event: VisualEvent) => void;
+  feedback: Pick<Feedback, 'newEra' | 'milestone' | 'bigCrunch'>;
+  schedule: (run: () => void, ms: number) => void;
+}
+
+/** Las dependencias reales del live handler: la app, el store de la partida y los efectos. */
+export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
+  return {
+    // Con un modal a la vista (offline, guardado, hito) no se anima: los avisos salen como siempre.
+    isLive: () =>
+      env.getPathname() === '/' &&
+      env.isAppActive() &&
+      !modalShowing(useGameStore.getState().notices),
+    isActive: env.isAppActive,
+    reduceMotion: env.reduceMotion,
+    emit: (event) => {
+      // El universo nuevo no hereda los títulos que esperaban turno.
+      if (event.type === 'crunch') useFxStore.getState().clearWaitingTitles();
+      env.emitVisual(event);
+    },
+    title: (cue) => {
+      const t = env.getT();
+      const text =
+        cue.key === 'fx.newEra'
+          ? t('fx.newEra', { value: t(`era.${cue.era}.name`) })
+          : cue.key === 'fx.milestone'
+            ? t('fx.milestone', { value: t(`journal.${cue.id}.title`) })
+            : t('fx.bigBang');
+      const tone =
+        cue.key === 'fx.newEra' ? 'era' : cue.key === 'fx.milestone' ? 'milestone' : 'bigBang';
+      useFxStore.getState().add({ kind: 'title', text, tone, size: 38 });
+    },
+    flash: (kind) => useFxStore.getState().flashScreen(kind),
+    sound: (cue) => {
+      if (cue.kind === 'newEra') env.feedback.newEra(cue.era);
+      else if (cue.kind === 'milestone') env.feedback.milestone(cue.id);
+      else env.feedback.bigCrunch();
+    },
+    schedule: env.schedule,
+    fallback: (notice) =>
+      useGameStore.setState((s) => ({ notices: enqueueNotices(s.notices, [notice]) })),
+  };
+}

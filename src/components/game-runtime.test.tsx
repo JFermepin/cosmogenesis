@@ -54,6 +54,7 @@ jest.mock('@/audio', () => ({
     setSettings: jest.fn(),
     setEra: jest.fn(),
     startMusic: jest.fn(),
+    stopMusic: jest.fn(),
     pause: jest.fn(),
     resume: jest.fn(),
   },

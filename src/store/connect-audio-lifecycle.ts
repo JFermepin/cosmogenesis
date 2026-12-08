@@ -6,9 +6,9 @@ interface AppStateLike {
   addEventListener: (type: 'change', listener: (state: string) => void) => { remove: () => void };
 }
 
-/** La música arranca con la app y se pausa en segundo plano (y los efectos se descartan). */
+/** La música arranca con la app y se pausa en segundo plano (y los efectos se descartan); al desmontar se corta. */
 export function connectAudioLifecycle(
-  feedback: Pick<Feedback, 'startMusic' | 'pause' | 'resume'>,
+  feedback: Pick<Feedback, 'startMusic' | 'stopMusic' | 'pause' | 'resume'>,
   appState: AppStateLike = AppState,
 ): () => void {
   feedback.startMusic();
@@ -17,5 +17,8 @@ export function connectAudioLifecycle(
     if (state === 'active') feedback.resume();
     else feedback.pause();
   });
-  return () => subscription.remove();
+  return () => {
+    subscription.remove();
+    feedback.stopMusic();
+  };
 }

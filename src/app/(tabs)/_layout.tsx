@@ -10,15 +10,14 @@ import { TAB_ICONS } from '@/components/tab-icons';
 import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
 import { useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
-import { enqueueNotices, modalShowing } from '@/store/notices';
 import { reportError } from '@/store/report';
 import { useUiStore } from '@/store/ui-store';
 import { colors, fonts, hardShadow } from '@/theme';
 import { CosmosCanvas } from '@/visuals/cosmos-canvas';
 import { CrtOverlay } from '@/visuals/crt-overlay';
 import { FxLayer } from '@/visuals/fx/fx-layer';
-import { useFxStore } from '@/visuals/fx/fx-store';
 import { setCanvasFrame } from '@/visuals/layout-registry';
+import { createAppLiveDeps } from '@/visuals/app-live-deps';
 import { createLiveHandler } from '@/visuals/live-dispatch';
 import { createScheduler } from '@/visuals/live-schedule';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
@@ -44,49 +43,30 @@ export default function TabsLayout() {
   const reduceMotion = useReducedMotion();
   const reduceMotionRef = useRef(reduceMotion);
   reduceMotionRef.current = reduceMotion;
+  const tRef = useRef(t);
+  tRef.current = t;
+  // El live handler depende de que las pestañas no se congelen al abrir Ajustes (sin freezeOnBlur).
   useEffect(() => {
-    const active = () => AppState.currentState === 'active';
     const scheduler = createScheduler(reportError);
     setLiveHandler(
-      createLiveHandler({
-        // Con un modal a la vista (offline, guardado, hito) no se anima: los avisos salen como siempre.
-        isLive: () =>
-          pathnameRef.current === '/' && active() && !modalShowing(useGameStore.getState().notices),
-        isActive: active,
-        reduceMotion: () => reduceMotionRef.current,
-        emit: (event) => {
-          // El universo nuevo no hereda los títulos que esperaban turno.
-          if (event.type === 'crunch') useFxStore.getState().clearWaitingTitles();
-          emitVisual(event);
-        },
-        title: (cue) => {
-          const text =
-            cue.key === 'fx.newEra'
-              ? t('fx.newEra', { value: t(`era.${cue.era}.name`) })
-              : cue.key === 'fx.milestone'
-                ? t('fx.milestone', { value: t(`journal.${cue.id}.title`) })
-                : t('fx.bigBang');
-          const tone =
-            cue.key === 'fx.newEra' ? 'era' : cue.key === 'fx.milestone' ? 'milestone' : 'bigBang';
-          useFxStore.getState().add({ kind: 'title', text, tone, size: 38 });
-        },
-        flash: (kind) => useFxStore.getState().flashScreen(kind),
-        sound: (cue) => {
-          if (cue.kind === 'newEra') feedback.newEra(cue.era);
-          else if (cue.kind === 'milestone') feedback.milestone(cue.id);
-          else feedback.bigCrunch();
-        },
-        schedule: scheduler.schedule,
-        fallback: (notice) =>
-          useGameStore.setState((s) => ({ notices: enqueueNotices(s.notices, [notice]) })),
-      }),
+      createLiveHandler(
+        createAppLiveDeps({
+          getPathname: () => pathnameRef.current,
+          getT: () => (key, options) => tRef.current(key as never, options ?? {}),
+          reduceMotion: () => reduceMotionRef.current,
+          isAppActive: () => AppState.currentState === 'active',
+          emitVisual,
+          feedback,
+          schedule: scheduler.schedule,
+        }),
+      ),
     );
     return () => {
       // Los pasos diferidos del handler viejo no deben correr con el nuevo.
       scheduler.clear();
       setLiveHandler(null);
     };
-  }, [t]);
+  }, []);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const shakeStyle = useAnimatedStyle(() => {

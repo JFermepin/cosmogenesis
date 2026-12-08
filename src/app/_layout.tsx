@@ -64,8 +64,7 @@ function RootLayout() {
               contentStyle: { backgroundColor: colors.background },
             }}
           >
-            {/* freezeOnBlur: las tabs no re-renderizan a 10 Hz detrás del modal. */}
-            <Stack.Screen name="(tabs)" options={{ headerShown: false, freezeOnBlur: true }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen
               name="settings"
               options={{ presentation: 'modal', title: t('settings.title') }}
