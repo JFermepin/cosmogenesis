@@ -43,7 +43,13 @@ export function PixelIcon({
   const cell = cellPx / density;
   const side = cell * grid.length;
   return (
-    <View testID={testID} style={{ width: side, height: side }} pointerEvents="none">
+    <View
+      testID={testID}
+      style={{ width: side, height: side }}
+      pointerEvents="none"
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+    >
       {runsOf(grid).map((run) => (
         <View
           key={`${run.x},${run.y}`}

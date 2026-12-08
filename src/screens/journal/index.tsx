@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { MILESTONE_IDS } from '@/engine';
 import { useGameStore } from '@/store/game-store';
-import { spacing, type } from '@/theme';
+import { colors, spacing, type } from '@/theme';
 import { JournalEntry } from './journal-entry';
 
 export function JournalScreen() {
@@ -25,7 +25,7 @@ export function JournalScreen() {
 }
 
 const styles = StyleSheet.create({
-  layer: { flex: 1, backgroundColor: 'rgba(7, 2, 15, 0.55)' },
+  layer: { flex: 1, backgroundColor: colors.scrim },
   content: { padding: spacing.md },
   progress: { textAlign: 'center', marginBottom: spacing.md },
 });

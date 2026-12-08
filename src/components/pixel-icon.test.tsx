@@ -14,6 +14,6 @@ describe('runsOf', () => {
 describe('PixelIcon', () => {
   it('draws one view per run', async () => {
     await render(<PixelIcon grid={['##.#', '.###']} color="#fff" size={8} testID="icon" />);
-    expect(screen.getByTestId('icon').children).toHaveLength(3);
+    expect(screen.getByTestId('icon', { includeHiddenElements: true }).children).toHaveLength(3);
   });
 });

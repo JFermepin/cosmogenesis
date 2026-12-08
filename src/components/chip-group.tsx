@@ -22,6 +22,7 @@ export function ChipGroup<K extends string>({
 }: ChipGroupProps<K>) {
   const scroll = useRef<ScrollViewInstance>(null);
   const offsets = useRef(new Map<K, number>());
+  const initialScrollDone = useRef(false);
   useEffect(() => {
     const x = offsets.current.get(selected);
     if (x !== undefined)
@@ -44,7 +45,16 @@ export function ChipGroup<K extends string>({
             key={option.key}
             accessibilityRole="radio"
             accessibilityState={{ checked: active }}
-            onLayout={({ nativeEvent }) => offsets.current.set(option.key, nativeEvent.layout.x)}
+            onLayout={({ nativeEvent }) => {
+              const { x } = nativeEvent.layout;
+              offsets.current.set(option.key, x);
+              // Al montar, el efecto corre antes de que haya medidas: el primer layout del
+              // chip elegido hace el scroll inicial, sin animar.
+              if (option.key === selected && !initialScrollDone.current) {
+                initialScrollDone.current = true;
+                scroll.current?.scrollTo({ x: Math.max(0, x - spacing.md), animated: false });
+              }
+            }}
             onPress={() => onSelect(option.key)}
             style={({ pressed }) => [
               styles.chip,

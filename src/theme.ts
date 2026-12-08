@@ -11,6 +11,8 @@ export const colors = {
   /** Chips sin elegir. */
   surfaceAlt: '#2a1248',
   border: '#7a3ea0',
+  /** Capa oscura detrás de texto largo sobre el cosmos (Diario). */
+  scrim: 'rgba(7, 2, 15, 0.55)',
   /** Sombra dura de tarjetas y textos. */
   shadow: '#07020f',
   text: '#ffffff',
