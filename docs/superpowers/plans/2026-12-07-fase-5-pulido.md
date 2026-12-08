@@ -11,6 +11,18 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
 - Lógica en `.ts` puro con TDD; los `.tsx` de Skia solo dibujan.
 - APIs de Skia, expo-audio y Reanimated: consultar la documentación de la versión instalada y las skills `expo:expo-animation` y `expo:expo-examples`; no suponerlas de memoria.
 
+## Estado al 2026-12-08
+| Tarea | Estado |
+|---|---|
+| 1. Rendimiento | Código hecho y revisado. S24 Ultra aprueba (control). **Falta medir el Galaxy A55** y crear `src/visuals/perf-budget.ts` con la configuración y la superficie que aprueben ([procedimiento y tabla](../../perf/2026-12-fase-5.md)) |
+| 2, 3, 4, 10, 11 | Hechas, revisadas e integradas en `fase-5-pulido`. El ícono es el agujero negro (opción C) |
+| 5 a 9 | Sin empezar: esperan el A55. Ampliarlas antes con superpowers:writing-plans |
+| 12. Cierre | Sin empezar |
+
+- **De la tarea 10 faltan las pruebas manuales** en el celular (modal offline, pruebas 5 y 7 de la Fase 4); las de sonido y háptica, después de la tarea 7.
+- **Build de desarrollo:** con Skia, EAS (plan gratuito) se quedó sin memoria tres veces. El perfil `development` ahora compila solo `arm64` con `--max-workers=2` (`73979e4`); falta confirmar que alcanza. Si falla, compilar en la PC del autor: falta instalar Android Studio (NDK 27.1.12297006, CMake 3.22.1) y JDK 17, y conviene `subst` a una ruta corta y sin espacios.
+- **El autor quiere conversar mecánicas nuevas.** La identidad las dejó fuera de esta fase; si las reabre, va en un chat de diseño aparte.
+
 ## Notas de ejecución (tareas 2 y 3, hechas)
 Decisiones y pendientes que las tareas siguientes tienen que respetar:
 - **`intensity`:** unidades de la era actual / 100; vale 1 en la era planeta. Vuelve a empezar en cada era.
