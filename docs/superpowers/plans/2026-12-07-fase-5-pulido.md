@@ -11,13 +11,13 @@ Las del plan de la Fase 4 (sección "Convenciones para todas las tareas"), más:
 - Lógica en `.ts` puro con TDD; los `.tsx` de Skia solo dibujan.
 - APIs de Skia, expo-audio y Reanimated: consultar la documentación de la versión instalada y las skills `expo:expo-animation` y `expo:expo-examples`; no suponerlas de memoria.
 
-## Estado al 2026-12-08 (tareas 5 a 9 cerradas)
+## Estado al 2026-12-08 (fase cerrada)
 | Tarea | Estado |
 |---|---|
 | 1. Rendimiento | Código hecho y revisado. S24 Ultra aprueba (control). `perf-budget.ts` existe con la configuración provisoria. **La medición del Galaxy A55 pasa a la Fase 7 (Rendimiento)** ([procedimiento y tabla](../../perf/2026-12-fase-5.md)) |
 | 2, 3, 4, 10, 11 | Hechas, revisadas e integradas en `fase-5-pulido`. El ícono es el agujero negro (opción C) |
 | 5 a 9 | Hechas, revisadas y probadas en el celular con Expo Go (2026-12-08). Plan: [`2026-12-08-fase-5-tareas-5-a-9.md`](2026-12-08-fase-5-tareas-5-a-9.md). Ver "Resultado de las tareas 5 a 9" |
-| 12. Cierre | Sin empezar. Sin mediciones de rendimiento: pasan a la Fase 7 (ver la tarea 12) |
+| 12. Cierre | Hecha (2026-12-08). Revisión de cierre con Opus sin críticos; arreglos en `2261a86` y `761369d`; 1282 tests en verde. Las mediciones de rendimiento pasan a la Fase 7 |
 
 ### Resultado de las tareas 5 a 9 (2026-12-08)
 - **Commits:**
