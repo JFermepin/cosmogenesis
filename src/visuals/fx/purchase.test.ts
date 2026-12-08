@@ -12,6 +12,9 @@ function deps(): jest.Mocked<PurchaseDeps> & { landings: (() => void)[] } {
     reduceMotion: jest.fn(() => false),
     zoneToCanvas: jest.fn((p) => p),
     core: jest.fn(() => ({ x: 0, y: 0 })),
+    celebrate: jest.fn(),
+    spend: jest.fn(),
+    trail: jest.fn(),
   } as never;
 }
 
@@ -56,5 +59,46 @@ describe('createPurchaseFx', () => {
     expect(d.launch).not.toHaveBeenCalled();
     expect(d.emit).not.toHaveBeenCalled();
     expect(d.feedback.buy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('celebrations', () => {
+  it('a loaded game with 100 units does not celebrate', () => {
+    const d = deps();
+    createPurchaseFx(d);
+    resetGameStore(withEnergy(createInitialState(), { fluctuation: D(100) }));
+    expect(d.feedback.threshold).not.toHaveBeenCalled();
+    expect(d.celebrate).not.toHaveBeenCalled();
+  });
+
+  it('buying the tenth unit celebrates once, on landing', () => {
+    resetGameStore(withEnergy(createInitialState(), { fluctuation: D(9) }));
+    const d = deps();
+    const fx = createPurchaseFx(d);
+    fx.buyGenerator('fluctuation', { x: 0, y: 0 });
+    expect(d.feedback.threshold).not.toHaveBeenCalled();
+    d.landings[0]();
+    expect(d.feedback.threshold).toHaveBeenCalledWith(10);
+    expect(d.celebrate).toHaveBeenCalledWith('fluctuation', 10);
+    fx.buyGenerator('fluctuation', { x: 0, y: 0 });
+    d.landings[1]();
+    expect(d.feedback.threshold).toHaveBeenCalledTimes(1);
+  });
+
+  it('without motion it celebrates at once', () => {
+    resetGameStore(withEnergy(createInitialState(), { fluctuation: D(9) }));
+    const d = deps();
+    d.reduceMotion.mockReturnValue(true);
+    createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 });
+    expect(d.feedback.threshold).toHaveBeenCalledWith(10);
+  });
+
+  it('shows the spent cost and sends particles to the produced resource', () => {
+    resetGameStore(withEnergy(createInitialState()));
+    const d = deps();
+    createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 }, '15');
+    expect(d.spend).toHaveBeenCalledWith(expect.any(String), '15');
+    d.landings[0]();
+    expect(d.trail).toHaveBeenCalledTimes(1);
   });
 });

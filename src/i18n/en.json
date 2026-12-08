@@ -236,7 +236,8 @@
   "fx": {
     "gain": "+{{value}}",
     "spend": "-{{value}}",
-    "redHot": "Red hot!"
+    "redHot": "Red hot!",
+    "threshold": "{{value}} × {{name}}!"
   },
   "universe": {
     "tap": "Disturb the vacuum",

@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Animated, {
   useAnimatedStyle,
@@ -22,6 +23,8 @@ import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { useFxStore } from '@/visuals/fx/fx-store';
 import { SPRINGS } from '@/visuals/fx/motion';
+import { measureInWindowOnce } from '@/visuals/fx/measure';
+import { setAnchor } from '@/visuals/layout-registry';
 
 /** Recursos visibles de la era, en orden de contenido, siempre en una sola fila. */
 export function ResourceBar({ era }: { era: EraId }) {
@@ -56,11 +59,32 @@ function ResourceItem({ id }: { id: ResourceId }) {
       tilt.set(withSequence(withTiming(-3, { duration: 0 }), withSpring(0, SPRINGS.bouncy)));
     }
   }, [bumps, reduceMotion, scale, tilt]);
+  // Ancla del contador para los "-costo" y las estelas. Solo vale la barra de la pestaña a la vista.
+  const ref = useRef<ComponentRef<typeof Animated.View>>(null);
+  const focused = useRef(false);
+  const measure = useCallback(() => {
+    measureInWindowOnce(ref.current, (rect) => {
+      if (focused.current && rect) setAnchor(`resource:${id}`, rect);
+    });
+  }, [id]);
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      measure();
+      return () => {
+        focused.current = false;
+        setAnchor(`resource:${id}`, null);
+      };
+    }, [id, measure]),
+  );
   const bumpStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }, { rotate: `${tilt.get()}deg` }],
   }));
   return (
     <Animated.View
+      ref={ref}
+      collapsable={false}
+      onLayout={measure}
       style={[styles.item, bumpStyle]}
       accessible
       accessibilityLabel={t('resourceBar.a11y', { resource: name, amount, rate })}

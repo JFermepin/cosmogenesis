@@ -2,13 +2,16 @@ import {
   canBuyGenerator,
   canBuyProject,
   canBuyUpgrade,
+  GENERATORS,
   type GeneratorId,
   type ProjectId,
+  type ResourceId,
   type UpgradeId,
 } from '@/engine';
 import type { Feedback } from '@/audio/feedback';
 import { useGameStore } from '@/store/game-store';
 import { newestEra } from '../cosmos-stage';
+import type { Threshold } from '../celebrations';
 import { planPurchase } from '../purchase-plan';
 import type { Point, VisualEvent } from '../visual-events';
 
@@ -21,6 +24,12 @@ export interface PurchaseDeps {
   /** Convierte 0..1 de la zona a dp del canvas; y el centro del cosmos. */
   zoneToCanvas: (p: Point) => Point;
   core: () => Point;
+  /** Título, sonido y escala de la celebración de un umbral. */
+  celebrate: (generator: GeneratorId, threshold: Threshold) => void;
+  /** "-costo" saliendo del contador del recurso gastado. */
+  spend: (resource: ResourceId, text: string) => void;
+  /** Partículas del impacto al contador del recurso producido; el contador salta al llegar. */
+  trail: (from: Point, resource: ResourceId) => void;
 }
 
 /**
@@ -39,8 +48,8 @@ export function createPurchaseFx(deps: PurchaseDeps) {
   }
 
   return {
-    /** `from`: centro del botón en dp del canvas. Devuelve si compró. */
-    buyGenerator(id: GeneratorId, from: Point): boolean {
+    /** `from`: centro del botón en dp del canvas; `costText`: costo ya formateado. Devuelve si compró. */
+    buyGenerator(id: GeneratorId, from: Point, costText?: string): boolean {
       const { game } = store();
       if (!canBuyGenerator(game, id)) {
         deps.feedback.buyFailed();
@@ -52,11 +61,22 @@ export function createPurchaseFx(deps: PurchaseDeps) {
       if (animate && plan.hide.length > 0) deps.emit({ type: 'launch', hide: plan.hide });
       store().buyGenerator(id);
       deps.feedback.buy();
-      if (!animate) return true;
+      if (costText) deps.spend(GENERATORS[id].cost.resource, costText);
+      const celebrate = () => {
+        if (plan.threshold === null) return;
+        deps.feedback.threshold(plan.threshold);
+        deps.celebrate(id, plan.threshold);
+      };
+      if (!animate) {
+        celebrate();
+        return true;
+      }
       const to = deps.zoneToCanvas(plan.target);
       deps.launch(from, to, () => {
         deps.emit({ type: 'land', x: to.x, y: to.y, reveal: plan.hide, threshold: plan.threshold });
         deps.feedback.land();
+        deps.trail(to, GENERATORS[id].produces.resource);
+        celebrate();
       });
       return true;
     },

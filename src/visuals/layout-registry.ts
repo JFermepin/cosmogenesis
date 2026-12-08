@@ -49,3 +49,16 @@ export function cosmosCore(): Point {
 export function cosmosZoneTop(): number {
   return current?.zoneY ?? 0;
 }
+
+const anchors = new Map<string, Rect>();
+
+/** Rectángulo de ventana de un contador de recurso (`resource:<id>`); null lo borra. */
+export function setAnchor(key: string, rect: Rect | null): void {
+  if (rect === null) anchors.delete(key);
+  else anchors.set(key, rect);
+}
+
+export function anchorCenter(key: string): Point | null {
+  const rect = anchors.get(key);
+  return rect ? windowToCanvas(rect.x + rect.width / 2, rect.y + rect.height / 2) : null;
+}

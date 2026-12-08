@@ -236,7 +236,8 @@
   "fx": {
     "gain": "+{{value}}",
     "spend": "-{{value}}",
-    "redHot": "¡Al rojo vivo!"
+    "redHot": "¡Al rojo vivo!",
+    "threshold": "¡{{value}} × {{name}}!"
   },
   "universe": {
     "tap": "Perturbar el vacío",

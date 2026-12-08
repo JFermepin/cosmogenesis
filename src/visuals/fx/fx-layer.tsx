@@ -6,18 +6,29 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import type { ResourceId } from '@/engine';
 import { colors, fonts } from '@/theme';
 import { cosmosZoneTop } from '../layout-registry';
+import type { Point } from '../visual-events';
 import { useFxStore, type FxItem, type TitleTone } from './fx-store';
 
 type Of<K extends FxItem['kind']> = Extract<FxItem, { kind: K }>;
 
 function finish(id: number): void {
   useFxStore.getState().remove(id);
+}
+
+function finishTrail(id: number, resource: ResourceId): void {
+  const store = useFxStore.getState();
+  // Si el ítem ya no está (cupo liberado antes), el contador no salta dos veces.
+  if (!store.items.some((item) => item.id === id)) return;
+  store.remove(id);
+  store.bump(resource);
 }
 
 function landProjectile(id: number): void {
@@ -41,7 +52,7 @@ export function FxLayer() {
           case 'title':
             return <TitleFx key={item.id} item={item} />;
           case 'trail':
-            return null;
+            return <TrailFx key={item.id} item={item} />;
         }
       })}
       <FlashFx />
@@ -139,6 +150,86 @@ const ProjectileFx = memo(function ProjectileFx({ item }: { item: Of<'projectile
 
   return <Animated.View style={[styles.projectile, style]} />;
 });
+
+const TRAIL_DOTS = 8;
+const TRAIL_STAGGER_MS = 35;
+const TRAIL_MS = 520;
+
+/** 8 cuadrados por una curva cuadrática de `from` a `to`; al llegar el último, el contador salta. */
+const TrailFx = memo(function TrailFx({ item }: { item: Of<'trail'> }) {
+  const { id, from, to, resource } = item;
+  const mid = useMemo(
+    () => ({ x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 40 }),
+    [from, to],
+  );
+  return (
+    <>
+      {Array.from({ length: TRAIL_DOTS }, (_, i) => (
+        <TrailDot
+          key={i}
+          index={i}
+          from={from}
+          mid={mid}
+          to={to}
+          last={i === TRAIL_DOTS - 1}
+          id={id}
+          resource={resource}
+        />
+      ))}
+    </>
+  );
+});
+
+function TrailDot({
+  index,
+  from,
+  mid,
+  to,
+  last,
+  id,
+  resource,
+}: {
+  index: number;
+  from: Point;
+  mid: Point;
+  to: Point;
+  last: boolean;
+  id: number;
+  resource: ResourceId;
+}) {
+  const p = useSharedValue(0);
+
+  useEffect(() => {
+    const tween = (done?: () => void) =>
+      withTiming(1, { duration: TRAIL_MS, easing: Easing.inOut(Easing.quad) }, done);
+    p.set(
+      withDelay(
+        index * TRAIL_STAGGER_MS,
+        last
+          ? tween(() => {
+              'worklet';
+              // También si se cancela: libera el cupo y hace saltar el contador una vez.
+              scheduleOnRN(finishTrail, id, resource);
+            })
+          : tween(),
+      ),
+    );
+  }, [p, index, last, id, resource]);
+
+  const style = useAnimatedStyle(() => {
+    const t = p.get();
+    const u = 1 - t;
+    return {
+      opacity: t > 0 ? 1 : 0,
+      transform: [
+        { translateX: u * u * from.x + 2 * u * t * mid.x + t * t * to.x - 2 },
+        { translateY: u * u * from.y + 2 * u * t * mid.y + t * t * to.y - 2 },
+      ],
+    };
+  });
+
+  return <Animated.View style={[styles.dot, style]} />;
+}
 
 const TITLE_MS: Record<TitleTone, number> = {
   hot: 1600,
@@ -244,6 +335,14 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.text,
     boxShadow: `4px 4px 0px ${colors.accentShadow}`,
+  },
+  dot: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 4,
+    height: 4,
+    backgroundColor: colors.amount,
   },
   title: {
     position: 'absolute',

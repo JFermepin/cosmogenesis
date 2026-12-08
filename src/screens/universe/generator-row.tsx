@@ -41,7 +41,7 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
   const onBuy = () => {
     // `from`: centro del botón, o del cosmos si no se pudo medir.
     measureBuyOrigin(buttonRef.current, (from) => {
-      const bought = purchaseFx.buyGenerator(id, from);
+      const bought = purchaseFx.buyGenerator(id, from, cost);
       setKicks((k) => (bought ? { ...k, ok: k.ok + 1 } : { ...k, nope: k.nope + 1 }));
     });
   };

@@ -74,4 +74,16 @@ describe('FxLayer lifecycle', () => {
     lands.forEach((land) => expect(land).toHaveBeenCalledTimes(1));
     expect(useFxStore.getState().items).toEqual([]);
   });
+
+  it('removes a trail and bumps its counter once when it ends', async () => {
+    useFxStore.setState({ bumps: {} });
+    await render(<FxLayer />);
+    await act(async () => {
+      useFxStore
+        .getState()
+        .add({ kind: 'trail', from: at, to: { x: 50, y: 50 }, resource: 'energy' });
+    });
+    expect(useFxStore.getState().items).toEqual([]);
+    expect(useFxStore.getState().bumps.energy).toBe(1);
+  });
 });
