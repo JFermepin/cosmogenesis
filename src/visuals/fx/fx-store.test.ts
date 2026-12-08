@@ -1,4 +1,5 @@
 import { FX_CAPS, addFx, useFxStore, type FxItem } from './fx-store';
+import { TITLE_MS } from './title-timing';
 
 const float = (id: number): FxItem => ({
   id,
@@ -77,5 +78,21 @@ describe('useFxStore title cap', () => {
     useFxStore.getState().remove(first.id);
     expect(texts()).toEqual(['b', 'c']);
     expect(useFxStore.getState().waitingTitles).toEqual([]);
+  });
+
+  it('a crunch empties the waiting titles', () => {
+    for (const text of ['a', 'b', 'c']) useFxStore.getState().add(title(text));
+    useFxStore.getState().clearWaitingTitles();
+    expect(useFxStore.getState().waitingTitles).toEqual([]);
+  });
+
+  it('drops a waiting title that waited longer than a title lasts', () => {
+    const now = jest.spyOn(performance, 'now');
+    now.mockReturnValue(1000);
+    for (const text of ['a', 'b', 'c']) useFxStore.getState().add(title(text));
+    now.mockReturnValue(1000 + TITLE_MS.milestone + 1);
+    useFxStore.getState().remove(useFxStore.getState().items[0].id);
+    expect(texts()).toEqual(['b']);
+    now.mockRestore();
   });
 });

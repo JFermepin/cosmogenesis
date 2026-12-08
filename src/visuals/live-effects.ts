@@ -42,7 +42,10 @@ const KEEP_MODAL: readonly MilestoneId[] = ['firstWorld'];
 function staggerTitles(steps: LiveStep[]): LiveStep[] {
   const result: LiveStep[] = [];
   let free = 0;
-  for (const current of steps) {
+  // Por hora de inicio y, a igual hora, la era primero: es la noticia principal.
+  const rank = (s: LiveStep) => (s.title?.key === 'fx.newEra' ? 0 : 1);
+  const ordered = [...steps].sort((a, b) => a.delayMs - b.delayMs || rank(a) - rank(b));
+  for (const current of ordered) {
     if (!current.title) {
       result.push(current);
       continue;

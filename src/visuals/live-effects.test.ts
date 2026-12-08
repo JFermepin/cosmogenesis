@@ -123,9 +123,10 @@ describe('liveEffects', () => {
       false,
     );
     const titles = steps.filter((s) => s.title).map((s) => ({ t: s.title, at: s.delayMs }));
+    // La era es la noticia principal: sale primero, junto a la disolución y al sonido.
     expect(titles).toEqual([
-      { t: { key: 'fx.milestone', id: 'firstThreeMinutes' }, at: 0 },
-      { t: { key: 'fx.newEra', era: 'nucleosynthesis' }, at: TITLE_MS.milestone },
+      { t: { key: 'fx.newEra', era: 'nucleosynthesis' }, at: 0 },
+      { t: { key: 'fx.milestone', id: 'firstThreeMinutes' }, at: TITLE_MS.era },
     ]);
   });
 
@@ -140,7 +141,7 @@ describe('liveEffects', () => {
       false,
     );
     const at = steps.filter((s) => s.title).map((s) => s.delayMs);
-    expect(at).toEqual([0, TITLE_MS.milestone, TITLE_MS.milestone * 2]);
+    expect(at).toEqual([0, TITLE_MS.era, TITLE_MS.era + TITLE_MS.milestone]);
   });
 
   it('a staggered title keeps the sound and the visuals of its step on time', () => {

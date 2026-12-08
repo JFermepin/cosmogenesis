@@ -13,6 +13,7 @@ function deps(live = true): jest.Mocked<LiveDeps> {
     flash: jest.fn(),
     sound: jest.fn(),
     schedule: jest.fn(),
+    fallback: jest.fn(),
   };
 }
 
@@ -114,5 +115,69 @@ describe('createLiveHandler', () => {
     const own = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
     own();
     expect(d.flash).toHaveBeenCalledWith('bigBang');
+  });
+
+  it('a deferred title that is no longer live is queued as a notice instead', () => {
+    const d = deps();
+    createLiveHandler(d)({
+      prev: base,
+      next: base,
+      events: { eras: ['planet'], milestones: ['stardust'] },
+      crunch: false,
+    });
+    const titleStep = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
+    d.isLive.mockReturnValue(false);
+    titleStep();
+    expect(d.title).not.toHaveBeenCalledWith({ key: 'fx.newEra', era: 'planet' });
+    expect(d.fallback).toHaveBeenCalledWith({ kind: 'era', id: 'planet' });
+  });
+
+  it('a deferred title from an older universe is not queued', () => {
+    const d = deps();
+    const handler = createLiveHandler(d);
+    handler({
+      prev: base,
+      next: base,
+      events: { eras: ['planet'], milestones: ['stardust'] },
+      crunch: false,
+    });
+    const stale = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
+    handler(crunchChange);
+    d.isLive.mockReturnValue(false);
+    stale();
+    expect(d.fallback).not.toHaveBeenCalled();
+  });
+
+  it('the generation advances on a crunch even when nothing is animated', () => {
+    const d = deps();
+    const handler = createLiveHandler(d);
+    handler({
+      prev: base,
+      next: base,
+      events: { eras: ['planet'], milestones: ['stardust'] },
+      crunch: false,
+    });
+    const stale = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
+    d.isActive.mockReturnValue(false);
+    handler(crunchChange);
+    d.isActive.mockReturnValue(true);
+    d.isLive.mockReturnValue(true);
+    d.title.mockClear();
+    stale();
+    expect(d.title).not.toHaveBeenCalled();
+  });
+
+  it('does not queue a milestone the animation left to its own modal', () => {
+    const d = deps();
+    createLiveHandler(d)({
+      prev: base,
+      next: base,
+      events: { eras: [], milestones: ['stardust', 'firstWorld'] },
+      crunch: false,
+    });
+    const titleStep = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
+    d.isLive.mockReturnValue(false);
+    titleStep();
+    expect(d.fallback).not.toHaveBeenCalled();
   });
 });

@@ -10,7 +10,7 @@ import { TAB_ICONS } from '@/components/tab-icons';
 import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
 import { useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
-import { modalShowing } from '@/store/notices';
+import { enqueueNotices, modalShowing } from '@/store/notices';
 import { reportError } from '@/store/report';
 import { useUiStore } from '@/store/ui-store';
 import { colors, fonts, hardShadow } from '@/theme';
@@ -54,7 +54,11 @@ export default function TabsLayout() {
           pathnameRef.current === '/' && active() && !modalShowing(useGameStore.getState().notices),
         isActive: active,
         reduceMotion: () => reduceMotionRef.current,
-        emit: emitVisual,
+        emit: (event) => {
+          // El universo nuevo no hereda los títulos que esperaban turno.
+          if (event.type === 'crunch') useFxStore.getState().clearWaitingTitles();
+          emitVisual(event);
+        },
         title: (cue) => {
           const text =
             cue.key === 'fx.newEra'
@@ -73,6 +77,8 @@ export default function TabsLayout() {
           else feedback.bigCrunch();
         },
         schedule: scheduler.schedule,
+        fallback: (notice) =>
+          useGameStore.setState((s) => ({ notices: enqueueNotices(s.notices, [notice]) })),
       }),
     );
     return () => {

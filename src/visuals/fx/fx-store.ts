@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { ResourceId } from '@/engine';
 import { allowFlash, type FlashKind } from '../flash-limiter';
 import type { Point } from '../visual-events';
+import { TITLE_MS } from './title-timing';
 
 export type TitleTone = 'era' | 'milestone' | 'hot' | 'bigBang' | 'threshold';
 
@@ -39,14 +40,22 @@ export interface Flash {
   durationMs: number;
 }
 
+interface WaitingTitle {
+  item: NewFx;
+  /** `performance.now()` al ponerse a esperar. */
+  at: number;
+}
+
 interface FxStore {
   items: FxItem[];
   /** Cuántas veces saltó cada contador de recurso (la vista anima al cambiar). */
   bumps: Partial<Record<ResourceId, number>>;
   /** Títulos que esperan su turno: con el tope lleno no se expulsa uno que se está mostrando. */
-  waitingTitles: NewFx[];
+  waitingTitles: WaitingTitle[];
   flash: Flash | null;
   add: (item: NewFx) => void;
+  /** Un Big Crunch descarta los títulos que esperaban: eran del universo anterior. */
+  clearWaitingTitles: () => void;
   remove: (id: number) => void;
   /** El proyectil llegó: lo saca y corre su `land`. */
   land: (id: number) => void;
@@ -57,6 +66,8 @@ interface FxStore {
 
 /** Más títulos esperando que esto solo pasa si algo se acumula: los más viejos se descartan. */
 const MAX_WAITING_TITLES = 4;
+/** Un título que esperó más que esto ya llegó tarde: se descarta. */
+const MAX_TITLE_WAIT_MS = TITLE_MS.milestone;
 const showingTitles = (items: readonly FxItem[]) =>
   items.filter((item) => item.kind === 'title').length;
 
@@ -70,7 +81,8 @@ export const useFxStore = create<FxStore>()((set, get) => ({
   flash: null,
   add: (item) => {
     if (item.kind === 'title' && showingTitles(get().items) >= FX_CAPS.title) {
-      set({ waitingTitles: [...get().waitingTitles, item].slice(-MAX_WAITING_TITLES) });
+      const waiting = [...get().waitingTitles, { item, at: performance.now() }];
+      set({ waitingTitles: waiting.slice(-MAX_WAITING_TITLES) });
       return;
     }
     const result = addFx(get().items, { ...item, id: nextId++ } as FxItem);
@@ -81,11 +93,18 @@ export const useFxStore = create<FxStore>()((set, get) => ({
   },
   remove: (id) => {
     set({ items: get().items.filter((item) => item.id !== id) });
-    const [next, ...rest] = get().waitingTitles;
+    const now = performance.now();
+    const fresh = get().waitingTitles.filter((w) => now - w.at <= MAX_TITLE_WAIT_MS);
+    const [next, ...rest] = fresh;
     if (next && showingTitles(get().items) < FX_CAPS.title) {
       set({ waitingTitles: rest });
-      get().add(next);
+      get().add(next.item);
+    } else if (fresh.length !== get().waitingTitles.length) {
+      set({ waitingTitles: fresh });
     }
+  },
+  clearWaitingTitles: () => {
+    if (get().waitingTitles.length > 0) set({ waitingTitles: [] });
   },
   land: (id) => {
     const item = get().items.find((existing) => existing.id === id);
