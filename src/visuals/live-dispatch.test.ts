@@ -60,4 +60,59 @@ describe('createLiveHandler', () => {
     });
     expect(d.emit).toHaveBeenCalledWith({ type: 'crunch' });
   });
+
+  const crunchChange = {
+    prev: base,
+    next: base,
+    events: { eras: [], milestones: [] },
+    crunch: true,
+  };
+
+  it('a deferred step does not run once the view is no longer live', () => {
+    const d = deps();
+    createLiveHandler(d)(crunchChange);
+    d.emit.mockClear();
+    d.isActive.mockReturnValue(false);
+    d.schedule.mock.calls[0][0]();
+    expect(d.title).not.toHaveBeenCalled();
+  });
+
+  it('a deferred step of a non-crunch change asks isLive again', () => {
+    const d = deps();
+    createLiveHandler(d)({
+      prev: base,
+      next: base,
+      events: { eras: ['planet'], milestones: ['stardust'] },
+      crunch: false,
+    });
+    d.title.mockClear();
+    // El último paso diferido es el título de la era, escalonado tras el del hito.
+    const titleStep = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
+    d.isLive.mockReturnValue(false);
+    titleStep();
+    expect(d.title).not.toHaveBeenCalled();
+    d.isLive.mockReturnValue(true);
+    titleStep();
+    expect(d.title).toHaveBeenCalled();
+  });
+
+  it('a crunch drops the deferred steps of the older universe', () => {
+    const d = deps();
+    const handler = createLiveHandler(d);
+    handler({
+      prev: base,
+      next: base,
+      events: { eras: ['planet'], milestones: ['stardust'] },
+      crunch: false,
+    });
+    const stale = d.schedule.mock.calls[0][0];
+    handler(crunchChange);
+    d.sound.mockClear();
+    stale();
+    expect(d.sound).not.toHaveBeenCalled();
+    // El paso diferido del propio crunch sí corre.
+    const own = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
+    own();
+    expect(d.flash).toHaveBeenCalledWith('bigBang');
+  });
 });

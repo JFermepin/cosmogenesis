@@ -59,6 +59,11 @@ export function isModalNotice(notice: Notice): boolean {
   return notice.kind !== 'era' && notice.kind !== 'crunch';
 }
 
+/** Hay un modal a la vista: es el primero de la cola (el resto espera). */
+export function modalShowing(notices: readonly Notice[]): boolean {
+  return notices.length > 0 && isModalNotice(notices[0]);
+}
+
 /** Hitos con evento todavía en cola: lo único de la cola que se guarda. */
 export function pendingEventsOf(notices: readonly Notice[]): MilestoneId[] {
   return notices.flatMap((n) => (n.kind === 'milestone' && hasEvent(n.id) ? [n.id] : []));

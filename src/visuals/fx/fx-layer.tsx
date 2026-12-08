@@ -15,7 +15,8 @@ import type { ResourceId } from '@/engine';
 import { colors, fonts } from '@/theme';
 import { cosmosZoneTop } from '../layout-registry';
 import type { Point } from '../visual-events';
-import { useFxStore, type FxItem, type TitleTone } from './fx-store';
+import { useFxStore, type FxItem } from './fx-store';
+import { TITLE_MS } from './title-timing';
 
 type Of<K extends FxItem['kind']> = Extract<FxItem, { kind: K }>;
 
@@ -227,14 +228,6 @@ function TrailDot({
 
   return <Animated.View style={[styles.dot, style]} />;
 }
-
-const TITLE_MS: Record<TitleTone, number> = {
-  hot: 1600,
-  era: 2800,
-  milestone: 3000,
-  bigBang: 3000,
-  threshold: 2000,
-};
 
 const TitleFx = memo(function TitleFx({ item }: { item: Of<'title'> }) {
   const reduceMotion = useReducedMotion();

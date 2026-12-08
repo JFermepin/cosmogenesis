@@ -1,4 +1,5 @@
 import { D, createInitialState, type GameState } from '@/engine';
+import { TITLE_MS } from './fx/title-timing';
 import { CRUNCH_DELAY_MS, SUPERNOVA_LEAD_MS, liveEffects } from './live-effects';
 
 const base = createInitialState();
@@ -87,5 +88,73 @@ describe('liveEffects', () => {
       title: { key: 'fx.milestone', id: 'firstHadron' },
       flash: 'normal',
     });
+  });
+
+  it('animates firstWorld but leaves it unhandled so the end-of-MVP modal is queued', () => {
+    const { steps, handled } = liveEffects(
+      { prev: base, next: base, events: { eras: [], milestones: ['firstWorld'] }, crunch: false },
+      false,
+    );
+    expect(steps[0].title).toEqual({ key: 'fx.milestone', id: 'firstWorld' });
+    expect(handled.milestones).toEqual([]);
+  });
+
+  it('keeps handling the other milestones next to firstWorld', () => {
+    const { handled } = liveEffects(
+      {
+        prev: base,
+        next: base,
+        events: { eras: [], milestones: ['firstWorld', 'stardust'] },
+        crunch: false,
+      },
+      false,
+    );
+    expect(handled.milestones).toEqual(['stardust']);
+  });
+
+  it('shows an era title and then its milestone title, not both at once', () => {
+    const { steps } = liveEffects(
+      {
+        prev: base,
+        next: base,
+        events: { eras: ['nucleosynthesis'], milestones: ['firstThreeMinutes'] },
+        crunch: false,
+      },
+      false,
+    );
+    const titles = steps.filter((s) => s.title).map((s) => ({ t: s.title, at: s.delayMs }));
+    expect(titles).toEqual([
+      { t: { key: 'fx.milestone', id: 'firstThreeMinutes' }, at: 0 },
+      { t: { key: 'fx.newEra', era: 'nucleosynthesis' }, at: TITLE_MS.milestone },
+    ]);
+  });
+
+  it('staggers three titles one after the other', () => {
+    const { steps } = liveEffects(
+      {
+        prev: base,
+        next: base,
+        events: { eras: ['stellar'], milestones: ['darkAges', 'firstLight'] },
+        crunch: false,
+      },
+      false,
+    );
+    const at = steps.filter((s) => s.title).map((s) => s.delayMs);
+    expect(at).toEqual([0, TITLE_MS.milestone, TITLE_MS.milestone * 2]);
+  });
+
+  it('a staggered title keeps the sound and the visuals of its step on time', () => {
+    const { steps } = liveEffects(
+      {
+        prev: base,
+        next: base,
+        events: { eras: ['nucleosynthesis'], milestones: ['firstThreeMinutes'] },
+        crunch: false,
+      },
+      false,
+    );
+    const era = steps.find((s) => s.sound?.kind === 'newEra')!;
+    expect(era.delayMs).toBe(0);
+    expect(era.visuals).toContainEqual({ type: 'dissolve' });
   });
 });

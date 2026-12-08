@@ -2,6 +2,7 @@ import type { EraId, MilestoneId, ProgressEvents } from '@/engine';
 import type { LiveChange } from '@/store/live-handler';
 import { cosmosStage } from './cosmos-stage';
 import type { FlashKind } from './flash-limiter';
+import { TITLE_MS } from './fx/title-timing';
 import type { VisualEvent } from './visual-events';
 
 export const CRUNCH_DELAY_MS = 1400;
@@ -27,6 +28,35 @@ export interface LiveStep {
 }
 
 const NONE: ProgressEvents = { eras: [], milestones: [] };
+
+const titleMs = (cue: TitleCue): number =>
+  TITLE_MS[cue.key === 'fx.newEra' ? 'era' : cue.key === 'fx.milestone' ? 'milestone' : 'bigBang'];
+
+/** Hitos que se animan pero cuyo modal de logro se sigue encolando. */
+const KEEP_MODAL: readonly MilestoneId[] = ['firstWorld'];
+
+/**
+ * Un título a la vez: el siguiente espera a que termine el anterior. El título se separa en su
+ * propio paso para que el sonido y las animaciones de ese paso no se atrasen.
+ */
+function staggerTitles(steps: LiveStep[]): LiveStep[] {
+  const result: LiveStep[] = [];
+  let free = 0;
+  for (const current of steps) {
+    if (!current.title) {
+      result.push(current);
+      continue;
+    }
+    const at = Math.max(current.delayMs, free);
+    free = at + titleMs(current.title);
+    if (at === current.delayMs) {
+      result.push(current);
+    } else {
+      result.push({ ...current, title: null }, step({ delayMs: at, title: current.title }));
+    }
+  }
+  return result;
+}
 
 const step = (patch: Partial<LiveStep>): LiveStep => ({
   delayMs: 0,
@@ -104,5 +134,9 @@ export function liveEffects(
       }),
     );
   }
-  return { steps, handled: events.eras.length + events.milestones.length > 0 ? events : NONE };
+  const handled: ProgressEvents = {
+    eras: events.eras,
+    milestones: events.milestones.filter((id) => !KEEP_MODAL.includes(id)),
+  };
+  return { steps: staggerTitles(steps), handled };
 }

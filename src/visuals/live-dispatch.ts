@@ -19,6 +19,10 @@ export interface LiveDeps {
 const NONE: ProgressEvents = { eras: [], milestones: [] };
 
 export function createLiveHandler(deps: LiveDeps): LiveHandler {
+  // Cada Big Crunch abre una generación: los pasos diferidos del universo anterior ya no corren
+  // (si no, la era `planet` del universo viejo pisaría a la `quantum` del nuevo).
+  let generation = 0;
+  const isLive = (crunch: boolean) => (crunch ? deps.isActive() : deps.isLive());
   const run = (step: LiveStep) => {
     for (const visual of step.visuals) deps.emit(visual);
     if (step.title) deps.title(step.title);
@@ -27,12 +31,17 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
   };
   return (change) => {
     // El Big Crunch se confirma en Constantes y vuelve a Universo: se anima con la app activa.
-    const live = change.crunch ? deps.isActive() : deps.isLive();
-    if (!live) return NONE;
+    if (!isLive(change.crunch)) return NONE;
+    if (change.crunch) generation++;
+    const scheduledIn = generation;
     const { steps, handled } = liveEffects(change, deps.reduceMotion());
     for (const step of steps) {
-      if (step.delayMs > 0) deps.schedule(() => run(step), step.delayMs);
-      else run(step);
+      if (step.delayMs > 0) {
+        deps.schedule(() => {
+          // Al llegar su hora, vuelve a mirar si sigue a la vista y si es el mismo universo.
+          if (generation === scheduledIn && isLive(change.crunch)) run(step);
+        }, step.delayMs);
+      } else run(step);
     }
     return handled;
   };

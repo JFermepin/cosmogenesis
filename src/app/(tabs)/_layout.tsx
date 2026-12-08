@@ -10,6 +10,7 @@ import { TAB_ICONS } from '@/components/tab-icons';
 import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
 import { useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
+import { modalShowing } from '@/store/notices';
 import { reportError } from '@/store/report';
 import { useUiStore } from '@/store/ui-store';
 import { colors, fonts, hardShadow } from '@/theme';
@@ -19,6 +20,7 @@ import { FxLayer } from '@/visuals/fx/fx-layer';
 import { useFxStore } from '@/visuals/fx/fx-store';
 import { setCanvasFrame } from '@/visuals/layout-registry';
 import { createLiveHandler } from '@/visuals/live-dispatch';
+import { createScheduler } from '@/visuals/live-schedule';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import { emitVisual, uiShake } from '@/visuals/visual-bus';
 
@@ -44,9 +46,12 @@ export default function TabsLayout() {
   reduceMotionRef.current = reduceMotion;
   useEffect(() => {
     const active = () => AppState.currentState === 'active';
+    const scheduler = createScheduler(reportError);
     setLiveHandler(
       createLiveHandler({
-        isLive: () => pathnameRef.current === '/' && active(),
+        // Con un modal a la vista (offline, guardado, hito) no se anima: los avisos salen como siempre.
+        isLive: () =>
+          pathnameRef.current === '/' && active() && !modalShowing(useGameStore.getState().notices),
         isActive: active,
         reduceMotion: () => reduceMotionRef.current,
         emit: emitVisual,
@@ -67,18 +72,14 @@ export default function TabsLayout() {
           else if (cue.kind === 'milestone') feedback.milestone(cue.id);
           else feedback.bigCrunch();
         },
-        // Fuera de la acción del jugador: un fallo acá no puede llegar al juego, solo se reporta.
-        schedule: (run, ms) =>
-          setTimeout(() => {
-            try {
-              run();
-            } catch (error) {
-              reportError('live step failed', { error: String(error) });
-            }
-          }, ms),
+        schedule: scheduler.schedule,
       }),
     );
-    return () => setLiveHandler(null);
+    return () => {
+      // Los pasos diferidos del handler viejo no deben correr con el nuevo.
+      scheduler.clear();
+      setLiveHandler(null);
+    };
   }, [t]);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });

@@ -43,6 +43,8 @@ interface FxStore {
   items: FxItem[];
   /** Cuántas veces saltó cada contador de recurso (la vista anima al cambiar). */
   bumps: Partial<Record<ResourceId, number>>;
+  /** Títulos que esperan su turno: con el tope lleno no se expulsa uno que se está mostrando. */
+  waitingTitles: NewFx[];
   flash: Flash | null;
   add: (item: NewFx) => void;
   remove: (id: number) => void;
@@ -53,21 +55,38 @@ interface FxStore {
   flashScreen: (kind: FlashKind, opacity?: number) => void;
 }
 
+/** Más títulos esperando que esto solo pasa si algo se acumula: los más viejos se descartan. */
+const MAX_WAITING_TITLES = 4;
+const showingTitles = (items: readonly FxItem[]) =>
+  items.filter((item) => item.kind === 'title').length;
+
 let nextId = 1;
 let flashHistory: readonly number[] = [];
 
 export const useFxStore = create<FxStore>()((set, get) => ({
   items: [],
   bumps: {},
+  waitingTitles: [],
   flash: null,
   add: (item) => {
+    if (item.kind === 'title' && showingTitles(get().items) >= FX_CAPS.title) {
+      set({ waitingTitles: [...get().waitingTitles, item].slice(-MAX_WAITING_TITLES) });
+      return;
+    }
     const result = addFx(get().items, { ...item, id: nextId++ } as FxItem);
     set({ items: result.items });
     if (result.dropped?.kind === 'projectile') result.dropped.land();
     // Una estela expulsada por el cupo no llega: el contador salta igual, una vez por compra.
     if (result.dropped?.kind === 'trail') get().bump(result.dropped.resource);
   },
-  remove: (id) => set({ items: get().items.filter((item) => item.id !== id) }),
+  remove: (id) => {
+    set({ items: get().items.filter((item) => item.id !== id) });
+    const [next, ...rest] = get().waitingTitles;
+    if (next && showingTitles(get().items) < FX_CAPS.title) {
+      set({ waitingTitles: rest });
+      get().add(next);
+    }
+  },
   land: (id) => {
     const item = get().items.find((existing) => existing.id === id);
     get().remove(id);

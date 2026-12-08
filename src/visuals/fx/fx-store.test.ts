@@ -49,3 +49,33 @@ describe('useFxStore trail cap', () => {
     expect(useFxStore.getState().bumps.energy).toBe(1);
   });
 });
+
+describe('useFxStore title cap', () => {
+  const title = (text: string) => ({
+    kind: 'title' as const,
+    text,
+    tone: 'era' as const,
+    size: 38,
+  });
+  const texts = () =>
+    useFxStore
+      .getState()
+      .items.filter((item) => item.kind === 'title')
+      .map((item) => (item.kind === 'title' ? item.text : ''));
+
+  beforeEach(() => useFxStore.setState({ items: [], bumps: {}, waitingTitles: [] }));
+
+  it('a title past the cap waits instead of pushing out one that is showing', () => {
+    for (const text of ['a', 'b', 'c']) useFxStore.getState().add(title(text));
+    expect(texts()).toEqual(['a', 'b']);
+    expect(useFxStore.getState().waitingTitles).toHaveLength(1);
+  });
+
+  it('the waiting title shows when one finishes', () => {
+    for (const text of ['a', 'b', 'c']) useFxStore.getState().add(title(text));
+    const first = useFxStore.getState().items[0];
+    useFxStore.getState().remove(first.id);
+    expect(texts()).toEqual(['b', 'c']);
+    expect(useFxStore.getState().waitingTitles).toEqual([]);
+  });
+});

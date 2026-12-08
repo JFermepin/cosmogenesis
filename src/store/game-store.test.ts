@@ -8,6 +8,7 @@ import {
 } from '@/engine';
 import { eraResources, makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore, type Notice } from './game-store';
+import { liveEffects } from '@/visuals/live-effects';
 import { setLiveHandler, type LiveChange } from './live-handler';
 import { reportError } from './report';
 import { resetUiStore, useUiStore } from './ui-store';
@@ -408,5 +409,35 @@ describe('live handler', () => {
     });
     useGameStore.getState().bigCrunch();
     expect(useGameStore.getState().game.prestige.crunches).toBe(1);
+  });
+
+  it('the crunch handler sees the state from before the set', () => {
+    const before = makeState({ resources: eraResources('stellar'), starsProduced: 10_000 });
+    resetGameStore(before);
+    let seen: LiveChange | null = null;
+    setLiveHandler((change) => {
+      seen = change;
+      expect(useGameStore.getState().game).toBe(before);
+      return { eras: [], milestones: [] };
+    });
+    useGameStore.getState().bigCrunch();
+    expect(seen!.prev).toBe(before);
+    expect(seen!.next).toBe(useGameStore.getState().game);
+    expect(useGameStore.getState().game).not.toBe(before);
+  });
+
+  it('the end-of-MVP modal is still queued when the animation titles firstWorld', () => {
+    resetGameStore(
+      makeState({
+        resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
+        prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+      }),
+    );
+    setLiveHandler((change) => liveEffects(change, false).handled);
+    useGameStore.getState().buyProject('rockyPlanet');
+    expect(useGameStore.getState().notices).toContainEqual({
+      kind: 'milestone',
+      id: 'firstWorld',
+    });
   });
 });

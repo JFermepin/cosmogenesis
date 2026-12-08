@@ -8,6 +8,7 @@ import {
   offlineNotices,
   pendingEventsOf,
   withoutHandled,
+  modalShowing,
   type Notice,
 } from './notices';
 
@@ -141,5 +142,16 @@ describe('withoutHandled', () => {
         { eras: ['nucleosynthesis'], milestones: ['lastScattering'] },
       ),
     ).toEqual({ eras: [], milestones: ['firstHadron'] });
+  });
+});
+
+describe('modalShowing', () => {
+  it('is true only when the first notice is a modal', () => {
+    expect(modalShowing([])).toBe(false);
+    expect(modalShowing([{ kind: 'era', id: 'nucleosynthesis' }])).toBe(false);
+    expect(modalShowing([{ kind: 'saveCorrupted' }])).toBe(true);
+    expect(modalShowing([{ kind: 'era', id: 'nucleosynthesis' }, { kind: 'saveCorrupted' }])).toBe(
+      false,
+    );
   });
 });
