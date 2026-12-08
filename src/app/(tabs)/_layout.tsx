@@ -1,12 +1,19 @@
-import { type ColorValue } from 'react-native';
-import { Tabs } from 'expo-router';
+import { useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, View, type ColorValue } from 'react-native';
+import { Tabs, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { PixelIcon } from '@/components/pixel-icon';
 import { SettingsButton } from '@/components/settings-button';
 import { TAB_ICONS } from '@/components/tab-icons';
 import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
 import { useGameStore } from '@/store/game-store';
 import { colors, fonts, hardShadow } from '@/theme';
+import { CosmosCanvas } from '@/visuals/cosmos-canvas';
+import { CrtOverlay } from '@/visuals/crt-overlay';
+import { setCanvasFrame } from '@/visuals/layout-registry';
+import { useCosmosHost } from '@/visuals/use-cosmos-host';
+import { uiShake } from '@/visuals/visual-bus';
 
 const icon =
   (name: keyof typeof TAB_ICONS) =>
@@ -17,49 +24,76 @@ const icon =
 export default function TabsLayout() {
   const { t } = useTranslation();
   const badge = useGameStore((s) => crunchUnlocksPurchase(s.game));
+  const pathname = usePathname();
+  // Con Ajustes abierto (modal a pantalla completa) el canvas no se ve: se pausa.
+  const active = pathname !== '/settings';
+  useCosmosHost(pathname !== '/');
+  const rootRef = useRef<ComponentRef<typeof View>>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const shakeStyle = useAnimatedStyle(() => {
+    const s = uiShake.get();
+    return { transform: [{ translateX: s.x }, { translateY: s.y }, { rotate: `${s.r}deg` }] };
+  });
   return (
-    <Tabs
-      screenOptions={{
-        freezeOnBlur: true,
-        headerStyle: { backgroundColor: colors.background },
-        headerShadowVisible: false,
-        headerTintColor: colors.text,
-        headerTitleStyle: { fontFamily: fonts.pixel, fontSize: 26, ...hardShadow },
-        headerRight: () => <SettingsButton />,
-        sceneStyle: { backgroundColor: colors.background },
-        tabBarStyle: {
-          backgroundColor: colors.surfaceSolid,
-          borderTopColor: colors.border,
-          borderTopWidth: 2,
-        },
-        tabBarLabelStyle: { fontFamily: fonts.pixel, fontSize: 16 },
-        tabBarActiveTintColor: colors.number,
-        tabBarInactiveTintColor: colors.tabInactive,
+    <View
+      ref={rootRef}
+      style={styles.root}
+      onLayout={({ nativeEvent }) => {
+        setSize({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
+        rootRef.current?.measureInWindow((x, y, width, height) =>
+          setCanvasFrame({ x, y, width, height }),
+        );
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{ title: t('tabs.universe'), tabBarIcon: icon('index') }}
-      />
-      <Tabs.Screen
-        name="upgrades"
-        options={{ title: t('tabs.upgrades'), tabBarIcon: icon('upgrades') }}
-      />
-      <Tabs.Screen
-        name="constants"
-        options={{
-          title: t('tabs.constants'),
-          tabBarIcon: icon('constants'),
-          // Glifo, no texto: el significado lo da tabBarAccessibilityLabel.
-          tabBarBadge: badge ? '✦' : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.text },
-          tabBarAccessibilityLabel: badge ? t('tabs.constantsReadyA11y') : t('tabs.constants'),
-        }}
-      />
-      <Tabs.Screen
-        name="journal"
-        options={{ title: t('tabs.journal'), tabBarIcon: icon('journal') }}
-      />
-    </Tabs>
+      <CosmosCanvas active={active} />
+      <Animated.View style={[styles.root, shakeStyle]}>
+        <Tabs
+          screenOptions={{
+            freezeOnBlur: true,
+            headerStyle: { backgroundColor: 'transparent' },
+            headerShadowVisible: false,
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontFamily: fonts.pixel, fontSize: 26, ...hardShadow },
+            headerRight: () => <SettingsButton />,
+            sceneStyle: { backgroundColor: 'transparent' },
+            tabBarStyle: {
+              backgroundColor: colors.surfaceSolid,
+              borderTopColor: colors.border,
+              borderTopWidth: 2,
+            },
+            tabBarLabelStyle: { fontFamily: fonts.pixel, fontSize: 16 },
+            tabBarActiveTintColor: colors.number,
+            tabBarInactiveTintColor: colors.tabInactive,
+          }}
+        >
+          <Tabs.Screen
+            name="index"
+            options={{ title: t('tabs.universe'), tabBarIcon: icon('index') }}
+          />
+          <Tabs.Screen
+            name="upgrades"
+            options={{ title: t('tabs.upgrades'), tabBarIcon: icon('upgrades') }}
+          />
+          <Tabs.Screen
+            name="constants"
+            options={{
+              title: t('tabs.constants'),
+              tabBarIcon: icon('constants'),
+              // Glifo, no texto: el significado lo da tabBarAccessibilityLabel.
+              tabBarBadge: badge ? '✦' : undefined,
+              tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.text },
+              tabBarAccessibilityLabel: badge ? t('tabs.constantsReadyA11y') : t('tabs.constants'),
+            }}
+          />
+          <Tabs.Screen
+            name="journal"
+            options={{ title: t('tabs.journal'), tabBarIcon: icon('journal') }}
+          />
+        </Tabs>
+      </Animated.View>
+      {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

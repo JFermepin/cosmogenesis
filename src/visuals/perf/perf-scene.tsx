@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChipGroup } from '@/components/chip-group';
 import { PERF_BUDGET } from '../perf-budget';
-import { CrtOverlay } from './crt-overlay';
+import { CrtOverlay } from '../crt-overlay';
 import { PerfHud } from './perf-hud';
 import type { SceneConfig, SceneLayout, SceneTap, SurfaceType } from './perf-renderer';
 import { usePerfLoop } from './use-perf-loop';

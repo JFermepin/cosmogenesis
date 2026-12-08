@@ -1,0 +1,47 @@
+import { PixelRatio } from 'react-native';
+import { toCosmosLayout } from './cosmos/layout';
+import type { CosmosLayout, Rect } from './cosmos/types';
+import { cosmosLayout } from './visual-bus';
+import type { Point } from './visual-events';
+
+/** Medidas en coordenadas de ventana; el canvas y la capa de efectos comparten origen (`frame`). */
+let frame: Rect | null = null;
+let zone: Rect | null = null;
+let current: CosmosLayout | null = null;
+
+function publish(): void {
+  if (frame === null) return;
+  current = toCosmosLayout(frame, zone, PixelRatio.get());
+  cosmosLayout.set(current);
+}
+
+export function setCanvasFrame(rect: Rect): void {
+  frame = rect;
+  publish();
+}
+
+export function setCosmosZone(rect: Rect): void {
+  zone = rect;
+  publish();
+}
+
+export function windowToCanvas(x: number, y: number): Point {
+  return { x: x - (frame?.x ?? 0), y: y - (frame?.y ?? 0) };
+}
+
+/** `p` en 0..1 de la zona del cosmos (como la posición de un actor). */
+export function zoneToCanvas(p: Point): Point {
+  if (current === null) return { x: 0, y: 0 };
+  return {
+    x: current.zoneX + p.x * current.zoneWidth,
+    y: current.zoneY + p.y * current.zoneHeight,
+  };
+}
+
+export function cosmosCore(): Point {
+  return zoneToCanvas({ x: 0.5, y: 0.5 });
+}
+
+export function cosmosZoneTop(): number {
+  return current?.zoneY ?? 0;
+}
