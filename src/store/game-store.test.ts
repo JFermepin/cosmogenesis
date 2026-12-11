@@ -1,5 +1,6 @@
 import {
   D,
+  ERAS,
   PROJECTS,
   constantLevels,
   createInitialState,
@@ -380,7 +381,7 @@ it('resetGameStore can restore queued notices', () => {
  * mano para que lo alcance esta misma compra).
  */
 const onTheEdge = () => {
-  const base = makeState({ resources: { hadron: 800 } });
+  const base = makeState({ resources: { hadron: Number(ERAS.nucleosynthesis.cost!.amount) + 1 } });
   return { ...base, milestones: base.milestones.filter((m) => m !== 'firstHadron') };
 };
 
