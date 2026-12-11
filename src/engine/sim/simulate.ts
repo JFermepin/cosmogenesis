@@ -49,6 +49,7 @@ export interface SimOptions {
   /**
    * Registra las compras de generadores en `SimReport.purchases` (insumo de la métrica de
    * pulso, ver `pulse.ts`). Apagado por defecto; no cambia ningún otro campo del reporte.
+   * Solo registra el juego activo: las compras de `simulateOffline` (sesiones) no se registran.
    */
   trackPurchases?: boolean;
 }
@@ -59,6 +60,8 @@ export interface UniverseReport {
   eraReachedAt: Partial<Record<EraId, number>>;
   /** Primer momento en que se podía crunchear en este universo. */
   crunchAvailableAt: number | null;
+  /** ✦ que habría dado crunchear justo al estar disponible (informativo; el simulador no lo hace). */
+  gainAtAvailable?: number | null;
   /** Cuándo se cruncheó (null si es el último universo). */
   endedAt: number | null;
   /** Singularidades que dio al cerrarse. */
@@ -251,7 +254,10 @@ export function simulate(options: SimOptions = {}): SimReport {
       break;
     }
     if (canBigCrunch(s)) {
-      current.crunchAvailableAt ??= t;
+      if (current.crunchAvailableAt === null) {
+        current.crunchAvailableAt = t;
+        current.gainAtAvailable = singularityGain(s).toNumber();
+      }
       firstCrunchAvailableAt ??= t;
     }
     if (considersCrunch(s)) {

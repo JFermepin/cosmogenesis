@@ -3,8 +3,10 @@ import type { TieredUpgradeDef } from './types';
 
 /**
  * Costos en Singularidades, fijados por razonamiento (el simulador no modela el calor ni la
- * Forja): el nivel 1 se paga con las ✦ del primer crunch del perfil base y el último no antes
- * del tercero (lo verifica `balance.test.ts` con las cifras del simulador).
+ * Forja): `balance.test.ts` verifica, con las ✦ de los crunches que
+ * hace el simulador (en el pico de la regla del pico, no apenas está disponible), que el nivel 1
+ * se paga con las del primer crunch y el último no antes del tercero. Un jugador que crunchea
+ * antes junta menos ✦ por crunch; el reporte muestra la ganancia al estar disponible.
  */
 export const TIERED_UPGRADES: Readonly<Record<TieredUpgradeId, Readonly<TieredUpgradeDef>>> = {
   stellarForge: {

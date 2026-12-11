@@ -38,7 +38,7 @@ export interface PulseMetric {
   threshold: number;
   /** Instante (s) de la compra que cruza el umbral. */
   crossedAt: number;
-  /** Compras/min en los 120 s previos (recortados al inicio del universo). */
+  /** Compras/min en los 120 s previos (la ventana se recorta en t = 0; el pulso se mide en el primer universo). */
   perMinuteBefore: number;
   /** Compras/min en los 120 s posteriores (desde el cruce, inclusive). */
   perMinuteAfter: number;

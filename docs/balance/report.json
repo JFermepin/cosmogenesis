@@ -20,7 +20,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -32,7 +33,8 @@
             },
             "crunchAvailableAt": 16010,
             "endedAt": 17645,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 17645,
@@ -44,7 +46,8 @@
             },
             "crunchAvailableAt": 18600,
             "endedAt": 20235,
-            "gain": 74
+            "gain": 74,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 20235,
@@ -56,7 +59,8 @@
             },
             "crunchAvailableAt": 21165,
             "endedAt": 22775,
-            "gain": 74
+            "gain": 74,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 22775,
@@ -68,7 +72,8 @@
             },
             "crunchAvailableAt": 23680,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -525,7 +530,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -537,7 +543,8 @@
             },
             "crunchAvailableAt": 16010,
             "endedAt": 17645,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 17645,
@@ -549,7 +556,8 @@
             },
             "crunchAvailableAt": 18290,
             "endedAt": 19380,
-            "gain": 61
+            "gain": 61,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 19380,
@@ -561,7 +569,8 @@
             },
             "crunchAvailableAt": 20020,
             "endedAt": 21090,
-            "gain": 60
+            "gain": 60,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 21090,
@@ -573,7 +582,8 @@
             },
             "crunchAvailableAt": 21705,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 1
           }
         ],
         "milestoneAt": {
@@ -995,7 +1005,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -1007,7 +1018,8 @@
             },
             "crunchAvailableAt": 16010,
             "endedAt": 17645,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 17645,
@@ -1019,7 +1031,8 @@
             },
             "crunchAvailableAt": 18290,
             "endedAt": 19410,
-            "gain": 92
+            "gain": 92,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 19410,
@@ -1031,7 +1044,8 @@
             },
             "crunchAvailableAt": 20050,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -1423,7 +1437,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -1435,7 +1450,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -1447,7 +1463,8 @@
             },
             "crunchAvailableAt": 19215,
             "endedAt": 20800,
-            "gain": 73
+            "gain": 73,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 20800,
@@ -1459,7 +1476,8 @@
             },
             "crunchAvailableAt": 21630,
             "endedAt": 23180,
-            "gain": 72
+            "gain": 72,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 23180,
@@ -1471,7 +1489,8 @@
             },
             "crunchAvailableAt": 23990,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -1933,7 +1952,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -1945,7 +1965,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -1957,7 +1978,8 @@
             },
             "crunchAvailableAt": 19460,
             "endedAt": 21200,
-            "gain": 76
+            "gain": 76,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 21200,
@@ -1969,7 +1991,8 @@
             },
             "crunchAvailableAt": 22275,
             "endedAt": 23995,
-            "gain": 76
+            "gain": 76,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 23995,
@@ -1981,7 +2004,8 @@
             },
             "crunchAvailableAt": 25045,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -2458,7 +2482,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -2470,7 +2495,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -2482,7 +2508,8 @@
             },
             "crunchAvailableAt": 19315,
             "endedAt": 20850,
-            "gain": 55
+            "gain": 55,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 20850,
@@ -2494,7 +2521,8 @@
             },
             "crunchAvailableAt": 21800,
             "endedAt": 23335,
-            "gain": 83
+            "gain": 83,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 23335,
@@ -2506,7 +2534,8 @@
             },
             "crunchAvailableAt": 24235,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -2973,7 +3002,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -2985,7 +3015,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -2997,7 +3028,8 @@
             },
             "crunchAvailableAt": 19330,
             "endedAt": 21070,
-            "gain": 44
+            "gain": 44,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 21070,
@@ -3009,7 +3041,8 @@
             },
             "crunchAvailableAt": 22035,
             "endedAt": 23775,
-            "gain": 66
+            "gain": 66,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 23775,
@@ -3021,7 +3054,8 @@
             },
             "crunchAvailableAt": 24685,
             "endedAt": 26375,
-            "gain": 65
+            "gain": 65,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 26375,
@@ -3033,7 +3067,8 @@
             },
             "crunchAvailableAt": 27285,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 1
           }
         ],
         "milestoneAt": {
@@ -3550,7 +3585,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -3562,7 +3598,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -3574,7 +3611,8 @@
             },
             "crunchAvailableAt": 19365,
             "endedAt": 21065,
-            "gain": 51
+            "gain": 51,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 21065,
@@ -3586,7 +3624,8 @@
             },
             "crunchAvailableAt": 22065,
             "endedAt": 23765,
-            "gain": 77
+            "gain": 77,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 23765,
@@ -3598,7 +3637,8 @@
             },
             "crunchAvailableAt": 24715,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -4070,7 +4110,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -4082,7 +4123,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -4094,7 +4136,8 @@
             },
             "crunchAvailableAt": 18945,
             "endedAt": 20135,
-            "gain": 54
+            "gain": 54,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 20135,
@@ -4106,7 +4149,8 @@
             },
             "crunchAvailableAt": 20715,
             "endedAt": 21905,
-            "gain": 81
+            "gain": 81,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 21905,
@@ -4118,7 +4162,8 @@
             },
             "crunchAvailableAt": 22455,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -4555,7 +4600,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -4567,7 +4613,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -4579,7 +4626,8 @@
             },
             "crunchAvailableAt": 19320,
             "endedAt": 20885,
-            "gain": 80
+            "gain": 80,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 20885,
@@ -4591,7 +4639,8 @@
             },
             "crunchAvailableAt": 21815,
             "endedAt": 23350,
-            "gain": 120
+            "gain": 120,
+            "gainAtAvailable": 3
           },
           {
             "startedAt": 23350,
@@ -4603,7 +4652,8 @@
             },
             "crunchAvailableAt": 24250,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 3
           }
         ],
         "milestoneAt": {
@@ -5070,7 +5120,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -5082,7 +5133,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -5094,7 +5146,8 @@
             },
             "crunchAvailableAt": 19405,
             "endedAt": 21125,
-            "gain": 87
+            "gain": 87,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 21125,
@@ -5106,7 +5159,8 @@
             },
             "crunchAvailableAt": 22145,
             "endedAt": 23840,
-            "gain": 86
+            "gain": 86,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 23840,
@@ -5118,7 +5172,8 @@
             },
             "crunchAvailableAt": 24835,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -5590,7 +5645,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -5602,7 +5658,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -5614,7 +5671,8 @@
             },
             "crunchAvailableAt": 19325,
             "endedAt": 21040,
-            "gain": 43
+            "gain": 43,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 21040,
@@ -5626,7 +5684,8 @@
             },
             "crunchAvailableAt": 22000,
             "endedAt": 23715,
-            "gain": 64
+            "gain": 64,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 23715,
@@ -5638,7 +5697,8 @@
             },
             "crunchAvailableAt": 24625,
             "endedAt": 26280,
-            "gain": 63
+            "gain": 63,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 26280,
@@ -5650,7 +5710,8 @@
             },
             "crunchAvailableAt": 27190,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 1
           }
         ],
         "milestoneAt": {
@@ -6167,7 +6228,8 @@
             },
             "crunchAvailableAt": 5475,
             "endedAt": 15055,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 15055,
@@ -6179,7 +6241,8 @@
             },
             "crunchAvailableAt": 16035,
             "endedAt": 18365,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 18365,
@@ -6191,7 +6254,8 @@
             },
             "crunchAvailableAt": 19395,
             "endedAt": 21110,
-            "gain": 48
+            "gain": 48,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 21110,
@@ -6203,7 +6267,8 @@
             },
             "crunchAvailableAt": 22140,
             "endedAt": 23855,
-            "gain": 72
+            "gain": 72,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 23855,
@@ -6215,7 +6280,8 @@
             },
             "crunchAvailableAt": 24840,
             "endedAt": 26510,
-            "gain": 72
+            "gain": 72,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 26510,
@@ -6227,7 +6293,8 @@
             },
             "crunchAvailableAt": 27495,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -6746,7 +6813,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -6758,7 +6826,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 74
+            "gain": 74,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 99795,
@@ -6769,7 +6838,8 @@
             },
             "crunchAvailableAt": 100725,
             "endedAt": 129605,
-            "gain": 42
+            "gain": 42,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 129605,
@@ -6781,7 +6851,8 @@
             },
             "crunchAvailableAt": 130510,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -7118,7 +7189,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -7130,7 +7202,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 74
+            "gain": 74,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 99795,
@@ -7142,7 +7215,8 @@
             },
             "crunchAvailableAt": 100435,
             "endedAt": 129605,
-            "gain": 134
+            "gain": 134,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 129605,
@@ -7154,7 +7228,8 @@
             },
             "crunchAvailableAt": 130220,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 1
           }
         ],
         "milestoneAt": {
@@ -7486,7 +7561,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -7498,7 +7574,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 74
+            "gain": 74,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 99795,
@@ -7510,7 +7587,8 @@
             },
             "crunchAvailableAt": 100435,
             "endedAt": 129605,
-            "gain": 200
+            "gain": 200,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 129605,
@@ -7522,7 +7600,8 @@
             },
             "crunchAvailableAt": 130220,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -7854,7 +7933,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -7866,7 +7946,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 74
+            "gain": 74,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 99795,
@@ -7878,7 +7959,8 @@
             },
             "crunchAvailableAt": 100625,
             "endedAt": 129605,
-            "gain": 79
+            "gain": 79,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 129605,
@@ -7890,7 +7972,8 @@
             },
             "crunchAvailableAt": 130415,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -8227,7 +8310,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -8239,7 +8323,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 74
+            "gain": 74,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 99795,
@@ -8251,7 +8336,8 @@
             },
             "crunchAvailableAt": 129610,
             "endedAt": 194405,
-            "gain": 285
+            "gain": 285,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 194405,
@@ -8263,7 +8349,8 @@
             },
             "crunchAvailableAt": 195455,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -8730,7 +8817,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -8742,7 +8830,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 99795,
@@ -8753,7 +8842,8 @@
             },
             "crunchAvailableAt": 100745,
             "endedAt": 129605,
-            "gain": 38
+            "gain": 38,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 129605,
@@ -8765,7 +8855,8 @@
             },
             "crunchAvailableAt": 130505,
             "endedAt": 131965,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 131965,
@@ -8777,7 +8868,8 @@
             },
             "crunchAvailableAt": 132865,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -9159,7 +9251,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -9171,7 +9264,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 99795,
@@ -9182,7 +9276,8 @@
             },
             "crunchAvailableAt": 100760,
             "endedAt": 129605,
-            "gain": 37
+            "gain": 37,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 129605,
@@ -9194,7 +9289,8 @@
             },
             "crunchAvailableAt": 130515,
             "endedAt": 132205,
-            "gain": 65
+            "gain": 65,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 132205,
@@ -9205,7 +9301,8 @@
             },
             "crunchAvailableAt": 133115,
             "endedAt": 162005,
-            "gain": 44
+            "gain": 44,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 162005,
@@ -9217,7 +9314,8 @@
             },
             "crunchAvailableAt": 162915,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 1
           }
         ],
         "milestoneAt": {
@@ -9619,7 +9717,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -9631,7 +9730,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 99795,
@@ -9642,7 +9742,8 @@
             },
             "crunchAvailableAt": 100795,
             "endedAt": 129605,
-            "gain": 25
+            "gain": 25,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 129605,
@@ -9654,7 +9755,8 @@
             },
             "crunchAvailableAt": 130555,
             "endedAt": 132205,
-            "gain": 76
+            "gain": 76,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 132205,
@@ -9665,7 +9767,8 @@
             },
             "crunchAvailableAt": 133155,
             "endedAt": 162005,
-            "gain": 40
+            "gain": 40,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 162005,
@@ -9677,7 +9780,8 @@
             },
             "crunchAvailableAt": 162955,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -10079,7 +10183,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -10091,7 +10196,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 99795,
@@ -10103,7 +10209,8 @@
             },
             "crunchAvailableAt": 100375,
             "endedAt": 129605,
-            "gain": 216
+            "gain": 216,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 129605,
@@ -10115,7 +10222,8 @@
             },
             "crunchAvailableAt": 130155,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -10447,7 +10555,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -10459,7 +10568,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 99795,
@@ -10470,7 +10580,8 @@
             },
             "crunchAvailableAt": 100750,
             "endedAt": 129605,
-            "gain": 68
+            "gain": 68,
+            "gainAtAvailable": 3
           },
           {
             "startedAt": 129605,
@@ -10482,7 +10593,8 @@
             },
             "crunchAvailableAt": 130505,
             "endedAt": 132020,
-            "gain": 119
+            "gain": 119,
+            "gainAtAvailable": 3
           },
           {
             "startedAt": 132020,
@@ -10494,7 +10606,8 @@
             },
             "crunchAvailableAt": 132920,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 3
           }
         ],
         "milestoneAt": {
@@ -10876,7 +10989,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -10888,7 +11002,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 74
+            "gain": 74,
+            "gainAtAvailable": 2
           },
           {
             "startedAt": 99795,
@@ -10900,7 +11015,8 @@
             },
             "crunchAvailableAt": 129605,
             "endedAt": 194405,
-            "gain": 327
+            "gain": 327,
+            "gainAtAvailable": 9
           },
           {
             "startedAt": 194405,
@@ -10912,7 +11028,8 @@
             },
             "crunchAvailableAt": 195400,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {
@@ -11379,7 +11496,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -11391,7 +11509,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 99795,
@@ -11402,7 +11521,8 @@
             },
             "crunchAvailableAt": 100755,
             "endedAt": 129605,
-            "gain": 39
+            "gain": 39,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 129605,
@@ -11414,7 +11534,8 @@
             },
             "crunchAvailableAt": 130515,
             "endedAt": 132170,
-            "gain": 63
+            "gain": 63,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 132170,
@@ -11426,7 +11547,8 @@
             },
             "crunchAvailableAt": 133080,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 1
           }
         ],
         "milestoneAt": {
@@ -11808,7 +11930,8 @@
             },
             "crunchAvailableAt": 32415,
             "endedAt": 97205,
-            "gain": 82
+            "gain": 82,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 97205,
@@ -11820,7 +11943,8 @@
             },
             "crunchAvailableAt": 98160,
             "endedAt": 99795,
-            "gain": 49
+            "gain": 49,
+            "gainAtAvailable": 1
           },
           {
             "startedAt": 99795,
@@ -11832,7 +11956,8 @@
             },
             "crunchAvailableAt": 129605,
             "endedAt": 194405,
-            "gain": 293
+            "gain": 293,
+            "gainAtAvailable": 8
           },
           {
             "startedAt": 194405,
@@ -11844,7 +11969,8 @@
             },
             "crunchAvailableAt": 195390,
             "endedAt": null,
-            "gain": null
+            "gain": null,
+            "gainAtAvailable": 2
           }
         ],
         "milestoneAt": {

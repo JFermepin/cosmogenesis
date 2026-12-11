@@ -2,8 +2,9 @@ import type { EraId } from './ids';
 import type { EraDef } from './types';
 
 /**
- * Costos de las eras, calibrados con `npm run balance`: la Era 2 llega a ~11 min, la 3 a ~1,5 h
- * (con ella aparecen las estrellas y el primer crunch) y la Era 4 a ~1,7 h.
+ * Costos de las eras, calibrados con `npm run balance`: la Era 2 llega a 10–15 min y la 3
+ * (con ella aparecen las estrellas y el primer crunch) hace que el crunch esté disponible a
+ * 1–2 h. Los tiempos exactos están en `docs/balance/report.html`.
  */
 export const ERAS: Readonly<Record<EraId, Readonly<EraDef>>> = {
   quantum: { id: 'quantum', order: 1, cost: null },

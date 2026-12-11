@@ -91,6 +91,13 @@ const baseReport = results.find((r) => r.name === 'base')?.report;
 const firstEnd = baseReport?.universes[0]?.endedAt ?? MAX_HOURS * 3600;
 const pulseRun = simulate({ dt: 1, maxHours: (firstEnd * 1.1) / 3600, trackPurchases: true });
 const pulse = pulseMetrics(purchaseTimes(pulseRun.purchases ?? [], 0));
+const noBaseline = pulse.filter((m) => m.baselineInterval === null).length;
+console.log(
+  'Note: "1st crunch real" is the optimum of the simulator peak rule, not a player; the 1-2 h target measures availability.',
+);
+console.log(
+  `1st universe: crunching as soon as it is available would give ${baseReport?.universes[0]?.gainAtAvailable ?? '—'} singularities (vs ${baseReport?.universes[0]?.gain ?? '—'} at the peak).`,
+);
 console.log('Pulse: purchases to recover the pace after each threshold (base, first universe)');
 console.table(
   pulse.map((m) => ({
@@ -101,6 +108,8 @@ console.table(
     'recovers in': m.recoveryPurchases ?? '—',
   })),
 );
+
+console.log(`Pulse: ${noBaseline} thresholds without a baseline (not judged).`);
 
 const failures = [
   ...checkTargets(results),

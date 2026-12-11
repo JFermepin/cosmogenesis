@@ -34,7 +34,8 @@ export const BALANCE_PROFILES: readonly BalanceProfile[] = [
  * `targets.test.ts` lo verifica con `archetypeFor`). Ojo: el arquetipo se fija al crunch, así
  * que recién actúa desde el universo 2; el primero se juega siempre sin arquetipo.
  * Las constantes se desbloquean hasta la última con nivel distinto de 0, por eso `fineTuned`
- * usa niveles ±1 en las tres.
+ * necesita las tres constantes desbloqueadas: con un nivel distinto de 0 en la última (acá +1
+ * en las tres, todas dentro del rango −1…+1 de su condición) se desbloquean todas.
  */
 const ARCHETYPE_LEVELS: Readonly<Record<ArchetypeId, ConstantProfile>> = {
   fineTuned: { gravity: 1, fineStructure: 1, darkEnergy: 1 },

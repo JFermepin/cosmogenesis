@@ -6,9 +6,10 @@ import type { PermanentUpgradeDef } from './types';
  * barata que alcance, así que el orden de los costos es el orden de compra del jugador simulado.
  * Con el perfil base cada Big Crunch compra algo:
  * 1º espuma cuántica, inflación eterna y mar de bariones; 2º cunas estelares; 3º resonancia;
- * 4º herencia cósmica; 5º ecos primordiales y el disco protoplanetario. El disco (60 ✦) es lo más
- * caro: con él el perfil base necesita 4 crunches antes del planeta. El mar de bariones acorta mucho el universo pero baja un poco la ganancia (con la
- * regla del pico del simulador se crunchea antes); las cunas y la resonancia la suben.
+ * 4º herencia cósmica; 5º ecos primordiales y el disco protoplanetario. El disco es lo más
+ * caro: con él el perfil base necesita varios crunches antes del planeta (ver el reporte).
+ * El mar de bariones acorta mucho el universo pero baja un poco la ganancia (con la regla del
+ * pico del simulador se crunchea antes); las cunas y la resonancia la suben.
  */
 export const PERMANENT_UPGRADES: Readonly<
   Record<PermanentUpgradeId, Readonly<PermanentUpgradeDef>>
