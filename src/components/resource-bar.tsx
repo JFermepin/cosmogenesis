@@ -104,7 +104,9 @@ function ResourceItem({ id }: { id: ResourceId }) {
       <Text style={[type.number, styles.amount]} numberOfLines={1} adjustsFontSizeToFit>
         {amount}
       </Text>
-      <Text style={[type.muted, styles.rate]}>{t('resourceBar.rate', { value: rate })}</Text>
+      <Text style={[type.muted, styles.rate]} numberOfLines={1} adjustsFontSizeToFit>
+        {t('resourceBar.rate', { value: rate })}
+      </Text>
     </Animated.View>
   );
 }
@@ -125,6 +127,9 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     alignItems: 'center',
   },
-  amount: { fontVariant: ['tabular-nums'] },
-  rate: { fontSize: 14, fontVariant: ['tabular-nums'] },
+  // Alto fijo: con `adjustsFontSizeToFit` el alto de la línea sigue al tamaño de letra, y el
+  // tamaño cambia con el largo del número (p. ej. "99,99" se achica y "123" vuelve a 24).
+  // Jersey 10 mide 1,07 em de alto de línea: 24 -> 25,7 y 14 -> 15.
+  amount: { height: 26, textAlignVertical: 'center', fontVariant: ['tabular-nums'] },
+  rate: { height: 15, textAlignVertical: 'center', fontSize: 14, fontVariant: ['tabular-nums'] },
 });
