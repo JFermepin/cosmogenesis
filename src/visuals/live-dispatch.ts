@@ -1,4 +1,4 @@
-import type { EraId, ProgressEvents } from '@/engine';
+import type { ProgressEvents } from '@/engine';
 import type { LiveHandler } from '@/store/live-handler';
 import type { Notice } from '@/store/notices';
 import type { FlashKind } from './flash-limiter';
@@ -7,6 +7,7 @@ import {
   type LiveStep,
   type SequenceSpec,
   type SoundCue,
+  type TimeLabel,
   type TitleCue,
 } from './live-effects';
 import type { Director } from './sequence/director';
@@ -27,7 +28,7 @@ export interface LiveDeps {
   /** El director de secuencias; `null` (o ausente) hasta que se monta la pantalla principal. */
   director?: () => Director | null;
   /** Rótulos de tiempo que ruedan durante una secuencia (los textos los resuelve la app). */
-  timeLabels?: { show: (eras: readonly EraId[]) => void; roll: () => void };
+  timeLabels?: { show: (labels: readonly TimeLabel[]) => void; roll: () => void };
   /** Encola el aviso de siempre de lo que se iba a animar y ya no se pudo. */
   fallback: (notice: Notice) => void;
 }

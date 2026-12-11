@@ -3,7 +3,14 @@ import type { LiveChange } from '@/store/live-handler';
 import { cosmosStage } from './cosmos-stage';
 import type { FlashKind } from './flash-limiter';
 import { TITLE_MS } from './fx/title-timing';
-import { COOLING_IMPACT_AT, SEQUENCES, phaseStart, totalMs } from './sequence/timeline';
+import {
+  COOLING_IMPACT_AT,
+  DARK_AGES_IGNITE_STEP_MS,
+  DARK_AGES_SOUND_STARS,
+  SEQUENCES,
+  phaseStart,
+  totalMs,
+} from './sequence/timeline';
 import type { SequenceKind, VisualEvent } from './visual-events';
 
 export const SUPERNOVA_LEAD_MS = 1400;
@@ -14,7 +21,8 @@ export type SoundCue =
   | { kind: 'newEra'; era: EraId }
   | { kind: 'milestone'; id: MilestoneId }
   | { kind: 'crunch' }
-  | { kind: 'fusionHit'; level: 1 | 2 };
+  | { kind: 'fusionHit'; level: 1 | 2 }
+  | { kind: 'ignite' };
 
 /** `subtitleEra`: la era cuyo rótulo de tiempo (`era.<id>.time`) va debajo del título. */
 export type TitleCue = { subtitleEra?: EraId } & (
@@ -34,12 +42,15 @@ export interface SequenceCue {
   skippable?: boolean;
 }
 
+/** Un rótulo de tiempo: el de una era (`era.<id>.time`) o el de la recombinación. */
+export type TimeLabel = EraId | 'recombination';
+
 /** Una transición de era a pantalla completa, con su director. */
 export interface SequenceSpec {
   kind: SequenceKind;
   era: EraId;
-  /** Eras cuyo rótulo `era.<id>.time` rueda arriba del cosmos durante la secuencia. */
-  labels: readonly EraId[];
+  /** Rótulos de tiempo que ruedan arriba del cosmos durante la secuencia. */
+  labels: readonly TimeLabel[];
   cues: SequenceCue[];
 }
 
@@ -96,6 +107,39 @@ export function coolingSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
         rollLabel: true,
       },
     ],
+  };
+}
+
+/**
+ * "Edad oscura y primera luz": el gas se apaga, la telaraña cósmica se enciende de a poco, nueve
+ * estrellas se prenden una por una (las seis primeras suenan) y la luz inunda todo. El título de la
+ * era entra con el destello (`light`), que es también el cambio de paleta.
+ */
+export function darkAgesSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+  const total = totalMs('darkAges', reduceMotion);
+  const light = phaseStart('darkAges', 'light');
+  const ignite = phaseStart('darkAges', 'ignite');
+  const title: SequenceCue = {
+    atMs: reduceMotion ? total : light,
+    title: { key: 'fx.newEra', era, subtitleEra: era },
+    sound: { kind: 'newEra', era },
+    rollLabel: true,
+  };
+  const labels: TimeLabel[] = ['nucleosynthesis', 'recombination', era];
+  if (reduceMotion) return { kind: 'darkAges', era, labels, cues: [title] };
+  const ignites: SequenceCue[] = [];
+  for (let k = 0; k < DARK_AGES_SOUND_STARS; k++) {
+    ignites.push({
+      atMs: ignite + k * DARK_AGES_IGNITE_STEP_MS,
+      sound: { kind: 'ignite' },
+      skippable: true,
+    });
+  }
+  return {
+    kind: 'darkAges',
+    era,
+    labels,
+    cues: [{ atMs: phaseStart('darkAges', 'web'), rollLabel: true }, ...ignites, title],
   };
 }
 
@@ -207,9 +251,11 @@ export function liveEffects(
   );
   for (const id of milestones) steps.push(milestoneStep(id, holdMs));
   for (const era of events.eras) {
-    // Las demás transiciones (3.3 y 3.4) todavía usan el camino de la disolución.
-    if (eraTransition(era) === 'cooling') {
-      steps.push(step({ delayMs: holdMs, sequence: coolingSpec(era, reduceMotion) }));
+    // La última transición (3.4, `disk`) todavía usa el camino de la disolución.
+    const transition = eraTransition(era);
+    if (transition === 'cooling' || transition === 'darkAges') {
+      const spec = transition === 'cooling' ? coolingSpec : darkAgesSpec;
+      steps.push(step({ delayMs: holdMs, sequence: spec(era, reduceMotion) }));
       continue;
     }
     steps.push(

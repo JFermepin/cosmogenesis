@@ -19,6 +19,9 @@
     "stellar": { "name": "Stellar Era", "time": "100 million years" },
     "planet": { "name": "First Rocky Planet", "time": "9 billion years" }
   },
+  "transition": {
+    "recombinationTime": "380,000 years"
+  },
   "resource": {
     "energy": "Energy",
     "quark": "Quarks",

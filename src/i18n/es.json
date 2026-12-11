@@ -19,6 +19,9 @@
     "stellar": { "name": "Era estelar", "time": "100 millones de años" },
     "planet": { "name": "Primer planeta rocoso", "time": "9.000 millones de años" }
   },
+  "transition": {
+    "recombinationTime": "380.000 años"
+  },
   "resource": {
     "energy": "Energía",
     "quark": "Quarks",

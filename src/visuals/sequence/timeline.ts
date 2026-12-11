@@ -9,6 +9,13 @@ export interface Phase {
 /** En `cooling`, en qué punto (0..1) de `hit1` y `hit2` ocurre el choque; `hit3` choca al empezar. */
 export const COOLING_IMPACT_AT = 0.55;
 
+/** En `darkAges`, cada cuántos ms se enciende la estrella siguiente (9 nudos: 1350 de los 1500 ms). */
+export const DARK_AGES_IGNITE_STEP_MS = 150;
+/** Cuántas estrellas suenan: las demás se encienden en silencio (no se amontonan los sonidos). */
+export const DARK_AGES_SOUND_STARS = 6;
+/** Cuánto después de entrar a `light` llega el pico del destello (y arranca la disolución). */
+export const DARK_AGES_SWAP_AFTER_MS = 250;
+
 /** Con movimiento reducido toda secuencia es un fundido de esta duración. */
 const REDUCED_MS = 500;
 

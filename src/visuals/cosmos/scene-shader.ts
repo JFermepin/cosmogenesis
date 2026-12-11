@@ -8,7 +8,10 @@ export const SCENE_IDS: Readonly<Record<EraId, number>> = {
   planet: 3,
 };
 
-export const UNIFORM_COUNT = 12 + 18 + 18 + 8;
+/** Aristas, luces de estrellas y floats de la telaraña de `darkAges` (ver `webEdges`, `webLit`, `webA`). */
+export const WEB_EDGES = 12;
+export const WEB_LIGHTS = 9;
+export const UNIFORM_COUNT = 12 + 18 + 18 + 8 + WEB_EDGES * 4 + WEB_LIGHTS * 3 + 2;
 
 /** Los uniformes en orden, para el test que lo verifica contra el SkSL. */
 export const UNIFORM_ORDER = [
@@ -27,6 +30,9 @@ export const UNIFORM_ORDER = [
   'fromPalette',
   'fxA',
   'fxB',
+  'webEdges',
+  'webLit',
+  'webA',
 ] as const;
 
 /** Índice del primer float de `fxA` en el arreglo de uniformes. */
@@ -41,8 +47,14 @@ export const FX_UNIFORM_AT = 12 + 18 + 18;
  * La escena -1 es el vacío del prólogo (antes del Big Bang). Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
  * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), fxA, fxB.
  *
- * `fxA` y `fxB` son el fondo de la transición `cooling` (en 0, la escena de siempre): fxA = (pulso de
+ * `fxA` y `fxB` son el fondo de las transiciones (en 0, la escena de siempre): fxA = (pulso de
  * brillo, radio de la onda, fuerza de la onda, oscurecimiento) y fxB = (calor, x e y del impacto, sol).
+ * `cooling` usa todo; `darkAges` solo el pulso (la inundación de luz) y el oscurecimiento.
+ *
+ * `webEdges`, `webLit` y `webA` son la telaraña de `darkAges` (todo en 0, nada): 12 aristas (x1, y1,
+ * x2, y2), 9 luces de estrellas (x, y, segundos desde que se encendió; 0 = apagada) y (crecimiento,
+ * brillo). El arco y el escalonado de las aristas replican a `edgeX`/`edgeY`/`edgeGrowth` de
+ * `sequences/dark-ages.ts`: si uno cambia, cambia el otro.
  */
 export const COSMOS_SKSL = `
 uniform float width;
@@ -60,6 +72,9 @@ uniform float3 palette[6];
 uniform float3 fromPalette[6];
 uniform float4 fxA;
 uniform float4 fxB;
+uniform float4 webEdges[12];
+uniform float3 webLit[9];
+uniform float2 webA;
 
 float bayer2(float2 p) {
   p = floor(p);
@@ -88,6 +103,46 @@ float coolingRing(float2 cell) {
   return fxA.z * exp(-x * x);
 }
 
+// Telaraña de darkAges: cuánto ilumina el filamento (arco que crece desde sus nudos) a la celda p.
+float webGlow(float2 p) {
+  float g = 0.0;
+  for (int i = 0; i < 12; ++i) {
+    float4 e = webEdges[i];
+    float2 ab = e.zw - e.xy;
+    float len2 = dot(ab, ab);
+    if (len2 > 0.5) {
+      float len = sqrt(len2);
+      float t = clamp(dot(p - e.xy, ab) / len2, 0.0, 1.0);
+      float near = 1.0 - 2.0 * min(t, 1.0 - t);
+      float reach = clamp(webA.x * 1.5 - fract(float(i) * 0.37) * 0.5, 0.0, 1.0);
+      if (1.0 - near <= reach) {
+        float side = mod(float(i), 2.0) * 2.0 - 1.0;
+        float2 n = float2(-ab.y, ab.x) / len;
+        float2 c = e.xy + ab * t + n * (side * 0.12 * len * sin(3.14159 * t));
+        // La gravedad tira: el filamento se engrosa y brilla más cerca de los nudos.
+        float w = 1.0 + 2.5 * near * near;
+        float d = length(p - c);
+        g += exp(-d * d / (w * w)) * (0.55 + 0.45 * near);
+      }
+    }
+  }
+  return min(g, 1.0);
+}
+
+// Cada estrella encendida de darkAges: un anillo que se expande desde su nudo y un halo que se apaga.
+float starLight(float2 p) {
+  float s = 0.0;
+  for (int i = 0; i < 9; ++i) {
+    float3 l = webLit[i];
+    if (l.z > 0.0) {
+      float dist = length(p - l.xy);
+      float x = (dist / width - l.z * 0.4) / 0.04;
+      s += 0.8 * exp(-x * x) * exp(-l.z * 2.5) + 0.7 * exp(-dist * dist / 18.0) * exp(-l.z * 1.2);
+    }
+  }
+  return s;
+}
+
 float sceneValue(float id, float f, float2 cell) {
   float v;
   float ring = fxA.z > 0.0 ? coolingRing(cell) : 0.0;
@@ -112,6 +167,8 @@ float sceneValue(float id, float f, float2 cell) {
   if (fxB.x > 0.0) v = mix(v, clamp((v - 0.4) * (1.0 + fxB.x * 1.6) + 0.4, 0.0, 1.0), fxB.x);
   float sun = fxB.w > 0.0 ? fxB.w * max(0.0, 0.5 - length(cell + 0.5 - fxB.yz) / width * 1.7) : 0.0;
   v = v * (1.0 - fxA.w) + fxA.x + ring + sun;
+  // darkAges: los filamentos y las estrellas iluminan el propio fondo.
+  if (webA.y > 0.0) v += webA.y * (0.8 * webGlow(cell + 0.5)) + starLight(cell + 0.5);
   return clamp(v, 0.0, 0.999);
 }
 

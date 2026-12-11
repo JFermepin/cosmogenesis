@@ -396,3 +396,74 @@ describe('a cooling transition', () => {
     jest.useRealTimers();
   });
 });
+
+describe('a dark ages transition', () => {
+  const buy = {
+    prev: base,
+    next: base,
+    events: { eras: ['stellar' as const], milestones: [] },
+    crunch: false,
+  };
+
+  function setup() {
+    const scheduler = createScheduler(jest.fn());
+    const director = createDirector({
+      schedule: scheduler.schedule,
+      clear: scheduler.clear,
+      emit: jest.fn(),
+      setSequence: jest.fn(),
+      lowerSheet: jest.fn(),
+      reduceMotion: () => false,
+    });
+    const d = deps();
+    d.director = () => director;
+    d.timeLabels = { show: jest.fn(), roll: jest.fn() };
+    return { d, director };
+  }
+
+  it('lights six stars with sound, rolls the labels twice and titles the era at the first light', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(buy);
+      expect(director.active()).toBe('darkAges');
+      expect(d.timeLabels!.show).toHaveBeenCalledWith([
+        'nucleosynthesis',
+        'recombination',
+        'stellar',
+      ]);
+      jest.advanceTimersByTime(4199);
+      const ignites = d.sound.mock.calls.filter(([cue]) => cue.kind === 'ignite');
+      expect(ignites).toHaveLength(6);
+      expect(d.title).not.toHaveBeenCalled();
+      expect(d.timeLabels!.roll).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(1);
+      expect(d.title).toHaveBeenCalledWith({
+        key: 'fx.newEra',
+        era: 'stellar',
+        subtitleEra: 'stellar',
+      });
+      expect(d.timeLabels!.roll).toHaveBeenCalledTimes(2);
+      jest.advanceTimersByTime(800);
+      expect(director.active()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('skipping early drops the ignite sounds but still titles the era', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(buy);
+      jest.advanceTimersByTime(1500);
+      director.skip();
+      expect(d.sound.mock.calls.filter(([cue]) => cue.kind === 'ignite')).toHaveLength(0);
+      expect(d.sound).toHaveBeenCalledWith({ kind: 'newEra', era: 'stellar' });
+      expect(d.title).toHaveBeenCalledTimes(1);
+      expect(director.active()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

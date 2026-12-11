@@ -42,7 +42,9 @@ export type SoundEvent =
   | { type: 'prologueTap' }
   | { type: 'bigBang' }
   /** Un choque de la fusión (`cooling`): nivel 1 = primero, 2 = segundo. */
-  | { type: 'fusionHit'; level: 1 | 2 };
+  | { type: 'fusionHit'; level: 1 | 2 }
+  /** Una estrella se enciende (`darkAges`). */
+  | { type: 'ignite' };
 
 export type SfxId =
   | `tap-${EraId}-${number}`
@@ -57,7 +59,8 @@ export type SfxId =
   | 'crunch'
   | 'prologue-tap'
   | 'big-bang'
-  | 'fusion-hit';
+  | 'fusion-hit'
+  | 'ignite';
 export type MusicId = `music-${EraId}`;
 export type SoundId = SfxId | MusicId;
 
@@ -97,6 +100,8 @@ export function soundFor(event: SoundEvent, era: EraId, settings: SoundSettings)
       return 'big-bang';
     case 'fusionHit':
       return 'fusion-hit';
+    case 'ignite':
+      return 'ignite';
   }
 }
 
@@ -118,6 +123,7 @@ const HAPTICS: Readonly<Record<SoundEvent['type'], HapticKind>> = {
   bigBang: 'heavy',
   // Se resuelve por nivel en `hapticFor`.
   fusionHit: 'medium',
+  ignite: 'light',
 };
 
 export function hapticFor(event: SoundEvent, settings: SoundSettings): HapticKind | null {
@@ -149,4 +155,5 @@ export const ALL_SOUND_IDS: readonly SoundId[] = [
   'prologue-tap',
   'big-bang',
   'fusion-hit',
+  'ignite',
 ];

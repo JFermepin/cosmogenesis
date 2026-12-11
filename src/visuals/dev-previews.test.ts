@@ -1,8 +1,10 @@
 import { DEV_PREVIEWS, previewSpec } from './dev-previews';
 
 describe('dev previews', () => {
-  it('lists cooling', () => {
-    expect(DEV_PREVIEWS.map((p) => p.kind)).toContain('cooling');
+  it('lists cooling and the dark ages', () => {
+    expect(DEV_PREVIEWS.map((p) => p.kind)).toEqual(
+      expect.arrayContaining(['cooling', 'darkAges']),
+    );
   });
 
   it('every preview builds a spec of its own kind', () => {

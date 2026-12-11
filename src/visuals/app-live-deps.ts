@@ -14,7 +14,7 @@ export interface AppLiveEnv {
   /** Si la app está en primer plano. */
   isAppActive: () => boolean;
   emitVisual: (event: VisualEvent) => void;
-  feedback: Pick<Feedback, 'newEra' | 'milestone' | 'bigCrunch' | 'fusionHit'>;
+  feedback: Pick<Feedback, 'newEra' | 'milestone' | 'bigCrunch' | 'fusionHit' | 'ignite'>;
   schedule: (run: () => void, ms: number) => void;
   skipSequence?: () => void;
 }
@@ -52,15 +52,24 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
       if (cue.kind === 'newEra') env.feedback.newEra(cue.era);
       else if (cue.kind === 'milestone') env.feedback.milestone(cue.id);
       else if (cue.kind === 'fusionHit') env.feedback.fusionHit(cue.level);
+      else if (cue.kind === 'ignite') env.feedback.ignite();
       else env.feedback.bigCrunch();
     },
     schedule: env.schedule,
     skipSequence: env.skipSequence,
     director: getDirector,
     timeLabels: {
-      show: (eras) => {
+      show: (labels) => {
         const t = env.getT();
-        useFxStore.getState().showTimeLabels(eras.map((era) => t(`era.${era}.time`)));
+        useFxStore
+          .getState()
+          .showTimeLabels(
+            labels.map((label) =>
+              label === 'recombination'
+                ? t('transition.recombinationTime')
+                : t(`era.${label}.time`),
+            ),
+          );
       },
       roll: () => useFxStore.getState().rollTimeLabel(),
     },

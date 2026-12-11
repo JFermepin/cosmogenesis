@@ -52,6 +52,13 @@ describe('sound policy', () => {
     expect(hapticFor({ type: 'fusionHit', level: 1 }, { ...ON, haptics: false })).toBeNull();
   });
 
+  it('gives each star that ignites one short sound and a light haptic', () => {
+    expect(soundFor({ type: 'ignite' }, 'nucleosynthesis', ON)).toBe('ignite');
+    expect(ALL_SOUND_IDS).toContain('ignite');
+    expect(hapticFor({ type: 'ignite' }, ON)).toBe('light');
+    expect(hapticFor({ type: 'ignite' }, { ...ON, haptics: false })).toBeNull();
+  });
+
   it('gives the prologue and the detonation their own sounds', () => {
     expect(soundFor({ type: 'prologueTap' }, 'quantum', ON)).toBe('prologue-tap');
     expect(soundFor({ type: 'bigBang' }, 'quantum', ON)).toBe('big-bang');
@@ -96,7 +103,7 @@ describe('sound policy', () => {
 
   it('lists every sound once', () => {
     expect(new Set(ALL_SOUND_IDS).size).toBe(ALL_SOUND_IDS.length);
-    // 28 toques + 4×(compra, impacto, era, hito, música) + 16 umbrales + 7 compartidos.
-    expect(ALL_SOUND_IDS).toHaveLength(71);
+    // 28 toques + 4×(compra, impacto, era, hito, música) + 16 umbrales + 8 compartidos.
+    expect(ALL_SOUND_IDS).toHaveLength(72);
   });
 });

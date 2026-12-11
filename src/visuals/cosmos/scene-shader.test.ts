@@ -16,11 +16,12 @@ describe('cosmos shader uniforms', () => {
     expect(declared().map((u) => u.name)).toEqual([...UNIFORM_ORDER]);
   });
 
-  it('add up to UNIFORM_COUNT and the cooling block comes last', () => {
+  it('add up to UNIFORM_COUNT and the transition blocks come last', () => {
     const list = declared();
     expect(list.reduce((n, u) => n + u.floats, 0)).toBe(UNIFORM_COUNT);
     const at = list.findIndex((u) => u.name === 'fxA');
     expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(FX_UNIFORM_AT);
-    expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4]);
+    // fxA, fxB, webEdges (12 x 4), webLit (9 x 3), webA.
+    expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4, 48, 27, 2]);
   });
 });

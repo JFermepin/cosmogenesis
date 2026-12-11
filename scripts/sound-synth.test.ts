@@ -56,6 +56,7 @@ describe('sound synthesis', () => {
   it('is deterministic with noise', () => {
     expect(renderWav('crunch').equals(renderWav('crunch'))).toBe(true);
     expect(renderWav('fusion-hit').equals(renderWav('fusion-hit'))).toBe(true);
+    expect(renderWav('ignite').equals(renderWav('ignite'))).toBe(true);
   });
 
   it('renders every sound audible and without clipping', () => {

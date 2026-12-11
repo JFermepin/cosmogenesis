@@ -16,6 +16,7 @@ const feedback = {
   milestone: jest.fn(),
   bigCrunch: jest.fn(),
   fusionHit: jest.fn(),
+  ignite: jest.fn(),
 };
 let scheduler = createScheduler(jest.fn());
 
@@ -149,5 +150,32 @@ describe('title subtitle', () => {
     deps.title({ key: 'fx.bigBang', subtitleEra: 'quantum' });
     const [item] = useFxStore.getState().items;
     expect(item.kind === 'title' && item.subtitle).toBe(i18n.getFixedT('es')('era.quantum.time'));
+  });
+});
+
+describe('rolling time labels', () => {
+  it('shows the recombination label between the two eras, in both languages', () => {
+    for (const lng of ['es', 'en'] as const) {
+      useFxStore.setState({ timeLabels: null });
+      const t = i18n.getFixedT(lng);
+      const deps = createAppLiveDeps({
+        getPathname: () => '/',
+        getT: () => t,
+        reduceMotion: () => false,
+        isAppActive: () => true,
+        emitVisual,
+        feedback,
+        schedule: scheduler.schedule,
+      });
+      deps.timeLabels?.show(['nucleosynthesis', 'recombination', 'stellar']);
+      expect(useFxStore.getState().timeLabels?.labels).toEqual([
+        t('era.nucleosynthesis.time'),
+        t('transition.recombinationTime'),
+        t('era.stellar.time'),
+      ]);
+      expect(t('transition.recombinationTime')).toBe(
+        lng === 'es' ? '380.000 años' : '380,000 years',
+      );
+    }
   });
 });

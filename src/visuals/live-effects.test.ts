@@ -1,7 +1,7 @@
 import { D, createInitialState, type GameState } from '@/engine';
 import { TITLE_MS } from './fx/title-timing';
-import { SUPERNOVA_LEAD_MS, eraTransition, liveEffects } from './live-effects';
-import { totalMs } from './sequence/timeline';
+import { SUPERNOVA_LEAD_MS, darkAgesSpec, eraTransition, liveEffects } from './live-effects';
+import { phaseStart, totalMs } from './sequence/timeline';
 
 const base = createInitialState();
 const none = { eras: [], milestones: [] };
@@ -127,7 +127,7 @@ describe('liveEffects', () => {
       {
         prev: base,
         next: base,
-        events: { eras: ['stellar'], milestones: ['firstThreeMinutes'] },
+        events: { eras: ['planet'], milestones: ['firstThreeMinutes'] },
         crunch: false,
       },
       false,
@@ -135,7 +135,7 @@ describe('liveEffects', () => {
     const titles = steps.filter((s) => s.title).map((s) => ({ t: s.title, at: s.delayMs }));
     // La era es la noticia principal: sale primero, junto a la disolución y al sonido.
     expect(titles).toEqual([
-      { t: { key: 'fx.newEra', era: 'stellar' }, at: 0 },
+      { t: { key: 'fx.newEra', era: 'planet' }, at: 0 },
       { t: { key: 'fx.milestone', id: 'firstThreeMinutes' }, at: TITLE_MS.era },
     ]);
   });
@@ -145,7 +145,7 @@ describe('liveEffects', () => {
       {
         prev: base,
         next: base,
-        events: { eras: ['stellar'], milestones: ['darkAges', 'firstLight'] },
+        events: { eras: ['planet'], milestones: ['darkAges', 'firstLight'] },
         crunch: false,
       },
       false,
@@ -159,7 +159,7 @@ describe('liveEffects', () => {
       {
         prev: base,
         next: base,
-        events: { eras: ['stellar'], milestones: ['firstThreeMinutes'] },
+        events: { eras: ['planet'], milestones: ['firstThreeMinutes'] },
         crunch: false,
       },
       false,
@@ -246,6 +246,70 @@ describe('liveEffects', () => {
       ).steps.filter((s) => s.title);
       // El segundo caería en [3000, 6000), encima de la cue: espera a que termine el título de era.
       expect(two.map((s) => s.delayMs).sort((a, b) => a - b)).toEqual([0, cueAt + TITLE_MS.era]);
+    });
+
+    it('the sequence waits for the supernova when stardust comes with the era', () => {
+      const { steps } = buy(false, ['stardust']);
+      expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
+    });
+  });
+  describe('dark ages into the stellar era', () => {
+    const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
+      liveEffects(
+        {
+          prev: base,
+          next: base,
+          events: { eras: ['stellar'], milestones },
+          crunch: false,
+        },
+        reduce,
+      );
+
+    it('starts one darkAges sequence with the labels rolling through the recombination', () => {
+      const { steps, handled } = buy(false);
+      expect(steps).toHaveLength(1);
+      const [s] = steps;
+      expect(s.delayMs).toBe(0);
+      expect(s.title).toBeNull();
+      expect(s.sound).toBeNull();
+      expect(s.sequence?.kind).toBe('darkAges');
+      expect(s.sequence?.era).toBe('stellar');
+      expect(s.sequence?.labels).toEqual(['nucleosynthesis', 'recombination', 'stellar']);
+      expect(handled.eras).toEqual(['stellar']);
+    });
+
+    it('rolls the label when the web starts, and the era title comes with the first light', () => {
+      const cues = darkAgesSpec('stellar', false).cues;
+      expect(cues.filter((c) => c.rollLabel).map((c) => c.atMs)).toEqual([
+        phaseStart('darkAges', 'web'),
+        phaseStart('darkAges', 'light'),
+      ]);
+      const last = cues[cues.length - 1];
+      expect(last.atMs).toBe(totalMs('darkAges', false) - 800);
+      expect(last.title).toEqual({ key: 'fx.newEra', era: 'stellar', subtitleEra: 'stellar' });
+      expect(last.sound).toEqual({ kind: 'newEra', era: 'stellar' });
+      expect(cues.filter((c) => c.title)).toHaveLength(1);
+    });
+
+    it('ignites the first six stars with sound, 150 ms apart, all skippable', () => {
+      const ignites = darkAgesSpec('stellar', false).cues.filter((c) => c.sound?.kind === 'ignite');
+      expect(ignites).toHaveLength(6);
+      const start = phaseStart('darkAges', 'ignite');
+      expect(ignites.map((c) => c.atMs)).toEqual([0, 1, 2, 3, 4, 5].map((k) => start + 150 * k));
+      expect(ignites.every((c) => c.skippable === true)).toBe(true);
+      // Nunca dos sonidos a menos de 60 ms.
+      const times = darkAgesSpec('stellar', false)
+        .cues.filter((c) => c.sound)
+        .map((c) => c.atMs);
+      for (let i = 1; i < times.length; i++)
+        expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(60);
+    });
+
+    it('with reduce motion there is a single title cue at the end of the 500 ms fade', () => {
+      const cues = buy(true).steps[0].sequence!.cues;
+      expect(cues).toHaveLength(1);
+      expect(cues[0].atMs).toBe(500);
+      expect(cues[0].title?.key).toBe('fx.newEra');
     });
 
     it('the sequence waits for the supernova when stardust comes with the era', () => {

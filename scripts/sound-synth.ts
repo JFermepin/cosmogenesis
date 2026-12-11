@@ -361,6 +361,13 @@ const fusionHit = (random: Random) => [
   tone('square', 1800, 900, 0.07, 0.04, 0.02),
 ];
 
+/** Una estrella que se enciende: un tintineo agudo que sube, con un chasquido breve de gas. */
+const ignite = (random: Random) => [
+  tone('triangle', 880, 1760, 0.16, 0.14),
+  tone('square', 2637, 3136, 0.05, 0.04, 0.02),
+  noise(random, 0.05, 0.05, 0, 9000, 2000),
+];
+
 const midi = (note: number) => 440 * Math.pow(2, (note - 69) / 12);
 
 /** Un compás por acorde: arpegio en cada paso y bajo cada dos tiempos. */
@@ -393,6 +400,7 @@ function effectVoices(id: SoundId): Voice[] {
   if (id === 'prologue-tap') return prologueTap();
   if (id === 'big-bang') return bigBang(random);
   if (id === 'fusion-hit') return fusionHit(random);
+  if (id === 'ignite') return ignite(random);
   const [kind, era, extra] = id.split('-') as [string, EraId, string?];
   switch (kind) {
     case 'tap':

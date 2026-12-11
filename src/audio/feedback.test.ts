@@ -73,6 +73,13 @@ describe('feedback effects', () => {
     expect(haptics).toEqual(['medium', 'heavy']);
   });
 
+  it('plays the ignite sound with a light haptic', () => {
+    const { feedback, effects, haptics } = setup();
+    feedback.ignite();
+    expect(effects).toEqual(['ignite']);
+    expect(haptics).toEqual(['light']);
+  });
+
   it('follows the current era', () => {
     const { feedback, effects } = setup();
     feedback.setEra('stellar');
