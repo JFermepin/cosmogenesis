@@ -81,63 +81,63 @@
   "upgrade": {
     "strongerFluctuations": {
       "name": "Fluctuaciones amplificadas",
-      "description": "Las fluctuaciones cuánticas producen el doble."
+      "description": "Las fluctuaciones cuánticas producen ×{{value}}."
     },
     "vacuumResonance": {
       "name": "Resonancia del vacío",
-      "description": "Cada toque genera el triple de energía."
+      "description": "Cada toque genera ×{{value}} de energía."
     },
     "quarkCondensation": {
       "name": "Condensación de quarks",
-      "description": "Los campos de quarks producen el doble."
+      "description": "Los campos de quarks producen ×{{value}}."
     },
     "gluonBinding": {
       "name": "Ligadura de gluones",
-      "description": "El confinamiento produce el doble."
+      "description": "El confinamiento produce ×{{value}}."
     },
     "deuteriumBottleneck": {
       "name": "Cuello de botella del deuterio",
-      "description": "La captura de protones produce el doble."
+      "description": "La captura de protones produce ×{{value}}."
     },
     "neutronFreezeOut": {
       "name": "Congelamiento de neutrones",
-      "description": "La síntesis de helio produce el doble."
+      "description": "La síntesis de helio produce ×{{value}}."
     },
     "photonDecoupling": {
       "name": "Desacople de fotones",
-      "description": "La recombinación produce el doble."
+      "description": "La recombinación produce ×{{value}}."
     },
     "cosmicCooling": {
       "name": "Enfriamiento cósmico",
-      "description": "Todos los generadores de esta era producen el doble."
+      "description": "Todos los generadores de esta era producen ×{{value}}."
     },
     "jeansInstability": {
       "name": "Inestabilidad de Jeans",
-      "description": "Las nubes de gas producen el doble."
+      "description": "Las nubes de gas producen ×{{value}}."
     },
     "protostellarAccretion": {
       "name": "Acreción protoestelar",
-      "description": "La formación estelar produce el doble."
+      "description": "La formación estelar produce ×{{value}}."
     },
     "hoyleResonance": {
       "name": "Resonancia de Hoyle",
-      "description": "El proceso triple alfa produce el triple."
+      "description": "El proceso triple alfa produce ×{{value}}."
     },
     "heliumShellBurning": {
       "name": "Combustión de helio en capa",
-      "description": "La captura alfa produce el doble."
+      "description": "La captura alfa produce ×{{value}}."
     },
     "metallicity": {
       "name": "Metalicidad",
-      "description": "Todos los generadores de esta era producen el doble."
+      "description": "Todos los generadores de esta era producen ×{{value}}."
     },
     "rProcess": {
       "name": "Proceso r",
-      "description": "Las supernovas producen el doble."
+      "description": "Las supernovas producen ×{{value}}."
     },
     "kilonova": {
       "name": "Kilonova",
-      "description": "Los choques de estrellas de neutrones suman elementos pesados: las supernovas rinden el triple."
+      "description": "Los choques de estrellas de neutrones suman elementos pesados: las supernovas rinden ×{{value}}."
     }
   },
   "project": {
@@ -209,31 +209,31 @@
   "permanent": {
     "quantumFoam": {
       "name": "Espuma cuántica",
-      "description": "El vacío recuerda el universo anterior: la Era cuántica produce el triple."
+      "description": "El vacío recuerda el universo anterior: la Era cuántica produce ×{{value}}."
     },
     "cosmicInheritance": {
       "name": "Herencia cósmica",
-      "description": "Cada universo nuevo arranca con 10 fluctuaciones cuánticas."
+      "description": "Cada universo nuevo arranca con {{value}} fluctuaciones cuánticas."
     },
     "primordialEchoes": {
       "name": "Ecos primordiales",
-      "description": "Cada toque genera cinco veces más energía."
+      "description": "Cada toque genera ×{{value}} de energía."
     },
     "baryonSea": {
       "name": "Mar de bariones",
-      "description": "La nucleosíntesis y la recombinación producen el triple."
+      "description": "La nucleosíntesis y la recombinación producen ×{{value}}."
     },
     "stellarNurseries": {
       "name": "Cunas estelares",
-      "description": "La Era estelar produce el triple."
+      "description": "La Era estelar produce ×{{value}}."
     },
     "eternalInflation": {
       "name": "Inflación eterna",
-      "description": "Todos los generadores producen el doble."
+      "description": "Todos los generadores producen ×{{value}}."
     },
     "singularityResonance": {
       "name": "Resonancia de la singularidad",
-      "description": "Cada Big Crunch da un 50 % más de Singularidades."
+      "description": "Cada Big Crunch da un {{value}} % más de Singularidades."
     },
     "protoplanetaryDisk": {
       "name": "Disco protoplanetario",

@@ -8,6 +8,7 @@ import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { purchaseFx } from '@/visuals/fx/purchase-fx';
 import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
+import { effectText } from '@/screens/effect-text';
 import { type } from '@/theme';
 
 export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
@@ -32,7 +33,9 @@ export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
   return (
     <Card index={index} squash={kicks.ok}>
       <Text style={type.heading}>{name}</Text>
-      <Text style={type.muted}>{t(`upgrade.${id}.description`)}</Text>
+      <Text style={type.muted}>
+        {t(`upgrade.${id}.description`, effectText(def.effect, format))}
+      </Text>
       <View ref={buttonRef} collapsable={false}>
         <PixelButton
           ready={affordable}

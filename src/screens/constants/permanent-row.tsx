@@ -4,6 +4,7 @@ import { D, PERMANENT_UPGRADES, canBuyPermanentUpgrade, type PermanentUpgradeId 
 import { Card } from '@/components/card';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
+import { effectText } from '@/screens/effect-text';
 import { useGameStore } from '@/store/game-store';
 import { colors, spacing, type } from '@/theme';
 
@@ -19,7 +20,9 @@ export function PermanentRow({ id, index = 0 }: { id: PermanentUpgradeId; index?
   return (
     <Card index={index}>
       <Text style={type.heading}>{name}</Text>
-      <Text style={type.muted}>{t(`permanent.${id}.description`)}</Text>
+      <Text style={type.muted}>
+        {t(`permanent.${id}.description`, effectText(PERMANENT_UPGRADES[id].effect, format))}
+      </Text>
       {owned ? (
         <Text style={[type.body, styles.owned]}>{t('constants.permanentOwned')}</Text>
       ) : (
