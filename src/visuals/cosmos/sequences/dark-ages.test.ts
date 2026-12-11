@@ -3,7 +3,7 @@ jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
 
 import { DARK_AGES_SWAP_AFTER_MS, phaseStart, totalMs } from '../../sequence/timeline';
 import { createBatches } from '../points';
-import { FX_UNIFORM_AT, UNIFORM_COUNT } from '../scene-shader';
+import { DISK_UNIFORM_AT, FX_UNIFORM_AT } from '../scene-shader';
 import {
   DARK_AGES_BACKDROP_FLOATS,
   DARK_AGES_EDGES,
@@ -220,8 +220,8 @@ describe('dark ages backdrop (shader uniforms)', () => {
   // fxA = [pulso, radio, onda, oscurecimiento]; fxB = [calor, x, y, sol]; 8..55 aristas; 56..82 luces; 83..84 telaraña.
   const WEB_AT = 8 + DARK_AGES_EDGES * 4 + DARK_AGES_NODES * 3;
 
-  it('covers exactly the uniforms after the scene ones', () => {
-    expect(FX_UNIFORM_AT + DARK_AGES_BACKDROP_FLOATS).toBe(UNIFORM_COUNT);
+  it('covers exactly the uniforms after the scene ones, up to the disk block', () => {
+    expect(FX_UNIFORM_AT + DARK_AGES_BACKDROP_FLOATS).toBe(DISK_UNIFORM_AT);
     expect(WEB_AT + 2).toBe(DARK_AGES_BACKDROP_FLOATS);
   });
 

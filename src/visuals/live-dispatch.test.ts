@@ -49,7 +49,7 @@ describe('createLiveHandler', () => {
     createLiveHandler(d)({
       prev: base,
       next: base,
-      events: { eras: ['planet'], milestones: ['stardust'] },
+      events: { eras: ['quantum'], milestones: ['stardust'] },
       crunch: false,
     });
     expect(d.schedule).toHaveBeenCalledWith(expect.any(Function), SUPERNOVA_LEAD_MS);
@@ -78,7 +78,7 @@ describe('createLiveHandler', () => {
     createLiveHandler(d)({
       prev: base,
       next: base,
-      events: { eras: ['planet'], milestones: ['stardust'] },
+      events: { eras: ['quantum'], milestones: ['stardust'] },
       crunch: false,
     });
     d.title.mockClear();
@@ -98,7 +98,7 @@ describe('createLiveHandler', () => {
     handler({
       prev: base,
       next: base,
-      events: { eras: ['planet'], milestones: ['stardust'] },
+      events: { eras: ['quantum'], milestones: ['stardust'] },
       crunch: false,
     });
     const stale = d.schedule.mock.calls[0][0];
@@ -115,14 +115,14 @@ describe('createLiveHandler', () => {
     createLiveHandler(d)({
       prev: base,
       next: base,
-      events: { eras: ['planet'], milestones: ['stardust'] },
+      events: { eras: ['quantum'], milestones: ['stardust'] },
       crunch: false,
     });
     const titleStep = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
     d.isLive.mockReturnValue(false);
     titleStep();
-    expect(d.title).not.toHaveBeenCalledWith({ key: 'fx.newEra', era: 'planet' });
-    expect(d.fallback).toHaveBeenCalledWith({ kind: 'era', id: 'planet' });
+    expect(d.title).not.toHaveBeenCalledWith({ key: 'fx.newEra', era: 'quantum' });
+    expect(d.fallback).toHaveBeenCalledWith({ kind: 'era', id: 'quantum' });
   });
 
   it('a deferred title from an older universe is not queued', () => {
@@ -131,7 +131,7 @@ describe('createLiveHandler', () => {
     handler({
       prev: base,
       next: base,
-      events: { eras: ['planet'], milestones: ['stardust'] },
+      events: { eras: ['quantum'], milestones: ['stardust'] },
       crunch: false,
     });
     const stale = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
@@ -147,7 +147,7 @@ describe('createLiveHandler', () => {
     handler({
       prev: base,
       next: base,
-      events: { eras: ['planet'], milestones: ['stardust'] },
+      events: { eras: ['quantum'], milestones: ['stardust'] },
       crunch: false,
     });
     const stale = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
@@ -462,6 +462,112 @@ describe('a dark ages transition', () => {
       expect(d.sound).toHaveBeenCalledWith({ kind: 'newEra', era: 'stellar' });
       expect(d.title).toHaveBeenCalledTimes(1);
       expect(director.active()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('a disk transition', () => {
+  const buy = {
+    prev: base,
+    next: base,
+    events: { eras: ['planet' as const], milestones: [] },
+    crunch: false,
+  };
+  const withStardust = {
+    ...buy,
+    events: { eras: ['planet' as const], milestones: ['stardust' as const] },
+  };
+
+  function setup() {
+    const scheduler = createScheduler(jest.fn());
+    const director = createDirector({
+      schedule: scheduler.schedule,
+      clear: scheduler.clear,
+      emit: jest.fn(),
+      setSequence: jest.fn(),
+      lowerSheet: jest.fn(),
+      reduceMotion: () => false,
+    });
+    const d = deps();
+    d.director = () => director;
+    d.timeLabels = { show: jest.fn(), roll: jest.fn() };
+    // El live handler agenda los pasos diferidos con el mismo scheduler que el director.
+    d.schedule.mockImplementation(scheduler.schedule);
+    return { d, director };
+  }
+
+  it('sounds four fusions, then titles the era with the final flash and rolls the label', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(buy);
+      expect(director.active()).toBe('disk');
+      expect(d.timeLabels!.show).toHaveBeenCalledWith(['stellar', 'planet']);
+      jest.advanceTimersByTime(3699);
+      const hits = d.sound.mock.calls.filter(([cue]) => cue.kind === 'fusionHit');
+      expect(hits.map(([cue]) => (cue as { level: number }).level)).toEqual([1, 1, 1, 2]);
+      expect(d.title).not.toHaveBeenCalled();
+      expect(d.timeLabels!.roll).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(d.title).toHaveBeenCalledWith({
+        key: 'fx.newEra',
+        era: 'planet',
+        subtitleEra: 'planet',
+      });
+      expect(d.sound).toHaveBeenCalledWith({ kind: 'newEra', era: 'planet' });
+      expect(d.timeLabels!.roll).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(1300);
+      expect(director.active()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('skipping early drops the fusion sounds but still titles the era once', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(buy);
+      jest.advanceTimersByTime(2300);
+      director.skip();
+      expect(d.sound.mock.calls.filter(([cue]) => cue.kind === 'fusionHit')).toHaveLength(0);
+      expect(d.sound).toHaveBeenCalledWith({ kind: 'newEra', era: 'planet' });
+      expect(d.title).toHaveBeenCalledTimes(1);
+      expect(director.active()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('with stardust the supernova plays first and the disk starts 1400 ms later', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(withStardust);
+      expect(d.emit).toHaveBeenCalledWith({ type: 'supernova', holdMs: SUPERNOVA_LEAD_MS });
+      expect(director.active()).toBeNull();
+      jest.advanceTimersByTime(SUPERNOVA_LEAD_MS - 1);
+      expect(director.active()).toBeNull();
+      jest.advanceTimersByTime(1);
+      expect(director.active()).toBe('disk');
+      director.skip();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a replacement ends the disk and starts the next sequence', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      const handler = createLiveHandler(d);
+      handler(buy);
+      jest.advanceTimersByTime(1000);
+      handler({ ...buy, events: { eras: ['stellar' as const], milestones: [] } });
+      expect(director.active()).toBe('darkAges');
+      director.skip();
     } finally {
       jest.useRealTimers();
     }

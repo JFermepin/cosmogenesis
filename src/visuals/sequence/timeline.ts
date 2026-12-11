@@ -16,6 +16,14 @@ export const DARK_AGES_SOUND_STARS = 6;
 /** Cuánto después de entrar a `light` llega el pico del destello (y arranca la disolución). */
 export const DARK_AGES_SWAP_AFTER_MS = 250;
 
+/**
+ * En `disk`, cuándo (ms desde que empieza `clump`) chocan los cuatro primeros pares de grumos. El
+ * quinto y último choque es el pico del destello: cae justo al empezar `ember`.
+ */
+export const DISK_MERGE_MS = [225, 450, 675, 975] as const;
+/** Cuánto después de entrar a `ember` llega el pico del destello (y arranca la disolución). */
+export const DISK_SWAP_AFTER_MS = 80;
+
 /** Con movimiento reducido toda secuencia es un fundido de esta duración. */
 const REDUCED_MS = 500;
 

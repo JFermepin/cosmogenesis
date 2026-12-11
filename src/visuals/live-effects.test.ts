@@ -1,7 +1,13 @@
 import { D, createInitialState, type GameState } from '@/engine';
 import { TITLE_MS } from './fx/title-timing';
-import { SUPERNOVA_LEAD_MS, darkAgesSpec, eraTransition, liveEffects } from './live-effects';
-import { phaseStart, totalMs } from './sequence/timeline';
+import {
+  SUPERNOVA_LEAD_MS,
+  darkAgesSpec,
+  diskSpec,
+  eraTransition,
+  liveEffects,
+} from './live-effects';
+import { DISK_MERGE_MS, phaseStart, totalMs } from './sequence/timeline';
 
 const base = createInitialState();
 const none = { eras: [], milestones: [] };
@@ -70,12 +76,12 @@ describe('liveEffects', () => {
     expect(handled.milestones).toEqual(['lastScattering']);
   });
 
-  it('the supernova comes before the planet era', () => {
+  it('the supernova comes before an era without a sequence', () => {
     const { steps } = liveEffects(
       {
         prev: base,
         next: base,
-        events: { eras: ['planet'], milestones: ['stardust'] },
+        events: { eras: ['quantum'], milestones: ['stardust'] },
         crunch: false,
       },
       false,
@@ -85,7 +91,7 @@ describe('liveEffects', () => {
     expect(nova.delayMs).toBe(0);
     expect(nova.visuals).toContainEqual({ type: 'supernova', holdMs: SUPERNOVA_LEAD_MS });
     expect(era.delayMs).toBe(SUPERNOVA_LEAD_MS);
-    expect(era.sound).toEqual({ kind: 'newEra', era: 'planet' });
+    expect(era.sound).toEqual({ kind: 'newEra', era: 'quantum' });
   });
 
   it('a generic milestone bursts and flashes', () => {
@@ -127,7 +133,7 @@ describe('liveEffects', () => {
       {
         prev: base,
         next: base,
-        events: { eras: ['planet'], milestones: ['firstThreeMinutes'] },
+        events: { eras: ['quantum'], milestones: ['firstThreeMinutes'] },
         crunch: false,
       },
       false,
@@ -135,7 +141,7 @@ describe('liveEffects', () => {
     const titles = steps.filter((s) => s.title).map((s) => ({ t: s.title, at: s.delayMs }));
     // La era es la noticia principal: sale primero, junto a la disolución y al sonido.
     expect(titles).toEqual([
-      { t: { key: 'fx.newEra', era: 'planet' }, at: 0 },
+      { t: { key: 'fx.newEra', era: 'quantum' }, at: 0 },
       { t: { key: 'fx.milestone', id: 'firstThreeMinutes' }, at: TITLE_MS.era },
     ]);
   });
@@ -145,7 +151,7 @@ describe('liveEffects', () => {
       {
         prev: base,
         next: base,
-        events: { eras: ['planet'], milestones: ['darkAges', 'firstLight'] },
+        events: { eras: ['quantum'], milestones: ['darkAges', 'firstLight'] },
         crunch: false,
       },
       false,
@@ -159,7 +165,7 @@ describe('liveEffects', () => {
       {
         prev: base,
         next: base,
-        events: { eras: ['planet'], milestones: ['firstThreeMinutes'] },
+        events: { eras: ['quantum'], milestones: ['firstThreeMinutes'] },
         crunch: false,
       },
       false,
@@ -316,6 +322,91 @@ describe('liveEffects', () => {
     it('the sequence waits for the supernova when stardust comes with the era', () => {
       const { steps } = buy(false, ['stardust']);
       expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
+    });
+  });
+  describe('protoplanetary disk into the planet era', () => {
+    const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
+      liveEffects(
+        {
+          prev: base,
+          next: base,
+          events: { eras: ['planet'], milestones },
+          crunch: false,
+        },
+        reduce,
+      );
+
+    it('starts one disk sequence with the labels rolling from the stellar era', () => {
+      const { steps, handled } = buy(false);
+      expect(steps).toHaveLength(1);
+      const [s] = steps;
+      expect(s.delayMs).toBe(0);
+      expect(s.title).toBeNull();
+      expect(s.sound).toBeNull();
+      expect(s.visuals).toEqual([]);
+      expect(s.sequence?.kind).toBe('disk');
+      expect(s.sequence?.era).toBe('planet');
+      expect(s.sequence?.labels).toEqual(['stellar', 'planet']);
+      expect(handled.eras).toEqual(['planet']);
+    });
+
+    it('titles the era when the ember starts, with its time label, and rolls the label', () => {
+      const cues = diskSpec('planet', false).cues;
+      const last = cues[cues.length - 1];
+      expect(last.atMs).toBe(phaseStart('disk', 'ember'));
+      expect(last.title).toEqual({ key: 'fx.newEra', era: 'planet', subtitleEra: 'planet' });
+      expect(last.sound).toEqual({ kind: 'newEra', era: 'planet' });
+      expect(last.rollLabel).toBe(true);
+      expect(cues.filter((c) => c.title)).toHaveLength(1);
+      expect(cues.filter((c) => c.rollLabel)).toHaveLength(1);
+    });
+
+    it('the four first fusions sound (medium, medium, medium, heavy) and are skippable', () => {
+      const hits = diskSpec('planet', false).cues.filter((c) => c.sound?.kind === 'fusionHit');
+      expect(hits).toHaveLength(DISK_MERGE_MS.length);
+      expect(hits.map((c) => c.atMs)).toEqual(
+        DISK_MERGE_MS.map((ms) => phaseStart('disk', 'clump') + ms),
+      );
+      expect(hits.map((c) => (c.sound as { level: number }).level)).toEqual([1, 1, 1, 2]);
+      expect(hits.every((c) => c.skippable === true)).toBe(true);
+    });
+
+    it('never schedules two sounds less than 60 ms apart', () => {
+      const times = diskSpec('planet', false)
+        .cues.filter((c) => c.sound)
+        .map((c) => c.atMs)
+        .sort((a, b) => a - b);
+      for (let i = 1; i < times.length; i++)
+        expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(60);
+    });
+
+    it('with reduce motion there is a single title cue at the end of the 500 ms fade, no fusions', () => {
+      const spec = buy(true).steps[0].sequence!;
+      expect(spec.cues).toHaveLength(1);
+      expect(spec.cues[0].atMs).toBe(500);
+      expect(spec.cues[0].title?.key).toBe('fx.newEra');
+      expect(spec.labels).toEqual(['planet']);
+    });
+
+    it('the sequence waits for the supernova when stardust comes with the era', () => {
+      const { steps, handled } = buy(false, ['stardust']);
+      expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
+      const nova = steps.find((s) => s.visuals.some((v) => v.type === 'supernova'))!;
+      expect(nova.delayMs).toBe(0);
+      expect(nova.visuals).toContainEqual({ type: 'supernova', holdMs: SUPERNOVA_LEAD_MS });
+      // El hito sigue aparte: su título, su sonido y su modal no cambian.
+      expect(nova.title).toEqual({ key: 'fx.milestone', id: 'stardust' });
+      expect(handled.milestones).toEqual(['stardust']);
+    });
+
+    it('a milestone title that would overlap the era title cue waits for it', () => {
+      const cueAt = phaseStart('disk', 'ember');
+      const { steps } = buy(false, ['firstThreeMinutes']);
+      const titles = steps.filter((s) => s.title);
+      expect(titles).toHaveLength(1);
+      // Sale a los 0 ms y termina antes de la cue: no se mueve.
+      expect(titles[0].delayMs).toBe(0);
+      expect(TITLE_MS.milestone).toBeLessThanOrEqual(cueAt);
     });
   });
 });

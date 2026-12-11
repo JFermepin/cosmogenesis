@@ -7,6 +7,7 @@ import {
   COOLING_IMPACT_AT,
   DARK_AGES_IGNITE_STEP_MS,
   DARK_AGES_SOUND_STARS,
+  DISK_MERGE_MS,
   SEQUENCES,
   phaseStart,
   totalMs,
@@ -144,6 +145,32 @@ export function darkAgesSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
   };
 }
 
+/**
+ * "El disco": la cámara se acerca a una estrella joven, los restos de la supernova entran en
+ * órbita, el polvo se junta en grumos que se funden (los cuatro primeros choques suenan, el último
+ * golpe suena más fuerte) y la última fusión es el pico del destello, que es también el cambio de
+ * paleta: ahí entra el título de la era (con su rótulo de tiempo) y su fanfarria.
+ */
+export function diskSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+  const total = totalMs('disk', reduceMotion);
+  const ember = phaseStart('disk', 'ember');
+  const title: SequenceCue = {
+    atMs: reduceMotion ? total : ember,
+    title: { key: 'fx.newEra', era, subtitleEra: era },
+    sound: { kind: 'newEra', era },
+    rollLabel: true,
+  };
+  // Con movimiento reducido no hay recorrido: el rótulo es directamente el de la era nueva.
+  if (reduceMotion) return { kind: 'disk', era, labels: [era], cues: [title] };
+  const clump = phaseStart('disk', 'clump');
+  const fusions: SequenceCue[] = DISK_MERGE_MS.map((ms, i) => ({
+    atMs: clump + ms,
+    sound: { kind: 'fusionHit', level: i === DISK_MERGE_MS.length - 1 ? 2 : 1 },
+    skippable: true,
+  }));
+  return { kind: 'disk', era, labels: ['stellar', era], cues: [...fusions, title] };
+}
+
 const NONE: ProgressEvents = { eras: [], milestones: [] };
 
 const titleMs = (cue: TitleCue): number =>
@@ -252,10 +279,15 @@ export function liveEffects(
   );
   for (const id of milestones) steps.push(milestoneStep(id, holdMs));
   for (const era of events.eras) {
-    // La última transición (3.4, `disk`) todavía usa el camino de la disolución.
+    // Las eras sin secuencia (`quantum`, que abre el Big Bang) usan la disolución de siempre.
     const transition = eraTransition(era);
-    if (transition === 'cooling' || transition === 'darkAges') {
-      const spec = transition === 'cooling' ? coolingSpec : darkAgesSpec;
+    if (transition !== null) {
+      const spec =
+        transition === 'cooling'
+          ? coolingSpec
+          : transition === 'darkAges'
+            ? darkAgesSpec
+            : diskSpec;
       steps.push(step({ delayMs: holdMs, sequence: spec(era, reduceMotion) }));
       continue;
     }

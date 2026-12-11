@@ -1,9 +1,9 @@
 import { DEV_PREVIEWS, previewSpec } from './dev-previews';
 
 describe('dev previews', () => {
-  it('lists cooling and the dark ages', () => {
+  it('lists cooling, the dark ages and the disk', () => {
     expect(DEV_PREVIEWS.map((p) => p.kind)).toEqual(
-      expect.arrayContaining(['cooling', 'darkAges']),
+      expect.arrayContaining(['cooling', 'darkAges', 'disk']),
     );
   });
 

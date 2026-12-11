@@ -1,4 +1,12 @@
-import { SEQUENCES, ease, phaseProgress, phaseStart, totalMs } from './timeline';
+import {
+  DISK_MERGE_MS,
+  DISK_SWAP_AFTER_MS,
+  SEQUENCES,
+  ease,
+  phaseProgress,
+  phaseStart,
+  totalMs,
+} from './timeline';
 import type { SequenceKind } from '../visual-events';
 
 const KINDS = Object.keys(SEQUENCES) as SequenceKind[];
@@ -22,6 +30,21 @@ describe('SEQUENCES', () => {
   it('cooling is tension, silence and three hits, the last one 900 ms before the end', () => {
     expect(SEQUENCES.cooling.map((p) => p.name)).toEqual(['chaos', 'cut', 'hit1', 'hit2', 'hit3']);
     expect(phaseStart('cooling', 'hit3')).toBe(totalMs('cooling', false) - 900);
+  });
+
+  it('disk is zoom, debris, clumps that fuse and an ember that cools', () => {
+    expect(SEQUENCES.disk.map((p) => [p.name, p.ms])).toEqual([
+      ['zoom', 1100],
+      ['debris', 1100],
+      ['clump', 1500],
+      ['ember', 1300],
+    ]);
+    // Los cuatro primeros choques caen dentro de `clump`; el quinto es el pico, al empezar `ember`.
+    const clump = phaseStart('disk', 'clump');
+    for (const ms of DISK_MERGE_MS) expect(ms).toBeGreaterThan(0);
+    expect(DISK_MERGE_MS[DISK_MERGE_MS.length - 1]).toBeLessThan(SEQUENCES.disk[2].ms);
+    expect(clump + SEQUENCES.disk[2].ms).toBe(phaseStart('disk', 'ember'));
+    expect(DISK_SWAP_AFTER_MS).toBeGreaterThan(0);
   });
 
   it('has unique phase names with positive durations', () => {

@@ -1,5 +1,5 @@
 import type { EraId } from '@/engine';
-import { coolingSpec, darkAgesSpec, type SequenceSpec } from './live-effects';
+import { coolingSpec, darkAgesSpec, diskSpec, type SequenceSpec } from './live-effects';
 import type { SequenceKind } from './visual-events';
 
 /** Una animación que Ajustes puede reproducir sin tocar la partida (solo desarrollo). */
@@ -10,10 +10,11 @@ export interface DevPreview {
   spec: (era: EraId, reduceMotion: boolean) => SequenceSpec;
 }
 
-/** Una línea por transición: `disk` se agrega acá cuando exista su secuencia. */
+/** Una línea por transición con secuencia propia. */
 export const DEV_PREVIEWS: readonly DevPreview[] = [
   { kind: 'cooling', era: 'nucleosynthesis', spec: coolingSpec },
   { kind: 'darkAges', era: 'stellar', spec: darkAgesSpec },
+  { kind: 'disk', era: 'planet', spec: diskSpec },
 ];
 
 /** La spec real de la transición `kind`, o `null` si no tiene vista previa. */

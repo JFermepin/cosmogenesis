@@ -11,7 +11,10 @@ export const SCENE_IDS: Readonly<Record<EraId, number>> = {
 /** Aristas, luces de estrellas y floats de la telaraña de `darkAges` (ver `webEdges`, `webLit`, `webA`). */
 export const WEB_EDGES = 12;
 export const WEB_LIGHTS = 9;
-export const UNIFORM_COUNT = 12 + 18 + 18 + 8 + WEB_EDGES * 4 + WEB_LIGHTS * 3 + 2;
+/** Floats de `diskA`, el último bloque de uniformes (la transición `disk`). */
+export const DISK_UNIFORM_FLOATS = 4;
+export const UNIFORM_COUNT =
+  12 + 18 + 18 + 8 + WEB_EDGES * 4 + WEB_LIGHTS * 3 + 2 + DISK_UNIFORM_FLOATS;
 
 /** Los uniformes en orden, para el test que lo verifica contra el SkSL. */
 export const UNIFORM_ORDER = [
@@ -33,10 +36,13 @@ export const UNIFORM_ORDER = [
   'webEdges',
   'webLit',
   'webA',
+  'diskA',
 ] as const;
 
 /** Índice del primer float de `fxA` en el arreglo de uniformes. */
 export const FX_UNIFORM_AT = 12 + 18 + 18;
+/** Índice del primer float de `diskA` (los últimos `DISK_UNIFORM_FLOATS`). */
+export const DISK_UNIFORM_AT = UNIFORM_COUNT - DISK_UNIFORM_FLOATS;
 
 /**
  * Las cuatro escenas del prototipo en SkSL, con tramado Bayer 4×4 sobre 6 niveles de la paleta
@@ -45,7 +51,8 @@ export const FX_UNIFORM_AT = 12 + 18 + 18;
  * SkSL no deja indexar un array con un valor calculado: de ahí el bucle para elegir el color.
  *
  * La escena -1 es el vacío del prólogo (antes del Big Bang). Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
- * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), fxA, fxB.
+ * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), fxA, fxB, webEdges, webLit,
+ * webA, diskA.
  *
  * `fxA` y `fxB` son el fondo de las transiciones (en 0, la escena de siempre): fxA = (pulso de
  * brillo, radio de la onda, fuerza de la onda, oscurecimiento) y fxB = (calor, x e y del impacto, sol).
@@ -55,6 +62,11 @@ export const FX_UNIFORM_AT = 12 + 18 + 18;
  * x2, y2), 9 luces de estrellas (x, y, segundos desde que se encendió; 0 = apagada) y (crecimiento,
  * brillo). El arco y el escalonado de las aristas replican a `edgeX`/`edgeY`/`edgeGrowth` de
  * `sequences/dark-ages.ts`: si uno cambia, cambia el otro.
+ *
+ * `diskA` es el fondo de `disk` (todo en 0, nada): (zoom, brillo del anillo de polvo, tamaño del
+ * anillo en unidades de ancho, brasa). El zoom oscurece los bordes y enciende el centro (la estrella
+ * joven); el anillo es una elipse (aplastada 0,27) que gira; la brasa es un resplandor rojo vivo que
+ * se enfría. Los choques de los grumos usan la onda de `fxA` y `fxB` (como los golpes de `cooling`).
  */
 export const COSMOS_SKSL = `
 uniform float width;
@@ -75,6 +87,7 @@ uniform float4 fxB;
 uniform float4 webEdges[12];
 uniform float3 webLit[9];
 uniform float2 webA;
+uniform float4 diskA;
 
 float bayer2(float2 p) {
   p = floor(p);
@@ -143,6 +156,22 @@ float starLight(float2 p) {
   return s;
 }
 
+// Luz de la transición disk en la celda p: el zoom enciende el centro, el anillo de polvo es una
+// elipse que gira, y la brasa es un resplandor que se enfría.
+float diskLight(float2 p) {
+  float2 d = p - center;
+  float r = length(d) / width;
+  float g = diskA.x * max(0.0, 0.45 - r * 1.5);
+  if (diskA.y > 0.0) {
+    float q = length(float2(d.x, d.y / 0.27)) / width;
+    float x = (q - diskA.z) / 0.07;
+    float swirl = 0.65 + 0.35 * sin(atan(d.y, d.x + 0.0001) * 3.0 - phase * 2.0);
+    g += diskA.y * exp(-x * x) * swirl;
+  }
+  g += diskA.w * 0.3 * max(0.0, 1.0 - r * 1.4);
+  return g;
+}
+
 float sceneValue(float id, float f, float2 cell) {
   float v;
   float ring = fxA.z > 0.0 ? coolingRing(cell) : 0.0;
@@ -169,6 +198,9 @@ float sceneValue(float id, float f, float2 cell) {
   v = v * (1.0 - fxA.w) + fxA.x + ring + sun;
   // darkAges: los filamentos y las estrellas iluminan el propio fondo.
   if (webA.y > 0.0) v += webA.y * (0.8 * webGlow(cell + 0.5) + starLight(cell + 0.5));
+  // disk: la cámara se acerca (viñeteo), el anillo de polvo gira y la brasa se enfría.
+  if (diskA.x > 0.0) v *= 1.0 - 0.4 * diskA.x * min(1.0, length(cell + 0.5 - center) / width * 1.6);
+  if (diskA.x > 0.0 || diskA.y > 0.0 || diskA.w > 0.0) v += diskLight(cell + 0.5);
   return clamp(v, 0.0, 0.999);
 }
 
