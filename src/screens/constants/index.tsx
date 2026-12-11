@@ -26,9 +26,9 @@ export function ConstantsScreen() {
       <Text style={[type.heading, styles.section]} accessibilityRole="header">
         {t('constants.sectionPermanents')}
       </Text>
-      <ForgeRow />
+      <ForgeRow index={CONSTANT_IDS.length + 2} />
       {PERMANENT_UPGRADE_IDS.map((id, i) => (
-        <PermanentRow key={id} id={id} index={i + 1} />
+        <PermanentRow key={id} id={id} index={CONSTANT_IDS.length + 3 + i} />
       ))}
     </ScrollView>
   );

@@ -22,6 +22,7 @@ export function ThresholdProgress({ id }: { id: GeneratorId }) {
   const owned = useGameStore((s) => s.game.generators[id].toNumber());
   if (at === null) return null;
   const factor = format(D(THRESHOLD_FACTOR));
+  const atText = format(D(at));
   const fraction = thresholdFraction(owned, at);
   return (
     <View
@@ -29,14 +30,14 @@ export function ThresholdProgress({ id }: { id: GeneratorId }) {
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={t('generators.nextThresholdA11y', {
-        at,
+        at: atText,
         factor,
         owned: Math.min(owned, at),
       })}
       accessibilityValue={{ min: 0, max: at, now: Math.min(owned, at) }}
     >
       <Text style={type.muted} numberOfLines={1}>
-        {t('generators.nextThreshold', { at, factor })}
+        {t('generators.nextThreshold', { at: atText, factor })}
       </Text>
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${fraction * 100}%` }]} />

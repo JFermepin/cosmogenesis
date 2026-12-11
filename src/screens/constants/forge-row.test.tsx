@@ -1,11 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { D, TIERED_UPGRADES, buyTier } from '@/engine';
+import { D, TIERED_UPGRADES, buyTier, tierValue } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { formatNumber } from '@/utils/format-number';
 import { ForgeRow } from './forge-row';
+
+jest.mock('@/audio', () => ({
+  feedback: { buy: jest.fn(), buyFailed: jest.fn() },
+}));
 
 jest.setTimeout(30_000);
 
@@ -33,8 +37,9 @@ describe('ForgeRow', () => {
           .replace('{{total}}', String(tiers.length)),
       ),
     ).toBeTruthy();
-    // Sin Forja el techo es ×1.
-    expect(screen.getByText(es.constants.forge.ceiling.replace('{{value}}', '1'))).toBeTruthy();
+    // Sin Forja el techo es el valor base de tierValue.
+    const base = fmt(tierValue(makeState(), 'stellarForge', 1));
+    expect(screen.getByText(es.constants.forge.ceiling.replace('{{value}}', base))).toBeTruthy();
     expect(
       screen.getByText(es.constants.forge.nextCeiling.replace('{{value}}', fmt(tiers[0].value))),
     ).toBeTruthy();

@@ -21,7 +21,7 @@ import { UniverseScreen } from '@/screens/universe';
 import { UpgradesScreen } from '@/screens/upgrades';
 import { useGameStore } from '@/store/game-store';
 import { useSettingsStore } from '@/store/settings-store';
-import { useUiStore } from '@/store/ui-store';
+import { markInteraction, useUiStore } from '@/store/ui-store';
 import { colors, radius, spacing } from '@/theme';
 import { SectionBar } from './section-bar';
 import {
@@ -55,7 +55,7 @@ const SECTION_VIEWS = {
  * secciones, que no generan toques.
  */
 function commit(next: SheetState): void {
-  const { sheet, setSheet, markInteraction } = useUiStore.getState();
+  const { sheet, setSheet } = useUiStore.getState();
   markInteraction();
   if (next.height !== sheet.height && useSettingsStore.getState().haptics) {
     expoHapticsPlayer.play('light');

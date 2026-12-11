@@ -262,7 +262,7 @@
     "fineTuned": {
       "name": "Fine-tuned Universe",
       "bonus": "Rocky planet: costs {{value}}% less",
-      "fact": "A change of just a few percent in the electromagnetic force would keep stars from making much carbon or oxygen. This coincidence is called fine-tuning and inspires the anthropic principle."
+      "fact": "A small change in the strong nuclear force or in the electromagnetic force would keep stars from making much carbon or oxygen. This coincidence is called fine-tuning and inspires the anthropic principle."
     },
     "extreme": {
       "name": "Extreme Universe",
@@ -277,7 +277,7 @@
     "fiery": {
       "name": "Fiery Universe",
       "bonus": "Supernovae: production ×{{value}}",
-      "fact": "Stars of more than about 8 solar masses end their lives as supernovae, and make much of the heavy elements. In the game, strong gravity and efficient fusion multiply them."
+      "fact": "Stars of more than about 8 solar masses end their lives as supernovae, and make much of the heavy elements. In the game, this universe combines strong gravity with a high fine-structure constant, so supernovae yield more."
     },
     "bigFreeze": {
       "name": "Big Freeze",

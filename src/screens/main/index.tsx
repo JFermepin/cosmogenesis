@@ -12,7 +12,7 @@ import { useSelectedEra } from '@/hooks/use-selected-era';
 import { CosmosZone } from '@/screens/universe/cosmos-zone';
 import { setLiveHandler } from '@/store/live-handler';
 import { reportError } from '@/store/report';
-import { useUiStore } from '@/store/ui-store';
+import { getLastInteractionAt, markInteraction, useUiStore } from '@/store/ui-store';
 import { CosmosCanvas } from '@/visuals/cosmos-canvas';
 import { CrtOverlay } from '@/visuals/crt-overlay';
 import { FxLayer } from '@/visuals/fx/fx-layer';
@@ -73,12 +73,12 @@ export function MainScreen() {
   // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
   // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.
   useEffect(() => {
-    if (pathname === '/') useUiStore.getState().markInteraction();
+    if (pathname === '/') markInteraction();
   }, [pathname]);
   useEffect(() => {
     const timer = setInterval(() => {
-      const { sheet, contemplateBlocked, lastInteractionAt, setSheet } = useUiStore.getState();
-      if (shouldContemplate(Date.now(), lastInteractionAt, contemplateBlocked, sheet.height)) {
+      const { sheet, contemplateBlocked, setSheet } = useUiStore.getState();
+      if (shouldContemplate(Date.now(), getLastInteractionAt(), contemplateBlocked, sheet.height)) {
         setSheet(lower(sheet));
       }
     }, CONTEMPLATE_CHECK_MS);
@@ -115,7 +115,7 @@ export function MainScreen() {
       collapsable={false}
       style={styles.root}
       // Captura todos los toques (no los consume) para saber cuándo fue el último.
-      onTouchStart={() => useUiStore.getState().markInteraction()}
+      onTouchStart={markInteraction}
       onLayout={({ nativeEvent }) => {
         setSize({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
         rootRef.current?.measureInWindow((x, y, width, height) =>

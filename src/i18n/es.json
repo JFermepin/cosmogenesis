@@ -262,7 +262,7 @@
     "fineTuned": {
       "name": "Universo afinado",
       "bonus": "Planeta rocoso: cuesta {{value}} % menos",
-      "fact": "Un cambio de unos pocos por ciento en la fuerza electromagnética impediría que las estrellas fabriquen carbono u oxígeno en cantidad. Esa coincidencia se llama ajuste fino y inspira el principio antrópico."
+      "fact": "Un pequeño cambio en la fuerza nuclear fuerte o en la electromagnética impediría que las estrellas fabriquen carbono u oxígeno en cantidad. Esa coincidencia se llama ajuste fino y inspira el principio antrópico."
     },
     "extreme": {
       "name": "Universo extremo",
@@ -277,7 +277,7 @@
     "fiery": {
       "name": "Universo ardiente",
       "bonus": "Supernovas: producción ×{{value}}",
-      "fact": "Las estrellas de más de unas 8 masas solares terminan su vida como supernovas, y fabrican gran parte de los elementos pesados. En el juego, una gravedad fuerte y una fusión eficiente las multiplican."
+      "fact": "Las estrellas de más de unas 8 masas solares terminan su vida como supernovas, y fabrican gran parte de los elementos pesados. En el juego, este universo combina gravedad fuerte con una constante de estructura fina alta, y por eso las supernovas rinden más."
     },
     "bigFreeze": {
       "name": "Gran congelación",

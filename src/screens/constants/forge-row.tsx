@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { D, TIERED_UPGRADES, canBuyTier, tierValue } from '@/engine';
+import { feedback } from '@/audio';
 import { Card } from '@/components/card';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
@@ -16,12 +18,24 @@ export function ForgeRow({ index = 0 }: { index?: number }) {
   const level = useGameStore((s) => s.game.prestige.tieredLevels.stellarForge);
   const ceiling = useGameStore((s) => format(tierValue(s.game, 'stellarForge', 1)));
   const affordable = useGameStore((s) => canBuyTier(s.game, 'stellarForge'));
-  const buy = useGameStore((s) => s.buyTier);
+  const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
   const name = t('tiered.stellarForge.name');
   const next = FORGE.tiers[level];
 
+  const onBuy = () => {
+    // Se mira el estado actual: la fila puede tener un valor viejo.
+    const bought = canBuyTier(useGameStore.getState().game, 'stellarForge');
+    if (bought) {
+      useGameStore.getState().buyTier('stellarForge');
+      feedback.buy();
+    } else {
+      feedback.buyFailed();
+    }
+    setKicks((k) => (bought ? { ...k, ok: k.ok + 1 } : { ...k, nope: k.nope + 1 }));
+  };
+
   return (
-    <Card index={index}>
+    <Card index={index} squash={kicks.ok}>
       <Text style={type.heading}>{name}</Text>
       <Text style={type.muted}>{t('tiered.stellarForge.description')}</Text>
       <Text style={[type.amount, styles.level]}>
@@ -37,7 +51,9 @@ export function ForgeRow({ index = 0 }: { index?: number }) {
           </Text>
           <PixelButton
             ready={affordable}
-            onPress={() => affordable && buy('stellarForge')}
+            onPress={onBuy}
+            flash={kicks.ok}
+            nope={kicks.nope}
             label={t('constants.forge.buy', { value: format(D(next.cost), 'ceil') })}
             accessibilityLabel={t('constants.forge.buyA11y', {
               name,

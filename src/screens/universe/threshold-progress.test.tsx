@@ -39,7 +39,9 @@ describe('ThresholdProgress', () => {
     const factor = formatNumber(D(THRESHOLD_FACTOR), ',');
     expect(
       screen.getByText(
-        es.generators.nextThreshold.replace('{{at}}', String(at)).replace('{{factor}}', factor),
+        es.generators.nextThreshold
+          .replace('{{at}}', formatNumber(D(at), ','))
+          .replace('{{factor}}', factor),
       ),
     ).toBeTruthy();
     expect(screen.getByRole('progressbar')).toBeTruthy();

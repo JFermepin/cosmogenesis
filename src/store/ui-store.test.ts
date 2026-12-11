@@ -1,4 +1,4 @@
-import { resetUiStore, useUiStore } from './ui-store';
+import { getLastInteractionAt, markInteraction, resetUiStore, useUiStore } from './ui-store';
 
 beforeEach(() => resetUiStore());
 
@@ -47,10 +47,10 @@ describe('ui store', () => {
     const now = jest.spyOn(Date, 'now');
     now.mockReturnValue(1_000);
     resetUiStore();
-    expect(useUiStore.getState().lastInteractionAt).toBe(1_000);
+    expect(getLastInteractionAt()).toBe(1_000);
     now.mockReturnValue(5_000);
-    useUiStore.getState().markInteraction();
-    expect(useUiStore.getState().lastInteractionAt).toBe(5_000);
+    markInteraction();
+    expect(getLastInteractionAt()).toBe(5_000);
     now.mockRestore();
   });
 });

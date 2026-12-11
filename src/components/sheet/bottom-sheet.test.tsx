@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
-import { resetUiStore, useUiStore } from '@/store/ui-store';
+import { getLastInteractionAt, resetUiStore, useUiStore } from '@/store/ui-store';
 import { BottomSheet } from './bottom-sheet';
 
 jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
@@ -49,7 +49,7 @@ describe('BottomSheet handle', () => {
     await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
     now.mockReturnValue(9_000);
     await fireEvent(handle(), 'accessibilityAction', { nativeEvent: { actionName: 'expand' } });
-    expect(useUiStore.getState().lastInteractionAt).toBe(9_000);
+    expect(getLastInteractionAt()).toBe(9_000);
     expect(useUiStore.getState().sheet.height).toBe('mid');
     now.mockRestore();
   });
@@ -60,7 +60,7 @@ describe('BottomSheet handle', () => {
     await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
     now.mockReturnValue(7_000);
     await fireEvent.press(screen.getByText(es.tabs.journal));
-    expect(useUiStore.getState().lastInteractionAt).toBe(7_000);
+    expect(getLastInteractionAt()).toBe(7_000);
     now.mockRestore();
   });
 });

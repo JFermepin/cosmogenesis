@@ -101,15 +101,14 @@ describe('numbers that come from the content', () => {
   });
 
   it('the descriptions do not repeat the number as a word or digit', () => {
+    // "triple alfa" / "triple-alpha" es el nombre del proceso, no un factor.
+    const esWords = /\d|doble|triple|cuádruple|cinco|veces/i;
+    const enWords = /\d|twice|double|triple|three|five|times/i;
     for (const key of withNumber.filter((k) => !k.startsWith('archetype.'))) {
-      expect({ key, es: /\d|el doble|el triple|veces/i.test(flatEs[key]) }).toEqual({
-        key,
-        es: false,
-      });
-      expect({ key, en: /\d|twice|three times|five times/i.test(flatEn[key]) }).toEqual({
-        key,
-        en: false,
-      });
+      const es = flatEs[key].replace(/triple alfa/gi, '');
+      const en = flatEn[key].replace(/triple-alpha/gi, '');
+      expect({ key, es: esWords.test(es) }).toEqual({ key, es: false });
+      expect({ key, en: enWords.test(en) }).toEqual({ key, en: false });
     }
   });
 });
