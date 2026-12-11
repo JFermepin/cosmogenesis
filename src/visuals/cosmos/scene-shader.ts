@@ -117,8 +117,10 @@ float sceneValue(float id, float f, float2 cell) {
 
 half4 main(float2 coord) {
   float2 cell = floor(coord);
-  // Con el calor del caos el tramado se hace más grueso (celdas de 2 × 2).
-  float2 tc = fxB.x > 0.5 ? floor(cell / 2.0) : cell;
+  // Con el calor del caos el tramado se hace más grueso (celdas de 2 × 2), bloque a bloque entre
+  // 0,3 y 0,7 de calor para que no haya un salto.
+  float2 block = floor(cell / 2.0);
+  float2 tc = fxB.x > 0.3 + 0.4 * bayer2(block) ? block : cell;
   float threshold = bayer2(0.5 * tc) * 0.25 + bayer2(tc) + 0.03125;
   bool old = dissolve < 1.0 && threshold >= dissolve;
   float v = old ? sceneValue(fromScene, fromFog, cell) : sceneValue(scene, fog, cell);

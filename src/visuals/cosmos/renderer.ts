@@ -1086,7 +1086,8 @@ export function renderCosmos(
   if (r.seq !== null && !r.seq.done) r.seq.t += dt;
   const vdt = r.clock.hitstop > 0 ? 0 : dt;
 
-  if (isDue(r.lastBackground, now, config.bgFps, displayMs)) {
+  // Durante `cooling` el fondo se redibuja en cada frame: los pulsos y el temblor van con los puntos.
+  if (coolingMs >= 0 || isDue(r.lastBackground, now, config.bgFps, displayMs)) {
     r.lastBackground = now;
     renderBackground(r, scene, coolingMs);
   }
