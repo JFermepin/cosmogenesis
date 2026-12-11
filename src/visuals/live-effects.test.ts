@@ -1,6 +1,6 @@
 import { D, createInitialState, type GameState } from '@/engine';
 import { TITLE_MS } from './fx/title-timing';
-import { CRUNCH_DELAY_MS, SUPERNOVA_LEAD_MS, liveEffects } from './live-effects';
+import { SUPERNOVA_LEAD_MS, liveEffects } from './live-effects';
 
 const base = createInitialState();
 const none = { eras: [], milestones: [] };
@@ -22,27 +22,36 @@ describe('liveEffects', () => {
     });
   });
 
-  it('a crunch falls, then bangs', () => {
-    const { steps, handled } = liveEffects(
-      { prev: base, next: base, events: none, crunch: true },
-      false,
-    );
-    expect(steps[0]).toMatchObject({
-      delayMs: 0,
-      visuals: [{ type: 'crunch' }],
-      sound: { kind: 'crunch' },
-    });
-    expect(steps[1]).toMatchObject({
-      delayMs: CRUNCH_DELAY_MS,
-      title: { key: 'fx.bigBang' },
-      flash: 'bigBang',
-    });
-    expect(handled).toEqual(none);
+  it('a crunch only falls: the title and flash come with the detonation', () => {
+    for (const reduce of [false, true]) {
+      const { steps, handled } = liveEffects(
+        { prev: base, next: base, events: none, crunch: true },
+        reduce,
+      );
+      expect(steps).toHaveLength(1);
+      expect(steps[0]).toMatchObject({
+        delayMs: 0,
+        visuals: [{ type: 'crunch' }],
+        sound: { kind: 'crunch' },
+        title: null,
+        flash: null,
+      });
+      expect(handled).toEqual(none);
+    }
   });
 
-  it('a crunch bangs sooner with reduce motion', () => {
-    const { steps } = liveEffects({ prev: base, next: base, events: none, crunch: true }, true);
-    expect(steps[1].delayMs).toBeLessThan(CRUNCH_DELAY_MS);
+  it('igniting the Big Bang announces nothing: the detonation does', () => {
+    const next = {
+      ...base,
+      bigBangDone: true,
+      unlocked: { ...base.unlocked, eras: ['quantum' as const] },
+    };
+    const { steps, handled } = liveEffects(
+      { prev: base, next, events: { eras: ['quantum'], milestones: [] }, crunch: false },
+      false,
+    );
+    expect(steps).toEqual([]);
+    expect(handled.eras).toEqual(['quantum']);
   });
 
   it('recombination clears the fog and titles the milestone without bursts', () => {

@@ -1,4 +1,4 @@
-import { D, GENERATORS_BY_ERA, createInitialState } from '@/engine';
+import { D, GENERATORS_BY_ERA, createInitialState, igniteBigBang } from '@/engine';
 import { actorsKey, sameSceneInput, sceneActorsFor, sceneInputFrom } from './scene-input';
 
 const flags = { dimmed: false, reduceMotion: false, shake: true };
@@ -11,10 +11,17 @@ describe('sceneInputFrom', () => {
       stage: 'plasma',
       intensity: 0,
       planetFormed: false,
+      prologue: true,
       dimmed: false,
       reduceMotion: false,
       shake: true,
     });
+  });
+
+  it('is in the prologue until the Big Bang goes off', () => {
+    const state = createInitialState();
+    expect(sceneInputFrom(state, flags).prologue).toBe(true);
+    expect(sceneInputFrom(igniteBigBang(state), flags).prologue).toBe(false);
   });
 
   it('turns shaking off with reduce motion', () => {
@@ -28,6 +35,7 @@ describe('sameSceneInput', () => {
     const a = sceneInputFrom(createInitialState(), flags);
     expect(sameSceneInput(a, { ...a })).toBe(true);
     expect(sameSceneInput(a, { ...a, dimmed: true })).toBe(false);
+    expect(sameSceneInput(a, { ...a, prologue: !a.prologue })).toBe(false);
   });
 });
 

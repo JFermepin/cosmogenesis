@@ -27,6 +27,7 @@ import type { Actor } from '../actors';
 import type { Stage } from '../cosmos-stage';
 import { PALETTES } from '../palettes';
 import { isDue } from '../perf/frame-stats';
+import { phaseProgress, phaseStart } from '../sequence/timeline';
 import type { SceneConfig } from '../perf/perf-renderer';
 import {
   eventsAfter,
@@ -42,7 +43,15 @@ import {
   flushBatches,
   type Batch,
 } from './points';
-import { burst, createPool, resizePool, stepParticles, type ParticlePool } from './particles';
+import {
+  burst,
+  createPool,
+  resizePool,
+  spiralBurst,
+  stepParticles,
+  type ParticlePool,
+} from './particles';
+import { drawFlashCross, drawPrologueDot } from './sequences/prologue';
 import { COSMOS_SKSL, SCENE_IDS } from './scene-shader';
 import {
   FOG_WINDOW_SECONDS,
@@ -74,6 +83,22 @@ const GLOW = 0.08;
 const BURST_COLORS = [5, 6, 7];
 const NOVA_COLORS = [5, 6, 7, WHITE];
 const UNIFORM_COUNT = 12 + 18 + 18;
+/** Escena "vacío" del shader (el prólogo). */
+const PROLOGUE_SCENE = -1;
+const DETONATION_COLLAPSE_MS = phaseStart('detonation', 'collapse');
+const DETONATION_FLASH_MS = phaseStart('detonation', 'flash');
+const DETONATION_SHOCK_MS = phaseStart('detonation', 'shock');
+const FIRED_COLLAPSE = 1;
+const FIRED_FLASH = 2;
+const FIRED_SHOCK = 4;
+/** Partículas de la onda y apertura de los tres anillos (fracción de media diagonal). */
+const SHOCK_PARTICLES = 220;
+const SHOCK_RINGS = [
+  { seconds: 1.4, reach: 1 },
+  { seconds: 1.2, reach: 0.72 },
+  { seconds: 1, reach: 0.45 },
+] as const;
+const PROLOGUE_STAR_ALPHA = 0.4;
 
 interface Ring {
   x: number;
@@ -115,6 +140,8 @@ export interface ActiveSequence {
   durationMs: number;
   /** El director terminó o el jugador salteó: se dibuja el final y se suelta. */
   done: boolean;
+  /** Hitos de dibujo ya disparados (bits), para que cada uno ocurra una sola vez. */
+  fired: number;
 }
 
 export interface CosmosRenderer {
@@ -164,6 +191,12 @@ export interface CosmosRenderer {
   k: number;
   shake: UiShake;
   seq: ActiveSequence | null;
+  /** Prólogo: avance del punto (toques / meta), 0..1. */
+  proProgress: number;
+  /** El frame anterior dibujó el prólogo (para disolver al universo cuando termina). */
+  wasPrologue: boolean;
+  /** La disolución en curso parte del fondo vacío del prólogo y no de una era. */
+  fromPrologue: boolean;
 }
 
 /**
@@ -251,6 +284,9 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     k: 0,
     shake: { x: 0, y: 0, r: 0 },
     seq: null,
+    proProgress: 0,
+    wasPrologue: false,
+    fromPrologue: false,
   };
 }
 
@@ -316,6 +352,66 @@ function bigBang(r: CosmosRenderer, input: SceneInput): void {
   addRing(r, r.cx, r.cy, 1, 60);
   r.clock.punch = 1;
   kick(r, input, 1);
+}
+
+function clearParticles(r: CosmosRenderer): void {
+  'worklet';
+  for (let i = 0; i < r.pool.items.length; i++) r.pool.items[i].life = 0;
+}
+
+/** Tras el crunch no hay universo: se vuelve al vacío del prólogo, disolviendo desde la era vieja. */
+function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
+  'worklet';
+  const from = r.frozen !== null ? r.frozen.input.era : input.era;
+  r.frozen = null;
+  r.clock.crunch = -1;
+  r.drawnEra = input.era;
+  r.hidden = [];
+  r.born = [];
+  r.nova = null;
+  r.rings = [];
+  r.pairs = [];
+  clearParticles(r);
+  r.proProgress = 0;
+  r.wasPrologue = true;
+  r.fromPrologue = false;
+  startDissolve(r.clock, from, r.clock.fog);
+}
+
+/**
+ * Milisegundos de la detonación en curso, o -1. Con el director terminado (o salteado) ya no hay
+ * nada que dibujar: la escena real quedó debajo.
+ */
+function detonationMs(r: CosmosRenderer): number {
+  'worklet';
+  const seq = r.seq;
+  if (seq === null || seq.kind !== 'detonation' || seq.done) return -1;
+  return seq.t * 1000;
+}
+
+/** Los hitos de dibujo de la detonación (una sola vez cada uno); con movimiento reducido, ninguno. */
+function stepDetonation(r: CosmosRenderer, input: SceneInput): void {
+  'worklet';
+  const seq = r.seq;
+  const ms = detonationMs(r);
+  if (seq === null || ms < 0 || input.reduceMotion) return;
+  if ((seq.fired & FIRED_COLLAPSE) === 0 && ms >= DETONATION_COLLAPSE_MS) {
+    seq.fired |= FIRED_COLLAPSE;
+    clearParticles(r);
+  }
+  if ((seq.fired & FIRED_FLASH) === 0 && ms >= DETONATION_FLASH_MS) {
+    seq.fired |= FIRED_FLASH;
+    r.clock.punch = 1;
+    kick(r, input, 1);
+  }
+  if ((seq.fired & FIRED_SHOCK) === 0 && ms >= DETONATION_SHOCK_MS) {
+    seq.fired |= FIRED_SHOCK;
+    const cover = Math.hypot(r.wCells, r.hCells) / 2;
+    for (let i = 0; i < SHOCK_RINGS.length; i++) {
+      addRing(r, r.cx, r.cy, SHOCK_RINGS[i].seconds, cover * SHOCK_RINGS[i].reach);
+    }
+    burst(r.pool, r.cx, r.cy, SHOCK_PARTICLES, 60, BURST_COLORS, 1.6);
+  }
 }
 
 function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, now: number): void {
@@ -416,7 +512,7 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       kick(r, input, 1.4);
       return;
     case 'sequence':
-      r.seq = { kind: event.kind, t: 0, durationMs: event.durationMs, done: false };
+      r.seq = { kind: event.kind, t: 0, durationMs: event.durationMs, done: false, fired: 0 };
       return;
     case 'sequenceEnd':
       if (r.seq !== null) {
@@ -424,9 +520,26 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
         r.seq.t = r.seq.durationMs / 1000;
       }
       return;
-    case 'prologueTap':
+    case 'prologueTap': {
+      // Un toque suelto fuera del prólogo (p. ej. justo al detonar) no hace nada.
+      if (!input.prologue) return;
+      r.proProgress = event.progress;
+      r.clock.punch = 1;
+      if (rm) return;
+      spiralBurst(
+        r.pool,
+        event.x / r.cell,
+        event.y / r.cell,
+        r.cx,
+        r.cy,
+        10 + Math.round(6 * event.progress),
+        BURST_COLORS,
+        1.1,
+      );
+      return;
+    }
     case 'layerBorn':
-      // Los dibujan las tareas 3.1 (prólogo) y 3.5 (capas).
+      // Lo dibuja la tarea 3.5 (capas).
       return;
   }
 }
@@ -441,9 +554,9 @@ function renderBackground(r: CosmosRenderer, scene: SceneInput): void {
   u[3] = c.phase;
   u[4] = c.heat;
   u[5] = r.k;
-  u[6] = SCENE_IDS[scene.era];
+  u[6] = scene.prologue ? PROLOGUE_SCENE : SCENE_IDS[scene.era];
   u[7] = c.fog;
-  u[8] = SCENE_IDS[c.fromEra];
+  u[8] = r.fromPrologue ? PROLOGUE_SCENE : SCENE_IDS[c.fromEra];
   u[9] = c.fromFog;
   u[10] = c.dissolve;
   u[11] = scene.intensity * GLOW;
@@ -720,19 +833,25 @@ function drawParticles(r: CosmosRenderer, t: number): void {
   }
 }
 
-/** Despacha el dibujo de la secuencia activa. Las tareas 3.1 a 3.4 llenan cada caso. */
-function drawSequence(r: CosmosRenderer, scene: SceneInput): void {
+/** Despacha el dibujo de la secuencia activa. Las tareas 3.2 a 3.4 llenan sus casos. */
+function drawSequence(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   const seq = r.seq;
   if (seq === null) return;
   switch (seq.kind) {
-    case 'detonation':
+    case 'detonation': {
+      const ms = detonationMs(r);
+      // El destello: de ahí a la onda (que son anillos y partículas comunes) no hay nada más fijo.
+      if (ms >= DETONATION_FLASH_MS && ms < DETONATION_SHOCK_MS && !input.reduceMotion) {
+        drawFlashCross(r, phaseProgress('detonation', 'flash', ms));
+      }
+      break;
+    }
     case 'cooling':
     case 'darkAges':
     case 'disk':
       break;
   }
-  void scene;
 }
 
 function updateShake(r: CosmosRenderer, input: SceneInput): void {
@@ -777,18 +896,32 @@ export function renderCosmos(
     r.lastEventId = events[i].id;
     applyEvent(r, events[i].event, input, now);
   }
-  if (r.clock.crunch >= 0 && crunchDone(r.clock, rm)) bigBang(r, input);
-  else if (r.frozen !== null && r.clock.crunch < 0 && now > r.frozen.until) r.frozen = null;
+  if (r.clock.crunch >= 0 && crunchDone(r.clock, rm)) {
+    // Con prólogo, el universo nuevo espera su Big Bang: lo dispara el jugador, no el crunch.
+    if (input.prologue) enterPrologue(r, input);
+    else bigBang(r, input);
+  } else if (r.frozen !== null && r.clock.crunch < 0 && now > r.frozen.until) r.frozen = null;
   if (r.hidden.length > 0) r.hidden = r.hidden.filter((h) => h.until > now);
   if (r.born.length > 0) r.born = r.born.filter((b) => r.clock.time - b.at < BORN_SECONDS + 0.5);
 
   const scene = r.frozen ? r.frozen.input : input;
   const cast = r.frozen ? r.frozen.actors : actors;
   if (r.drawnEra !== scene.era) {
-    if (r.drawnEra !== null && now < r.dissolveUntil)
+    if (r.drawnEra !== null && now < r.dissolveUntil) {
       startDissolve(r.clock, r.drawnEra, r.clock.fog);
+      r.fromPrologue = false;
+    }
     r.drawnEra = scene.era;
   }
+  const proMode = scene.prologue;
+  if (r.wasPrologue && !proMode) {
+    // El Big Bang se encendió: el vacío se disuelve en el plasma de la era cuántica.
+    startDissolve(r.clock, scene.era, r.clock.fog);
+    r.fromPrologue = true;
+    r.proProgress = 0;
+  }
+  r.wasPrologue = proMode;
+  if (r.clock.dissolve >= 1) r.fromPrologue = false;
   stepClock(r.clock, dt, {
     era: scene.era,
     dimmed: input.dimmed,
@@ -803,7 +936,11 @@ export function renderCosmos(
     r.lastBackground = now;
     renderBackground(r, scene);
   }
-  stepParticles(r.pool, vdt);
+  stepDetonation(r, input);
+  const det = detonationMs(r);
+  // La pausa antes de colapsar: las partículas del prólogo dejan de caer.
+  const holding = det >= 0 && det < DETONATION_COLLAPSE_MS && !rm;
+  stepParticles(r.pool, holding ? 0 : vdt);
 
   const t = r.clock.time;
   const canvas = r.recorder.beginRecording();
@@ -818,18 +955,25 @@ export function renderCosmos(
     canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
   }
   // Pares, ondas y supernova avanzan siempre; con la escena atenuada solo se descarta su dibujo.
-  drawPairs(r, scene.era, vdt, r.clock.fog, !rm && !input.dimmed);
+  drawPairs(r, scene.era, vdt, r.clock.fog, !rm && !input.dimmed && !proMode);
   drawRings(r, vdt);
   drawNova(r, vdt);
   if (input.dimmed) discardBatches(r);
-  drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
-  if (!input.dimmed) {
-    drawActors(r, cast, t);
+  if (proMode) {
+    const collapse = det < 0 || rm ? 0 : phaseProgress('detonation', 'collapse', det);
+    drawStars(r, PROLOGUE_STAR_ALPHA * (1 - collapse), t);
     drawParticles(r, t);
+    drawPrologueDot(r, t, rm, r.proProgress, r.clock.punch, holding, collapse);
+  } else {
+    drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
+    if (!input.dimmed) {
+      drawActors(r, cast, t);
+      drawParticles(r, t);
+    }
+    drawPlanet(r, scene, t);
+    drawCore(r, scene.era, t, rm);
   }
-  drawPlanet(r, scene, t);
-  drawCore(r, scene.era, t, rm);
-  drawSequence(r, scene);
+  drawSequence(r, input);
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) r.seq = null;
   flushBatches(r, canvas, r.colors[scene.era]);
   updateShake(r, input);

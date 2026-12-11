@@ -70,6 +70,47 @@ export function burst(
   }
 }
 
+/**
+ * Partículas que salen de (x, y) y caen hacia (cx, cy) con una componente de lado: no llegan en
+ * línea recta. Con el arrastre del pool recorren el 70 % de la distancia en `life` segundos.
+ */
+export function spiralBurst(
+  pool: ParticlePool,
+  x: number,
+  y: number,
+  cx: number,
+  cy: number,
+  count: number,
+  colors: readonly number[],
+  life: number,
+  random: () => number = Math.random,
+): void {
+  'worklet';
+  const size = pool.items.length;
+  if (size === 0) return;
+  const dx = cx - x;
+  const dy = cy - y;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 0.001) return;
+  const ux = dx / distance;
+  const uy = dy / distance;
+  // Desplazamiento total de una partícula con arrastre = velocidad inicial × este factor.
+  const reach = (1 - Math.pow(DRAG_PER_SECOND, life)) / -Math.log(DRAG_PER_SECOND);
+  for (let i = 0; i < count; i++) {
+    const p = pool.items[pool.cursor];
+    pool.cursor = (pool.cursor + 1) % size;
+    const speed = (distance * (0.55 + random() * 0.3)) / reach;
+    const side = (random() < 0.5 ? -1 : 1) * speed * (0.3 + random() * 0.4);
+    p.x = x;
+    p.y = y;
+    p.vx = ux * speed - uy * side;
+    p.vy = uy * speed + ux * side;
+    p.life = life;
+    p.color = colors[Math.floor(random() * colors.length) % colors.length];
+    p.big = false;
+  }
+}
+
 export function stepParticles(pool: ParticlePool, dt: number): void {
   'worklet';
   if (!(dt > 0)) return;

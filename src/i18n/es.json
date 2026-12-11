@@ -430,6 +430,11 @@
     "cancel": "Cancelar",
     "confirm": "Colapsar"
   },
+  "prologue": {
+    "tap": "Tocá",
+    "dot": "Punto de luz",
+    "dotHint": "Tocalo para que crezca y estalle el Big Bang"
+  },
   "sequence": {
     "skip": "Saltear la animación"
   },

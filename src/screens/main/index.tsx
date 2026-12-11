@@ -13,8 +13,12 @@ import { Hud } from '@/components/hud';
 import { shouldContemplate } from '@/components/sheet/contemplate';
 import { BottomSheet } from '@/components/sheet/bottom-sheet';
 import { lower } from '@/components/sheet/sheet-model';
+import { SettingsButton } from '@/components/settings-button';
 import { useSelectedEra } from '@/hooks/use-selected-era';
+import { PrologueScreen } from '@/screens/prologue/prologue-screen';
+import { useCrunchFall } from '@/screens/prologue/use-crunch-fall';
 import { CosmosZone } from '@/screens/universe/cosmos-zone';
+import { useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
 import { reportError } from '@/store/report';
 import {
@@ -145,9 +149,23 @@ export function MainScreen() {
   const [lowHeight, setLowHeight] = useState(0);
   const onLowHeight = useCallback((height: number) => setLowHeight(height), []);
 
+  // Antes del Big Bang no hay HUD ni hoja ni zona de toque: solo el prólogo. Tras un Big Crunch el
+  // canvas primero muestra la caída (con la interfaz a la vista) y recién después aparece el prólogo.
+  const bigBangDone = useGameStore((s) => s.game.bigBangDone);
+  const falling = useCrunchFall(bigBangDone, reduceMotion);
+  const prologue = !bigBangDone && !falling;
+
   // La "zona del cosmos" es lo que queda a la vista con la hoja baja: ahí se centra el cosmos.
+  // En el prólogo la primera vez (todavía no se midió el HUD) es toda la pantalla.
   useEffect(() => {
-    if (size.width === 0 || hudBottom === null) return;
+    if (size.width === 0) return;
+    if (hudBottom === null) {
+      if (!prologue) return;
+      rootRef.current?.measureInWindow((x, y, width, height) =>
+        setCosmosZone({ x, y, width, height }),
+      );
+      return;
+    }
     rootRef.current?.measureInWindow((x, y, width, height) =>
       setCosmosZone({
         x,
@@ -156,7 +174,7 @@ export function MainScreen() {
         height: Math.max(0, height - hudBottom - lowHeight),
       }),
     );
-  }, [size, hudBottom, lowHeight]);
+  }, [size, hudBottom, lowHeight, prologue]);
 
   // Durante una secuencia el HUD y la hoja se desvanecen y no reciben toques.
   const sequence = useUiStore((s) => s.sequence);
@@ -188,18 +206,34 @@ export function MainScreen() {
     >
       <CosmosCanvas active={active} />
       <Animated.View style={[styles.root, shakeStyle]}>
-        <CosmosZone era={era} />
-        <Animated.View
-          style={[StyleSheet.absoluteFill, chromeStyle]}
-          pointerEvents={sequence === null ? 'box-none' : 'none'}
-          importantForAccessibility={sequence === null ? 'auto' : 'no-hide-descendants'}
-          accessibilityElementsHidden={sequence !== null}
-        >
-          <Hud />
-          {hudBottom !== null && (
-            <BottomSheet rootHeight={size.height} hudBottom={hudBottom} onLowHeight={onLowHeight} />
-          )}
-        </Animated.View>
+        {prologue ? (
+          <>
+            <PrologueScreen />
+            {/* Lo único de la interfaz que queda en el prólogo. */}
+            <View style={styles.settings} pointerEvents="box-none">
+              <SettingsButton />
+            </View>
+          </>
+        ) : (
+          <>
+            <CosmosZone era={era} />
+            <Animated.View
+              style={[StyleSheet.absoluteFill, chromeStyle]}
+              pointerEvents={sequence === null ? 'box-none' : 'none'}
+              importantForAccessibility={sequence === null ? 'auto' : 'no-hide-descendants'}
+              accessibilityElementsHidden={sequence !== null}
+            >
+              <Hud />
+              {hudBottom !== null && (
+                <BottomSheet
+                  rootHeight={size.height}
+                  hudBottom={hudBottom}
+                  onLowHeight={onLowHeight}
+                />
+              )}
+            </Animated.View>
+          </>
+        )}
       </Animated.View>
       {sequence !== null && <SkipLayer />}
       <FxLayer />
@@ -208,4 +242,8 @@ export function MainScreen() {
   );
 }
 
-const styles = StyleSheet.create({ root: { flex: 1 } });
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  // Ajustes chico arriba a la derecha, bajo la barra de estado.
+  settings: { position: 'absolute', top: 0, right: 0, paddingTop: 28 },
+});

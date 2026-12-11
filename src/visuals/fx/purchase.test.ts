@@ -1,4 +1,4 @@
-import { D, createInitialState, projectCost, type GameState } from '@/engine';
+import { D, projectCost, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetGameStore } from '@/store/game-store';
 import { createPurchaseFx, type PurchaseDeps } from './purchase';
@@ -32,7 +32,7 @@ function withEnergy(
 
 describe('createPurchaseFx', () => {
   it('rejects an unaffordable purchase', () => {
-    resetGameStore(createInitialState());
+    resetGameStore(makeState());
     const d = deps();
     expect(createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 })).toBe(false);
     expect(d.feedback.buyFailed).toHaveBeenCalledTimes(1);
@@ -40,7 +40,7 @@ describe('createPurchaseFx', () => {
   });
 
   it('hides the actor before buying and reveals it on landing', () => {
-    resetGameStore(withEnergy(createInitialState()));
+    resetGameStore(withEnergy(makeState()));
     const d = deps();
     expect(createPurchaseFx(d).buyGenerator('fluctuation', { x: 5, y: 5 })).toBe(true);
     expect(d.emit).toHaveBeenNthCalledWith(1, { type: 'launch', hide: ['fluctuation:0'] });
@@ -53,7 +53,7 @@ describe('createPurchaseFx', () => {
   });
 
   it('without motion it buys with no projectile', () => {
-    resetGameStore(withEnergy(createInitialState()));
+    resetGameStore(withEnergy(makeState()));
     const d = deps();
     d.reduceMotion.mockReturnValue(true);
     createPurchaseFx(d).buyGenerator('fluctuation', { x: 5, y: 5 });
@@ -67,13 +67,13 @@ describe('celebrations', () => {
   it('a loaded game with 100 units does not celebrate', () => {
     const d = deps();
     createPurchaseFx(d);
-    resetGameStore(withEnergy(createInitialState(), { fluctuation: D(100) }));
+    resetGameStore(withEnergy(makeState(), { fluctuation: D(100) }));
     expect(d.feedback.threshold).not.toHaveBeenCalled();
     expect(d.celebrate).not.toHaveBeenCalled();
   });
 
   it('buying the tenth unit celebrates once, on landing', () => {
-    resetGameStore(withEnergy(createInitialState(), { fluctuation: D(9) }));
+    resetGameStore(withEnergy(makeState(), { fluctuation: D(9) }));
     const d = deps();
     const fx = createPurchaseFx(d);
     fx.buyGenerator('fluctuation', { x: 0, y: 0 });
@@ -87,7 +87,7 @@ describe('celebrations', () => {
   });
 
   it('without motion it celebrates at once', () => {
-    resetGameStore(withEnergy(createInitialState(), { fluctuation: D(9) }));
+    resetGameStore(withEnergy(makeState(), { fluctuation: D(9) }));
     const d = deps();
     d.reduceMotion.mockReturnValue(true);
     createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 });
@@ -95,7 +95,7 @@ describe('celebrations', () => {
   });
 
   it('without motion the counter still bumps once', () => {
-    resetGameStore(withEnergy(createInitialState()));
+    resetGameStore(withEnergy(makeState()));
     const d = deps();
     d.reduceMotion.mockReturnValue(true);
     createPurchaseFx(d).buyGenerator('fluctuation', { x: 3, y: 4 });
@@ -103,7 +103,7 @@ describe('celebrations', () => {
   });
 
   it('shows the spent cost and sends particles to the produced resource', () => {
-    resetGameStore(withEnergy(createInitialState()));
+    resetGameStore(withEnergy(makeState()));
     const d = deps();
     createPurchaseFx(d).buyGenerator(
       'fluctuation',

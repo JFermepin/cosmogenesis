@@ -5,8 +5,6 @@ import type { FlashKind } from './flash-limiter';
 import { TITLE_MS } from './fx/title-timing';
 import type { VisualEvent } from './visual-events';
 
-export const CRUNCH_DELAY_MS = 1400;
-const REDUCED_CRUNCH_DELAY_MS = 150;
 export const SUPERNOVA_LEAD_MS = 1400;
 const MILESTONE_BURSTS = 5;
 const ERA_BURSTS = 4;
@@ -102,17 +100,15 @@ export function liveEffects(
   reduceMotion: boolean,
 ): { steps: LiveStep[]; handled: ProgressEvents } {
   if (crunch) {
+    // El título y el destello del Big Bang salen en la detonación (secuencia `detonation`).
     return {
-      steps: [
-        step({ visuals: [{ type: 'crunch' }], sound: { kind: 'crunch' } }),
-        step({
-          delayMs: reduceMotion ? REDUCED_CRUNCH_DELAY_MS : CRUNCH_DELAY_MS,
-          title: { key: 'fx.bigBang' },
-          flash: 'bigBang',
-        }),
-      ],
+      steps: [step({ visuals: [{ type: 'crunch' }], sound: { kind: 'crunch' } })],
       handled: NONE,
     };
+  }
+  // Encender el Big Bang abre la primera era: la anuncia la detonación, no un aviso.
+  if (!prev.bigBangDone && next.bigBangDone) {
+    return { steps: [], handled: { eras: events.eras, milestones: [] } };
   }
   const steps: LiveStep[] = [];
   const before = cosmosStage(prev);

@@ -14,7 +14,7 @@ export const SCENE_IDS: Readonly<Record<EraId, number>> = {
  * celdas cuyo umbral Bayer supera el avance siguen mostrando la escena vieja con su paleta.
  * SkSL no deja indexar un array con un valor calculado: de ahí el bucle para elegir el color.
  *
- * Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
+ * La escena -1 es el vacío del prólogo (antes del Big Bang). Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
  * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb).
  */
 export const COSMOS_SKSL = `
@@ -55,7 +55,11 @@ float nebula(float2 cell, float p) {
 
 float sceneValue(float id, float f, float2 cell) {
   float v;
-  if (id < 0.5) {
+  if (id < -0.5) {
+    // El vacío del prólogo: casi negro, con un velo tramado que se enciende cerca del punto de luz.
+    float r = length(cell + 0.5 - center) / width;
+    return clamp(0.015 + 0.09 * max(0.0, 1.0 - r * 3.0), 0.0, 0.999);
+  } else if (id < 0.5) {
     v = plasma(cell, phase * 1.2);
   } else if (id < 1.5) {
     float mist = 0.1 + 0.05 * sin(cell.x * 0.4 + cell.y * 0.3 + phase * 0.3);

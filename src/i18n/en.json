@@ -430,6 +430,11 @@
     "cancel": "Cancel",
     "confirm": "Collapse"
   },
+  "prologue": {
+    "tap": "Tap",
+    "dot": "Point of light",
+    "dotHint": "Tap it to make it grow until the Big Bang goes off"
+  },
   "sequence": {
     "skip": "Skip the animation"
   },

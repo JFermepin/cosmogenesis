@@ -2,6 +2,7 @@ import { createInitialState } from '@/engine';
 import { createDirector } from './sequence/director';
 import { createScheduler } from './live-schedule';
 import { createLiveHandler, type LiveDeps } from './live-dispatch';
+import { SUPERNOVA_LEAD_MS } from './live-effects';
 
 const base = createInitialState();
 
@@ -48,10 +49,10 @@ describe('createLiveHandler', () => {
     createLiveHandler(d)({
       prev: base,
       next: base,
-      events: { eras: [], milestones: [] },
-      crunch: true,
+      events: { eras: ['planet'], milestones: ['stardust'] },
+      crunch: false,
     });
-    expect(d.schedule).toHaveBeenCalledWith(expect.any(Function), 1400);
+    expect(d.schedule).toHaveBeenCalledWith(expect.any(Function), SUPERNOVA_LEAD_MS);
   });
 
   it('animates a crunch from any tab while the app is active', () => {
@@ -71,15 +72,6 @@ describe('createLiveHandler', () => {
     events: { eras: [], milestones: [] },
     crunch: true,
   };
-
-  it('a deferred step does not run once the view is no longer live', () => {
-    const d = deps();
-    createLiveHandler(d)(crunchChange);
-    d.emit.mockClear();
-    d.isActive.mockReturnValue(false);
-    d.schedule.mock.calls[0][0]();
-    expect(d.title).not.toHaveBeenCalled();
-  });
 
   it('a deferred step of a non-crunch change asks isLive again', () => {
     const d = deps();
@@ -111,13 +103,11 @@ describe('createLiveHandler', () => {
     });
     const stale = d.schedule.mock.calls[0][0];
     handler(crunchChange);
+    // El paso inmediato del propio crunch sí corrió.
+    expect(d.sound).toHaveBeenCalledWith({ kind: 'crunch' });
     d.sound.mockClear();
     stale();
     expect(d.sound).not.toHaveBeenCalled();
-    // El paso diferido del propio crunch sí corre.
-    const own = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
-    own();
-    expect(d.flash).toHaveBeenCalledWith('bigBang');
   });
 
   it('a deferred title that is no longer live is queued as a notice instead', () => {

@@ -46,6 +46,18 @@ export function totalMs(kind: SequenceKind, reduceMotion: boolean): number {
   return SEQUENCES[kind].reduce((acc, phase) => acc + phase.ms, 0);
 }
 
+/** Milisegundos desde el inicio de la secuencia en que empieza la fase `name` (0 si no existe). */
+export function phaseStart(kind: SequenceKind, name: string): number {
+  'worklet';
+  const phases = SEQUENCES[kind];
+  let start = 0;
+  for (let i = 0; i < phases.length; i++) {
+    if (phases[i].name === name) return start;
+    start += phases[i].ms;
+  }
+  return 0;
+}
+
 /** 0..1 dentro de la fase `name` para un tiempo `tMs` desde el inicio; 0 antes, 1 después. */
 export function phaseProgress(kind: SequenceKind, name: string, tMs: number): number {
   'worklet';

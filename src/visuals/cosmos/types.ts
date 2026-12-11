@@ -14,6 +14,8 @@ export interface SceneInput {
   stage: Stage;
   intensity: number;
   planetFormed: boolean;
+  /** Antes del Big Bang: el prólogo (vacío, punto de luz); la escena de la era todavía no existe. */
+  prologue: boolean;
   /** Otra pestaña: escena al 35 %, mitad de velocidad, sin partículas ni actores. */
   dimmed: boolean;
   reduceMotion: boolean;
@@ -26,6 +28,7 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
   stage: 'plasma',
   intensity: 0,
   planetFormed: false,
+  prologue: false,
   dimmed: false,
   reduceMotion: false,
   shake: true,

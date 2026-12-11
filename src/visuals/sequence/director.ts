@@ -66,7 +66,7 @@ export function createDirector(deps: DirectorDeps): Director {
     for (const cue of running.cues) runCue(cue);
     deps.emit({ type: 'sequenceEnd' });
     deps.clear();
-    current = null;
+    if (current === running) current = null;
     if (!replacing) deps.setSequence(null);
     guarded('finish', () => deps.onFinish?.());
     guarded('onEnd', running.onEnd);

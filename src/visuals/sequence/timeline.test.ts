@@ -1,4 +1,4 @@
-import { SEQUENCES, ease, phaseProgress, totalMs } from './timeline';
+import { SEQUENCES, ease, phaseProgress, phaseStart, totalMs } from './timeline';
 import type { SequenceKind } from '../visual-events';
 
 const KINDS = Object.keys(SEQUENCES) as SequenceKind[];
@@ -31,6 +31,19 @@ describe('SEQUENCES', () => {
 describe('totalMs', () => {
   it('is 500 ms for every sequence with reduced motion', () => {
     for (const kind of KINDS) expect(totalMs(kind, true)).toBe(500);
+  });
+});
+
+describe('phaseStart', () => {
+  it('adds up the phases before it', () => {
+    for (const kind of KINDS) {
+      let start = 0;
+      for (const phase of SEQUENCES[kind]) {
+        expect(phaseStart(kind, phase.name)).toBe(start);
+        start += phase.ms;
+      }
+    }
+    expect(phaseStart('detonation', 'nope')).toBe(0);
   });
 });
 

@@ -13,6 +13,7 @@ export interface SceneFlags {
 export function sceneInputFrom(state: GameState, flags: SceneFlags): SceneInput {
   return {
     ...cosmosStage(state),
+    prologue: !state.bigBangDone,
     dimmed: flags.dimmed,
     reduceMotion: flags.reduceMotion,
     shake: flags.shake && !flags.reduceMotion,
@@ -25,6 +26,7 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
     a.stage === b.stage &&
     a.intensity === b.intensity &&
     a.planetFormed === b.planetFormed &&
+    a.prologue === b.prologue &&
     a.dimmed === b.dimmed &&
     a.reduceMotion === b.reduceMotion &&
     a.shake === b.shake

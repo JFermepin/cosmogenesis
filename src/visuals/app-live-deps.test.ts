@@ -119,10 +119,9 @@ describe('live titles with the real translations', () => {
     stardustAndPlanet();
     jest.advanceTimersByTime(3000);
     useGameStore.getState().bigCrunch();
-    jest.advanceTimersByTime(1400);
     const shown = titles();
-    // Hito, era y Big Bang.
-    expect(shown.length).toBeGreaterThanOrEqual(3);
+    // Hito y era; el título del Big Bang sale ahora en la detonación.
+    expect(shown.length).toBeGreaterThanOrEqual(2);
     for (const text of shown) {
       expect(text).not.toMatch(/fx\.|era\.|journal\./);
     }
