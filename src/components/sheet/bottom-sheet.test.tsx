@@ -1,0 +1,66 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { setLanguage } from '@/i18n';
+import es from '@/i18n/es.json';
+import { resetUiStore, useUiStore } from '@/store/ui-store';
+import { BottomSheet } from './bottom-sheet';
+
+jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('react-native-gesture-handler', () => ({
+  GestureDetector: ({ children }: { children: unknown }) => children,
+  usePanGesture: () => ({}),
+}));
+jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }));
+jest.mock('@/audio/expo-haptics-player', () => ({ expoHapticsPlayer: { play: jest.fn() } }));
+jest.mock('@/screens/constants', () => ({ ConstantsScreen: () => null }));
+jest.mock('@/screens/journal', () => ({ JournalScreen: () => null }));
+jest.mock('@/screens/universe', () => ({ UniverseScreen: () => null }));
+jest.mock('@/screens/upgrades', () => ({ UpgradesScreen: () => null }));
+jest.mock('@/components/era-selector', () => ({ EraSelector: () => null }));
+
+jest.setTimeout(30_000);
+
+beforeAll(() => setLanguage('es'));
+beforeEach(() => resetUiStore());
+
+function handle() {
+  return screen.getByLabelText(es.sheet.handle);
+}
+
+describe('BottomSheet handle', () => {
+  it('declares itself collapsed with the low sheet and expanded otherwise', async () => {
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    expect(useUiStore.getState().sheet.height).toBe('low');
+    expect(handle().props.accessibilityState).toEqual({ expanded: false });
+    for (const height of ['mid', 'high'] as const) {
+      useUiStore.getState().setSheet({ ...useUiStore.getState().sheet, height });
+      await screen.rerender(
+        <BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />,
+      );
+      expect(handle().props.accessibilityState).toEqual({ expanded: true });
+    }
+  });
+
+  it('counts an accessibility action on the handle as an interaction', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+    resetUiStore();
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    now.mockReturnValue(9_000);
+    await fireEvent(handle(), 'accessibilityAction', { nativeEvent: { actionName: 'expand' } });
+    expect(useUiStore.getState().lastInteractionAt).toBe(9_000);
+    expect(useUiStore.getState().sheet.height).toBe('mid');
+    now.mockRestore();
+  });
+
+  it('counts choosing a section as an interaction', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+    resetUiStore();
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    now.mockReturnValue(7_000);
+    await fireEvent.press(screen.getByText(es.tabs.journal));
+    expect(useUiStore.getState().lastInteractionAt).toBe(7_000);
+    now.mockRestore();
+  });
+});

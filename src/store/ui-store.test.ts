@@ -42,4 +42,15 @@ describe('ui store', () => {
     expect(listener).not.toHaveBeenCalled();
     unsubscribe();
   });
+
+  it('marks the moment of the last interaction', () => {
+    const now = jest.spyOn(Date, 'now');
+    now.mockReturnValue(1_000);
+    resetUiStore();
+    expect(useUiStore.getState().lastInteractionAt).toBe(1_000);
+    now.mockReturnValue(5_000);
+    useUiStore.getState().markInteraction();
+    expect(useUiStore.getState().lastInteractionAt).toBe(5_000);
+    now.mockRestore();
+  });
 });

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RESOURCES, TAP_RESOURCE, tapValue, type EraId } from '@/engine';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
+import { useUiStore } from '@/store/ui-store';
 import { tapCosmos } from '@/visuals/tap';
 
 const TAP_ERA = RESOURCES[TAP_RESOURCE].era;
@@ -39,6 +40,8 @@ export function CosmosZone({ era }: { era: EraId }) {
         accessibilityHint={t('universe.tapHint', { value })}
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={() => {
+          // Una acción de TalkBack no genera toques: se cuenta aparte para el modo contemplar.
+          useUiStore.getState().markInteraction();
           // El lector de pantalla no da coordenadas: el toque va al centro de la capa.
           ref.current?.measureInWindow((x, y, w, h) => tapCosmos(x + w / 2, y + h / 2, producing));
         }}

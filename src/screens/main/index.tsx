@@ -70,12 +70,15 @@ export function MainScreen() {
     };
   }, []);
 
-  // Modo contemplar: sin tocar nada un rato, la hoja baja sola.
-  const lastTouch = useRef(Date.now());
+  // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
+  // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.
+  useEffect(() => {
+    if (pathname === '/') useUiStore.getState().markInteraction();
+  }, [pathname]);
   useEffect(() => {
     const timer = setInterval(() => {
-      const { sheet, contemplateBlocked, setSheet } = useUiStore.getState();
-      if (shouldContemplate(Date.now(), lastTouch.current, contemplateBlocked, sheet.height)) {
+      const { sheet, contemplateBlocked, lastInteractionAt, setSheet } = useUiStore.getState();
+      if (shouldContemplate(Date.now(), lastInteractionAt, contemplateBlocked, sheet.height)) {
         setSheet(lower(sheet));
       }
     }, CONTEMPLATE_CHECK_MS);
@@ -112,9 +115,7 @@ export function MainScreen() {
       collapsable={false}
       style={styles.root}
       // Captura todos los toques (no los consume) para saber cuándo fue el último.
-      onTouchStart={() => {
-        lastTouch.current = Date.now();
-      }}
+      onTouchStart={() => useUiStore.getState().markInteraction()}
       onLayout={({ nativeEvent }) => {
         setSize({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
         rootRef.current?.measureInWindow((x, y, width, height) =>

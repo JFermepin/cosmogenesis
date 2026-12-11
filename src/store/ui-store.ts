@@ -17,12 +17,18 @@ interface UiStore {
   sheet: SheetState;
   /** Tutorial, prólogo y transiciones lo encienden: el modo contemplar no baja la hoja. */
   contemplateBlocked: boolean;
+  /**
+   * Cuándo (ms, Date.now) fue la última interacción del jugador: toques, acciones de accesibilidad
+   * y volver de Ajustes. El modo contemplar baja la hoja cuando pasa un rato sin ninguna.
+   */
+  lastInteractionAt: number;
   selectEra: (era: EraId) => void;
   followNewestEra: () => void;
   setDevSpeed: (speed: DevSpeed) => void;
   setHeaderHeight: (height: number) => void;
   setSheet: (sheet: SheetState) => void;
   setContemplateBlocked: (blocked: boolean) => void;
+  markInteraction: () => void;
 }
 
 export const useUiStore = create<UiStore>()((set, get) => ({
@@ -31,6 +37,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   headerHeight: null,
   sheet: INITIAL_SHEET,
   contemplateBlocked: false,
+  lastInteractionAt: Date.now(),
   // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
   selectEra: (era) => {
     if (get().selectedEra !== era) set({ selectedEra: era });
@@ -51,6 +58,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   setContemplateBlocked: (contemplateBlocked) => {
     if (get().contemplateBlocked !== contemplateBlocked) set({ contemplateBlocked });
   },
+  markInteraction: () => set({ lastInteractionAt: Date.now() }),
 }));
 
 /** Vuelve al estado inicial (tests). */
@@ -61,5 +69,6 @@ export function resetUiStore(): void {
     headerHeight: null,
     sheet: INITIAL_SHEET,
     contemplateBlocked: false,
+    lastInteractionAt: Date.now(),
   });
 }
