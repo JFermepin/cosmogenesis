@@ -87,9 +87,19 @@ import {
 } from './sequences/disk';
 import { drawFlashCross, drawPrologueDot } from './sequences/prologue';
 import {
+  SCRATCH_SIZE,
+  createEchoes,
+  drawSceneLayers,
+  fillLayerUniforms,
+  kindFade,
+  recordEcho,
+} from './layers';
+import { atomAt, sparkAt } from './layers/common';
+import {
   COSMOS_SKSL,
   DISK_UNIFORM_AT,
   FX_UNIFORM_AT,
+  LAYER_UNIFORM_AT,
   SCENE_IDS,
   UNIFORM_COUNT,
 } from './scene-shader';
@@ -164,6 +174,12 @@ const SHOCK_RINGS = [
   { seconds: 1, reach: 0.45 },
 ] as const;
 const PROLOGUE_STAR_ALPHA = 0.4;
+/** Una capa comprada que no llega a nacer (sin `layerBorn`) aparece sola pasado este tiempo. */
+const LAYER_HIDE_SECONDS = 1.5;
+/** El estallido chico con que nace la capa de una mejora. */
+const LAYER_BURST_PARTICLES = 12;
+/** `foam` suma esto a las burbujas por segundo de la espuma de la cuántica. */
+const FOAM_PAIR_RATE = 14;
 
 interface Ring {
   x: number;
@@ -277,6 +293,13 @@ export interface CosmosRenderer {
   /** Cielo de `disk`: (x, y, fase, grande) de cada estrella en celdas, tal como estaba al empezar. */
   sky: number[];
   skyCount: number;
+  /** Capas por mejora: cuándo nació cada una (id -> `clock.time`; sin entrada = completa), ecos de toques y memoria de trabajo. */
+  layerAt: Record<string, number>;
+  echo: number[];
+  scratch: number[];
+  /** Cuánto de `greyDrift` y `starColors` ya apareció (0..1): cambian cómo se dibujan los actores. */
+  grey: number;
+  starHue: number;
 }
 
 /**
@@ -376,6 +399,11 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     webRank: new Array<number>(DARK_AGES_NODES).fill(0),
     sky: new Array<number>(STAR_COUNT * 4).fill(0),
     skyCount: 0,
+    layerAt: {},
+    echo: createEchoes(),
+    scratch: new Array<number>(SCRATCH_SIZE).fill(0),
+    grey: 0,
+    starHue: 0,
   };
 }
 
@@ -658,6 +686,8 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       const x = event.x / r.cell;
       const y = event.y / r.cell;
       const h = event.heat;
+      // Resonancia del vacío: el toque deja un eco en el propio plasma (lo dibuja el shader).
+      if (input.layers.indexOf('vacuumResonance') >= 0) recordEcho(r, x, y);
       burst(r.pool, x, y, Math.round(12 + h * 30), 18 + h * 20, BURST_COLORS, 0.7 + h * 0.4);
       addRing(r, x, y, 0.45, 8 + h * 10);
       r.clock.punch = 1;
@@ -666,7 +696,13 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
     }
     case 'launch':
       for (let i = 0; i < event.hide.length; i++) {
-        r.hidden.push({ id: event.hide[i], until: now + HIDE_MS });
+        const id = event.hide[i];
+        if (id.startsWith('layer:')) {
+          // La capa de una mejora recién comprada: nace en el futuro, y `layerBorn` lo adelanta.
+          r.layerAt[id.slice(6)] = r.clock.time + LAYER_HIDE_SECONDS;
+        } else {
+          r.hidden.push({ id, until: now + HIDE_MS });
+        }
       }
       kick(r, input, 0.2);
       return;
@@ -740,6 +776,7 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
     }
     case 'crunch':
       r.clock.crunch = 0;
+      r.layerAt = {};
       // El evento llega antes que el estado nuevo: lo dibujado en el frame anterior es el universo viejo.
       if (r.lastInput !== null) {
         r.frozen = { input: r.lastInput, actors: r.lastActors, until: Infinity };
@@ -777,9 +814,24 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       );
       return;
     }
-    case 'layerBorn':
-      // Lo dibuja la tarea 3.5 (capas).
+    case 'layerBorn': {
+      // Sin movimiento la capa está completa de entrada (sin fundido ni estallido).
+      if (rm) {
+        delete r.layerAt[event.upgrade];
+        return;
+      }
+      r.layerAt[event.upgrade] = r.clock.time;
+      burst(
+        r.pool,
+        event.x / r.cell,
+        event.y / r.cell,
+        LAYER_BURST_PARTICLES,
+        22,
+        BURST_COLORS,
+        0.7,
+      );
       return;
+    }
   }
 }
 
@@ -831,6 +883,7 @@ function renderBackground(
     u[12 + i] = palette[i];
     u[30 + i] = from[i];
   }
+  fillLayerUniforms(u, LAYER_UNIFORM_AT, r, scene, scene.reduceMotion);
   const shader = r.effect.makeShader(u);
   r.shaderPaint.setShader(shader);
   r.surfaceCanvas!.drawPaint(r.shaderPaint);
@@ -865,9 +918,18 @@ function drawStars(r: CosmosRenderer, alpha: number, t: number): void {
   }
 }
 
-function drawPairs(r: CosmosRenderer, era: EraId, dt: number, fog: number, enabled: boolean): void {
+function drawPairs(
+  r: CosmosRenderer,
+  era: EraId,
+  dt: number,
+  fog: number,
+  enabled: boolean,
+  foam: number,
+): void {
   'worklet';
-  const rate = era === 'quantum' ? 10 : era === 'nucleosynthesis' ? 4 * fog : 0;
+  // `foam` (Fluctuaciones amplificadas): más pares virtuales, a tono con las burbujas del fondo.
+  const rate =
+    era === 'quantum' ? 10 + FOAM_PAIR_RATE * foam : era === 'nucleosynthesis' ? 4 * fog : 0;
   if (enabled) r.pairAcc += dt * rate;
   while (r.pairAcc > 1) {
     r.pairAcc--;
@@ -963,23 +1025,21 @@ function drawActors(
     switch (actor.kind) {
       case 'spark': {
         // Orbita el núcleo en una elipse aplastada, más rápido con el calor.
-        const dx = ax - r.cx;
-        const dy = (ay - r.cy) / 0.6;
-        const radius = Math.max(5, Math.hypot(dx, dy));
-        const w = (actor.speed < 0 ? -1 : 1) * (0.8 + Math.abs(actor.speed));
-        const a = Math.atan2(dy, dx) + w * r.clock.spin;
-        addPoint(r, 7, r.cx + Math.cos(a) * radius, r.cy + Math.sin(a) * radius * 0.6, false);
+        sparkAt(r, actor, r.scratch);
+        addPoint(r, 7, r.scratch[0], r.scratch[1], false);
         break;
       }
       case 'atom': {
-        const pace = 0.5 + Math.abs(actor.speed);
-        const x = ax + Math.sin(t * 0.4 * pace + phase) * 3;
-        const y = ay + Math.cos(t * 0.33 * pace + phase) * 2;
-        addPoint(r, 7, x, y, false);
+        // Congelamiento de neutrones: 1 de cada 4 se apaga a un tono oscuro y deriva a un tercio.
+        const grey = r.grey > 0 && actor.phase < 0.25 * r.grey;
+        atomAt(r, actor, t, grey ? 1 / 3 : 1, r.scratch);
+        const x = r.scratch[0];
+        const y = r.scratch[1];
+        addPoint(r, grey ? 2 : 7, x, y, false);
         const o = Math.floor(t * 4 + actor.phase * 4) % 4;
         addPoint(
           r,
-          6,
+          grey ? 1 : 6,
           x + (o === 0 ? 2 : o === 2 ? -2 : 0),
           y + (o === 1 ? 2 : o === 3 ? -2 : 0),
           false,
@@ -992,7 +1052,10 @@ function drawActors(
           addCross(r, WHITE, ax, ay, Math.round(4 * (1 - age * 2)) + 1);
         } else {
           const s = Math.sin(t * 3 + phase);
-          addPoint(r, s > -0.3 ? 7 : 6, ax, ay, false);
+          // Resonancia de Hoyle: las estrellas se reparten entre rosa, cian y amarillo.
+          const hued = r.starHue > 0 && actor.speed * 0.5 + 0.5 < r.starHue;
+          const hue = hued ? (actor.phase < 0.34 ? 5 : actor.phase < 0.67 ? 6 : 7) : 7;
+          addPoint(r, s > -0.3 ? hue : hued ? 4 : 6, ax, ay, false);
           if (s > 0.6) addCross(r, 5, ax, ay, 1);
         }
         break;
@@ -1290,6 +1353,7 @@ export function renderCosmos(
     vdt,
     r.clock.fog,
     !rm && !input.dimmed && !proMode && coolingMs < 0 && darkMs < 0 && diskMs < 0,
+    kindFade(r, scene.layers, 'foam', rm),
   );
   drawRings(r, vdt);
   drawNova(r, vdt);
@@ -1317,7 +1381,12 @@ export function renderCosmos(
             : diskMs >= 0
               ? diskActorKeep(diskMs)
               : 1;
-      drawActors(r, cast, t, keep, diskMs >= 0 ? diskActorScale(diskMs) : 1);
+      const zoom = diskMs >= 0 ? diskActorScale(diskMs) : 1;
+      r.grey = kindFade(r, scene.layers, 'greyDrift', rm);
+      r.starHue = kindFade(r, scene.layers, 'starColors', rm);
+      drawActors(r, cast, t, keep, zoom);
+      // Las capas de las mejoras: nacen de los actores reales y se apagan con ellos en una transición.
+      drawSceneLayers(r, scene.era, scene.layers, cast, t, keep, zoom, rm);
       drawParticles(r, t);
     }
     drawPlanet(r, scene, t);

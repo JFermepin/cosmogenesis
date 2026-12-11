@@ -1,4 +1,5 @@
-import { D, GENERATORS_BY_ERA, createInitialState, igniteBigBang } from '@/engine';
+import { D, GENERATORS_BY_ERA, UPGRADE_IDS, createInitialState, igniteBigBang } from '@/engine';
+import { makeState } from '@/engine/testing';
 import { actorsKey, sameSceneInput, sceneActorsFor, sceneInputFrom } from './scene-input';
 
 const flags = { dimmed: false, reduceMotion: false, shake: true };
@@ -11,6 +12,7 @@ describe('sceneInputFrom', () => {
       stage: 'plasma',
       intensity: 0,
       planetFormed: false,
+      layers: [],
       prologue: true,
       dimmed: false,
       reduceMotion: false,
@@ -22,6 +24,14 @@ describe('sceneInputFrom', () => {
     const state = createInitialState();
     expect(sceneInputFrom(state, flags).prologue).toBe(true);
     expect(sceneInputFrom(igniteBigBang(state), flags).prologue).toBe(false);
+  });
+
+  it('carries the layers of the bought upgrades of the scene era', () => {
+    const state = makeState({ upgrades: [UPGRADE_IDS[1], UPGRADE_IDS[0], UPGRADE_IDS[5]] });
+    expect(sceneInputFrom(state, flags).layers).toEqual([UPGRADE_IDS[0], UPGRADE_IDS[1]]);
+    // En otra era, las capas de la era vieja ya no están.
+    const later = makeState({ era: 'nucleosynthesis', upgrades: [UPGRADE_IDS[0], UPGRADE_IDS[5]] });
+    expect(sceneInputFrom(later, flags).layers).toEqual([UPGRADE_IDS[5]]);
   });
 
   it('turns shaking off with reduce motion', () => {
@@ -36,6 +46,14 @@ describe('sameSceneInput', () => {
     expect(sameSceneInput(a, { ...a })).toBe(true);
     expect(sameSceneInput(a, { ...a, dimmed: true })).toBe(false);
     expect(sameSceneInput(a, { ...a, prologue: !a.prologue })).toBe(false);
+  });
+
+  it('compares the layers by content, not by reference', () => {
+    const a = { ...sceneInputFrom(createInitialState(), flags), layers: [UPGRADE_IDS[0]] };
+    expect(sameSceneInput(a, { ...a, layers: [UPGRADE_IDS[0]] })).toBe(true);
+    expect(sameSceneInput(a, { ...a, layers: [] })).toBe(false);
+    expect(sameSceneInput(a, { ...a, layers: [UPGRADE_IDS[1]] })).toBe(false);
+    expect(sameSceneInput(a, { ...a, layers: [UPGRADE_IDS[0], UPGRADE_IDS[1]] })).toBe(false);
   });
 });
 

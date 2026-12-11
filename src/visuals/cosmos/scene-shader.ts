@@ -13,8 +13,23 @@ export const WEB_EDGES = 12;
 export const WEB_LIGHTS = 9;
 /** Floats de `diskA`, el último bloque de uniformes (la transición `disk`). */
 export const DISK_UNIFORM_FLOATS = 4;
+/** Floats del bloque de capas por mejora (`layerA`, `layerB`, `pulseA`, `pulseB`: 4 float4). */
+export const LAYER_UNIFORM_FLOATS = 16;
 export const UNIFORM_COUNT =
-  12 + 18 + 18 + 8 + WEB_EDGES * 4 + WEB_LIGHTS * 3 + 2 + DISK_UNIFORM_FLOATS;
+  12 +
+  18 +
+  18 +
+  LAYER_UNIFORM_FLOATS +
+  8 +
+  WEB_EDGES * 4 +
+  WEB_LIGHTS * 3 +
+  2 +
+  DISK_UNIFORM_FLOATS;
+
+/** Dirección de la banda de galaxias (estelar): la comparten el shader y los puntos de la capa. */
+export const BAND_ANGLE = -0.6;
+export const BAND_DX = Math.cos(BAND_ANGLE);
+export const BAND_DY = Math.sin(BAND_ANGLE);
 
 /** Los uniformes en orden, para el test que lo verifica contra el SkSL. */
 export const UNIFORM_ORDER = [
@@ -31,6 +46,10 @@ export const UNIFORM_ORDER = [
   'glow',
   'palette',
   'fromPalette',
+  'layerA',
+  'layerB',
+  'pulseA',
+  'pulseB',
   'fxA',
   'fxB',
   'webEdges',
@@ -39,8 +58,10 @@ export const UNIFORM_ORDER = [
   'diskA',
 ] as const;
 
+/** Índice del primer float de `layerA`: las capas van antes de las transiciones, que se limpian en cada frame. */
+export const LAYER_UNIFORM_AT = 12 + 18 + 18;
 /** Índice del primer float de `fxA` en el arreglo de uniformes. */
-export const FX_UNIFORM_AT = 12 + 18 + 18;
+export const FX_UNIFORM_AT = LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS;
 /** Índice del primer float de `diskA` (los últimos `DISK_UNIFORM_FLOATS`). */
 export const DISK_UNIFORM_AT = UNIFORM_COUNT - DISK_UNIFORM_FLOATS;
 
@@ -51,8 +72,15 @@ export const DISK_UNIFORM_AT = UNIFORM_COUNT - DISK_UNIFORM_FLOATS;
  * SkSL no deja indexar un array con un valor calculado: de ahí el bucle para elegir el color.
  *
  * La escena -1 es el vacío del prólogo (antes del Big Bang). Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
- * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), fxA, fxB, webEdges, webLit,
- * webA, diskA.
+ * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), layerA, layerB, pulseA, pulseB,
+ * fxA, fxB, webEdges, webLit, webA, diskA.
+ *
+ * `layerA`, `layerB`, `pulseA` y `pulseB` son las capas por mejora (todo en 0, nada): las capas
+ * modulan el propio fondo. layerA = (espuma, enfriamiento, nubes de gas, banda de galaxias) y
+ * layerB = (escena a la que pertenecen, tiempo, rayos, polvo dorado); `pulseA` y `pulseB` son dos
+ * pulsos (x, y, avance 0..1, fuerza): en la escena 0 son los ecos de un toque y en la 3 los
+ * destellos de kilonova. Solo se aplican a la escena `layerB.x` (así una disolución entre eras no
+ * mezcla las capas de una con la otra). Los números de cada capa están en `cosmos/layers`.
  *
  * `fxA` y `fxB` son el fondo de las transiciones (en 0, la escena de siempre): fxA = (pulso de
  * brillo, radio de la onda, fuerza de la onda, oscurecimiento) y fxB = (calor, x e y del impacto, sol).
@@ -82,6 +110,10 @@ uniform float dissolve;
 uniform float glow;
 uniform float3 palette[6];
 uniform float3 fromPalette[6];
+uniform float4 layerA;
+uniform float4 layerB;
+uniform float4 pulseA;
+uniform float4 pulseB;
 uniform float4 fxA;
 uniform float4 fxB;
 uniform float4 webEdges[12];
@@ -172,6 +204,120 @@ float diskLight(float2 p) {
   return g;
 }
 
+float hash21(float2 p) {
+  return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+}
+
+// Capa foam (cuántica): burbujas en una grilla de 14 celdas, cada una nace, crece y estalla.
+float foamLight(float2 p) {
+  float2 g = floor(p / 14.0);
+  float2 f = p - g * 14.0;
+  float h = hash21(g);
+  float h2 = hash21(g + 17.0);
+  float2 c = float2(4.0 + 6.0 * h, 4.0 + 6.0 * h2);
+  float k = layerB.y * 0.35 + h * 3.0;
+  float life = fract(k);
+  float alive = (hash21(g + floor(k)) < 0.2 + 0.5 * layerA.x) ? 1.0 : 0.0;
+  float x = (length(f - c) - (0.5 + life * 3.5)) / 0.9;
+  return 0.45 * alive * (1.0 - life) * exp(-x * x);
+}
+
+// Capa echoRings (cuántica): el eco de un toque, dos anillos que se expanden desde donde tocaste.
+float echoLight(float2 p, float4 e) {
+  if (e.w <= 0.0) return 0.0;
+  float d = length(p - e.xy);
+  float reach = e.z * 0.34 * width;
+  float x1 = (d - reach) / 1.6;
+  float x2 = (d - reach * 0.55) / 1.6;
+  return e.w * (exp(-x1 * x1) + 0.6 * exp(-x2 * x2));
+}
+
+// Capa lightRays (nucleosíntesis): hasta 3 rayos rectos, uno cada ~3 s, que cruzan la escena.
+float raysLight(float2 p) {
+  float g = 0.0;
+  for (int i = 0; i < 3; ++i) {
+    float fi = float(i);
+    float amp = clamp(layerB.z - fi, 0.0, 1.0);
+    if (amp > 0.0) {
+      float k = layerB.y / 3.0 + fi / 3.0;
+      float cyc = floor(k);
+      float a = (hash21(float2(cyc, fi)) - 0.5) * 1.6 + mod(cyc + fi, 2.0) * 3.14159;
+      float2 dir = float2(cos(a), sin(a));
+      float2 nrm = float2(-dir.y, dir.x);
+      float2 start = center - dir * width * 0.6 + nrm * (hash21(float2(fi, cyc)) - 0.5) * width * 0.6;
+      float2 rel = p - start;
+      float behind = fract(k) * width * 1.4 - dot(rel, dir);
+      float side = dot(rel, nrm);
+      if (behind > 0.0 && behind < 28.0) {
+        g += amp * 0.5 * (1.0 - behind / 28.0) * exp(-side * side / 1.2);
+      }
+    }
+  }
+  return g;
+}
+
+// Capa gasClouds (estelar): hasta 4 manchas anchas que derivan despacio sobre el negro.
+float gasLight(float2 p) {
+  float g = 0.0;
+  for (int i = 0; i < 4; ++i) {
+    float fi = float(i);
+    float amp = clamp(layerA.z - fi, 0.0, 1.0);
+    if (amp > 0.0) {
+      float2 c = center + float2(sin(layerB.y * 0.05 + fi * 1.7) * 0.35 + (fi - 1.5) * 0.1,
+                                 cos(layerB.y * 0.04 + fi * 2.3) * 0.3) * width;
+      float2 d = p - c;
+      float r = 0.2 * width;
+      g += amp * 0.2 * exp(-dot(d, d) / (r * r)) * (0.75 + 0.25 * sin(layerB.y * 0.3 + fi));
+    }
+  }
+  return g;
+}
+
+// Capa galaxyBand (estelar): una banda diagonal muy tenue al fondo.
+float bandLight(float2 p) {
+  float2 d = p - center;
+  float along = dot(d, float2(${BAND_DX.toFixed(4)}, ${BAND_DY.toFixed(4)}));
+  float perp = dot(d, float2(${(-BAND_DY).toFixed(4)}, ${BAND_DX.toFixed(4)}));
+  float w = 0.07 * width;
+  float body = max(0.0, 1.0 - abs(along) / (0.7 * width));
+  return layerA.w * 0.2 * exp(-perp * perp / (w * w)) * body * (0.65 + 0.35 * sin(along * 0.11 + layerB.y * 0.05));
+}
+
+// Capa kilonovaFlashes (planeta): un destello lejano, un halo y un anillo que se apagan.
+float kiloLight(float2 p, float4 e) {
+  if (e.w <= 0.0) return 0.0;
+  float d = length(p - e.xy);
+  float x = (d - (3.0 + 26.0 * e.z)) / 1.3;
+  return e.w * (0.7 * exp(-d * d / (14.0 + 60.0 * e.z)) + 0.45 * exp(-x * x));
+}
+
+// Capa goldDust (planeta): el anillo de polvo del disco brilla dorado, girando.
+float goldLight(float2 p) {
+  float2 d = p - center;
+  float x = (length(float2(d.x, d.y / 0.27)) - 18.0) / 8.0;
+  float swirl = 0.7 + 0.3 * sin(atan(d.y, d.x + 0.0001) * 3.0 - layerB.y * 0.6);
+  return layerB.w * 0.1 * exp(-x * x) * swirl;
+}
+
+// Lo que las capas de la mejora suman al fondo de la escena id.
+float layerLight(float id, float2 p) {
+  float g = 0.0;
+  if (id < 0.5) {
+    if (layerA.x > 0.0) g += layerA.x * foamLight(p);
+    g += echoLight(p, pulseA) + echoLight(p, pulseB);
+  } else if (id < 1.5) {
+    g += layerA.y * 0.06;
+    if (layerB.z > 0.0) g += raysLight(p);
+  } else if (id < 2.5) {
+    if (layerA.z > 0.0) g += gasLight(p);
+    if (layerA.w > 0.0) g += bandLight(p);
+  } else {
+    g += kiloLight(p, pulseA) + kiloLight(p, pulseB);
+    if (layerB.w > 0.0) g += goldLight(p);
+  }
+  return g;
+}
+
 float sceneValue(float id, float f, float2 cell) {
   float v;
   float ring = fxA.z > 0.0 ? coolingRing(cell) : 0.0;
@@ -192,6 +338,8 @@ float sceneValue(float id, float f, float2 cell) {
   }
   float hot = id < 1.5 ? 1.0 : 0.6;
   v = v * (1.0 - crunch * 0.6) + heat * 0.2 * hot + glow;
+  // Capas de las mejoras: iluminan el propio fondo de su escena (antes de las transiciones, que las oscurecen).
+  if (abs(id - layerB.x) < 0.5) v += layerLight(id, cell + 0.5);
   // cooling: más contraste con el calor, el universo que se apaga, el pulso, la onda y el sol.
   if (fxB.x > 0.0) v = mix(v, clamp((v - 0.4) * (1.0 + fxB.x * 1.6) + 0.4, 0.0, 1.0), fxB.x);
   float sun = fxB.w > 0.0 ? fxB.w * max(0.0, 0.5 - length(cell + 0.5 - fxB.yz) / width * 1.7) : 0.0;
@@ -222,6 +370,10 @@ half4 main(float2 coord) {
     if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
   }
   if (fxB.x > 0.0) color = mix(color, float3(1.0, 0.82, 0.9), fxB.x * 0.55 * level / 5.0);
+  // Capa coolPalette (nucleosíntesis): la paleta se enfría hacia tonos fríos.
+  if (layerA.y > 0.0 && abs((old ? fromScene : scene) - layerB.x) < 0.5) {
+    color = mix(color, float3(0.45, 0.72, 0.95) * (0.3 + 0.7 * level / 5.0), layerA.y * 0.25);
+  }
   return half4(half3(color), 1.0);
 }
 `;

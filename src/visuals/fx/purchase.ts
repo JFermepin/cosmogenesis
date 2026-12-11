@@ -94,9 +94,18 @@ export function createPurchaseFx(deps: PurchaseDeps) {
         deps.feedback.buyFailed();
         return false;
       }
+      const animate = !deps.reduceMotion();
+      // La capa de la mejora ya existe en el estado nuevo: se esconde antes de comprar y nace al
+      // aterrizar (como los actores). Sin movimiento está completa de entrada.
+      if (animate) deps.emit({ type: 'launch', hide: [`layer:${id}`] });
       store().buyUpgrade(id);
       deps.feedback.buy();
-      if (!deps.reduceMotion()) fly(from, deps.core(), []);
+      if (animate) {
+        const core = deps.core();
+        fly(from, core, [], () =>
+          deps.emit({ type: 'layerBorn', upgrade: id, x: core.x, y: core.y }),
+        );
+      }
       return true;
     },
 

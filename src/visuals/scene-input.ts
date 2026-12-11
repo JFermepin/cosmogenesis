@@ -2,6 +2,7 @@ import { GENERATORS_BY_ERA, type EraId, type GameState } from '@/engine';
 import { actorsFor, specialsFor, type Actor } from './actors';
 import { cosmosStage } from './cosmos-stage';
 import type { SceneInput } from './cosmos/types';
+import { sceneLayers } from './scene-layers';
 
 export interface SceneFlags {
   dimmed: boolean;
@@ -11,13 +12,19 @@ export interface SceneFlags {
 }
 
 export function sceneInputFrom(state: GameState, flags: SceneFlags): SceneInput {
+  const stage = cosmosStage(state);
   return {
-    ...cosmosStage(state),
+    ...stage,
+    layers: sceneLayers(state, stage.era),
     prologue: !state.bigBangDone,
     dimmed: flags.dimmed,
     reduceMotion: flags.reduceMotion,
     shake: flags.shake && !flags.reduceMotion,
   };
+}
+
+function sameLayers(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
 }
 
 export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
@@ -26,6 +33,7 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
     a.stage === b.stage &&
     a.intensity === b.intensity &&
     a.planetFormed === b.planetFormed &&
+    sameLayers(a.layers, b.layers) &&
     a.prologue === b.prologue &&
     a.dimmed === b.dimmed &&
     a.reduceMotion === b.reduceMotion &&

@@ -1,0 +1,87 @@
+import { UPGRADE_IDS, type EraId, type GameState, type UpgradeId } from '@/engine';
+
+/**
+ * Capas visuales por mejora: cada mejora comprada suma una capa propia a la escena de su era. La
+ * correspondencia mejora -> capa es puramente visual y vive acá; las capas se derivan del estado
+ * (mejoras compradas), igual que los actores, así que no se guarda nada.
+ *
+ * Cada capa se funde con el universo: o modula el propio fondo (uniforms del shader: espuma,
+ * ecos, rayos, nubes, banda, paleta, destellos) o cambia cómo se dibujan los actores reales
+ * (grises, colores, gigantes), o nace de ellos (hilos entre chispas, discos de protoestrellas).
+ */
+export type LayerKind =
+  // Cuántica
+  | 'foam'
+  | 'echoRings'
+  | 'quarkTrios'
+  | 'gluonThreads'
+  // Nucleosíntesis
+  | 'orbitPairs'
+  | 'greyDrift'
+  | 'lightRays'
+  | 'coolPalette'
+  // Estelar
+  | 'gasClouds'
+  | 'protostarDisks'
+  | 'starColors'
+  | 'redGiants'
+  | 'galaxyBand'
+  // Planeta
+  | 'goldDust'
+  | 'kilonovaFlashes';
+
+export const LAYER_KINDS: readonly LayerKind[] = [
+  'foam',
+  'echoRings',
+  'quarkTrios',
+  'gluonThreads',
+  'orbitPairs',
+  'greyDrift',
+  'lightRays',
+  'coolPalette',
+  'gasClouds',
+  'protostarDisks',
+  'starColors',
+  'redGiants',
+  'galaxyBand',
+  'goldDust',
+  'kilonovaFlashes',
+];
+
+export interface SceneLayerDef {
+  kind: LayerKind;
+  era: EraId;
+  /** Tope de elementos de la capa (burbujas, tríos, rayos...). Las que solo cambian a los actores o al fondo valen 1. */
+  cap: number;
+}
+
+/** Ninguna capa pide más elementos que esto. */
+export const MAX_LAYER_ELEMENTS = 25;
+/** Con todas las capas de una era compradas, la suma de topes no pasa de acá (quedan 300 partículas libres). */
+export const ERA_LAYER_BUDGET = 120;
+/** Segundos que tarda una capa en aparecer completa (los elementos nacen de a poco, con tramado). */
+export const LAYER_FADE_SECONDS = 1.2;
+
+/** Exhaustivo: si se agrega una mejora sin capa, no compila. */
+export const SCENE_LAYERS: Readonly<Record<UpgradeId, SceneLayerDef>> = {
+  strongerFluctuations: { kind: 'foam', era: 'quantum', cap: 20 },
+  vacuumResonance: { kind: 'echoRings', era: 'quantum', cap: 3 },
+  quarkCondensation: { kind: 'quarkTrios', era: 'quantum', cap: 8 },
+  gluonBinding: { kind: 'gluonThreads', era: 'quantum', cap: 10 },
+  deuteriumBottleneck: { kind: 'orbitPairs', era: 'nucleosynthesis', cap: 10 },
+  neutronFreezeOut: { kind: 'greyDrift', era: 'nucleosynthesis', cap: 1 },
+  photonDecoupling: { kind: 'lightRays', era: 'nucleosynthesis', cap: 3 },
+  cosmicCooling: { kind: 'coolPalette', era: 'nucleosynthesis', cap: 1 },
+  jeansInstability: { kind: 'gasClouds', era: 'stellar', cap: 4 },
+  protostellarAccretion: { kind: 'protostarDisks', era: 'stellar', cap: 6 },
+  hoyleResonance: { kind: 'starColors', era: 'stellar', cap: 1 },
+  heliumShellBurning: { kind: 'redGiants', era: 'stellar', cap: 4 },
+  metallicity: { kind: 'galaxyBand', era: 'stellar', cap: 24 },
+  rProcess: { kind: 'goldDust', era: 'planet', cap: 24 },
+  kilonova: { kind: 'kilonovaFlashes', era: 'planet', cap: 2 },
+};
+
+/** Las capas de la escena de `era`: mejoras compradas de esa era, en el orden de `UPGRADE_IDS`. */
+export function sceneLayers(state: GameState, era: EraId): UpgradeId[] {
+  return UPGRADE_IDS.filter((id) => state.upgrades.includes(id) && SCENE_LAYERS[id].era === era);
+}

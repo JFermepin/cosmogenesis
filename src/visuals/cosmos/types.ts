@@ -1,4 +1,4 @@
-import type { EraId } from '@/engine';
+import type { EraId, UpgradeId } from '@/engine';
 import type { Stage } from '../cosmos-stage';
 
 export interface Rect {
@@ -14,6 +14,8 @@ export interface SceneInput {
   stage: Stage;
   intensity: number;
   planetFormed: boolean;
+  /** Mejoras compradas de la era de la escena: cada una suma su capa visual (ver `scene-layers`). */
+  layers: readonly UpgradeId[];
   /** Antes del Big Bang: el prólogo (vacío, punto de luz); la escena de la era todavía no existe. */
   prologue: boolean;
   /** Otra pestaña: escena al 35 %, mitad de velocidad, sin partículas ni actores. */
@@ -28,6 +30,7 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
   stage: 'plasma',
   intensity: 0,
   planetFormed: false,
+  layers: [],
   prologue: false,
   dimmed: false,
   reduceMotion: false,

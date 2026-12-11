@@ -1,6 +1,6 @@
-import { D, projectCost, type GameState } from '@/engine';
+import { D, UPGRADE_IDS, UPGRADES, projectCost, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
-import { resetGameStore } from '@/store/game-store';
+import { resetGameStore, useGameStore } from '@/store/game-store';
 import { createPurchaseFx, type PurchaseDeps } from './purchase';
 
 function deps(): jest.Mocked<PurchaseDeps> & { landings: (() => void)[] } {
@@ -60,6 +60,59 @@ describe('createPurchaseFx', () => {
     expect(d.launch).not.toHaveBeenCalled();
     expect(d.emit).not.toHaveBeenCalled();
     expect(d.feedback.buy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('buyUpgrade layers', () => {
+  const id = UPGRADE_IDS[0];
+  const unlock = UPGRADES[id].unlock;
+  if (unlock.type !== 'generatorAtLeast') throw new Error('the test expects a generator unlock');
+  const rich = () =>
+    makeState({
+      era: UPGRADES[id].era,
+      generators: { [unlock.generator]: unlock.count },
+      resources: { [UPGRADES[id].cost.resource]: 1e30 },
+    });
+
+  it('hides the layer before buying and shows it on landing from the core', () => {
+    resetGameStore(rich());
+    const d = deps();
+    d.core.mockReturnValue({ x: 40, y: 50 });
+    expect(createPurchaseFx(d).buyUpgrade(id, { x: 1, y: 2 })).toBe(true);
+    expect(d.emit).toHaveBeenCalledTimes(1);
+    expect(d.emit).toHaveBeenNthCalledWith(1, { type: 'launch', hide: [`layer:${id}`] });
+    d.landings[0]();
+    expect(d.emit).toHaveBeenNthCalledWith(2, expect.objectContaining({ type: 'land' }));
+    expect(d.emit).toHaveBeenNthCalledWith(3, { type: 'layerBorn', upgrade: id, x: 40, y: 50 });
+  });
+
+  it('hides the layer before the purchase reaches the store', () => {
+    resetGameStore(rich());
+    const d = deps();
+    let boughtWhenHidden: boolean | null = null;
+    d.emit.mockImplementation((event) => {
+      if (event.type === 'launch') {
+        boughtWhenHidden = useGameStore.getState().game.upgrades.includes(id);
+      }
+    });
+    createPurchaseFx(d).buyUpgrade(id, { x: 0, y: 0 });
+    expect(boughtWhenHidden).toBe(false);
+  });
+
+  it('without motion it buys with no event: the layer is complete at once', () => {
+    resetGameStore(rich());
+    const d = deps();
+    d.reduceMotion.mockReturnValue(true);
+    expect(createPurchaseFx(d).buyUpgrade(id, { x: 0, y: 0 })).toBe(true);
+    expect(d.launch).not.toHaveBeenCalled();
+    expect(d.emit).not.toHaveBeenCalled();
+  });
+
+  it('an unaffordable upgrade emits nothing', () => {
+    resetGameStore(makeState({ era: UPGRADES[id].era }));
+    const d = deps();
+    expect(createPurchaseFx(d).buyUpgrade(id, { x: 0, y: 0 })).toBe(false);
+    expect(d.emit).not.toHaveBeenCalled();
   });
 });
 

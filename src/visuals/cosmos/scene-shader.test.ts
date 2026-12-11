@@ -3,6 +3,8 @@ import {
   DISK_UNIFORM_AT,
   DISK_UNIFORM_FLOATS,
   FX_UNIFORM_AT,
+  LAYER_UNIFORM_AT,
+  LAYER_UNIFORM_FLOATS,
   UNIFORM_COUNT,
   UNIFORM_ORDER,
 } from './scene-shader';
@@ -18,9 +20,43 @@ function declared(): { name: string; floats: number }[] {
   return list;
 }
 
+describe('cosmos shader layers', () => {
+  it('has no placeholder left from the band constants', () => {
+    expect(COSMOS_SKSL).not.toMatch(/BAND_D|\$\{/);
+  });
+
+  it('uses only constant loop bounds and no integer/float mixing in the layer functions', () => {
+    const layers = COSMOS_SKSL.slice(
+      COSMOS_SKSL.indexOf('float hash21'),
+      COSMOS_SKSL.indexOf('float sceneValue'),
+    );
+    for (const m of layers.matchAll(/for \(([^)]*)\)/g)) {
+      expect(m[1]).toMatch(/^int i = 0; i < \d+; \+\+i$/);
+    }
+    // Los enteros solo aparecen como índice del bucle, siempre convertido con float().
+    expect(layers.match(/\bint\b/g)?.length).toBe(layers.match(/for \(/g)?.length);
+    expect(layers).not.toMatch(/[^.\w]\d+\s*[*/+-]\s*float|float\([^)]*\)\s*[*/+-]\s*\d+[^.\d]/);
+  });
+});
+
 describe('cosmos shader uniforms', () => {
   it('are declared in the order the renderer fills them', () => {
     expect(declared().map((u) => u.name)).toEqual([...UNIFORM_ORDER]);
+  });
+
+  it('put the layer block right before the transition blocks, which are cleared every frame', () => {
+    const list = declared();
+    const at = list.findIndex((u) => u.name === 'layerA');
+    expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(LAYER_UNIFORM_AT);
+    expect(list.slice(at, at + 4).map((u) => u.name)).toEqual([
+      'layerA',
+      'layerB',
+      'pulseA',
+      'pulseB',
+    ]);
+    expect(list.slice(at, at + 4).reduce((n, u) => n + u.floats, 0)).toBe(LAYER_UNIFORM_FLOATS);
+    expect(LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS).toBe(FX_UNIFORM_AT);
+    expect(list[at + 4].name).toBe('fxA');
   });
 
   it('add up to UNIFORM_COUNT and the transition blocks come last', () => {
@@ -30,6 +66,7 @@ describe('cosmos shader uniforms', () => {
     expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(FX_UNIFORM_AT);
     // fxA, fxB, webEdges (12 x 4), webLit (9 x 3), webA, diskA.
     expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4, 48, 27, 2, 4]);
+    expect(UNIFORM_COUNT).toBe(FX_UNIFORM_AT + 4 + 4 + 48 + 27 + 2 + 4);
     // diskA es lo último: los 4 floats del final del arreglo.
     const disk = list.findIndex((u) => u.name === 'diskA');
     expect(disk).toBe(list.length - 1);
