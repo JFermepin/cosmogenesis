@@ -1,6 +1,17 @@
+import { archetypeFor } from '../archetypes';
+import { ARCHETYPE_IDS } from '../content';
 import { constantLevels } from '../state';
+import { constantsNeeded } from './policy';
 import type { SimReport } from './simulate';
-import { BALANCE_PROFILES, checkSessionTargets, checkTargets, inRange, summarize } from './targets';
+import {
+  ALL_BALANCE_PROFILES,
+  ARCHETYPE_PROFILES,
+  BALANCE_PROFILES,
+  checkSessionTargets,
+  checkTargets,
+  inRange,
+  summarize,
+} from './targets';
 
 function fakeReport(patch: Partial<SimReport> = {}): SimReport {
   return {
@@ -49,6 +60,24 @@ describe('BALANCE_PROFILES', () => {
       'darkEnergy-3',
       'darkEnergy+3',
     ]);
+  });
+});
+
+describe('ARCHETYPE_PROFILES', () => {
+  it('has one profile per archetype, named archetype:<id>', () => {
+    expect(ARCHETYPE_PROFILES.map((p) => p.name)).toEqual(
+      ARCHETYPE_IDS.map((id) => `archetype:${id}`),
+    );
+  });
+
+  it.each(ARCHETYPE_IDS)('the %s profile resolves to its own archetype', (id) => {
+    const profile = ARCHETYPE_PROFILES.find((p) => p.name === `archetype:${id}`)!.profile;
+    const levels = constantLevels(profile);
+    expect(archetypeFor(levels, constantsNeeded(profile))).toBe(id);
+  });
+
+  it('is part of the full set that the balance script runs', () => {
+    expect(ALL_BALANCE_PROFILES).toEqual([...BALANCE_PROFILES, ...ARCHETYPE_PROFILES]);
   });
 });
 

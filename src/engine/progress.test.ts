@@ -1,9 +1,12 @@
 import { D } from './decimal';
-import { PROJECTS } from './content';
+import { ERAS, PROJECTS } from './content';
 import { buyEra, buyGenerator, buyProject } from './actions';
 import { progressEvents, updateProgress } from './progress';
 import { eraResources, makeState } from './testing';
 import { tick } from './tick';
+
+/** Lo que cuesta comprar la nucleosíntesis (sale del contenido: se recalibra). */
+const NUCLEO_COST = ERAS.nucleosynthesis.cost!.amount;
 
 describe('milestones', () => {
   it('starts with none', () => {
@@ -37,7 +40,7 @@ describe('milestones', () => {
   });
 
   it('era milestones see the era unlocked in the same pass', () => {
-    const s = buyEra(makeState({ resources: { hadron: 400 } }), 'nucleosynthesis');
+    const s = buyEra(makeState({ resources: { hadron: NUCLEO_COST } }), 'nucleosynthesis');
     expect(s.unlocked.eras).toContain('nucleosynthesis');
     expect(s.milestones).toContain('firstThreeMinutes');
   });
@@ -71,7 +74,7 @@ describe('progressEvents', () => {
   });
 
   it('lists the eras and milestones added between two states', () => {
-    const prev = makeState({ resources: { hadron: 400 } });
+    const prev = makeState({ resources: { hadron: NUCLEO_COST } });
     const next = buyEra(prev, 'nucleosynthesis');
     expect(progressEvents(prev, next)).toEqual({
       eras: ['nucleosynthesis'],

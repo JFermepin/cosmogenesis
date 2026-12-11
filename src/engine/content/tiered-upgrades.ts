@@ -1,16 +1,22 @@
 import type { TieredUpgradeId } from './ids';
 import type { TieredUpgradeDef } from './types';
 
-/** Valores iniciales; los recalibra la tarea 2A.1. */
+/**
+ * Costos en Singularidades, fijados por razonamiento (el simulador no modela el calor ni la
+ * Forja): `balance.test.ts` verifica, con las ✦ de los crunches que
+ * hace el simulador (en el pico de la regla del pico, no apenas está disponible), que el nivel 1
+ * se paga con las del primer crunch y el último no antes del tercero. Un jugador que crunchea
+ * antes junta menos ✦ por crunch; el reporte muestra la ganancia al estar disponible.
+ */
 export const TIERED_UPGRADES: Readonly<Record<TieredUpgradeId, Readonly<TieredUpgradeDef>>> = {
   stellarForge: {
     id: 'stellarForge',
     effect: 'heatTapCap',
     tiers: [
-      { cost: 2, value: 2 },
-      { cost: 6, value: 5 },
-      { cost: 15, value: 10 },
-      { cost: 40, value: 25 },
+      { cost: 10, value: 2 },
+      { cost: 25, value: 5 },
+      { cost: 60, value: 10 },
+      { cost: 150, value: 25 },
     ],
   },
 };

@@ -1,4 +1,5 @@
 import { ERA_IDS, type EraId } from '../src/engine/content';
+import { PULSE_MAX_PURCHASES, PULSE_TOLERANCE, type PulseMetric } from '../src/engine/sim/pulse';
 import type { SimReport } from '../src/engine/sim/simulate';
 import { BALANCE_TARGETS, summarize, type BalanceResult } from '../src/engine/sim/targets';
 
@@ -234,14 +235,66 @@ function eraLegend(): string {
   ).join('')}</div>`;
 }
 
+/** Cuándo se cruncheó de verdad por primera vez (horas); null si nunca. */
+function firstCrunchEnd(report: SimReport): number | null {
+  const at = report.universes[0]?.endedAt;
+  return at === undefined || at === null ? null : at / 3600;
+}
+
+function pulseChart(metrics: readonly PulseMetric[]): string {
+  if (metrics.length === 0)
+    return '<p class="sub">Sin umbrales cruzados en el primer universo.</p>';
+  const L = 150,
+    R = 40,
+    T = 12,
+    B = 36,
+    ROW = 22,
+    BAR = 12;
+  const H = T + metrics.length * ROW + B;
+  const iw = WIDTH - L - R;
+  const xMax = Math.max(PULSE_MAX_PURCHASES * 2, ...metrics.map((m) => m.recoveryPurchases ?? 0));
+  const x = (v: number) => L + (v / xMax) * iw;
+  const rows = metrics
+    .map((m, i) => {
+      const y = T + i * ROW;
+      const label = `${m.generator} ×${m.threshold}`;
+      const v = m.recoveryPurchases;
+      const detail = `${fixed(m.perMinuteBefore, 1)} → ${fixed(m.perMinuteAfter, 1)} compras/min`;
+      const mark =
+        v === null
+          ? `<text class="tick" x="${L + 6}" y="${y + BAR / 2 + 4}">no vuelve (${m.purchasesAfter} compras después)</text>`
+          : `<path class="bar" d="${barPath(L, y + 3, Math.max(x(v) - L, 2), BAR)}"/><text class="value" x="${x(v) + 6}" y="${y + BAR / 2 + 7}">${v}</text>`;
+      return `<g class="row"><text class="row-label" x="${L - 8}" y="${y + BAR / 2 + 7}" text-anchor="end">${esc(label)}</text>${mark}<rect class="hit" x="0" y="${y}" width="${WIDTH}" height="${ROW}" tabindex="0" data-value="${v === null ? 'no vuelve' : `${v} compras`}" data-label="${esc(`${label} · ${detail}`)}"/></g>`;
+    })
+    .join('');
+  const ticksX = ticks(xMax).filter((v) => v <= xMax);
+  const limit = x(PULSE_MAX_PURCHASES);
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Compras necesarias para recuperar el ritmo tras cada umbral, perfil base">
+    ${ticksX.map((v) => `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(v)}" y="${H - B + 16}" text-anchor="middle">${v}</text>`).join('')}
+    <line class="reference" x1="${limit}" x2="${limit}" y1="${T}" y2="${H - B}" stroke-dasharray="4 3"/>
+    ${rows}
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">compras hasta que termina la ráfaga (intervalo ≥ ${Math.round(100 - PULSE_TOLERANCE * 100)} % del previo) (límite ${PULSE_MAX_PURCHASES})</text>
+  </svg>`;
+}
+
+function pulseTable(metrics: readonly PulseMetric[]): string {
+  const rows = metrics
+    .map(
+      (m) =>
+        `<tr><th scope="row">${esc(m.generator)} ×${m.threshold}</th><td>${fixed(m.crossedAt / 60, 1)}</td><td>${fixed(m.perMinuteBefore, 1)}</td><td>${fixed(m.perMinuteAfter, 1)}</td><td>${fixed(m.baselineInterval, 1)}</td><td>${m.recoveryPurchases ?? '—'}</td></tr>`,
+    )
+    .join('');
+  return `<table><thead><tr><th scope="col">Umbral</th><th scope="col">Cruce (min)</th><th scope="col">Compras/min antes</th><th scope="col">Compras/min después</th><th scope="col">Intervalo base (s)</th><th scope="col">Compras hasta recuperar</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 function profilesTable(results: readonly BalanceResult[]): string {
   const rows = results
     .map((r) => {
       const s = summarize(r.report);
-      return `<tr><th scope="row">${esc(r.name)}</th><td>${fixed(s.era2Minutes)}</td><td>${fixed(s.firstCrunchHours, 2)}</td><td>${s.crunches}</td><td>${fixed(s.planetHours, 2)}</td><td>${esc(profileStatus(r.report))}</td></tr>`;
+      return `<tr><th scope="row">${esc(r.name)}</th><td>${fixed(s.era2Minutes)}</td><td>${fixed(s.firstCrunchHours, 2)}</td><td>${fixed(firstCrunchEnd(r.report), 2)}</td><td>${s.crunches}</td><td>${fixed(s.planetHours, 2)}</td><td>${esc(profileStatus(r.report))}</td></tr>`;
     })
     .join('');
-  return `<table><thead><tr><th scope="col">Perfil</th><th scope="col">Era 2 (min)</th><th scope="col">1er crunch (h)</th><th scope="col">Crunches</th><th scope="col">Planeta rocoso (h)</th><th scope="col">Estado</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table><thead><tr><th scope="col">Perfil</th><th scope="col">Era 2 (min)</th><th scope="col">1er crunch disponible (h)</th><th scope="col">1er crunch real (h)</th><th scope="col">Crunches</th><th scope="col">Planeta rocoso (h)</th><th scope="col">Estado</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function universesTable(base: SimReport): string {
@@ -252,13 +305,13 @@ function universesTable(base: SimReport): string {
         const at = u.eraReachedAt[era];
         return `<td>${at === undefined ? '—' : fixed((at - u.startedAt) / 60, 0)}</td>`;
       }).join('');
-      return `<tr><th scope="row">U${i + 1}</th><td>${fixed(u.startedAt / 3600, 2)}</td><td>${fixed((end - u.startedAt) / 60, 0)}</td>${eras}<td>${u.gain ?? '—'}</td></tr>`;
+      return `<tr><th scope="row">U${i + 1}</th><td>${fixed(u.startedAt / 3600, 2)}</td><td>${fixed((end - u.startedAt) / 60, 0)}</td>${eras}<td>${u.gain ?? '—'}</td><td>${u.gainAtAvailable ?? '—'}</td></tr>`;
     })
     .join('');
   const eraHeads = ERA_IDS.map((era) => `<th scope="col">Era ${ERA_NAMES[era]} (min)</th>`).join(
     '',
   );
-  return `<table><thead><tr><th scope="col">Universo</th><th scope="col">Inicio (h)</th><th scope="col">Duración (min)</th>${eraHeads}<th scope="col">✦ ganadas</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table><thead><tr><th scope="col">Universo</th><th scope="col">Inicio (h)</th><th scope="col">Duración (min)</th>${eraHeads}<th scope="col">✦ ganadas (al pico)</th><th scope="col">✦ si se crunchea al estar disponible</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 const STYLE = `
@@ -362,7 +415,10 @@ export function renderReportHtml(
   failures: readonly string[],
   /** Fecha a mostrar; se omite por defecto para que regenerar sin cambios no deje diff. */
   generatedAt?: string,
+  /** Métrica de pulso del primer universo del perfil base (ver `pulse.ts`). */
+  pulse: readonly PulseMetric[] = [],
 ): string {
+  const noBaseline = pulse.filter((m) => m.baselineInterval === null).length;
   const base = results.find((r) => r.name === 'base');
   if (!base) throw new Error('missing base profile');
   const status =
@@ -380,7 +436,8 @@ export function renderReportHtml(
 <section><h2>Horas hasta comprar el planeta rocoso por perfil de constantes</h2><p class="sub">Cada perfil lleva una constante a −3 o +3; el resto queda en 0.</p>${planetChart(results)}</section>
 <section><h2>Tiempo en cada era por universo · perfil base</h2><p class="sub">Llegar a la era Planeta no es comprar el planeta rocoso: ese proyecto es el final del recorrido.</p>${eraLegend()}${erasChart(base.report)}</section>
 <section><h2>Tabla por perfil</h2>${profilesTable(results)}</section>
-<section><h2>Tabla por universo · perfil base</h2>${universesTable(base.report)}</section>
+<section><h2>Pulso de compras por umbral · perfil base, primer universo</h2><p class="sub">Cuántas compras del generador hacen falta, tras cruzar cada umbral, para que el intervalo entre compras deje de ser más de ${Math.round(PULSE_TOLERANCE * 100)} % más corto que el previo (fin de la ráfaga). Corrida aparte con dt = 1 s. ${noBaseline} umbrales sin línea base (no se juzgan).</p>${pulseChart(pulse)}${pulseTable(pulse)}</section>
+<section><h2>Tabla por universo · perfil base</h2><p class="sub">El crunch real del simulador es el óptimo de su regla del pico (no el de un jugador): el objetivo de 1–2 h mide cuándo el crunch está disponible. La última columna es solo informativa.</p>${universesTable(base.report)}</section>
 <div id="tip" hidden></div>
 </main><script>${SCRIPT}</script></body></html>
 `);

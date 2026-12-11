@@ -1,9 +1,16 @@
-import type { ConstantId, EraId, MilestoneId, ProjectId } from '../content';
+import {
+  GENERATOR_IDS,
+  type ConstantId,
+  type EraId,
+  type MilestoneId,
+  type ProjectId,
+} from '../content';
 import { simulateOffline } from '../offline';
 import { igniteBigBang } from '../actions';
 import { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from '../prestige';
 import { progressEvents } from '../progress';
 import { constantLevels, createInitialState, type GameState } from '../state';
+import type { PurchaseRecord } from './pulse';
 import { playStep, prestigeLeftToBuy, spendPrestige, type ConstantProfile } from './policy';
 
 /** El proyecto que termina el MVP (y la simulación). */
@@ -39,6 +46,12 @@ export interface SimOptions {
    * crunch solo se toman jugando. `maxHours` cuenta el tiempo total (activo + offline).
    */
   sessions?: SessionPattern;
+  /**
+   * Registra las compras de generadores en `SimReport.purchases` (insumo de la métrica de
+   * pulso, ver `pulse.ts`). Apagado por defecto; no cambia ningún otro campo del reporte.
+   * Solo registra el juego activo: las compras de `simulateOffline` (sesiones) no se registran.
+   */
+  trackPurchases?: boolean;
 }
 
 /** Tiempos en segundos desde el inicio de la simulación. */
@@ -47,6 +60,8 @@ export interface UniverseReport {
   eraReachedAt: Partial<Record<EraId, number>>;
   /** Primer momento en que se podía crunchear en este universo. */
   crunchAvailableAt: number | null;
+  /** ✦ que habría dado crunchear justo al estar disponible (informativo; el simulador no lo hace). */
+  gainAtAvailable?: number | null;
   /** Cuándo se cruncheó (null si es el último universo). */
   endedAt: number | null;
   /** Singularidades que dio al cerrarse. */
@@ -81,6 +96,8 @@ export interface SimReport {
   stalledAt: number | null;
   /** Desde t = 0 cada `sampleEverySeconds`, más una muestra final en `totalSeconds`. */
   samples: SimSample[];
+  /** Compras de generadores en orden; solo con `SimOptions.trackPurchases`. */
+  purchases?: PurchaseRecord[];
 }
 
 /**
@@ -203,6 +220,7 @@ export function simulate(options: SimOptions = {}): SimReport {
   let stalledAt: number | null = null;
   // Si el universo actual empezó con compras de prestige, o con hitos nuevos durante él.
   let changedSinceStart = false;
+  const purchases: PurchaseRecord[] | undefined = options.trackPurchases ? [] : undefined;
 
   const sample = () =>
     samples.push({
@@ -220,6 +238,12 @@ export function simulate(options: SimOptions = {}): SimReport {
     t += dt;
     active += dt;
     sessionActive += dt;
+    if (purchases) {
+      for (const generator of GENERATOR_IDS) {
+        const count = s.generators[generator].sub(prev.generators[generator]).toNumber();
+        if (count > 0) purchases.push({ t, universe: universes.length - 1, generator, count });
+      }
+    }
     const events = progressEvents(prev, s);
     for (const era of events.eras) current.eraReachedAt[era] ??= t;
     for (const id of events.milestones) milestoneAt[id] ??= t;
@@ -230,7 +254,10 @@ export function simulate(options: SimOptions = {}): SimReport {
       break;
     }
     if (canBigCrunch(s)) {
-      current.crunchAvailableAt ??= t;
+      if (current.crunchAvailableAt === null) {
+        current.crunchAvailableAt = t;
+        current.gainAtAvailable = singularityGain(s).toNumber();
+      }
       firstCrunchAvailableAt ??= t;
     }
     if (considersCrunch(s)) {
@@ -304,5 +331,6 @@ export function simulate(options: SimOptions = {}): SimReport {
     stalled: stalledAt !== null,
     stalledAt,
     samples,
+    ...(purchases ? { purchases } : {}),
   };
 }

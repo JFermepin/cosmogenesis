@@ -129,7 +129,7 @@ describe('crunchChanges', () => {
 
 describe('simulate', () => {
   // Corrida corta compartida: alcanza justo para cruzar dos crunches reales (con el contenido
-  // actual caen a ~4,0 h y ~5,0 h). La corrida completa hasta el planeta la cubre la guardia
+  // actual caen a ~4,2 h y ~5,0 h). La corrida completa hasta el planeta la cubre la guardia
   // de balance. dt = 10 desvía los tiempos ~1% (ver SimOptions.dt), no la estructura que se
   // verifica acá, y ahorra algo de tiempo. G = 2 ejercita las constantes activas desde el
   // segundo universo.
@@ -142,10 +142,9 @@ describe('simulate', () => {
 
   it('stops at the horizon without reaching the planet or stalling', () => {
     expect(report.stalled).toBe(false);
-    // Fase 6: lo recalibra la tarea 2A.1 (con la producción doblada llega al planeta antes del
-    // horizonte; al recalibrar vuelven `planetAt` null y `totalSeconds` igual al horizonte).
+    // El planeta cae a 6 h o más: con este horizonte la corrida termina por tiempo.
     expect(report.totalSeconds).toBeLessThanOrEqual(OPTIONS.maxHours * 3600);
-    // expect(report.planetAt).toBeNull();
+    expect(report.planetAt).toBeNull();
   });
 
   it('crosses at least two real crunches', () => {
