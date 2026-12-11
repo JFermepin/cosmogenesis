@@ -22,3 +22,6 @@ export const CONSTANT_LEVELS = { min: -3, max: 3 } as const;
  * (×1,25 por nivel), Λ+3 ≈ 0,98: el offline nunca rinde más que jugar.
  */
 export const OFFLINE_EFFICIENCY_BASE: DecimalSource = 0.5;
+
+/** La eficiencia offline nunca supera esto: ausentarse no rinde más que jugar. */
+export const OFFLINE_EFFICIENCY_CAP: DecimalSource = 1;

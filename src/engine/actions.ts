@@ -13,7 +13,7 @@ import {
 } from './content';
 import { canAfford, spend } from './afford';
 import { updateProgress } from './progress';
-import { generatorCost, tapValue } from './formulas';
+import { generatorCost, projectCost, tapValue } from './formulas';
 import type { Decimal } from './decimal';
 import type { GameState } from './state';
 
@@ -78,13 +78,14 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
 export function canBuyProject(state: GameState, id: ProjectId): boolean {
   if (!state.unlocked.projects.includes(id)) return false;
   if (state.projects.includes(id)) return false;
-  const { resource, amount } = PROJECTS[id].cost;
-  return canAfford(state.resources[resource], amount);
+  const { resource } = PROJECTS[id].cost;
+  return canAfford(state.resources[resource], projectCost(state, id));
 }
 
 export function buyProject(state: GameState, id: ProjectId): GameState {
   if (!canBuyProject(state, id)) return state;
-  const { resource, amount } = PROJECTS[id].cost;
+  const { resource } = PROJECTS[id].cost;
+  const amount = projectCost(state, id);
   return updateProgress({
     ...state,
     resources: withEntry(state.resources, resource, spend(state.resources[resource], amount)),

@@ -13,6 +13,7 @@ export {
   updateUnlocks,
   visibleResources,
 } from './conditions';
+export { activeArchetype, archetypeFor, pendingArchetype } from './archetypes';
 export { progressEvents, updateMilestones, updateProgress, type ProgressEvents } from './progress';
 export {
   constantEffects,
@@ -25,6 +26,7 @@ export {
   permanentFactor,
   permanentGeneratorMultiplier,
   productionPerSecond,
+  projectCost,
   resourceRatePerSecond,
   tapValue,
   thresholdMultiplier,

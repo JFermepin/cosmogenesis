@@ -3,6 +3,7 @@ import {
   CONSTANT_IDS,
   GENERATOR_IDS,
   RESOURCE_IDS,
+  type ArchetypeId,
   type ConstantId,
   type EraId,
   type GeneratorId,
@@ -37,6 +38,8 @@ export interface PrestigeState {
   };
   unlockedConstants: readonly ConstantId[];
   permanentUpgrades: readonly PermanentUpgradeId[];
+  /** Arquetipos que el jugador ya formó alguna vez (sobreviven al Big Crunch). */
+  discoveredArchetypes: readonly ArchetypeId[];
 }
 
 export interface GameState {
@@ -95,6 +98,7 @@ export function createInitialPrestige(): PrestigeState {
     constants: { active: constantLevels(), pending: constantLevels() },
     unlockedConstants: [],
     permanentUpgrades: [],
+    discoveredArchetypes: [],
   };
 }
 

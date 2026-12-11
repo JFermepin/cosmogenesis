@@ -1,5 +1,6 @@
 export * from './ids';
 export * from './types';
+export { ARCHETYPES } from './archetypes';
 export { ERAS } from './eras';
 export { RESOURCES } from './resources';
 export { GENERATORS } from './generators';
@@ -20,6 +21,7 @@ export { PERMANENT_UPGRADES } from './permanent-upgrades';
 export {
   CONSTANT_LEVELS,
   OFFLINE_EFFICIENCY_BASE,
+  OFFLINE_EFFICIENCY_CAP,
   PRESTIGE_RESOURCE,
   SINGULARITY_GAIN,
 } from './prestige';

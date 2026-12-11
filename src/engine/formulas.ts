@@ -1,12 +1,16 @@
+import { activeArchetype, archetypeFactor, archetypeGeneratorFactor } from './archetypes';
 import { D, snapDecimal, type Decimal } from './decimal';
 import {
+  ARCHETYPES,
   CONSTANTS,
   CONSTANT_IDS,
   GENERATORS,
   GENERATOR_IDS,
   GENERATOR_THRESHOLDS,
   OFFLINE_EFFICIENCY_BASE,
+  OFFLINE_EFFICIENCY_CAP,
   PERMANENT_UPGRADES,
+  PROJECTS,
   TAP_BASE,
   THRESHOLD_FACTOR,
   UPGRADES,
@@ -14,6 +18,7 @@ import {
   type ConstantId,
   type GeneratorId,
   type GeneratorThreshold,
+  type ProjectId,
   type ResourceId,
 } from './content';
 import type { GameState } from './state';
@@ -99,7 +104,8 @@ export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal 
   return fromUpgrades
     .mul(permanentGeneratorMultiplier(state, id))
     .mul(constantFactor(state, id, 'generatorRate'))
-    .mul(thresholdMultiplier(state, id));
+    .mul(thresholdMultiplier(state, id))
+    .mul(archetypeGeneratorFactor(state, id));
 }
 
 export function productionPerSecond(state: GameState, id: GeneratorId): Decimal {
@@ -115,13 +121,25 @@ export function resourceRatePerSecond(state: GameState, resource: ResourceId): D
   );
 }
 
+/** Costo de un proyecto, con el efecto del arquetipo activo. */
+export function projectCost(state: GameState, id: ProjectId): Decimal {
+  const base = D(PROJECTS[id].cost.amount);
+  const archetype = activeArchetype(state);
+  if (archetype === null) return base;
+  const effect = ARCHETYPES[archetype].effect;
+  return effect.type === 'projectCost' && effect.project === id
+    ? snapDecimal(base.mul(effect.factor))
+    : base;
+}
+
 export function tapValue(state: GameState): Decimal {
   return state.upgrades
     .reduce((acc, upgradeId) => {
       const effect = UPGRADES[upgradeId].effect;
       return effect.type === 'tapMultiplier' ? acc.mul(effect.factor) : acc;
     }, D(TAP_BASE))
-    .mul(permanentFactor(state, 'tapMultiplier'));
+    .mul(permanentFactor(state, 'tapMultiplier'))
+    .mul(archetypeFactor(state, 'tapMultiplier'));
 }
 
 /** Eficiencia del progreso offline (Fase 4): base × efectos `offlineEfficiency` activos. */
@@ -134,7 +152,8 @@ export function offlineEfficiency(state: GameState): Decimal {
       if (effect.type === 'offlineEfficiency') acc = acc.mul(levelFactor(effect.perLevel, level));
     }
   }
-  return acc;
+  acc = acc.mul(archetypeFactor(state, 'offlineEfficiency'));
+  return acc.gt(OFFLINE_EFFICIENCY_CAP) ? D(OFFLINE_EFFICIENCY_CAP) : acc;
 }
 
 /** Un efecto de constante evaluado en un nivel, para mostrarlo en la UI. */

@@ -1,4 +1,5 @@
 import {
+  ARCHETYPE_IDS,
   CONSTANT_IDS,
   CONSTANT_LEVELS,
   D,
@@ -57,6 +58,7 @@ export interface SerializedState {
     constants: { active: Levels; pending: Levels };
     unlockedConstants: string[];
     permanentUpgrades: string[];
+    discoveredArchetypes: string[];
   };
 }
 
@@ -108,6 +110,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         },
         unlockedConstants: [...prestige.unlockedConstants],
         permanentUpgrades: [...prestige.permanentUpgrades],
+        discoveredArchetypes: [...prestige.discoveredArchetypes],
       },
     },
     pendingEvents: [...data.pendingEvents],
@@ -216,6 +219,7 @@ function decodePrestige(raw: unknown): GameState['prestige'] {
     constants: { active: lock(levels(constants.active)), pending: lock(levels(constants.pending)) },
     unlockedConstants,
     permanentUpgrades: idList(raw.permanentUpgrades, PERMANENT_UPGRADE_IDS),
+    discoveredArchetypes: idList(raw.discoveredArchetypes, ARCHETYPE_IDS),
   };
 }
 

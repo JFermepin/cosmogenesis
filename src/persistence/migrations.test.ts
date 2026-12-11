@@ -53,6 +53,8 @@ function stripV2Fields(envelope: Record<string, any>): void {
   envelope.saveVersion = 1;
   expect(envelope.state.bigBangDone).toBe(true);
   delete envelope.state.bigBangDone;
+  expect(envelope.state.prestige.discoveredArchetypes).toEqual([]);
+  delete envelope.state.prestige.discoveredArchetypes;
 }
 
 describe('save v1 fixture', () => {

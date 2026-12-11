@@ -34,6 +34,7 @@ function copyPrestige(prestige: PrestigeState): PrestigeState {
     },
     unlockedConstants: [...prestige.unlockedConstants],
     permanentUpgrades: [...prestige.permanentUpgrades],
+    discoveredArchetypes: [...prestige.discoveredArchetypes],
   };
 }
 

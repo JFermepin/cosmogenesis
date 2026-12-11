@@ -1,4 +1,4 @@
-import { CONSTANT_IDS, CONSTANT_LEVELS, PERMANENT_UPGRADE_IDS } from './content';
+import { ARCHETYPE_IDS, CONSTANT_IDS, CONSTANT_LEVELS, PERMANENT_UPGRADE_IDS } from './content';
 import { isValidDecimal, type Decimal } from './decimal';
 import type { GameState } from './state';
 
@@ -44,6 +44,7 @@ export function isStateValid(state: GameState): boolean {
     levelsValid(prestige.constants.pending) &&
     knownUniqueIds(prestige.unlockedConstants, CONSTANT_IDS) &&
     knownUniqueIds(prestige.permanentUpgrades, PERMANENT_UPGRADE_IDS) &&
+    knownUniqueIds(prestige.discoveredArchetypes, ARCHETYPE_IDS) &&
     prestige.totalSingularities.gte(prestige.singularities)
   );
 }

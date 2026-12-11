@@ -87,3 +87,14 @@ export const PERMANENT_UPGRADE_IDS = [
   'protoplanetaryDisk',
 ] as const;
 export type PermanentUpgradeId = (typeof PERMANENT_UPGRADE_IDS)[number];
+
+/** Arquetipos de universo. El orden es la prioridad: si una combinación cumple dos, gana el primero. */
+export const ARCHETYPE_IDS = [
+  'fineTuned',
+  'extreme',
+  'greatCollapse',
+  'fiery',
+  'bigFreeze',
+  'luminous',
+] as const;
+export type ArchetypeId = (typeof ARCHETYPE_IDS)[number];

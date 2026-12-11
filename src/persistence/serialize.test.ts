@@ -297,3 +297,13 @@ describe('bigBangDone', () => {
     expect(decodeSave(env)).toBeNull();
   });
 });
+
+describe('discoveredArchetypes', () => {
+  it('round-trips discovered archetypes and drops unknown ids', () => {
+    const s = makeState({ prestige: { discoveredArchetypes: ['fiery', 'luminous'] } });
+    const env = rawSave(s);
+    expect(decodeSave(env)!.state.prestige.discoveredArchetypes).toEqual(['fiery', 'luminous']);
+    env.state.prestige.discoveredArchetypes = ['fiery', 'nope'];
+    expect(decodeSave(env)!.state.prestige.discoveredArchetypes).toEqual(['fiery']);
+  });
+});
