@@ -4,6 +4,7 @@ import {
   GENERATORS,
   PROJECTS,
   PROLOGUE_TAPS,
+  RED_HOT_BURST,
   TAP_RESOURCE,
   UPGRADES,
   type EraId,
@@ -16,6 +17,8 @@ import { updateProgress } from './progress';
 import { generatorCost, heatTapMultiplier, projectCost, tapValue } from './formulas';
 import type { Decimal } from './decimal';
 import type { GameState } from './state';
+import { addProduction } from './tick';
+import { isStateValid } from './validate';
 
 function withEntry<K extends string>(
   record: Record<K, Decimal>,
@@ -132,4 +135,21 @@ export function buyEra(state: GameState, id: EraId): GameState {
     ),
     unlocked: { ...state.unlocked, eras: [...state.unlocked.eras, id] },
   });
+}
+
+export function canRedHotBurst(state: GameState): boolean {
+  if (!state.bigBangDone) return false;
+  const last = state.stats.lastBurstAt;
+  return last === null || state.stats.playTimeSeconds - last >= RED_HOT_BURST.cooldownSeconds;
+}
+
+/** Paga RED_HOT_BURST.seconds de la producción actual, si pasó el enfriamiento. */
+export function redHotBurst(state: GameState): GameState {
+  if (!canRedHotBurst(state)) return state;
+  const produced = addProduction(state, RED_HOT_BURST.seconds);
+  const next = updateProgress({
+    ...produced,
+    stats: { ...produced.stats, lastBurstAt: state.stats.playTimeSeconds },
+  });
+  return isStateValid(next) ? next : state;
 }

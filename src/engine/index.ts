@@ -51,7 +51,7 @@ export {
   type ConstantUnlockStatus,
 } from './prestige';
 export { isStateValid } from './validate';
-export { tick, type TickResult } from './tick';
+export { addProduction, tick, type TickResult } from './tick';
 export {
   buyEra,
   buyGenerator,
@@ -61,9 +61,11 @@ export {
   canBuyGenerator,
   canBuyProject,
   canBuyUpgrade,
+  canRedHotBurst,
   igniteBigBang,
   nextEra,
   prologueTaps,
+  redHotBurst,
   tap,
 } from './actions';
 export {

@@ -10,6 +10,7 @@ import {
   createInitialState,
   igniteBigBang,
   progressEvents,
+  redHotBurst,
   setPendingConstant,
   simulateOffline,
   singularityGain,
@@ -45,6 +46,7 @@ interface GameStore {
   /** `heat`: calor del momento (0..1); lo pasa la UI. */
   tap: (heat?: number) => void;
   buyTier: (id: TieredUpgradeId) => void;
+  redHotBurst: () => void;
   buyGenerator: (id: GeneratorId) => void;
   buyUpgrade: (id: UpgradeId) => void;
   buyProject: (id: ProjectId) => void;
@@ -93,6 +95,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     notices: [],
     tap: (heat) => apply((game) => tap(game, heat ?? 0)),
     buyTier: (id) => apply((game) => buyTier(game, id)),
+    redHotBurst: () => apply(redHotBurst),
     buyGenerator: (id) => apply((game) => buyGenerator(game, id)),
     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
     buyProject: (id) => apply((game) => buyProject(game, id)),

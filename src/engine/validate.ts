@@ -43,6 +43,10 @@ export function isStateValid(state: GameState): boolean {
   const { prestige } = state;
   return (
     typeof state.bigBangDone === 'boolean' &&
+    (state.stats.lastBurstAt === null ||
+      (Number.isFinite(state.stats.lastBurstAt) &&
+        state.stats.lastBurstAt >= 0 &&
+        state.stats.lastBurstAt <= state.stats.playTimeSeconds)) &&
     allValidAndNonNegative(Object.values(state.resources)) &&
     allValidAndNonNegative(Object.values(state.generators)) &&
     allValidAndNonNegative([

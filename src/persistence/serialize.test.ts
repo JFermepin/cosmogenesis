@@ -5,6 +5,7 @@ import {
   createInitialPrestige,
   createInitialState,
   type Decimal,
+  redHotBurst,
   type GameState,
 } from '@/engine';
 import { makeState } from '@/engine/testing';
@@ -317,5 +318,17 @@ describe('tieredLevels', () => {
     expect(decodeSave(env)).toBeNull();
     delete env.state.prestige.tieredLevels;
     expect(decodeSave(env)!.state.prestige.tieredLevels.stellarForge).toBe(0);
+  });
+});
+
+describe('lastBurstAt', () => {
+  it('round-trips the last burst; repairs one in the future as null', () => {
+    const s = redHotBurst(makeState({ generators: { fluctuation: 5 } }));
+    const env = rawSave(s);
+    expect(decodeSave(env)!.state.stats.lastBurstAt).toBe(s.stats.lastBurstAt);
+    env.state.stats.lastBurstAt = 1e12;
+    expect(decodeSave(env)!.state.stats.lastBurstAt).toBeNull();
+    env.state.stats.lastBurstAt = 'x';
+    expect(decodeSave(env)).toBeNull();
   });
 });

@@ -1,0 +1,98 @@
+{
+  "saveVersion": 2,
+  "sequence": 9,
+  "savedAt": 1765400000000,
+  "state": {
+    "bigBangDone": true,
+    "resources": {
+      "energy": "7200",
+      "quark": "0",
+      "hadron": "0",
+      "hydrogen": "0",
+      "helium": "0",
+      "atom": "0",
+      "gas": "720",
+      "star": "0",
+      "carbon": "0",
+      "oxygen": "0",
+      "heavyElement": "0"
+    },
+    "generators": {
+      "fluctuation": "30",
+      "quarkField": "0",
+      "confinement": "0",
+      "protonCapture": "0",
+      "heliumSynthesis": "0",
+      "recombination": "0",
+      "gasCloud": "12",
+      "stellarCollapse": "0",
+      "tripleAlpha": "0",
+      "oxygenFusion": "0",
+      "supernova": "0"
+    },
+    "upgrades": [
+      "strongerFluctuations"
+    ],
+    "projects": [],
+    "milestones": [
+      "quantumVacuum",
+      "firstThreeMinutes",
+      "darkAges"
+    ],
+    "unlocked": {
+      "eras": [
+        "quantum",
+        "nucleosynthesis",
+        "stellar"
+      ],
+      "generators": [
+        "fluctuation",
+        "protonCapture",
+        "gasCloud",
+        "quarkField",
+        "stellarCollapse"
+      ],
+      "upgrades": [
+        "strongerFluctuations",
+        "jeansInstability",
+        "vacuumResonance"
+      ],
+      "projects": []
+    },
+    "stats": {
+      "playTimeSeconds": 0,
+      "starsProduced": "50",
+      "lastBurstAt": 0
+    },
+    "prestige": {
+      "singularities": "4",
+      "totalSingularities": "20",
+      "crunches": 3,
+      "lifetimeSeconds": 0,
+      "constants": {
+        "active": {
+          "gravity": 2,
+          "fineStructure": 2,
+          "darkEnergy": 0
+        },
+        "pending": {
+          "gravity": 2,
+          "fineStructure": 2,
+          "darkEnergy": 0
+        }
+      },
+      "unlockedConstants": [
+        "gravity",
+        "fineStructure"
+      ],
+      "permanentUpgrades": [],
+      "discoveredArchetypes": [
+        "fiery"
+      ],
+      "tieredLevels": {
+        "stellarForge": 2
+      }
+    }
+  },
+  "pendingEvents": []
+}

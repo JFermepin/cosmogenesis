@@ -1,5 +1,6 @@
 import { D } from './decimal';
 import { createInitialState } from './state';
+import { makeState } from './testing';
 import { isStateValid } from './validate';
 
 describe('isStateValid', () => {
@@ -165,4 +166,13 @@ describe('isStateValid', () => {
     const base = createInitialState();
     expect(isStateValid({ ...base, stats: { ...base.stats, starsProduced: D(-1) } })).toBe(false);
   });
+});
+
+it('rejects a last burst in the future or negative', () => {
+  const s = makeState();
+  expect(isStateValid({ ...s, stats: { ...s.stats, lastBurstAt: -1 } })).toBe(false);
+  expect(
+    isStateValid({ ...s, stats: { ...s.stats, lastBurstAt: s.stats.playTimeSeconds + 1 } }),
+  ).toBe(false);
+  expect(isStateValid({ ...s, stats: { ...s.stats, lastBurstAt: null } })).toBe(true);
 });

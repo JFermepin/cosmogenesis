@@ -52,7 +52,7 @@ export interface SerializedState {
   projects: string[];
   milestones: string[];
   unlocked: { eras: string[]; generators: string[]; upgrades: string[]; projects: string[] };
-  stats: { playTimeSeconds: number; starsProduced: string };
+  stats: { playTimeSeconds: number; starsProduced: string; lastBurstAt: number | null };
   prestige: {
     singularities: string;
     totalSingularities: string;
@@ -102,6 +102,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
       stats: {
         playTimeSeconds: state.stats.playTimeSeconds,
         starsProduced: str(state.stats.starsProduced),
+        lastBurstAt: state.stats.lastBurstAt,
       },
       prestige: {
         singularities: str(prestige.singularities),
@@ -255,6 +256,17 @@ function decodeState(raw: unknown): GameState {
   const unlocked = isRecord(raw.unlocked) ? raw.unlocked : {};
   const stats = raw.stats === undefined ? {} : raw.stats;
   if (!isRecord(stats)) throw new Corrupt();
+  const playTimeSeconds = seconds(stats.playTimeSeconds);
+  const burst = stats.lastBurstAt;
+  if (
+    burst !== undefined &&
+    burst !== null &&
+    (typeof burst !== 'number' || !Number.isFinite(burst) || burst < 0)
+  ) {
+    throw new Corrupt();
+  }
+  // Una ráfaga "en el futuro" (reloj de juego que retrocedió) se repara como sin ráfaga.
+  const lastBurstAt = typeof burst === 'number' && burst <= playTimeSeconds ? burst : null;
   return {
     // Si falta, se repara como hecho: nunca mostrar el prólogo en medio de una partida.
     bigBangDone: bool(raw.bigBangDone, true),
@@ -270,8 +282,9 @@ function decodeState(raw: unknown): GameState {
       projects: idList(unlocked.projects, PROJECT_IDS),
     },
     stats: {
-      playTimeSeconds: seconds(stats.playTimeSeconds),
+      playTimeSeconds,
       starsProduced: decimalOr(stats.starsProduced, fresh.stats.starsProduced),
+      lastBurstAt,
     },
     prestige: decodePrestige(raw.prestige),
   };

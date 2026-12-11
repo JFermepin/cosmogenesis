@@ -9,6 +9,7 @@ export { PROJECTS } from './projects';
 export {
   GENERATOR_THRESHOLDS,
   PROLOGUE_TAPS,
+  RED_HOT_BURST,
   TAP_BASE,
   TAP_RESOURCE,
   THRESHOLD_FACTOR,

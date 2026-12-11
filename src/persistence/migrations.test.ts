@@ -1,4 +1,5 @@
 import fixtureV1 from './__fixtures__/save-v1.json';
+import fixtureV2 from './__fixtures__/save-v2.json';
 import { CURRENT_SAVE_VERSION, migrate } from './migrations';
 import { decodeSave, encodeSave } from './serialize';
 
@@ -57,6 +58,8 @@ function stripV2Fields(envelope: Record<string, any>): void {
   delete envelope.state.prestige.discoveredArchetypes;
   expect(envelope.state.prestige.tieredLevels).toEqual({ stellarForge: 0 });
   delete envelope.state.prestige.tieredLevels;
+  expect(envelope.state.stats.lastBurstAt).toBeNull();
+  delete envelope.state.stats.lastBurstAt;
 }
 
 describe('save v1 fixture', () => {
@@ -95,5 +98,25 @@ describe('save v1 fixture', () => {
     delete reEncoded.state.unlocked;
     stripV2Fields(reEncoded);
     expect(reEncoded).toEqual(fixture);
+  });
+});
+
+describe('save v2 fixture', () => {
+  it('still loads with the current code', () => {
+    const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixtureV2))))!;
+    expect(loaded).not.toBeNull();
+    expect(loaded.state.bigBangDone).toBe(true);
+    expect(loaded.state.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar']);
+    expect(loaded.state.prestige.tieredLevels.stellarForge).toBe(2);
+    expect(loaded.state.prestige.discoveredArchetypes).toEqual(['fiery']);
+    expect(loaded.state.stats.lastBurstAt).not.toBeNull();
+  });
+
+  it('re-encodes to the same JSON', () => {
+    const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixtureV2))))!;
+    const reEncoded = JSON.parse(
+      JSON.stringify(encodeSave(loaded, { sequence: loaded.sequence, savedAt: loaded.savedAt })),
+    );
+    expect(reEncoded).toEqual(fixtureV2);
   });
 });

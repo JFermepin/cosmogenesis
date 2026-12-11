@@ -73,6 +73,8 @@ export interface GameState {
     playTimeSeconds: number;
     /** Producción acumulada de PRESTIGE_RESOURCE en este universo (aunque se haya gastado). */
     starsProduced: Decimal;
+    /** playTimeSeconds de la última ráfaga al rojo vivo; null si no hubo en este universo. */
+    lastBurstAt: number | null;
   };
   prestige: PrestigeState;
   /** false hasta detonar el Big Bang (prólogo); el Big Crunch lo vuelve a false. */
@@ -125,7 +127,7 @@ export function createInitialState(): GameState {
     projects: [],
     milestones: [],
     unlocked: { eras: [], generators: [], upgrades: [], projects: [] },
-    stats: { playTimeSeconds: 0, starsProduced: D(0) },
+    stats: { playTimeSeconds: 0, starsProduced: D(0), lastBurstAt: null },
     prestige: createInitialPrestige(),
     bigBangDone: false,
   });

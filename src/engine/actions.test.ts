@@ -1,6 +1,8 @@
 import { D, type Decimal } from './decimal';
-import { ERAS, PROJECTS, PROLOGUE_TAPS, TIERED_UPGRADES } from './content';
-import { tapValue } from './formulas';
+import { ERAS, PROJECTS, PROLOGUE_TAPS, RED_HOT_BURST, TIERED_UPGRADES } from './content';
+import { resourceRatePerSecond, tapValue } from './formulas';
+import { bigCrunch } from './prestige';
+import { tick } from './tick';
 import {
   buyGenerator,
   buyProject,
@@ -10,9 +12,11 @@ import {
   canBuyGenerator,
   canBuyProject,
   canBuyUpgrade,
+  canRedHotBurst,
   igniteBigBang,
   nextEra,
   prologueTaps,
+  redHotBurst,
   tap,
 } from './actions';
 import { createInitialState } from './state';
@@ -273,5 +277,43 @@ describe('tap with heat', () => {
     expect(tap(s, 7).resources.energy.eq(tap(s, 1).resources.energy)).toBe(true);
     expect(tap(s, -2).resources.energy.eq(tap(s, 0).resources.energy)).toBe(true);
     expect(tap(s, NaN).resources.energy.eq(tap(s, 0).resources.energy)).toBe(true);
+  });
+});
+
+describe('red-hot burst', () => {
+  const producing = () => makeState({ generators: { fluctuation: 5 } });
+
+  it('gives RED_HOT_BURST.seconds of current production at once', () => {
+    const s = producing();
+    const rate = resourceRatePerSecond(s, 'energy');
+    const next = redHotBurst(s);
+    expect(next.resources.energy.eq(s.resources.energy.add(rate.mul(RED_HOT_BURST.seconds)))).toBe(
+      true,
+    );
+    expect(next.stats.lastBurstAt).toBe(s.stats.playTimeSeconds);
+  });
+
+  it('waits for the cooldown before paying again', () => {
+    const first = redHotBurst(producing());
+    expect(canRedHotBurst(first)).toBe(false);
+    expect(redHotBurst(first)).toBe(first);
+    const later = tick(first, RED_HOT_BURST.cooldownSeconds).state;
+    expect(canRedHotBurst(later)).toBe(true);
+  });
+
+  it('counts burst stars for the Big Crunch', () => {
+    const s = makeState({ era: 'stellar', generators: { stellarCollapse: 10 } });
+    const next = redHotBurst(s);
+    expect(next.stats.starsProduced.gt(s.stats.starsProduced)).toBe(true);
+  });
+
+  it('does nothing before the Big Bang', () => {
+    const s = makeState({ bigBangDone: false });
+    expect(redHotBurst(s)).toBe(s);
+  });
+
+  it('a Big Crunch resets the cooldown', () => {
+    const s = redHotBurst(makeState({ starsProduced: 1e6, generators: { fluctuation: 5 } }));
+    expect(bigCrunch(s).stats.lastBurstAt).toBeNull();
   });
 });
