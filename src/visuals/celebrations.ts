@@ -1,7 +1,7 @@
-import type { Decimal } from '@/engine';
+import { GENERATOR_THRESHOLDS, type Decimal, type GeneratorThreshold } from '@/engine';
 
-export const THRESHOLDS = [10, 25, 50, 100] as const;
-export type Threshold = (typeof THRESHOLDS)[number];
+export const THRESHOLDS = GENERATOR_THRESHOLDS;
+export type Threshold = GeneratorThreshold;
 
 /**
  * Umbral más alto cruzado hacia arriba por una compra, o null. Solo se llama al comprar:

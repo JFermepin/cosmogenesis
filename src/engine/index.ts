@@ -20,12 +20,14 @@ export {
   generatorCost,
   generatorMultiplier,
   levelFactor,
+  nextThreshold,
   offlineEfficiency,
   permanentFactor,
   permanentGeneratorMultiplier,
   productionPerSecond,
   resourceRatePerSecond,
   tapValue,
+  thresholdMultiplier,
   type ConstantEffectView,
 } from './formulas';
 export {

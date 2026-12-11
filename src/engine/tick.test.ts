@@ -11,7 +11,8 @@ describe('tick', () => {
 
   it('scales with fractional dt', () => {
     const { state } = tick(makeState({ generators: { fluctuation: 10 } }), 0.1);
-    expect(state.resources.energy.toNumber()).toBeCloseTo(1);
+    // 10 unidades × 1/s × 0,1 s × ×2 del umbral de 10.
+    expect(state.resources.energy.toNumber()).toBeCloseTo(2);
   });
 
   it('produces several resources at once', () => {
@@ -68,7 +69,8 @@ describe('tick', () => {
   it('handles large offline-sized steps', () => {
     const { state, discarded } = tick(makeState({ generators: { fluctuation: 10 } }), 144);
     expect(discarded).toBe(false);
-    expect(state.resources.energy.toNumber()).toBeCloseTo(1440);
+    // 10 unidades × 1/s × 144 s × ×2 del umbral de 10.
+    expect(state.resources.energy.toNumber()).toBeCloseTo(2880);
   });
 
   it('accumulates the stars produced in this universe, not the star balance', () => {

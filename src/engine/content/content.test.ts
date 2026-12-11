@@ -7,6 +7,7 @@ import {
   ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  GENERATOR_THRESHOLDS,
   MILESTONES,
   MILESTONE_IDS,
   PERMANENT_UPGRADES,
@@ -16,6 +17,7 @@ import {
   RESOURCES,
   RESOURCE_IDS,
   SINGULARITY_GAIN,
+  THRESHOLD_FACTOR,
   UPGRADES,
   UPGRADE_IDS,
 } from './index';
@@ -89,6 +91,14 @@ describe('content integrity', () => {
       expect(cost).not.toBeNull();
       expect(D(cost!.amount).gt(0)).toBe(true);
     }
+  });
+
+  it('generator thresholds are increasing positive integers and the factor is > 1', () => {
+    GENERATOR_THRESHOLDS.forEach((t, i) => {
+      expect(Number.isInteger(t) && t > 0).toBe(true);
+      if (i > 0) expect(t).toBeGreaterThan(GENERATOR_THRESHOLDS[i - 1]);
+    });
+    expect(D(THRESHOLD_FACTOR).gt(1)).toBe(true);
   });
 
   it('era order values are unique', () => {

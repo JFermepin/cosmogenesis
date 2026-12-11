@@ -4,18 +4,21 @@ import {
   generatorCost,
   generatorMultiplier,
   levelFactor,
+  nextThreshold,
   offlineEfficiency,
   permanentFactor,
   permanentGeneratorMultiplier,
   productionPerSecond,
   resourceRatePerSecond,
   tapValue,
+  thresholdMultiplier,
 } from './formulas';
 import {
   CONSTANTS,
   CONSTANT_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  GENERATOR_THRESHOLDS,
   OFFLINE_EFFICIENCY_BASE,
   PERMANENT_UPGRADES,
   type ConstantId,
@@ -327,5 +330,37 @@ describe('permanent upgrades', () => {
     expect(tapValue(owning('primordialEchoes')).toNumber()).toBeCloseTo(
       factorOf('primordialEchoes'),
     );
+  });
+});
+
+describe('generator thresholds', () => {
+  it('doubles production at each threshold reached', () => {
+    const at = (n: number) =>
+      thresholdMultiplier(makeState({ generators: { fluctuation: n } }), 'fluctuation');
+    expect(at(9).eq(1)).toBe(true);
+    expect(at(10).eq(2)).toBe(true);
+    expect(at(25).eq(4)).toBe(true);
+    expect(at(99).eq(8)).toBe(true);
+    expect(at(100).eq(16)).toBe(true);
+    expect(at(5000).eq(16)).toBe(true);
+  });
+
+  it('is part of the production rate', () => {
+    const s = makeState({ generators: { fluctuation: 10 } });
+    // 10 unidades × 1/s × ×2 del primer umbral (sin mejoras ni permanentes).
+    expect(productionPerSecond(s, 'fluctuation').eq(20)).toBe(true);
+  });
+
+  it('reports the next threshold, or null after the last one', () => {
+    const next = (n: number) =>
+      nextThreshold(makeState({ generators: { fluctuation: n } }), 'fluctuation');
+    expect(next(0)).toBe(10);
+    expect(next(10)).toBe(25);
+    expect(next(99)).toBe(100);
+    expect(next(100)).toBeNull();
+  });
+
+  it('exposes the thresholds as content', () => {
+    expect(GENERATOR_THRESHOLDS).toEqual([10, 25, 50, 100]);
   });
 });

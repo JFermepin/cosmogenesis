@@ -4,13 +4,16 @@ import {
   CONSTANT_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  GENERATOR_THRESHOLDS,
   OFFLINE_EFFICIENCY_BASE,
   PERMANENT_UPGRADES,
   TAP_BASE,
+  THRESHOLD_FACTOR,
   UPGRADES,
   type ConstantEffect,
   type ConstantId,
   type GeneratorId,
+  type GeneratorThreshold,
   type ResourceId,
 } from './content';
 import type { GameState } from './state';
@@ -70,6 +73,19 @@ export function generatorCost(state: GameState, id: GeneratorId): Decimal {
   );
 }
 
+/** THRESHOLD_FACTOR elevado a la cantidad de umbrales alcanzados por el generador. */
+export function thresholdMultiplier(state: GameState, id: GeneratorId): Decimal {
+  const owned = state.generators[id];
+  const reached = GENERATOR_THRESHOLDS.filter((t) => owned.gte(t)).length;
+  return reached === 0 ? D(1) : snapDecimal(D(THRESHOLD_FACTOR).pow(reached));
+}
+
+/** El próximo umbral del generador, o null si ya pasó el último. */
+export function nextThreshold(state: GameState, id: GeneratorId): GeneratorThreshold | null {
+  const owned = state.generators[id];
+  return GENERATOR_THRESHOLDS.find((t) => owned.lt(t)) ?? null;
+}
+
 export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal {
   const era = GENERATORS[id].era;
   const fromUpgrades = state.upgrades.reduce((acc, upgradeId) => {
@@ -82,7 +98,8 @@ export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal 
   }, D(1));
   return fromUpgrades
     .mul(permanentGeneratorMultiplier(state, id))
-    .mul(constantFactor(state, id, 'generatorRate'));
+    .mul(constantFactor(state, id, 'generatorRate'))
+    .mul(thresholdMultiplier(state, id));
 }
 
 export function productionPerSecond(state: GameState, id: GeneratorId): Decimal {

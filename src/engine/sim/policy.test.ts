@@ -68,8 +68,11 @@ describe('buyEverything', () => {
 });
 
 describe('shouldTap', () => {
-  /** Fluctuaciones para quedar entre el umbral sin primordialEchoes y con ella. */
-  const between = 100;
+  /**
+   * Fluctuaciones para quedar entre el umbral sin primordialEchoes y con ella. 30 está después
+   * del umbral de 25 (producción ×4), que mueve el rango respecto del de 100 anterior.
+   */
+  const between = 30;
 
   it('taps at the start, with no automatic energy', () => {
     expect(shouldTap(makeState())).toBe(true);

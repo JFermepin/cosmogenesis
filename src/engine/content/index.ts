@@ -5,7 +5,14 @@ export { RESOURCES } from './resources';
 export { GENERATORS } from './generators';
 export { UPGRADES } from './upgrades';
 export { PROJECTS } from './projects';
-export { PROLOGUE_TAPS, TAP_BASE, TAP_RESOURCE } from './balance';
+export {
+  GENERATOR_THRESHOLDS,
+  PROLOGUE_TAPS,
+  TAP_BASE,
+  TAP_RESOURCE,
+  THRESHOLD_FACTOR,
+  type GeneratorThreshold,
+} from './balance';
 export { MILESTONES } from './milestones';
 export { ERA_RESOURCES, GENERATORS_BY_ERA, PROJECTS_BY_ERA, UPGRADES_BY_ERA } from './by-era';
 export { CONSTANTS } from './constants';
