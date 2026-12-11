@@ -75,7 +75,10 @@ export const useGameStore = create<GameStore>()((set, get) => {
   /** Guarda el nuevo estado (si cambió) y encola los avisos de lo que se alcanzó. */
   const commit = (prev: GameState, next: GameState) => {
     if (next === prev) return;
-    const events = progressEvents(prev, next);
+    const all = progressEvents(prev, next);
+    // Encender el Big Bang abre la primera era: la anuncia la detonación, nunca un aviso.
+    const events =
+      !prev.bigBangDone && next.bigBangDone ? { ...all, eras: all.eras.slice(1) } : all;
     // Antes de `set`: el canvas tiene que recibir sus eventos antes que el estado nuevo.
     const handled = callLiveHandler({ prev, next, events, crunch: false });
     const added = noticesFromEvents(withoutHandled(events, handled));

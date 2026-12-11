@@ -398,6 +398,28 @@ const onTheEdge = () => {
   return { ...base, milestones: base.milestones.filter((m) => m !== 'firstHadron') };
 };
 
+describe('igniting the Big Bang', () => {
+  afterEach(() => setLiveHandler(null));
+  const waiting = () => {
+    resetGameStore(makeState({ bigBangDone: false }));
+    useGameStore.setState({ notices: [] });
+  };
+
+  it('does not queue the first era notice without a live handler', () => {
+    waiting();
+    useGameStore.getState().igniteBigBang();
+    expect(useGameStore.getState().game.unlocked.eras).toEqual(['quantum']);
+    expect(useGameStore.getState().notices).toEqual([]);
+  });
+
+  it('does not queue it when the live handler does not handle it either', () => {
+    waiting();
+    setLiveHandler(() => ({ eras: [], milestones: [] }));
+    useGameStore.getState().igniteBigBang();
+    expect(useGameStore.getState().notices).toEqual([]);
+  });
+});
+
 describe('live handler', () => {
   afterEach(() => setLiveHandler(null));
 

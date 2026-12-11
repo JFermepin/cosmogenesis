@@ -216,11 +216,20 @@ export function MainScreen() {
           </>
         ) : (
           <>
-            <CosmosZone era={era} />
+            {/* Durante la caída del crunch la interfaz se ve pero no responde. */}
+            <View
+              style={StyleSheet.absoluteFill}
+              pointerEvents={falling ? 'none' : 'box-none'}
+              importantForAccessibility={falling ? 'no-hide-descendants' : 'auto'}
+            >
+              <CosmosZone era={era} />
+            </View>
             <Animated.View
               style={[StyleSheet.absoluteFill, chromeStyle]}
-              pointerEvents={sequence === null ? 'box-none' : 'none'}
-              importantForAccessibility={sequence === null ? 'auto' : 'no-hide-descendants'}
+              pointerEvents={sequence === null && !falling ? 'box-none' : 'none'}
+              importantForAccessibility={
+                sequence === null && !falling ? 'auto' : 'no-hide-descendants'
+              }
               accessibilityElementsHidden={sequence !== null}
             >
               <Hud />

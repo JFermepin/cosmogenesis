@@ -26,6 +26,8 @@ import { createPrologue, detonationCues, pressDot, progress } from './prologue-m
 /** Cuánto baja el "Tocá" respecto del centro del punto, en dp. */
 const HINT_OFFSET = 64;
 const HINT_BLINK_MS = 700;
+/** Acción de accesibilidad y onPress del mismo doble toque no cuentan dos veces. */
+const ACTIVATE_DEDUP_MS = 150;
 
 /** La detonación: la secuencia del director con sus hitos de JS (destello, sonido, encendido, título). */
 function detonate(): void {
@@ -66,6 +68,18 @@ export function PrologueScreen() {
   const goal = useGameStore((s) => prologueTaps(s.game));
   const model = useRef(createPrologue(goal));
   const [touched, setTouched] = useState(false);
+
+  // Un toque físico llama a onPressIn y después a onPress; el doble toque de TalkBack, solo a
+  // onPress (y/o a la acción `activate`). `physical` evita contar dos veces el mismo toque.
+  const physical = useRef(false);
+  const lastActivateAt = useRef(0);
+  const activate = () => {
+    const now = Date.now();
+    if (now - lastActivateAt.current < ACTIVATE_DEDUP_MS) return;
+    lastActivateAt.current = now;
+    const core = cosmosCore();
+    press(core.x, core.y);
+  };
 
   const press = (x: number, y: number) => {
     const before = model.current;
@@ -113,13 +127,17 @@ export function PrologueScreen() {
         accessibilityLabel={t('prologue.dot')}
         accessibilityHint={t('prologue.dotHint')}
         accessibilityActions={[{ name: 'activate' }]}
-        onAccessibilityAction={() => {
-          // TalkBack no da coordenadas: el toque cae en el punto, que está en el centro de la zona.
-          const core = cosmosCore();
-          press(core.x, core.y);
+        // TalkBack no da coordenadas: el toque cae en el punto, que está en el centro de la zona.
+        onAccessibilityAction={activate}
+        onPress={() => {
+          if (physical.current) physical.current = false;
+          else activate();
         }}
         // El Pressable ocupa el mismo rectángulo que el canvas: el toque ya viene en sus dp.
-        onPressIn={({ nativeEvent }) => press(nativeEvent.locationX, nativeEvent.locationY)}
+        onPressIn={({ nativeEvent }) => {
+          physical.current = true;
+          press(nativeEvent.locationX, nativeEvent.locationY);
+        }}
       />
       {!touched && (
         <Animated.Text

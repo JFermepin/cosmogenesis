@@ -43,7 +43,7 @@ describe('phaseStart', () => {
         start += phase.ms;
       }
     }
-    expect(phaseStart('detonation', 'nope')).toBe(0);
+    expect(phaseStart('detonation', 'nope')).toBe(-1);
   });
 });
 

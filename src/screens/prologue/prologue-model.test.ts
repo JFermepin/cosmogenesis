@@ -46,6 +46,9 @@ describe('detonationCues', () => {
       phaseStart('detonation', 'flash'),
       phaseStart('detonation', 'shock'),
     ]);
+    const flashAt = phaseStart('detonation', 'flash');
+    expect(flashAt).toBeGreaterThan(0);
+    expect(phaseStart('detonation', 'shock')).toBeGreaterThan(flashAt);
     cues.forEach((c) => c.run());
     expect(calls).toEqual(['flash', 'bang', 'ignite', 'title']);
   });

@@ -5,7 +5,8 @@ import { getDirector } from '../sequence/instance';
 
 /**
  * Los toques de este margen inicial se ignoran: el último toque del prólogo (o un doble toque al
- * comprar una era) no debe saltear la animación que acaba de empezar.
+ * comprar una era) no debe saltear la animación que acaba de empezar. Con movimiento reducido la
+ * secuencia dura 500 ms: se acaba antes de que el salteo esté disponible.
  */
 export const SKIP_GRACE_MS = 800;
 
