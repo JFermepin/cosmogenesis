@@ -1,10 +1,18 @@
 {
   "tabs": {
     "universe": "Universo",
+    "generate": "Generar",
     "upgrades": "Mejoras",
     "journal": "Diario",
     "constants": "Constantes",
     "constantsReadyA11y": "Constantes, Big Crunch disponible"
+  },
+  "sheet": {
+    "sections": "Secciones",
+    "handle": "Panel de compras",
+    "handleHint": "Abrir o cerrar el panel",
+    "expand": "Subir el panel",
+    "collapse": "Bajar el panel"
   },
   "era": {
     "quantum": { "name": "Era cuántica" },

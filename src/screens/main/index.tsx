@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
+import { usePathname } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import { feedback } from '@/audio';
+import { Hud } from '@/components/hud';
+import { shouldContemplate } from '@/components/sheet/contemplate';
+import { BottomSheet } from '@/components/sheet/bottom-sheet';
+import { lower } from '@/components/sheet/sheet-model';
+import { useSelectedEra } from '@/hooks/use-selected-era';
+import { CosmosZone } from '@/screens/universe/cosmos-zone';
+import { setLiveHandler } from '@/store/live-handler';
+import { reportError } from '@/store/report';
+import { useUiStore } from '@/store/ui-store';
+import { CosmosCanvas } from '@/visuals/cosmos-canvas';
+import { CrtOverlay } from '@/visuals/crt-overlay';
+import { FxLayer } from '@/visuals/fx/fx-layer';
+import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
+import { createAppLiveDeps } from '@/visuals/app-live-deps';
+import { createLiveHandler } from '@/visuals/live-dispatch';
+import { createScheduler } from '@/visuals/live-schedule';
+import { useCosmosHost } from '@/visuals/use-cosmos-host';
+import { emitVisual, uiShake } from '@/visuals/visual-bus';
+
+/** Cada cuánto se mira si hace falta bajar la hoja (modo contemplar). */
+const CONTEMPLATE_CHECK_MS = 1000;
+
+/**
+ * La pantalla única (ruta `/`): el cosmos a pantalla completa, el HUD arriba y la hoja inferior con
+ * las secciones. De atrás hacia adelante: canvas, toque del cosmos, HUD, hoja, efectos, CRT.
+ * Aquí viven también el live handler y el modo contemplar.
+ */
+export function MainScreen() {
+  const { t } = useTranslation();
+  const era = useSelectedEra();
+  const pathname = usePathname();
+  // Con Ajustes (u otra ruta) encima, el canvas no se ve: se pausa. La hoja translúcida ya cubre
+  // el cosmos, así que el canvas nunca se atenúa.
+  const active = pathname === '/';
+  useCosmosHost(false);
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const reduceMotion = useReducedMotion();
+  const reduceMotionRef = useRef(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
+  const tRef = useRef(t);
+  tRef.current = t;
+  // El live handler depende de que esta pantalla no se congele al abrir Ajustes (sin freezeOnBlur).
+  useEffect(() => {
+    const scheduler = createScheduler(reportError);
+    setLiveHandler(
+      createLiveHandler(
+        createAppLiveDeps({
+          // '/' ahora es toda la pantalla principal: "se está viendo el Universo" = estar en '/'.
+          getPathname: () => pathnameRef.current,
+          getT: () => tRef.current,
+          reduceMotion: () => reduceMotionRef.current,
+          isAppActive: () => AppState.currentState === 'active',
+          emitVisual,
+          feedback,
+          schedule: scheduler.schedule,
+        }),
+      ),
+    );
+    return () => {
+      // Los pasos diferidos del handler viejo no deben correr con el nuevo.
+      scheduler.clear();
+      setLiveHandler(null);
+    };
+  }, []);
+
+  // Modo contemplar: sin tocar nada un rato, la hoja baja sola.
+  const lastTouch = useRef(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const { sheet, contemplateBlocked, setSheet } = useUiStore.getState();
+      if (shouldContemplate(Date.now(), lastTouch.current, contemplateBlocked, sheet.height)) {
+        setSheet(lower(sheet));
+      }
+    }, CONTEMPLATE_CHECK_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  const rootRef = useRef<ComponentRef<typeof View>>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const hudBottom = useUiStore((s) => s.headerHeight);
+  const [lowHeight, setLowHeight] = useState(0);
+  const onLowHeight = useCallback((height: number) => setLowHeight(height), []);
+
+  // La "zona del cosmos" es lo que queda a la vista con la hoja baja: ahí se centra el cosmos.
+  useEffect(() => {
+    if (size.width === 0 || hudBottom === null) return;
+    rootRef.current?.measureInWindow((x, y, width, height) =>
+      setCosmosZone({
+        x,
+        y: y + hudBottom,
+        width,
+        height: Math.max(0, height - hudBottom - lowHeight),
+      }),
+    );
+  }, [size, hudBottom, lowHeight]);
+
+  const shakeStyle = useAnimatedStyle(() => {
+    const s = uiShake.get();
+    return { transform: [{ translateX: s.x }, { translateY: s.y }, { rotate: `${s.r}deg` }] };
+  });
+
+  return (
+    <View
+      ref={rootRef}
+      collapsable={false}
+      style={styles.root}
+      // Captura todos los toques (no los consume) para saber cuándo fue el último.
+      onTouchStart={() => {
+        lastTouch.current = Date.now();
+      }}
+      onLayout={({ nativeEvent }) => {
+        setSize({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
+        rootRef.current?.measureInWindow((x, y, width, height) =>
+          setCanvasFrame({ x, y, width, height }),
+        );
+      }}
+    >
+      <CosmosCanvas active={active} />
+      <Animated.View style={[styles.root, shakeStyle]}>
+        <CosmosZone era={era} />
+        <Hud />
+        {hudBottom !== null && (
+          <BottomSheet rootHeight={size.height} hudBottom={hudBottom} onLowHeight={onLowHeight} />
+        )}
+      </Animated.View>
+      <FxLayer />
+      {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

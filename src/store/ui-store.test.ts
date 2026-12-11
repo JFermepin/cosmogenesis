@@ -20,6 +20,20 @@ describe('ui store', () => {
     expect(useUiStore.getState().devSpeed).toBe(100);
   });
 
+  it('keeps the sheet state and ignores a repeated one', () => {
+    expect(useUiStore.getState().sheet).toEqual({ height: 'low', section: 'generate' });
+    useUiStore.getState().setSheet({ height: 'mid', section: 'upgrades' });
+    expect(useUiStore.getState().sheet).toEqual({ height: 'mid', section: 'upgrades' });
+    const listener = jest.fn();
+    const unsubscribe = useUiStore.subscribe(listener);
+    useUiStore.getState().setSheet({ height: 'mid', section: 'upgrades' });
+    useUiStore.getState().setContemplateBlocked(false);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+    useUiStore.getState().setContemplateBlocked(true);
+    expect(useUiStore.getState().contemplateBlocked).toBe(true);
+  });
+
   it('actions that change nothing do not notify subscribers', () => {
     const listener = jest.fn();
     const unsubscribe = useUiStore.subscribe(listener);

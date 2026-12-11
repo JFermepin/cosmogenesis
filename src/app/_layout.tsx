@@ -5,7 +5,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { Stack } from 'expo-router/stack';
 import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useTranslation } from 'react-i18next';
 import * as Sentry from '@sentry/react-native';
 import { ErrorFallback } from '@/components/error-fallback';
@@ -36,8 +37,8 @@ const navigationTheme = {
   },
 };
 
-/** Si se abre directo en /settings (deep link), las tabs quedan debajo del modal. */
-export const unstable_settings = { anchor: '(tabs)' };
+/** Si se abre directo en /settings (deep link), la pantalla principal queda debajo del modal. */
+export const unstable_settings = { anchor: 'index' };
 
 function RootLayout() {
   const { t } = useTranslation();
@@ -52,7 +53,7 @@ function RootLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="light" />
-      <View style={styles.root}>
+      <GestureHandlerRootView style={styles.root}>
         <Sentry.ErrorBoundary fallback={({ resetError }) => <ErrorFallback onRetry={resetError} />}>
           {/* Primero: sus efectos corren antes que los de las pantallas. */}
           <GameRuntime />
@@ -64,7 +65,7 @@ function RootLayout() {
               contentStyle: { backgroundColor: colors.background },
             }}
           >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen
               name="settings"
               options={{ presentation: 'modal', title: t('settings.title') }}
@@ -72,7 +73,7 @@ function RootLayout() {
           </Stack>
           <NoticeHost />
         </Sentry.ErrorBoundary>
-      </View>
+      </GestureHandlerRootView>
     </ThemeProvider>
   );
 }

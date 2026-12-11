@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { EraId } from '@/engine';
+import { INITIAL_SHEET, type SheetState } from '@/components/sheet/sheet-model';
 
 /** Multiplicadores de tiempo del modo desarrollo (solo se ofrecen con __DEV__). */
 export const DEV_SPEEDS = [1, 10, 100] as const;
@@ -10,18 +11,26 @@ interface UiStore {
   /** Era que muestran Universo y Mejoras; null = la más nueva desbloqueada. */
   selectedEra: EraId | null;
   devSpeed: DevSpeed;
-  /** Alto medido del header de las tabs (con la barra de estado); null hasta medirlo. */
+  /** Alto medido del HUD (con la barra de estado); null hasta medirlo. */
   headerHeight: number | null;
+  /** Altura y sección de la hoja inferior. */
+  sheet: SheetState;
+  /** Tutorial, prólogo y transiciones lo encienden: el modo contemplar no baja la hoja. */
+  contemplateBlocked: boolean;
   selectEra: (era: EraId) => void;
   followNewestEra: () => void;
   setDevSpeed: (speed: DevSpeed) => void;
   setHeaderHeight: (height: number) => void;
+  setSheet: (sheet: SheetState) => void;
+  setContemplateBlocked: (blocked: boolean) => void;
 }
 
 export const useUiStore = create<UiStore>()((set, get) => ({
   selectedEra: null,
   devSpeed: 1,
   headerHeight: null,
+  sheet: INITIAL_SHEET,
+  contemplateBlocked: false,
   // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
   selectEra: (era) => {
     if (get().selectedEra !== era) set({ selectedEra: era });
@@ -35,9 +44,22 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   setHeaderHeight: (headerHeight) => {
     if (get().headerHeight !== headerHeight) set({ headerHeight });
   },
+  setSheet: (sheet) => {
+    const current = get().sheet;
+    if (current.height !== sheet.height || current.section !== sheet.section) set({ sheet });
+  },
+  setContemplateBlocked: (contemplateBlocked) => {
+    if (get().contemplateBlocked !== contemplateBlocked) set({ contemplateBlocked });
+  },
 }));
 
 /** Vuelve al estado inicial (tests). */
 export function resetUiStore(): void {
-  useUiStore.setState({ selectedEra: null, devSpeed: 1, headerHeight: null });
+  useUiStore.setState({
+    selectedEra: null,
+    devSpeed: 1,
+    headerHeight: null,
+    sheet: INITIAL_SHEET,
+    contemplateBlocked: false,
+  });
 }

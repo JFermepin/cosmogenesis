@@ -1,10 +1,18 @@
 {
   "tabs": {
     "universe": "Universe",
+    "generate": "Generate",
     "upgrades": "Upgrades",
     "journal": "Journal",
     "constants": "Constants",
     "constantsReadyA11y": "Constants, Big Crunch available"
+  },
+  "sheet": {
+    "sections": "Sections",
+    "handle": "Shop panel",
+    "handleHint": "Open or close the panel",
+    "expand": "Raise the panel",
+    "collapse": "Lower the panel"
   },
   "era": {
     "quantum": { "name": "Quantum Era" },
