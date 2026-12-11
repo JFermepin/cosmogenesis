@@ -4,9 +4,11 @@ import {
   CONSTANT_IDS,
   CONSTANT_LEVELS,
   PERMANENT_UPGRADES,
+  TIERED_UPGRADES,
   SINGULARITY_GAIN,
   type ConstantId,
   type PermanentUpgradeId,
+  type TieredUpgradeId,
 } from './content';
 import { isValidDecimal, snapDecimal, type Decimal } from './decimal';
 import { permanentFactor } from './formulas';
@@ -127,6 +129,23 @@ export function buyPermanentUpgrade(state: GameState, id: PermanentUpgradeId): G
     withPrestige(state, {
       singularities: spend(singularities, PERMANENT_UPGRADES[id].cost),
       permanentUpgrades: [...permanentUpgrades, id],
+    }),
+  );
+}
+
+export function canBuyTier(state: GameState, id: TieredUpgradeId): boolean {
+  const tier = TIERED_UPGRADES[id].tiers[state.prestige.tieredLevels[id]];
+  return tier !== undefined && canAfford(state.prestige.singularities, tier.cost);
+}
+
+export function buyTier(state: GameState, id: TieredUpgradeId): GameState {
+  if (!canBuyTier(state, id)) return state;
+  const level = state.prestige.tieredLevels[id];
+  const tier = TIERED_UPGRADES[id].tiers[level];
+  return updateProgress(
+    withPrestige(state, {
+      singularities: spend(state.prestige.singularities, tier.cost),
+      tieredLevels: { ...state.prestige.tieredLevels, [id]: level + 1 },
     }),
   );
 }

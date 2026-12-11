@@ -10,6 +10,8 @@ import {
   PERMANENT_UPGRADE_IDS,
   PROJECT_IDS,
   RESOURCE_IDS,
+  TIERED_UPGRADES,
+  TIERED_UPGRADE_IDS,
   UPGRADE_IDS,
   createInitialPrestige,
   createInitialState,
@@ -20,6 +22,7 @@ import {
   type Decimal,
   type GameState,
   type MilestoneId,
+  type TieredUpgradeId,
 } from '@/engine';
 import { CURRENT_SAVE_VERSION } from './migrations';
 
@@ -59,6 +62,7 @@ export interface SerializedState {
     unlockedConstants: string[];
     permanentUpgrades: string[];
     discoveredArchetypes: string[];
+    tieredLevels: Record<string, number>;
   };
 }
 
@@ -111,6 +115,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         unlockedConstants: [...prestige.unlockedConstants],
         permanentUpgrades: [...prestige.permanentUpgrades],
         discoveredArchetypes: [...prestige.discoveredArchetypes],
+        tieredLevels: { ...prestige.tieredLevels },
       },
     },
     pendingEvents: [...data.pendingEvents],
@@ -177,6 +182,26 @@ function idList<K extends string>(raw: unknown, known: readonly K[]): K[] {
   return out;
 }
 
+/** Niveles de las mejoras por niveles: si falta, 0; fuera de rango, el slot está corrupto. */
+function tiered(raw: unknown): Record<TieredUpgradeId, number> {
+  const source = isRecord(raw) ? raw : {};
+  return Object.fromEntries(
+    TIERED_UPGRADE_IDS.map((id) => {
+      const l = source[id];
+      if (l === undefined) return [id, 0];
+      if (
+        typeof l !== 'number' ||
+        !Number.isInteger(l) ||
+        l < 0 ||
+        l > TIERED_UPGRADES[id].tiers.length
+      ) {
+        throw new Corrupt();
+      }
+      return [id, l];
+    }),
+  ) as Record<TieredUpgradeId, number>;
+}
+
 function levels(raw: unknown): Levels {
   const source = isRecord(raw) ? raw : {};
   return Object.fromEntries(
@@ -220,6 +245,7 @@ function decodePrestige(raw: unknown): GameState['prestige'] {
     unlockedConstants,
     permanentUpgrades: idList(raw.permanentUpgrades, PERMANENT_UPGRADE_IDS),
     discoveredArchetypes: idList(raw.discoveredArchetypes, ARCHETYPE_IDS),
+    tieredLevels: tiered(raw.tieredLevels),
   };
 }
 

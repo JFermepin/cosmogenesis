@@ -307,3 +307,15 @@ describe('discoveredArchetypes', () => {
     expect(decodeSave(env)!.state.prestige.discoveredArchetypes).toEqual(['fiery']);
   });
 });
+
+describe('tieredLevels', () => {
+  it('round-trips tiered levels and rejects out-of-range ones', () => {
+    const s = makeState({ prestige: { tieredLevels: { stellarForge: 3 } } });
+    const env = rawSave(s);
+    expect(decodeSave(env)!.state.prestige.tieredLevels.stellarForge).toBe(3);
+    env.state.prestige.tieredLevels.stellarForge = 99;
+    expect(decodeSave(env)).toBeNull();
+    delete env.state.prestige.tieredLevels;
+    expect(decodeSave(env)!.state.prestige.tieredLevels.stellarForge).toBe(0);
+  });
+});

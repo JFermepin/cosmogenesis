@@ -5,6 +5,7 @@ import {
   buyGenerator,
   buyPermanentUpgrade,
   buyProject,
+  buyTier,
   buyUpgrade,
   createInitialState,
   igniteBigBang,
@@ -21,6 +22,7 @@ import {
   type GeneratorId,
   type PermanentUpgradeId,
   type ProjectId,
+  type TieredUpgradeId,
   type UpgradeId,
 } from '@/engine';
 import { callLiveHandler } from './live-handler';
@@ -40,7 +42,9 @@ interface GameStore {
   game: GameState;
   /** Avisos pendientes, en orden; la UI muestra el primero y lo descarta con dismissNotice. */
   notices: readonly Notice[];
-  tap: () => void;
+  /** `heat`: calor del momento (0..1); lo pasa la UI. */
+  tap: (heat?: number) => void;
+  buyTier: (id: TieredUpgradeId) => void;
   buyGenerator: (id: GeneratorId) => void;
   buyUpgrade: (id: UpgradeId) => void;
   buyProject: (id: ProjectId) => void;
@@ -87,7 +91,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
     // TEMPORAL (Fase 6, chat 1): lo reemplaza el prólogo (tarea 3.1).
     game: igniteBigBang(createInitialState()),
     notices: [],
-    tap: () => apply(tap),
+    tap: (heat) => apply((game) => tap(game, heat ?? 0)),
+    buyTier: (id) => apply((game) => buyTier(game, id)),
     buyGenerator: (id) => apply((game) => buyGenerator(game, id)),
     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
     buyProject: (id) => apply((game) => buyProject(game, id)),

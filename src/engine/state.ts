@@ -3,6 +3,7 @@ import {
   CONSTANT_IDS,
   GENERATOR_IDS,
   RESOURCE_IDS,
+  TIERED_UPGRADE_IDS,
   type ArchetypeId,
   type ConstantId,
   type EraId,
@@ -11,6 +12,7 @@ import {
   type PermanentUpgradeId,
   type ProjectId,
   type ResourceId,
+  type TieredUpgradeId,
   type UpgradeId,
 } from './content';
 import { updateProgress } from './progress';
@@ -40,6 +42,8 @@ export interface PrestigeState {
   permanentUpgrades: readonly PermanentUpgradeId[];
   /** Arquetipos que el jugador ya formó alguna vez (sobreviven al Big Crunch). */
   discoveredArchetypes: readonly ArchetypeId[];
+  /** Nivel de cada mejora por niveles (0 = sin comprar). */
+  tieredLevels: Readonly<Record<TieredUpgradeId, number>>;
 }
 
 export interface GameState {
@@ -79,6 +83,16 @@ function zeroRecord<K extends string>(ids: readonly K[]): Record<K, Decimal> {
   return Object.fromEntries(ids.map((id) => [id, D(0)])) as Record<K, Decimal>;
 }
 
+/** Niveles de las mejoras por niveles completos: los que falten valen 0. */
+export function tieredLevels(
+  levels: Partial<Record<TieredUpgradeId, number>> = {},
+): Record<TieredUpgradeId, number> {
+  return Object.fromEntries(TIERED_UPGRADE_IDS.map((id) => [id, levels[id] ?? 0])) as Record<
+    TieredUpgradeId,
+    number
+  >;
+}
+
 /** Niveles de constantes completos: los que falten valen 0. */
 export function constantLevels(
   levels: Partial<Record<ConstantId, number>> = {},
@@ -99,6 +113,7 @@ export function createInitialPrestige(): PrestigeState {
     unlockedConstants: [],
     permanentUpgrades: [],
     discoveredArchetypes: [],
+    tieredLevels: tieredLevels(),
   };
 }
 

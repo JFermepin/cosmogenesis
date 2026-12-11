@@ -9,6 +9,7 @@ import type {
   PermanentUpgradeId,
   ProjectId,
   ResourceId,
+  TieredUpgradeId,
   UpgradeId,
 } from './ids';
 
@@ -142,4 +143,15 @@ export interface ArchetypeDef {
   id: ArchetypeId;
   condition: ArchetypeCondition;
   effect: ArchetypeEffect;
+}
+
+/**
+ * Mejora permanente por niveles, en Singularidades; sobrevive al Big Crunch. `tiers[n]` es el
+ * nivel n + 1: lo que cuesta subir a él y el valor que da.
+ */
+export interface TieredUpgradeDef {
+  id: TieredUpgradeId;
+  /** `heatTapCap`: techo del multiplicador del toque con calor al máximo (nivel 0: ×1). */
+  effect: 'heatTapCap';
+  tiers: readonly { cost: DecimalSource; value: DecimalSource }[];
 }

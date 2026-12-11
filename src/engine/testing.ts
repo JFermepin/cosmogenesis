@@ -9,7 +9,7 @@ import {
   type UpgradeId,
 } from './content';
 import { updateProgress } from './progress';
-import { createInitialState, type GameState, type PrestigeState } from './state';
+import { createInitialState, tieredLevels, type GameState, type PrestigeState } from './state';
 
 export interface StateOverrides {
   resources?: Partial<Record<ResourceId, DecimalSource>>;
@@ -35,6 +35,7 @@ function copyPrestige(prestige: PrestigeState): PrestigeState {
     unlockedConstants: [...prestige.unlockedConstants],
     permanentUpgrades: [...prestige.permanentUpgrades],
     discoveredArchetypes: [...prestige.discoveredArchetypes],
+    tieredLevels: { ...tieredLevels(prestige.tieredLevels) },
   };
 }
 

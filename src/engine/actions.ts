@@ -13,7 +13,7 @@ import {
 } from './content';
 import { canAfford, spend } from './afford';
 import { updateProgress } from './progress';
-import { generatorCost, projectCost, tapValue } from './formulas';
+import { generatorCost, heatTapMultiplier, projectCost, tapValue } from './formulas';
 import type { Decimal } from './decimal';
 import type { GameState } from './state';
 
@@ -27,15 +27,13 @@ function withEntry<K extends string>(
   return next;
 }
 
-export function tap(state: GameState): GameState {
+/** `heat`: calor del momento (0..1), lo calcula la UI. Default 0: sin calor. */
+export function tap(state: GameState, heat = 0): GameState {
   if (!state.bigBangDone) return state;
+  const value = tapValue(state).mul(heatTapMultiplier(state, heat));
   return updateProgress({
     ...state,
-    resources: withEntry(
-      state.resources,
-      TAP_RESOURCE,
-      state.resources[TAP_RESOURCE].add(tapValue(state)),
-    ),
+    resources: withEntry(state.resources, TAP_RESOURCE, state.resources[TAP_RESOURCE].add(value)),
   });
 }
 

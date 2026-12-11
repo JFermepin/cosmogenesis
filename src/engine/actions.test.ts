@@ -1,5 +1,6 @@
 import { D, type Decimal } from './decimal';
-import { ERAS, PROJECTS, PROLOGUE_TAPS } from './content';
+import { ERAS, PROJECTS, PROLOGUE_TAPS, TIERED_UPGRADES } from './content';
+import { tapValue } from './formulas';
 import {
   buyGenerator,
   buyProject,
@@ -248,5 +249,29 @@ describe('buyEra', () => {
     const cost = ERAS.nucleosynthesis.cost!;
     const s = buyEra(makeState({ resources: { [cost.resource]: cost.amount } }), 'nucleosynthesis');
     expect(s.unlocked.generators).toContain('protonCapture');
+  });
+});
+
+describe('tap with heat', () => {
+  it('without the forge, heat does not change the tap', () => {
+    const s = makeState();
+    expect(tap(s, 1).resources.energy.eq(tap(s, 0).resources.energy)).toBe(true);
+  });
+
+  it('with the forge, the tap grows linearly with heat up to the cap', () => {
+    const s = makeState({ prestige: { tieredLevels: { stellarForge: 2 } } });
+    const cap = D(TIERED_UPGRADES.stellarForge.tiers[1].value);
+    const base = tapValue(s);
+    expect(tap(s, 0).resources.energy.eq(base)).toBe(true);
+    expect(tap(s, 1).resources.energy.eq(base.mul(cap))).toBe(true);
+    const half = cap.sub(1).mul(0.5).add(1);
+    expect(tap(s, 0.5).resources.energy.eq(base.mul(half))).toBe(true);
+  });
+
+  it('clamps heat to [0, 1] and treats NaN as 0', () => {
+    const s = makeState({ prestige: { tieredLevels: { stellarForge: 1 } } });
+    expect(tap(s, 7).resources.energy.eq(tap(s, 1).resources.energy)).toBe(true);
+    expect(tap(s, -2).resources.energy.eq(tap(s, 0).resources.energy)).toBe(true);
+    expect(tap(s, NaN).resources.energy.eq(tap(s, 0).resources.energy)).toBe(true);
   });
 });

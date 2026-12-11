@@ -6,6 +6,7 @@ import {
   ERA_IDS,
   PERMANENT_UPGRADES,
   SINGULARITY_GAIN,
+  TIERED_UPGRADES,
 } from './content';
 import { buyEra, igniteBigBang } from './actions';
 import { generatorMultiplier } from './formulas';
@@ -13,8 +14,10 @@ import { progressEvents } from './progress';
 import {
   bigCrunch,
   buyPermanentUpgrade,
+  buyTier,
   canBigCrunch,
   canBuyPermanentUpgrade,
+  canBuyTier,
   canUnlockConstant,
   constantUnlockStatus,
   setPendingConstant,
@@ -341,5 +344,38 @@ describe('buyPermanentUpgrade', () => {
   it('keeps the total singularities (it is a statistic)', () => {
     const s = rich(1e6, { totalSingularities: D(1e6) });
     expect(buyPermanentUpgrade(s, 'quantumFoam').prestige.totalSingularities.eq(1e6)).toBe(true);
+  });
+});
+
+describe('tiered upgrades (stellar forge)', () => {
+  it('starts at level 0', () => {
+    expect(makeState().prestige.tieredLevels.stellarForge).toBe(0);
+  });
+
+  it('buys the next tier with singularities', () => {
+    const cost = TIERED_UPGRADES.stellarForge.tiers[0].cost;
+    const s = makeState({ prestige: { singularities: D(cost), totalSingularities: D(cost) } });
+    const next = buyTier(s, 'stellarForge');
+    expect(next.prestige.tieredLevels.stellarForge).toBe(1);
+    expect(next.prestige.singularities.eq(0)).toBe(true);
+  });
+
+  it('cannot buy without enough singularities or past the last tier', () => {
+    const poor = makeState();
+    expect(buyTier(poor, 'stellarForge')).toBe(poor);
+    const max = TIERED_UPGRADES.stellarForge.tiers.length;
+    const full = makeState({
+      prestige: {
+        singularities: D(1e9),
+        totalSingularities: D(1e9),
+        tieredLevels: { stellarForge: max },
+      },
+    });
+    expect(canBuyTier(full, 'stellarForge')).toBe(false);
+  });
+
+  it('survives a Big Crunch', () => {
+    const s = makeState({ starsProduced: 1e6, prestige: { tieredLevels: { stellarForge: 2 } } });
+    expect(bigCrunch(s).prestige.tieredLevels.stellarForge).toBe(2);
   });
 });

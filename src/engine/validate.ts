@@ -1,4 +1,12 @@
-import { ARCHETYPE_IDS, CONSTANT_IDS, CONSTANT_LEVELS, PERMANENT_UPGRADE_IDS } from './content';
+import {
+  ARCHETYPE_IDS,
+  CONSTANT_IDS,
+  CONSTANT_LEVELS,
+  PERMANENT_UPGRADE_IDS,
+  TIERED_UPGRADES,
+  TIERED_UPGRADE_IDS,
+  type TieredUpgradeId,
+} from './content';
 import { isValidDecimal, type Decimal } from './decimal';
 import type { GameState } from './state';
 
@@ -11,6 +19,14 @@ function levelsValid(levels: Readonly<Record<(typeof CONSTANT_IDS)[number], numb
   return CONSTANT_IDS.every((id) => {
     const l = levels[id];
     return Number.isInteger(l) && l >= CONSTANT_LEVELS.min && l <= CONSTANT_LEVELS.max;
+  });
+}
+
+/** Cada nivel es un entero entre 0 y la cantidad de niveles de la mejora. */
+function tieredLevelsValid(levels: Readonly<Record<TieredUpgradeId, number>>): boolean {
+  return TIERED_UPGRADE_IDS.every((id) => {
+    const l = levels[id];
+    return Number.isInteger(l) && l >= 0 && l <= TIERED_UPGRADES[id].tiers.length;
   });
 }
 
@@ -45,6 +61,7 @@ export function isStateValid(state: GameState): boolean {
     knownUniqueIds(prestige.unlockedConstants, CONSTANT_IDS) &&
     knownUniqueIds(prestige.permanentUpgrades, PERMANENT_UPGRADE_IDS) &&
     knownUniqueIds(prestige.discoveredArchetypes, ARCHETYPE_IDS) &&
+    tieredLevelsValid(prestige.tieredLevels) &&
     prestige.totalSingularities.gte(prestige.singularities)
   );
 }

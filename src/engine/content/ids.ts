@@ -98,3 +98,7 @@ export const ARCHETYPE_IDS = [
   'luminous',
 ] as const;
 export type ArchetypeId = (typeof ARCHETYPE_IDS)[number];
+
+/** Mejoras permanentes por niveles (Fase 6). */
+export const TIERED_UPGRADE_IDS = ['stellarForge'] as const;
+export type TieredUpgradeId = (typeof TIERED_UPGRADE_IDS)[number];

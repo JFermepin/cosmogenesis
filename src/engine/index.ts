@@ -4,6 +4,7 @@ export {
   constantLevels,
   createInitialPrestige,
   createInitialState,
+  tieredLevels,
   type GameState,
   type PrestigeState,
 } from './state';
@@ -20,6 +21,7 @@ export {
   constantFactor,
   generatorCost,
   generatorMultiplier,
+  heatTapMultiplier,
   levelFactor,
   nextThreshold,
   offlineEfficiency,
@@ -30,13 +32,16 @@ export {
   resourceRatePerSecond,
   tapValue,
   thresholdMultiplier,
+  tierValue,
   type ConstantEffectView,
 } from './formulas';
 export {
   bigCrunch,
   buyPermanentUpgrade,
+  buyTier,
   canBigCrunch,
   canBuyPermanentUpgrade,
+  canBuyTier,
   canUnlockConstant,
   constantUnlockStatus,
   setPendingConstant,

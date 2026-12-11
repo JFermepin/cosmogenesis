@@ -55,6 +55,8 @@ function stripV2Fields(envelope: Record<string, any>): void {
   delete envelope.state.bigBangDone;
   expect(envelope.state.prestige.discoveredArchetypes).toEqual([]);
   delete envelope.state.prestige.discoveredArchetypes;
+  expect(envelope.state.prestige.tieredLevels).toEqual({ stellarForge: 0 });
+  delete envelope.state.prestige.tieredLevels;
 }
 
 describe('save v1 fixture', () => {

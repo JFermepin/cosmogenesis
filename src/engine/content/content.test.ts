@@ -20,6 +20,8 @@ import {
   RESOURCE_IDS,
   SINGULARITY_GAIN,
   THRESHOLD_FACTOR,
+  TIERED_UPGRADES,
+  TIERED_UPGRADE_IDS,
   UPGRADES,
   UPGRADE_IDS,
 } from './index';
@@ -113,6 +115,20 @@ describe('content integrity', () => {
       if (effect.type === 'generatorMultiplier') {
         for (const g of effect.generators) expect(GENERATOR_IDS).toContain(g);
       }
+    }
+  });
+
+  it('tiered upgrades cost and give strictly more at each tier', () => {
+    for (const id of TIERED_UPGRADE_IDS) {
+      const { tiers } = TIERED_UPGRADES[id];
+      expect(tiers.length).toBeGreaterThan(0);
+      tiers.forEach((tier, i) => {
+        expect(D(tier.cost).gt(0)).toBe(true);
+        if (i > 0) {
+          expect(D(tier.cost).gt(tiers[i - 1].cost)).toBe(true);
+          expect(D(tier.value).gt(tiers[i - 1].value)).toBe(true);
+        }
+      });
     }
   });
 

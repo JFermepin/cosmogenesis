@@ -18,6 +18,7 @@ export { MILESTONES } from './milestones';
 export { ERA_RESOURCES, GENERATORS_BY_ERA, PROJECTS_BY_ERA, UPGRADES_BY_ERA } from './by-era';
 export { CONSTANTS } from './constants';
 export { PERMANENT_UPGRADES } from './permanent-upgrades';
+export { TIERED_UPGRADES } from './tiered-upgrades';
 export {
   CONSTANT_LEVELS,
   OFFLINE_EFFICIENCY_BASE,

@@ -1,5 +1,5 @@
 import { activeArchetype, archetypeFactor, archetypeGeneratorFactor } from './archetypes';
-import { D, snapDecimal, type Decimal } from './decimal';
+import { D, snapDecimal, type Decimal, type DecimalSource } from './decimal';
 import {
   ARCHETYPES,
   CONSTANTS,
@@ -13,6 +13,7 @@ import {
   PROJECTS,
   TAP_BASE,
   THRESHOLD_FACTOR,
+  TIERED_UPGRADES,
   UPGRADES,
   type ConstantEffect,
   type ConstantId,
@@ -20,6 +21,7 @@ import {
   type GeneratorThreshold,
   type ProjectId,
   type ResourceId,
+  type TieredUpgradeId,
 } from './content';
 import type { GameState } from './state';
 
@@ -119,6 +121,19 @@ export function resourceRatePerSecond(state: GameState, resource: ResourceId): D
     (acc, id) => acc.add(productionPerSecond(state, id)),
     D(0),
   );
+}
+
+/** Valor del nivel actual de una mejora por niveles; `base` en el nivel 0. */
+export function tierValue(state: GameState, id: TieredUpgradeId, base: DecimalSource): Decimal {
+  const level = state.prestige.tieredLevels[id];
+  return level === 0 ? D(base) : D(TIERED_UPGRADES[id].tiers[level - 1].value);
+}
+
+/** Multiplicador del toque por calor: 1 + (techo − 1) · calor, con el calor acotado a [0, 1]. */
+export function heatTapMultiplier(state: GameState, heat: number): Decimal {
+  const h = Number.isFinite(heat) ? Math.min(1, Math.max(0, heat)) : 0;
+  const cap = tierValue(state, 'stellarForge', 1);
+  return snapDecimal(cap.sub(1).mul(h).add(1));
 }
 
 /** Costo de un proyecto, con el efecto del arquetipo activo. */
