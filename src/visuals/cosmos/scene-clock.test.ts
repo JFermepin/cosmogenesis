@@ -78,6 +78,24 @@ describe('stepClock', () => {
     expect(reduced.dissolve).toBeCloseTo(1, 9);
   });
 
+  it('stretches a dissolve to its own duration and the next one goes back to 0.9 s', () => {
+    const clock = createClock('nucleosynthesis', 1);
+    startDissolve(clock, 'quantum', 1);
+    clock.dissolveSeconds = 2;
+    run(clock, 1);
+    expect(clock.dissolve).toBeCloseTo(0.5, 1);
+    startDissolve(clock, 'quantum', 1);
+    expect(clock.dissolveSeconds).toBe(0.9);
+  });
+
+  it('slows the background phase with phaseScale', () => {
+    const normal = createClock('quantum', 1);
+    const slow = createClock('quantum', 1);
+    stepClock(normal, 0.1, input());
+    stepClock(slow, 0.1, { ...input(), phaseScale: 0.2 });
+    expect(slow.phase).toBeCloseTo(normal.phase * 0.2, 9);
+  });
+
   it('snaps the fog without a window and clears it in about 3 s inside one', () => {
     const snap = createClock('nucleosynthesis', 1);
     stepClock(snap, STEP, input({ fogTarget: 0 }));

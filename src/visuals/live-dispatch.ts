@@ -1,8 +1,15 @@
-import type { ProgressEvents } from '@/engine';
+import type { EraId, ProgressEvents } from '@/engine';
 import type { LiveHandler } from '@/store/live-handler';
 import type { Notice } from '@/store/notices';
 import type { FlashKind } from './flash-limiter';
-import { liveEffects, type LiveStep, type SoundCue, type TitleCue } from './live-effects';
+import {
+  liveEffects,
+  type LiveStep,
+  type SequenceSpec,
+  type SoundCue,
+  type TitleCue,
+} from './live-effects';
+import type { Director } from './sequence/director';
 import type { VisualEvent } from './visual-events';
 
 export interface LiveDeps {
@@ -17,11 +24,18 @@ export interface LiveDeps {
   schedule: (run: () => void, ms: number) => void;
   /** Termina la secuencia en curso (si hay) antes de reiniciar el universo. */
   skipSequence?: () => void;
+  /** El director de secuencias; `null` (o ausente) hasta que se monta la pantalla principal. */
+  director?: () => Director | null;
+  /** Rótulos de tiempo que ruedan durante una secuencia (los textos los resuelve la app). */
+  timeLabels?: { show: (eras: readonly EraId[]) => void; roll: () => void };
   /** Encola el aviso de siempre de lo que se iba a animar y ya no se pudo. */
   fallback: (notice: Notice) => void;
 }
 
 const NONE: ProgressEvents = { eras: [], milestones: [] };
+
+/** Sin director no hay animación larga: la disolución de siempre y los hitos a lo sumo a los 500 ms. */
+const NO_DIRECTOR_MS = 500;
 
 /** El aviso común de un título, si el handler dijo que lo manejaba (el resto se encola solo). */
 function noticeOf(cue: TitleCue, handled: ProgressEvents): Notice | null {
@@ -39,7 +53,28 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
   // (si no, la era `planet` del universo viejo pisaría a la `quantum` del nuevo).
   let generation = 0;
   const isLive = (crunch: boolean) => (crunch ? deps.isActive() : deps.isLive());
+  const startSequence = (spec: SequenceSpec) => {
+    const runCue = (cue: SequenceSpec['cues'][number]) => () => {
+      if (cue.rollLabel) deps.timeLabels?.roll();
+      if (cue.title) deps.title(cue.title);
+      if (cue.sound) deps.sound(cue.sound);
+    };
+    const director = deps.director?.() ?? null;
+    if (director === null) {
+      deps.emit({ type: 'dissolve' });
+      for (const cue of spec.cues) deps.schedule(runCue(cue), Math.min(cue.atMs, NO_DIRECTOR_MS));
+      return;
+    }
+    // Primero `start`: si cierra otra secuencia, su cierre oculta los rótulos y no debe ocultar estos.
+    director.start(
+      spec.kind,
+      spec.cues.map((cue) => ({ atMs: cue.atMs, run: runCue(cue) })),
+      () => {},
+    );
+    deps.timeLabels?.show(spec.labels);
+  };
   const run = (step: LiveStep) => {
+    if (step.sequence) startSequence(step.sequence);
     for (const visual of step.visuals) deps.emit(visual);
     if (step.title) deps.title(step.title);
     if (step.flash) deps.flash(step.flash);
@@ -62,9 +97,11 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
           // Al llegar su hora, vuelve a mirar si sigue a la vista y si es el mismo universo.
           if (generation !== scheduledIn) return;
           if (isLive(change.crunch)) run(step);
-          else if (step.title) {
+          else {
             // Ya estaba marcado como manejado: sin esto no se avisaría en ningún lado.
-            const notice = noticeOf(step.title, handled);
+            const notice = step.sequence
+              ? ({ kind: 'era', id: step.sequence.era } as const)
+              : step.title && noticeOf(step.title, handled);
             if (notice) deps.fallback(notice);
           }
         }, step.delayMs);

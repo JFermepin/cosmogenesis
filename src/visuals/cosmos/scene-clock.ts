@@ -22,6 +22,8 @@ export interface ClockInput {
   reduceMotion: boolean;
   /** 1 = niebla (etapa plasma), 0 = cielo despejado. */
   fogTarget: number;
+  /** Multiplica la velocidad del fondo (la transición `cooling` lo frena); 1 si falta. */
+  phaseScale?: number;
 }
 
 /** Estado del tiempo visual. Se muta en el lugar: no se crean objetos por frame. */
@@ -43,6 +45,8 @@ export interface SceneClock {
   fogWindow: number;
   /** Avance de la disolución, 0..1; 1 = no hay. */
   dissolve: number;
+  /** Duración de la disolución en curso, en segundos (sin movimiento reducido). */
+  dissolveSeconds: number;
   fromEra: EraId;
   fromFog: number;
   /** Segundos desde que empezó el Big Crunch; -1 = no hay. */
@@ -66,6 +70,7 @@ export function createClock(era: EraId, fog: number): SceneClock {
     fog,
     fogWindow: 0,
     dissolve: 1,
+    dissolveSeconds: DISSOLVE_SECONDS,
     fromEra: era,
     fromFog: fog,
     crunch: -1,
@@ -90,6 +95,7 @@ export function crunchDone(clock: SceneClock, reduceMotion: boolean): boolean {
 export function startDissolve(clock: SceneClock, fromEra: EraId, fromFog: number): void {
   'worklet';
   clock.dissolve = 0;
+  clock.dissolveSeconds = DISSOLVE_SECONDS;
   clock.fromEra = fromEra;
   clock.fromFog = fromFog;
 }
@@ -105,7 +111,7 @@ export function stepClock(clock: SceneClock, rawDt: number, input: ClockInput): 
   if (clock.dissolve < 1) {
     clock.dissolve = Math.min(
       1,
-      clock.dissolve + dt / (rm ? REDUCED_DISSOLVE_SECONDS : DISSOLVE_SECONDS),
+      clock.dissolve + dt / (rm ? REDUCED_DISSOLVE_SECONDS : clock.dissolveSeconds),
     );
   }
   if (clock.fogWindow > 0) {
@@ -128,6 +134,7 @@ export function stepClock(clock: SceneClock, rawDt: number, input: ClockInput): 
     BACKGROUND_SPEED[input.era] *
     (rm ? REDUCED_SPEED : 1) *
     (input.dimmed ? DIMMED_SPEED : 1) *
+    (input.phaseScale ?? 1) *
     (1 + clock.heat * 1.5) *
     (1 + crunchK(clock, rm) * 10);
   clock.phase += dt * speed;

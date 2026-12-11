@@ -3,7 +3,8 @@ import type { LiveChange } from '@/store/live-handler';
 import { cosmosStage } from './cosmos-stage';
 import type { FlashKind } from './flash-limiter';
 import { TITLE_MS } from './fx/title-timing';
-import type { VisualEvent } from './visual-events';
+import { SEQUENCES, totalMs } from './sequence/timeline';
+import type { SequenceKind, VisualEvent } from './visual-events';
 
 export const SUPERNOVA_LEAD_MS = 1400;
 const MILESTONE_BURSTS = 5;
@@ -19,12 +20,66 @@ export type TitleCue = { subtitleEra?: EraId } & (
   | { key: 'fx.bigBang' }
 );
 
+/** Un hito de JS de una secuencia (datos puros: el handler lo traduce a un `Cue` del director). */
+export interface SequenceCue {
+  atMs: number;
+  title?: TitleCue;
+  sound?: SoundCue;
+  /** Pasa al rótulo de tiempo siguiente. */
+  rollLabel?: boolean;
+}
+
+/** Una transición de era a pantalla completa, con su director. */
+export interface SequenceSpec {
+  kind: SequenceKind;
+  era: EraId;
+  /** Eras cuyo rótulo `era.<id>.time` rueda arriba del cosmos durante la secuencia. */
+  labels: readonly EraId[];
+  cues: SequenceCue[];
+}
+
 export interface LiveStep {
   delayMs: number;
+  /** Si está, el paso arranca esta secuencia (y no usa `title`/`sound`: son cues). */
+  sequence?: SequenceSpec;
   visuals: VisualEvent[];
   title: TitleCue | null;
   sound: SoundCue | null;
   flash: FlashKind | null;
+}
+
+/** La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. */
+export function eraTransition(era: EraId): SequenceKind | null {
+  switch (era) {
+    case 'nucleosynthesis':
+      return 'cooling';
+    case 'stellar':
+      return 'darkAges';
+    case 'planet':
+      return 'disk';
+    default:
+      return null;
+  }
+}
+
+/** Cuánto antes del final de `cooling` entra el título: cuando empieza la fase `warm`. */
+const WARM_MS = SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms;
+
+function coolingSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+  const total = totalMs('cooling', reduceMotion);
+  return {
+    kind: 'cooling',
+    era,
+    labels: ['quantum', era],
+    cues: [
+      {
+        atMs: reduceMotion ? total : total - WARM_MS,
+        title: { key: 'fx.newEra', era, subtitleEra: era },
+        sound: { kind: 'newEra', era },
+        rollLabel: true,
+      },
+    ],
+  };
 }
 
 const NONE: ProgressEvents = { eras: [], milestones: [] };
@@ -126,6 +181,11 @@ export function liveEffects(
   );
   for (const id of milestones) steps.push(milestoneStep(id, holdMs));
   for (const era of events.eras) {
+    // Las demás transiciones (3.3 y 3.4) todavía usan el camino de la disolución.
+    if (eraTransition(era) === 'cooling') {
+      steps.push(step({ delayMs: holdMs, sequence: coolingSpec(era, reduceMotion) }));
+      continue;
+    }
     steps.push(
       step({
         delayMs: holdMs,

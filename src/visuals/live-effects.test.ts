@@ -1,6 +1,7 @@
 import { D, createInitialState, type GameState } from '@/engine';
 import { TITLE_MS } from './fx/title-timing';
-import { SUPERNOVA_LEAD_MS, liveEffects } from './live-effects';
+import { SUPERNOVA_LEAD_MS, eraTransition, liveEffects } from './live-effects';
+import { totalMs } from './sequence/timeline';
 
 const base = createInitialState();
 const none = { eras: [], milestones: [] };
@@ -126,7 +127,7 @@ describe('liveEffects', () => {
       {
         prev: base,
         next: base,
-        events: { eras: ['nucleosynthesis'], milestones: ['firstThreeMinutes'] },
+        events: { eras: ['stellar'], milestones: ['firstThreeMinutes'] },
         crunch: false,
       },
       false,
@@ -134,7 +135,7 @@ describe('liveEffects', () => {
     const titles = steps.filter((s) => s.title).map((s) => ({ t: s.title, at: s.delayMs }));
     // La era es la noticia principal: sale primero, junto a la disolución y al sonido.
     expect(titles).toEqual([
-      { t: { key: 'fx.newEra', era: 'nucleosynthesis' }, at: 0 },
+      { t: { key: 'fx.newEra', era: 'stellar' }, at: 0 },
       { t: { key: 'fx.milestone', id: 'firstThreeMinutes' }, at: TITLE_MS.era },
     ]);
   });
@@ -158,7 +159,7 @@ describe('liveEffects', () => {
       {
         prev: base,
         next: base,
-        events: { eras: ['nucleosynthesis'], milestones: ['firstThreeMinutes'] },
+        events: { eras: ['stellar'], milestones: ['firstThreeMinutes'] },
         crunch: false,
       },
       false,
@@ -166,5 +167,65 @@ describe('liveEffects', () => {
     const era = steps.find((s) => s.sound?.kind === 'newEra')!;
     expect(era.delayMs).toBe(0);
     expect(era.visuals).toContainEqual({ type: 'dissolve' });
+  });
+
+  it('maps each era to its transition sequence', () => {
+    expect(eraTransition('quantum')).toBeNull();
+    expect(eraTransition('nucleosynthesis')).toBe('cooling');
+    expect(eraTransition('stellar')).toBe('darkAges');
+    expect(eraTransition('planet')).toBe('disk');
+  });
+
+  describe('cooling into nucleosynthesis', () => {
+    const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
+      liveEffects(
+        {
+          prev: base,
+          next: base,
+          events: { eras: ['nucleosynthesis'], milestones },
+          crunch: false,
+        },
+        reduce,
+      );
+
+    it('starts one sequence step with the title as a cue, not as a delayed step', () => {
+      const { steps, handled } = buy(false);
+      expect(steps).toHaveLength(1);
+      const [s] = steps;
+      expect(s.delayMs).toBe(0);
+      expect(s.title).toBeNull();
+      expect(s.sound).toBeNull();
+      expect(s.visuals).toEqual([]);
+      expect(s.sequence).toEqual({
+        kind: 'cooling',
+        era: 'nucleosynthesis',
+        labels: ['quantum', 'nucleosynthesis'],
+        cues: [
+          {
+            atMs: totalMs('cooling', false) - 900,
+            title: { key: 'fx.newEra', era: 'nucleosynthesis', subtitleEra: 'nucleosynthesis' },
+            sound: { kind: 'newEra', era: 'nucleosynthesis' },
+            rollLabel: true,
+          },
+        ],
+      });
+      expect(handled.eras).toEqual(['nucleosynthesis']);
+    });
+
+    it('with reduce motion the cue lands at the end of the 500 ms fade', () => {
+      expect(buy(true).steps[0].sequence!.cues[0].atMs).toBe(500);
+    });
+
+    it('a milestone title does not wait for the sequence', () => {
+      const { steps } = buy(false, ['firstThreeMinutes']);
+      const milestone = steps.find((s) => s.title?.key === 'fx.milestone')!;
+      expect(milestone.delayMs).toBe(0);
+      expect(steps.filter((s) => s.sequence)).toHaveLength(1);
+    });
+
+    it('the sequence waits for the supernova when stardust comes with the era', () => {
+      const { steps } = buy(false, ['stardust']);
+      expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
+    });
   });
 });

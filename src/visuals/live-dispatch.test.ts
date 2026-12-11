@@ -221,3 +221,150 @@ describe('a Big Crunch during a sequence', () => {
     }
   });
 });
+
+describe('a cooling transition', () => {
+  const buy = {
+    prev: base,
+    next: base,
+    events: { eras: ['nucleosynthesis' as const], milestones: [] },
+    crunch: false,
+  };
+
+  /** Director real con timers falsos; `d` lo recibe como `director`. */
+  function setup(opts: { reduce?: boolean; live?: boolean } = {}) {
+    const scheduler = createScheduler(jest.fn());
+    const emitted: string[] = [];
+    const director = createDirector({
+      schedule: scheduler.schedule,
+      clear: scheduler.clear,
+      emit: (e) => emitted.push(e.type),
+      setSequence: jest.fn(),
+      lowerSheet: jest.fn(),
+      reduceMotion: () => opts.reduce ?? false,
+    });
+    const d = deps(opts.live ?? true);
+    d.reduceMotion.mockReturnValue(opts.reduce ?? false);
+    d.director = () => director;
+    d.timeLabels = { show: jest.fn(), roll: jest.fn() };
+    return { d, director, emitted };
+  }
+
+  it('starts the sequence through the director and shows the rolling time labels', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director, emitted } = setup();
+      const handled = createLiveHandler(d)(buy);
+      expect(handled.eras).toEqual(['nucleosynthesis']);
+      expect(director.active()).toBe('cooling');
+      expect(emitted).toEqual(['sequence']);
+      expect(d.timeLabels!.show).toHaveBeenCalledWith(['quantum', 'nucleosynthesis']);
+      expect(d.emit).not.toHaveBeenCalled();
+      expect(d.title).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('the title, sound and label roll arrive as a cue, 900 ms before the end', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(buy);
+      jest.advanceTimersByTime(3499);
+      expect(d.title).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(d.title).toHaveBeenCalledWith({
+        key: 'fx.newEra',
+        era: 'nucleosynthesis',
+        subtitleEra: 'nucleosynthesis',
+      });
+      expect(d.sound).toHaveBeenCalledWith({ kind: 'newEra', era: 'nucleosynthesis' });
+      expect(d.timeLabels!.roll).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(900);
+      expect(director.active()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('skipping brings the title forward', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(buy);
+      director.skip();
+      expect(d.title).toHaveBeenCalledTimes(1);
+      expect(d.sound).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(10_000);
+      expect(d.title).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('with reduce motion the sequence is a 500 ms fade', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup({ reduce: true });
+      createLiveHandler(d)(buy);
+      jest.advanceTimersByTime(499);
+      expect(director.active()).toBe('cooling');
+      jest.advanceTimersByTime(1);
+      expect(director.active()).toBeNull();
+      expect(d.title).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('without a director it dissolves and shows the title after 500 ms at most', () => {
+    const d = deps();
+    createLiveHandler(d)(buy);
+    expect(d.emit).toHaveBeenCalledWith({ type: 'dissolve' });
+    const [run, ms] = d.schedule.mock.calls[0];
+    expect(ms).toBe(500);
+    run();
+    expect(d.title).toHaveBeenCalledTimes(1);
+  });
+
+  it('buying another era mid-sequence ends the first and starts the new one', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      const handler = createLiveHandler(d);
+      handler(buy);
+      handler({ ...buy, events: { eras: ['nucleosynthesis'], milestones: [] } });
+      // La primera se cerró (su título se adelantó) y hay una nueva en curso.
+      expect(d.title).toHaveBeenCalledTimes(1);
+      expect(director.active()).toBe('cooling');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows nothing when the universe is not on screen', () => {
+    const { d, director } = setup({ live: false });
+    expect(createLiveHandler(d)(buy)).toEqual({ eras: [], milestones: [] });
+    expect(director.active()).toBeNull();
+  });
+
+  it('with the supernova first the sequence starts after the hold, and falls back to a notice', () => {
+    jest.useFakeTimers();
+    const { d, director } = setup();
+    createLiveHandler(d)({
+      ...buy,
+      events: { eras: ['nucleosynthesis'], milestones: ['stardust'] },
+    });
+    expect(director.active()).toBeNull();
+    const delayed = d.schedule.mock.calls.find(([, ms]) => ms === SUPERNOVA_LEAD_MS)![0];
+    d.isLive.mockReturnValue(false);
+    delayed();
+    expect(director.active()).toBeNull();
+    expect(d.fallback).toHaveBeenCalledWith({ kind: 'era', id: 'nucleosynthesis' });
+    d.isLive.mockReturnValue(true);
+    delayed();
+    expect(director.active()).toBe('cooling');
+    director.skip();
+    jest.useRealTimers();
+  });
+});

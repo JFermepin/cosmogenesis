@@ -4,6 +4,7 @@ import { useGameStore } from '@/store/game-store';
 import { enqueueNotices, modalShowing } from '@/store/notices';
 import { useFxStore } from './fx/fx-store';
 import type { LiveDeps } from './live-dispatch';
+import { getDirector } from './sequence/instance';
 import type { VisualEvent } from './visual-events';
 
 export interface AppLiveEnv {
@@ -54,6 +55,14 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
     },
     schedule: env.schedule,
     skipSequence: env.skipSequence,
+    director: getDirector,
+    timeLabels: {
+      show: (eras) => {
+        const t = env.getT();
+        useFxStore.getState().showTimeLabels(eras.map((era) => t(`era.${era}.time`)));
+      },
+      roll: () => useFxStore.getState().rollTimeLabel(),
+    },
     fallback: (notice) =>
       useGameStore.setState((s) => ({ notices: enqueueNotices(s.notices, [notice]) })),
   };
