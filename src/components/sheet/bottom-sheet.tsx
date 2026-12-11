@@ -21,7 +21,7 @@ import { UniverseScreen } from '@/screens/universe';
 import { UpgradesScreen } from '@/screens/upgrades';
 import { useGameStore } from '@/store/game-store';
 import { useSettingsStore } from '@/store/settings-store';
-import { useUiStore } from '@/store/ui-store';
+import { markInteraction, useUiStore } from '@/store/ui-store';
 import { colors, radius, spacing } from '@/theme';
 import { SectionBar } from './section-bar';
 import {
@@ -49,9 +49,14 @@ const SECTION_VIEWS = {
   journal: JournalScreen,
 } as const satisfies Record<SheetSection, () => React.JSX.Element>;
 
-/** Cambia la altura o la sección, con un toque háptico suave si cambió la altura. */
+/**
+ * Cambia la altura o la sección, con un toque háptico suave si cambió la altura. También cuenta
+ * como interacción (modo contemplar): así lo hacen las acciones de accesibilidad del asa y de las
+ * secciones, que no generan toques.
+ */
 function commit(next: SheetState): void {
   const { sheet, setSheet } = useUiStore.getState();
+  markInteraction();
   if (next.height !== sheet.height && useSettingsStore.getState().haptics) {
     expoHapticsPlayer.play('light');
   }
@@ -181,6 +186,8 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
               accessibilityRole="button"
               accessibilityLabel={t('sheet.handle')}
               accessibilityHint={t('sheet.handleHint')}
+              // Expandida = cualquier altura distinta de la baja.
+              accessibilityState={{ expanded: !low }}
               // Arrastrar no es accesible: el lector ofrece subir y bajar como acciones.
               accessibilityActions={[
                 { name: 'expand', label: t('sheet.expand') },

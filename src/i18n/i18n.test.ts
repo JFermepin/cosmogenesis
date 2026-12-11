@@ -1,13 +1,17 @@
 import {
+  ARCHETYPE_IDS,
   CONSTANT_IDS,
   ERA_IDS,
   GENERATOR_IDS,
   MILESTONE_EVENTS,
   MILESTONE_IDS,
   PERMANENT_UPGRADE_IDS,
+  PERMANENT_UPGRADES,
   PROJECT_IDS,
   RESOURCE_IDS,
+  TIERED_UPGRADE_IDS,
   UPGRADE_IDS,
+  UPGRADES,
 } from '../engine';
 import en from './en.json';
 import es from './es.json';
@@ -27,7 +31,7 @@ const flatEs = flatten(es);
 const flatEn = flatten(en);
 
 const contentKeys = [
-  ...ERA_IDS.map((id) => `era.${id}.name`),
+  ...ERA_IDS.flatMap((id) => [`era.${id}.name`, `era.${id}.time`]),
   ...RESOURCE_IDS.map((id) => `resource.${id}`),
   ...GENERATOR_IDS.flatMap((id) => [`generator.${id}.name`, `generator.${id}.description`]),
   ...UPGRADE_IDS.flatMap((id) => [`upgrade.${id}.name`, `upgrade.${id}.description`]),
@@ -40,6 +44,12 @@ const contentKeys = [
   ]),
   ...CONSTANT_IDS.flatMap((id) => [`constant.${id}.name`, `constant.${id}.description`]),
   ...PERMANENT_UPGRADE_IDS.flatMap((id) => [`permanent.${id}.name`, `permanent.${id}.description`]),
+  ...ARCHETYPE_IDS.flatMap((id) => [
+    `archetype.${id}.name`,
+    `archetype.${id}.bonus`,
+    `archetype.${id}.fact`,
+  ]),
+  ...TIERED_UPGRADE_IDS.flatMap((id) => [`tiered.${id}.name`, `tiered.${id}.description`]),
 ];
 
 describe('translations', () => {
@@ -69,6 +79,36 @@ describe('placeholders', () => {
   it('no translation uses the reserved i18next option count as a placeholder', () => {
     for (const value of [...Object.values(flatEs), ...Object.values(flatEn)]) {
       expect(vars(value)).not.toContain('count');
+    }
+  });
+});
+
+describe('numbers that come from the content', () => {
+  // El balance se recalibra: un factor escrito a mano en el texto quedaría desactualizado.
+  const withNumber = [
+    ...UPGRADE_IDS.filter((id) => 'factor' in UPGRADES[id].effect).map(
+      (id) => `upgrade.${id}.description`,
+    ),
+    ...PERMANENT_UPGRADE_IDS.filter(
+      (id) => PERMANENT_UPGRADES[id].effect.type !== 'unlocksProject',
+    ).map((id) => `permanent.${id}.description`),
+    ...ARCHETYPE_IDS.map((id) => `archetype.${id}.bonus`),
+  ];
+
+  it.each(withNumber)('%s takes its number from {{value}} in both languages', (key) => {
+    expect(vars(flatEs[key])).toContain('value');
+    expect(vars(flatEn[key])).toContain('value');
+  });
+
+  it('the descriptions do not repeat the number as a word or digit', () => {
+    // "triple alfa" / "triple-alpha" es el nombre del proceso, no un factor.
+    const esWords = /\d|doble|triple|cuádruple|cinco|veces/i;
+    const enWords = /\d|twice|double|triple|three|five|times/i;
+    for (const key of withNumber.filter((k) => !k.startsWith('archetype.'))) {
+      const es = flatEs[key].replace(/triple alfa/gi, '');
+      const en = flatEn[key].replace(/triple-alpha/gi, '');
+      expect({ key, es: esWords.test(es) }).toEqual({ key, es: false });
+      expect({ key, en: enWords.test(en) }).toEqual({ key, en: false });
     }
   });
 });

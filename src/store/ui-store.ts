@@ -6,6 +6,21 @@ import { INITIAL_SHEET, type SheetState } from '@/components/sheet/sheet-model';
 export const DEV_SPEEDS = [1, 10, 100] as const;
 export type DevSpeed = (typeof DEV_SPEEDS)[number];
 
+let lastInteractionAt = Date.now();
+
+/**
+ * Anota que el jugador interactuó (toques, acciones de accesibilidad, volver de Ajustes). Es una
+ * variable de módulo y no estado de Zustand: cambia en cada toque y nadie se suscribe a ella.
+ */
+export function markInteraction(): void {
+  lastInteractionAt = Date.now();
+}
+
+/** Cuándo (ms, Date.now) fue la última interacción; el modo contemplar la consulta cada segundo. */
+export function getLastInteractionAt(): number {
+  return lastInteractionAt;
+}
+
 /** Estado de interfaz que no es parte de la partida (no se guarda en la Fase 4). */
 interface UiStore {
   /** Era que muestran Universo y Mejoras; null = la más nueva desbloqueada. */
@@ -55,6 +70,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
 
 /** Vuelve al estado inicial (tests). */
 export function resetUiStore(): void {
+  lastInteractionAt = Date.now();
   useUiStore.setState({
     selectedEra: null,
     devSpeed: 1,
