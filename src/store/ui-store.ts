@@ -35,6 +35,8 @@ interface UiStore {
   contemplateBlocked: boolean;
   /** Secuencia a pantalla completa en curso (HUD, hoja y contemplar la respetan); la maneja el director. */
   sequence: SequenceKind | null;
+  /** Vista previa de una transición pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
+  devPreview: SequenceKind | null;
   selectEra: (era: EraId) => void;
   followNewestEra: () => void;
   setDevSpeed: (speed: DevSpeed) => void;
@@ -42,6 +44,9 @@ interface UiStore {
   setSheet: (sheet: SheetState) => void;
   setContemplateBlocked: (blocked: boolean) => void;
   setSequence: (sequence: SequenceKind | null) => void;
+  requestDevPreview: (kind: SequenceKind) => void;
+  /** Devuelve la vista previa pedida y la borra: se consume una sola vez. */
+  takeDevPreview: () => SequenceKind | null;
 }
 
 /** El modo contemplar no baja la hoja si algo lo bloquea o corre una secuencia. */
@@ -58,6 +63,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   sheet: INITIAL_SHEET,
   contemplateBlocked: false,
   sequence: null,
+  devPreview: null,
   // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
   selectEra: (era) => {
     if (get().selectedEra !== era) set({ selectedEra: era });
@@ -81,6 +87,12 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   setSequence: (sequence) => {
     if (get().sequence !== sequence) set({ sequence });
   },
+  requestDevPreview: (devPreview) => set({ devPreview }),
+  takeDevPreview: () => {
+    const { devPreview } = get();
+    if (devPreview !== null) set({ devPreview: null });
+    return devPreview;
+  },
 }));
 
 /** Vuelve al estado inicial (tests). */
@@ -93,5 +105,6 @@ export function resetUiStore(): void {
     sheet: INITIAL_SHEET,
     contemplateBlocked: false,
     sequence: null,
+    devPreview: null,
   });
 }

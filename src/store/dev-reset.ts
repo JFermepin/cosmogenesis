@@ -1,0 +1,27 @@
+import { useFxStore } from '@/visuals/fx/fx-store';
+import { getDirector } from '@/visuals/sequence/instance';
+import { resetGameStore } from './game-store';
+import { saveNow } from './persistence';
+import { INITIAL_SHEET } from '@/components/sheet/sheet-model';
+import { useUiStore } from './ui-store';
+
+/**
+ * Solo desarrollo: deja la partida como nueva (vuelve el prólogo), la guarda para que sobreviva al
+ * reinicio de la app y limpia lo visual (secuencia en curso, títulos, hoja, era elegida).
+ */
+export function resetProgress(): void {
+  getDirector()?.skip();
+  const fx = useFxStore.getState();
+  fx.clearWaitingTitles();
+  fx.hideTimeLabels();
+  resetGameStore();
+  // Sin tocar la velocidad de desarrollo ni el alto medido del HUD.
+  useUiStore.setState({
+    selectedEra: null,
+    sheet: INITIAL_SHEET,
+    contemplateBlocked: false,
+    sequence: null,
+    devPreview: null,
+  });
+  saveNow();
+}

@@ -34,7 +34,9 @@ import { useFxStore } from '@/visuals/fx/fx-store';
 import { SkipLayer } from '@/visuals/fx/skip-layer';
 import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
 import { createAppLiveDeps } from '@/visuals/app-live-deps';
-import { createLiveHandler } from '@/visuals/live-dispatch';
+import { previewSpec } from '@/visuals/dev-previews';
+import { createLiveHandler, playSequence } from '@/visuals/live-dispatch';
+import type { LiveDeps } from '@/visuals/live-dispatch';
 import { createScheduler } from '@/visuals/live-schedule';
 import { createDirector } from '@/visuals/sequence/director';
 import { getDirector, setDirector } from '@/visuals/sequence/instance';
@@ -67,25 +69,25 @@ export function MainScreen() {
   reduceMotionRef.current = reduceMotion;
   const tRef = useRef(t);
   tRef.current = t;
+  const liveDepsRef = useRef<LiveDeps | null>(null);
   // El live handler depende de que esta pantalla no se congele al abrir Ajustes (sin freezeOnBlur).
   useEffect(() => {
     const scheduler = createScheduler(reportError);
-    setLiveHandler(
-      createLiveHandler(
-        createAppLiveDeps({
-          // '/' ahora es toda la pantalla principal: "se está viendo el Universo" = estar en '/'.
-          getPathname: () => pathnameRef.current,
-          getT: () => tRef.current,
-          reduceMotion: () => reduceMotionRef.current,
-          isAppActive: () => AppState.currentState === 'active',
-          emitVisual,
-          feedback,
-          schedule: scheduler.schedule,
-          skipSequence: () => getDirector()?.skip(),
-        }),
-      ),
-    );
+    const deps = createAppLiveDeps({
+      // '/' ahora es toda la pantalla principal: "se está viendo el Universo" = estar en '/'.
+      getPathname: () => pathnameRef.current,
+      getT: () => tRef.current,
+      reduceMotion: () => reduceMotionRef.current,
+      isAppActive: () => AppState.currentState === 'active',
+      emitVisual,
+      feedback,
+      schedule: scheduler.schedule,
+      skipSequence: () => getDirector()?.skip(),
+    });
+    liveDepsRef.current = deps;
+    setLiveHandler(createLiveHandler(deps));
     return () => {
+      liveDepsRef.current = null;
       // Los pasos diferidos del handler viejo no deben correr con el nuevo.
       scheduler.clear();
       setLiveHandler(null);
@@ -119,6 +121,18 @@ export function MainScreen() {
       useUiStore.getState().setSequence(null);
     };
   }, []);
+
+  // Solo desarrollo: Ajustes pide la vista previa de una transición; se reproduce al volver acá,
+  // con la misma spec (cues, títulos, sonidos) que la compra real y sin tocar la partida.
+  const devPreview = useUiStore((s) => s.devPreview);
+  useEffect(() => {
+    if (!__DEV__ || devPreview === null || pathname !== '/') return;
+    const kind = useUiStore.getState().takeDevPreview();
+    const director = getDirector();
+    const deps = liveDepsRef.current;
+    const spec = kind && previewSpec(kind, reduceMotionRef.current);
+    if (spec && director && deps) playSequence(director, spec, deps);
+  }, [devPreview, pathname]);
 
   // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
   // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.

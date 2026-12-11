@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 import { ChipGroup } from '@/components/chip-group';
 import { SUPPORTED_LANGUAGES, currentLanguage } from '@/i18n';
 import type { ToggleKey } from '@/persistence';
 import { isSentryEnabled, sendTestError } from '@/services/sentry';
+import { resetProgress } from '@/store/dev-reset';
 import { persistLanguage, persistToggle } from '@/store/persistence';
 import { useSettingsStore } from '@/store/settings-store';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
+import { DEV_PREVIEWS } from '@/visuals/dev-previews';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
 
 const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
@@ -83,7 +85,47 @@ function DevSpeedSetting() {
         onSelect={(key) => setDevSpeed(Number(key) as DevSpeed)}
       />
       <Text style={[type.muted, styles.hint]}>{t('settings.devSpeedHint')}</Text>
+      <DevTools />
       <SentryTest />
+    </>
+  );
+}
+
+function DevTools() {
+  const { t } = useTranslation();
+  const requestDevPreview = useUiStore((s) => s.requestDevPreview);
+  const confirmReset = () =>
+    Alert.alert(t('settings.devReset'), t('settings.devResetConfirm'), [
+      { text: t('settings.devResetCancel'), style: 'cancel' },
+      {
+        text: t('settings.devResetAction'),
+        style: 'destructive',
+        onPress: () => {
+          resetProgress();
+          router.back();
+        },
+      },
+    ]);
+  return (
+    <>
+      <Text style={[type.heading, styles.section]}>{t('settings.devPreviews')}</Text>
+      {DEV_PREVIEWS.map(({ kind }) => (
+        <Pressable
+          key={kind}
+          accessibilityRole="button"
+          onPress={() => {
+            requestDevPreview(kind);
+            router.back();
+          }}
+          style={styles.testButton}
+        >
+          <Text style={[type.body, styles.testButtonText]}>{t(`settings.devPreview.${kind}`)}</Text>
+        </Pressable>
+      ))}
+      <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
+      <Pressable accessibilityRole="button" onPress={confirmReset} style={styles.testButton}>
+        <Text style={[type.body, styles.testButtonText]}>{t('settings.devReset')}</Text>
+      </Pressable>
     </>
   );
 }

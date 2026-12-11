@@ -75,7 +75,7 @@ const hitAt = (name: 'hit1' | 'hit2'): number =>
   phaseStart('cooling', name) +
   SEQUENCES.cooling.find((p) => p.name === name)!.ms * COOLING_IMPACT_AT;
 
-function coolingSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+export function coolingSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
   const total = totalMs('cooling', reduceMotion);
   return {
     kind: 'cooling',

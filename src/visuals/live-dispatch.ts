@@ -48,17 +48,34 @@ function noticeOf(cue: TitleCue, handled: ProgressEvents): Notice | null {
   return null;
 }
 
+type CueDeps = Pick<LiveDeps, 'title' | 'sound' | 'timeLabels'>;
+
+/** Cómo se ejecuta un cue de secuencia: rótulo, título y sonido. */
+const cueRunner = (deps: CueDeps) => (cue: SequenceSpec['cues'][number]) => () => {
+  if (cue.rollLabel) deps.timeLabels?.roll();
+  if (cue.title) deps.title(cue.title);
+  if (cue.sound) deps.sound(cue.sound);
+};
+
+/** Arranca `spec` en el director con sus cues y rótulos (lo usan el live handler y las vistas previas). */
+export function playSequence(director: Director, spec: SequenceSpec, deps: CueDeps): void {
+  const runCue = cueRunner(deps);
+  // Primero `start`: si cierra otra secuencia, su cierre oculta los rótulos y no debe ocultar estos.
+  director.start(
+    spec.kind,
+    spec.cues.map((cue) => ({ atMs: cue.atMs, run: runCue(cue), skippable: cue.skippable })),
+    () => {},
+  );
+  deps.timeLabels?.show(spec.labels);
+}
+
 export function createLiveHandler(deps: LiveDeps): LiveHandler {
   // Cada Big Crunch abre una generación: los pasos diferidos del universo anterior ya no corren
   // (si no, la era `planet` del universo viejo pisaría a la `quantum` del nuevo).
   let generation = 0;
   const isLive = (crunch: boolean) => (crunch ? deps.isActive() : deps.isLive());
   const startSequence = (spec: SequenceSpec, scheduledIn: number) => {
-    const runCue = (cue: SequenceSpec['cues'][number]) => () => {
-      if (cue.rollLabel) deps.timeLabels?.roll();
-      if (cue.title) deps.title(cue.title);
-      if (cue.sound) deps.sound(cue.sound);
-    };
+    const runCue = cueRunner(deps);
     const director = deps.director?.() ?? null;
     if (director === null) {
       deps.emit({ type: 'dissolve' });
@@ -75,13 +92,7 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
       }
       return;
     }
-    // Primero `start`: si cierra otra secuencia, su cierre oculta los rótulos y no debe ocultar estos.
-    director.start(
-      spec.kind,
-      spec.cues.map((cue) => ({ atMs: cue.atMs, run: runCue(cue), skippable: cue.skippable })),
-      () => {},
-    );
-    deps.timeLabels?.show(spec.labels);
+    playSequence(director, spec, deps);
   };
   const run = (step: LiveStep, scheduledIn: number) => {
     if (step.sequence) startSequence(step.sequence, scheduledIn);

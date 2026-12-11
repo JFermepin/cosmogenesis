@@ -93,3 +93,11 @@ describe('sequence', () => {
     expect(useUiStore.getState().sequence).toBeNull();
   });
 });
+
+describe('dev preview request', () => {
+  it('is consumed only once', () => {
+    useUiStore.getState().requestDevPreview('cooling');
+    expect(useUiStore.getState().takeDevPreview()).toBe('cooling');
+    expect(useUiStore.getState().takeDevPreview()).toBeNull();
+  });
+});
