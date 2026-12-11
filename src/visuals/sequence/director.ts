@@ -11,6 +11,8 @@ export interface DirectorDeps {
   setSequence: (kind: SequenceKind | null) => void;
   lowerSheet: () => void;
   reduceMotion: () => boolean;
+  /** Corre al cerrar una secuencia (fin natural, salteo o reemplazo): p. ej. ocultar rótulos. */
+  onFinish?: () => void;
   /** Un cue o `onEnd` que lanza se reporta y no corta el resto. */
   report?: (message: string, context: Record<string, unknown>) => void;
 }
@@ -25,6 +27,8 @@ interface Running {
   kind: SequenceKind;
   cues: { at: number; run: () => void; ran: boolean }[];
   onEnd: () => void;
+  /** Ya se está cerrando: una reentrada (skip dentro de un cue) no hace nada. */
+  closing: boolean;
 }
 
 export interface Director {
@@ -52,20 +56,27 @@ export function createDirector(deps: DirectorDeps): Director {
     guarded('cue', cue.run);
   };
 
-  /** La única ruta de cierre: fin natural y salteo. */
-  const finish = (running: Running) => {
-    if (current !== running) return;
+  /**
+   * La única ruta de cierre: fin natural, salteo y reemplazo. Con `replacing` no se pasa por
+   * `setSequence(null)`: la secuencia nueva la fija enseguida y el HUD no parpadea.
+   */
+  const finish = (running: Running, replacing = false) => {
+    if (current !== running || running.closing) return;
+    running.closing = true;
     for (const cue of running.cues) runCue(cue);
     deps.emit({ type: 'sequenceEnd' });
     deps.clear();
     current = null;
-    deps.setSequence(null);
+    if (!replacing) deps.setSequence(null);
+    guarded('finish', () => deps.onFinish?.());
     guarded('onEnd', running.onEnd);
   };
 
   return {
     start(kind, cues, onEnd) {
-      if (current !== null) finish(current);
+      if (current !== null) finish(current, true);
+      // Si el `onEnd` de la anterior arrancó otra, esa también se cierra: manda este `start`.
+      if (current !== null) finish(current, true);
       const reduce = deps.reduceMotion();
       const durationMs = totalMs(kind, reduce);
       const running: Running = {
@@ -78,6 +89,7 @@ export function createDirector(deps: DirectorDeps): Director {
           }))
           .sort((a, b) => a.at - b.at),
         onEnd,
+        closing: false,
       };
       current = running;
       deps.emit({ type: 'sequence', kind, durationMs });

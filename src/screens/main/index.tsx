@@ -26,13 +26,14 @@ import {
 import { CosmosCanvas } from '@/visuals/cosmos-canvas';
 import { CrtOverlay } from '@/visuals/crt-overlay';
 import { FxLayer } from '@/visuals/fx/fx-layer';
+import { useFxStore } from '@/visuals/fx/fx-store';
 import { SkipLayer } from '@/visuals/fx/skip-layer';
 import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
 import { createAppLiveDeps } from '@/visuals/app-live-deps';
 import { createLiveHandler } from '@/visuals/live-dispatch';
 import { createScheduler } from '@/visuals/live-schedule';
 import { createDirector } from '@/visuals/sequence/director';
-import { setDirector } from '@/visuals/sequence/instance';
+import { getDirector, setDirector } from '@/visuals/sequence/instance';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import { emitVisual, uiShake } from '@/visuals/visual-bus';
 
@@ -76,6 +77,7 @@ export function MainScreen() {
           emitVisual,
           feedback,
           schedule: scheduler.schedule,
+          skipSequence: () => getDirector()?.skip(),
         }),
       ),
     );
@@ -90,21 +92,24 @@ export function MainScreen() {
   // cancela solo sus pasos y no los del live handler.
   useEffect(() => {
     const scheduler = createScheduler(reportError);
-    setDirector(
-      createDirector({
-        schedule: scheduler.schedule,
-        clear: scheduler.clear,
-        emit: emitVisual,
-        setSequence: (kind) => useUiStore.getState().setSequence(kind),
-        lowerSheet: () => {
-          const { sheet, setSheet } = useUiStore.getState();
-          setSheet(lower(sheet));
-        },
-        reduceMotion: () => reduceMotionRef.current,
-        report: reportError,
-      }),
-    );
+    const director = createDirector({
+      schedule: scheduler.schedule,
+      clear: scheduler.clear,
+      emit: emitVisual,
+      setSequence: (kind) => useUiStore.getState().setSequence(kind),
+      lowerSheet: () => {
+        const { sheet, setSheet } = useUiStore.getState();
+        setSheet(lower(sheet));
+      },
+      reduceMotion: () => reduceMotionRef.current,
+      report: reportError,
+      onFinish: () => useFxStore.getState().hideTimeLabels(),
+    });
+    setDirector(director);
     return () => {
+      // Cierra lo que corra: los cues pendientes (p. ej. encender el Big Bang) y `onEnd` no se pierden.
+      director.skip();
+      useFxStore.getState().hideTimeLabels();
       scheduler.clear();
       setDirector(null);
       useUiStore.getState().setSequence(null);
@@ -187,6 +192,8 @@ export function MainScreen() {
         <Animated.View
           style={[StyleSheet.absoluteFill, chromeStyle]}
           pointerEvents={sequence === null ? 'box-none' : 'none'}
+          importantForAccessibility={sequence === null ? 'auto' : 'no-hide-descendants'}
+          accessibilityElementsHidden={sequence !== null}
         >
           <Hud />
           {hudBottom !== null && (

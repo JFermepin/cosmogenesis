@@ -15,6 +15,8 @@ export interface LiveDeps {
   flash: (kind: FlashKind) => void;
   sound: (cue: SoundCue) => void;
   schedule: (run: () => void, ms: number) => void;
+  /** Termina la secuencia en curso (si hay) antes de reiniciar el universo. */
+  skipSequence?: () => void;
   /** Encola el aviso de siempre de lo que se iba a animar y ya no se pudo. */
   fallback: (notice: Notice) => void;
 }
@@ -46,7 +48,11 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
   return (change) => {
     // El Big Crunch se confirma en Constantes y vuelve a Universo: se anima con la app activa.
     // La generación avanza aunque no se anime: los pasos del universo viejo no deben correr.
-    if (change.crunch) generation++;
+    // Antes del reset: los cues pendientes corren como parte del universo viejo.
+    if (change.crunch) {
+      deps.skipSequence?.();
+      generation++;
+    }
     if (!isLive(change.crunch)) return NONE;
     const scheduledIn = generation;
     const { steps, handled } = liveEffects(change, deps.reduceMotion());

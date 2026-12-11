@@ -1,4 +1,6 @@
 import { createInitialState } from '@/engine';
+import { createDirector } from './sequence/director';
+import { createScheduler } from './live-schedule';
 import { createLiveHandler, type LiveDeps } from './live-dispatch';
 
 const base = createInitialState();
@@ -14,6 +16,7 @@ function deps(live = true): jest.Mocked<LiveDeps> {
     sound: jest.fn(),
     schedule: jest.fn(),
     fallback: jest.fn(),
+    skipSequence: jest.fn(),
   };
 }
 
@@ -179,5 +182,52 @@ describe('createLiveHandler', () => {
     d.isLive.mockReturnValue(false);
     titleStep();
     expect(d.fallback).not.toHaveBeenCalled();
+  });
+});
+
+describe('a Big Crunch during a sequence', () => {
+  const crunch = {
+    prev: base,
+    next: base,
+    events: { eras: [], milestones: [] },
+    crunch: true,
+  };
+
+  it('asks to skip the sequence before the reset, even outside Universe', () => {
+    const d = deps(false);
+    const order: string[] = [];
+    jest.mocked(d.skipSequence!).mockImplementation(() => void order.push('skip'));
+    d.emit.mockImplementation((event) => order.push(event.type));
+    createLiveHandler(d)(crunch);
+    expect(order[0]).toBe('skip');
+    expect(order).toContain('crunch');
+  });
+
+  it('ends the real director: pending cues run now and none run over the new universe', () => {
+    jest.useFakeTimers();
+    try {
+      const scheduler = createScheduler(jest.fn());
+      const ran: string[] = [];
+      const director = createDirector({
+        schedule: scheduler.schedule,
+        clear: scheduler.clear,
+        emit: jest.fn(),
+        setSequence: jest.fn(),
+        lowerSheet: jest.fn(),
+        reduceMotion: () => false,
+      });
+      director.start('cooling', [{ atMs: 3000, run: () => ran.push('title') }], () =>
+        ran.push('end'),
+      );
+      const d = deps();
+      jest.mocked(d.skipSequence!).mockImplementation(() => director.skip());
+      createLiveHandler(d)(crunch);
+      expect(director.active()).toBeNull();
+      expect(ran).toEqual(['title', 'end']);
+      jest.advanceTimersByTime(10_000);
+      expect(ran).toEqual(['title', 'end']);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

@@ -15,6 +15,7 @@ export interface AppLiveEnv {
   emitVisual: (event: VisualEvent) => void;
   feedback: Pick<Feedback, 'newEra' | 'milestone' | 'bigCrunch'>;
   schedule: (run: () => void, ms: number) => void;
+  skipSequence?: () => void;
 }
 
 /** Las dependencias reales del live handler: la app, el store de la partida y los efectos. */
@@ -52,6 +53,7 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
       else env.feedback.bigCrunch();
     },
     schedule: env.schedule,
+    skipSequence: env.skipSequence,
     fallback: (notice) =>
       useGameStore.setState((s) => ({ notices: enqueueNotices(s.notices, [notice]) })),
   };

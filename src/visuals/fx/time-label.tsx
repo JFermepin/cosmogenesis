@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { memo, useEffect, useState } from 'react';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -31,19 +31,22 @@ interface Props {
 export const TimeLabel = memo(function TimeLabel({ labels, index, stepMs, top }: Props) {
   const reduceMotion = useReducedMotion();
   const p = useSharedValue(1);
-  const previous = useRef(index);
-  const from = previous.current;
+  // Estado derivado: el rótulo anterior se fija durante el render en que cambia `index`.
+  const [shown, setShown] = useState({ index, from: index });
+  if (shown.index !== index) setShown({ index, from: shown.index });
+  const from = shown.from;
 
   useEffect(() => {
-    if (previous.current === index) return;
+    if (from === index) return;
+    // El último rótulo es el subtítulo del título, que ya lo anuncia.
+    if (index < labels.length - 1) AccessibilityInfo.announceForAccessibility(labels[index]);
     if (reduceMotion) {
       p.set(1);
     } else {
       p.set(0);
       p.set(withTiming(1, { duration: stepMs, easing: Easing.steps(4) }));
     }
-    previous.current = index;
-  }, [index, p, reduceMotion, stepMs]);
+  }, [from, index, labels, p, reduceMotion, stepMs]);
 
   const outgoing = useAnimatedStyle(() => {
     const t = p.get();

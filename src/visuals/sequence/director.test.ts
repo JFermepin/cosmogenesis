@@ -10,6 +10,7 @@ function harness(reduce = false) {
   const events: VisualEvent[] = [];
   const log: string[] = [];
   const sequences: (SequenceKind | null)[] = [];
+  const onFinish = jest.fn();
   const clear = jest.fn(() => {
     pending = [];
   });
@@ -23,6 +24,7 @@ function harness(reduce = false) {
     setSequence: (kind) => sequences.push(kind),
     lowerSheet: () => log.push('lowerSheet'),
     reduceMotion: () => reduce,
+    onFinish,
   });
   const advance = (ms: number) => {
     const target = now + ms;
@@ -39,7 +41,7 @@ function harness(reduce = false) {
     now = target;
   };
   const cue = (atMs: number, name: string): Cue => ({ atMs, run: () => log.push(name) });
-  return { director, events, log, sequences, clear, advance, cue };
+  return { director, events, log, sequences, clear, advance, cue, onFinish };
 }
 
 describe('createDirector', () => {
@@ -136,7 +138,7 @@ describe('createDirector', () => {
     expect(first).toHaveBeenCalledTimes(1);
     expect(h.log).toContain('x');
     expect(h.director.active()).toBe('disk');
-    expect(h.sequences).toEqual(['cooling', null, 'disk']);
+    expect(h.sequences).toEqual(['cooling', 'disk']);
     // El fin viejo no cierra la nueva.
     h.advance(totalMs('cooling', false) - 100);
     expect(h.director.active()).toBe('disk');
@@ -172,5 +174,59 @@ describe('createDirector', () => {
     h.director.skip();
     expect(h.log).toContain('after');
     expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls onFinish on natural end, on skip and when another start closes it', () => {
+    const h = harness();
+    h.director.start('cooling', [], () => {});
+    h.advance(totalMs('cooling', false));
+    expect(h.onFinish).toHaveBeenCalledTimes(1);
+    h.director.start('disk', [], () => {});
+    h.director.skip();
+    expect(h.onFinish).toHaveBeenCalledTimes(2);
+    h.director.start('disk', [], () => {});
+    h.director.start('cooling', [], () => {});
+    expect(h.onFinish).toHaveBeenCalledTimes(3);
+  });
+
+  it('a start over an active sequence never passes through setSequence(null)', () => {
+    const h = harness();
+    h.director.start('cooling', [], () => {});
+    h.director.start('disk', [], () => {});
+    expect(h.sequences).toEqual(['cooling', 'disk']);
+  });
+
+  it('a start from onEnd of a natural end is not overwritten', () => {
+    const h = harness();
+    h.director.start('cooling', [], () => h.director.start('disk', [], () => {}));
+    h.advance(totalMs('cooling', false));
+    expect(h.director.active()).toBe('disk');
+    h.advance(totalMs('disk', false));
+    expect(h.director.active()).toBeNull();
+    expect(h.sequences).toEqual(['cooling', null, 'disk', null]);
+  });
+
+  it('a start from onEnd of a sequence closed by another start leaves the last start active', () => {
+    const h = harness();
+    const onEnd = jest.fn(() => h.director.start('darkAges', [], () => {}));
+    h.director.start('cooling', [], onEnd);
+    h.director.start('disk', [], () => {});
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(h.director.active()).toBe('disk');
+  });
+
+  it('skip inside a cue is a harmless reentry: the other cues and onEnd run once', () => {
+    const h = harness();
+    const onEnd = jest.fn();
+    h.director.start(
+      'cooling',
+      [{ atMs: 10, run: () => h.director.skip() }, h.cue(20, 'after')],
+      onEnd,
+    );
+    h.advance(10);
+    expect(h.log).toContain('after');
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(h.director.active()).toBeNull();
+    expect(h.log.filter((x) => x === 'sequenceEnd')).toHaveLength(1);
   });
 });
