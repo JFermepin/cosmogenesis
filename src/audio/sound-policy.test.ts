@@ -43,6 +43,15 @@ describe('sound policy', () => {
     expect(soundFor({ type: 'crunch' }, 'planet', ON)).toBe('crunch');
   });
 
+  it('gives the fusion hits one sound and a haptic that grows with the level', () => {
+    expect(soundFor({ type: 'fusionHit', level: 1 }, 'quantum', ON)).toBe('fusion-hit');
+    expect(soundFor({ type: 'fusionHit', level: 2 }, 'quantum', ON)).toBe('fusion-hit');
+    expect(ALL_SOUND_IDS).toContain('fusion-hit');
+    expect(hapticFor({ type: 'fusionHit', level: 1 }, ON)).toBe('medium');
+    expect(hapticFor({ type: 'fusionHit', level: 2 }, ON)).toBe('heavy');
+    expect(hapticFor({ type: 'fusionHit', level: 1 }, { ...ON, haptics: false })).toBeNull();
+  });
+
   it('gives the prologue and the detonation their own sounds', () => {
     expect(soundFor({ type: 'prologueTap' }, 'quantum', ON)).toBe('prologue-tap');
     expect(soundFor({ type: 'bigBang' }, 'quantum', ON)).toBe('big-bang');
@@ -87,7 +96,7 @@ describe('sound policy', () => {
 
   it('lists every sound once', () => {
     expect(new Set(ALL_SOUND_IDS).size).toBe(ALL_SOUND_IDS.length);
-    // 28 toques + 4×(compra, impacto, era, hito, música) + 16 umbrales + 6 compartidos.
-    expect(ALL_SOUND_IDS).toHaveLength(70);
+    // 28 toques + 4×(compra, impacto, era, hito, música) + 16 umbrales + 7 compartidos.
+    expect(ALL_SOUND_IDS).toHaveLength(71);
   });
 });

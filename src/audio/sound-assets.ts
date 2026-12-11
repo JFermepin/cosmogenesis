@@ -73,4 +73,5 @@ export const SOUND_ASSETS: Readonly<Record<SoundId, number>> = {
   'crunch': require('../../assets/sounds/crunch.wav'),
   'prologue-tap': require('../../assets/sounds/prologue-tap.wav'),
   'big-bang': require('../../assets/sounds/big-bang.wav'),
+  'fusion-hit': require('../../assets/sounds/fusion-hit.wav'),
 };

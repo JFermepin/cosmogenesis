@@ -11,7 +11,12 @@ jest.mock('@/store/report', () => ({ reportError: jest.fn() }));
 
 let pathname = '/';
 const emitVisual = jest.fn();
-const feedback = { newEra: jest.fn(), milestone: jest.fn(), bigCrunch: jest.fn() };
+const feedback = {
+  newEra: jest.fn(),
+  milestone: jest.fn(),
+  bigCrunch: jest.fn(),
+  fusionHit: jest.fn(),
+};
 let scheduler = createScheduler(jest.fn());
 
 beforeEach(() => {

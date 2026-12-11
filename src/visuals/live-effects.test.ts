@@ -201,8 +201,10 @@ describe('liveEffects', () => {
         era: 'nucleosynthesis',
         labels: ['quantum', 'nucleosynthesis'],
         cues: [
+          { atMs: 2295, sound: { kind: 'fusionHit', level: 1 }, skippable: true },
+          { atMs: 3140, sound: { kind: 'fusionHit', level: 2 }, skippable: true },
           {
-            atMs: totalMs('cooling', false) - 900,
+            atMs: 3500,
             title: { key: 'fx.newEra', era: 'nucleosynthesis', subtitleEra: 'nucleosynthesis' },
             sound: { kind: 'newEra', era: 'nucleosynthesis' },
             rollLabel: true,
@@ -212,8 +214,10 @@ describe('liveEffects', () => {
       expect(handled.eras).toEqual(['nucleosynthesis']);
     });
 
-    it('with reduce motion the cue lands at the end of the 500 ms fade', () => {
-      expect(buy(true).steps[0].sequence!.cues[0].atMs).toBe(500);
+    it('with reduce motion there is a single cue at the end of the 500 ms fade, no hits', () => {
+      const cues = buy(true).steps[0].sequence!.cues;
+      expect(cues).toHaveLength(1);
+      expect(cues[0].atMs).toBe(500);
     });
 
     it('a milestone title does not wait for the sequence', () => {

@@ -55,6 +55,7 @@ describe('sound synthesis', () => {
   // Para el resto lo cubre "committed assets": se generaron en otro proceso, byte a byte.
   it('is deterministic with noise', () => {
     expect(renderWav('crunch').equals(renderWav('crunch'))).toBe(true);
+    expect(renderWav('fusion-hit').equals(renderWav('fusion-hit'))).toBe(true);
   });
 
   it('renders every sound audible and without clipping', () => {

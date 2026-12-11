@@ -21,11 +21,13 @@ export interface DirectorDeps {
 export interface Cue {
   atMs: number;
   run: () => void;
+  /** Un efecto de ambiente (golpe, vibración): si se saltea la secuencia, no se ejecuta. */
+  skippable?: boolean;
 }
 
 interface Running {
   kind: SequenceKind;
-  cues: { at: number; run: () => void; ran: boolean }[];
+  cues: { at: number; run: () => void; ran: boolean; skippable: boolean }[];
   onEnd: () => void;
   /** Ya se está cerrando: una reentrada (skip dentro de un cue) no hace nada. */
   closing: boolean;
@@ -63,7 +65,8 @@ export function createDirector(deps: DirectorDeps): Director {
   const finish = (running: Running, replacing = false) => {
     if (current !== running || running.closing) return;
     running.closing = true;
-    for (const cue of running.cues) runCue(cue);
+    // Al saltear, los hitos de ambiente (golpes, vibración) no se amontonan: solo corren los demás.
+    for (const cue of running.cues) if (!cue.skippable) runCue(cue);
     deps.emit({ type: 'sequenceEnd' });
     deps.clear();
     if (current === running) current = null;
@@ -86,6 +89,7 @@ export function createDirector(deps: DirectorDeps): Director {
             at: reduce ? Math.min(cue.atMs, durationMs) : cue.atMs,
             run: cue.run,
             ran: false,
+            skippable: cue.skippable ?? false,
           }))
           .sort((a, b) => a.at - b.at),
         onEnd,

@@ -3,7 +3,7 @@ import type { LiveChange } from '@/store/live-handler';
 import { cosmosStage } from './cosmos-stage';
 import type { FlashKind } from './flash-limiter';
 import { TITLE_MS } from './fx/title-timing';
-import { SEQUENCES, totalMs } from './sequence/timeline';
+import { COOLING_IMPACT_AT, SEQUENCES, phaseStart, totalMs } from './sequence/timeline';
 import type { SequenceKind, VisualEvent } from './visual-events';
 
 export const SUPERNOVA_LEAD_MS = 1400;
@@ -11,7 +11,10 @@ const MILESTONE_BURSTS = 5;
 const ERA_BURSTS = 4;
 
 export type SoundCue =
-  { kind: 'newEra'; era: EraId } | { kind: 'milestone'; id: MilestoneId } | { kind: 'crunch' };
+  | { kind: 'newEra'; era: EraId }
+  | { kind: 'milestone'; id: MilestoneId }
+  | { kind: 'crunch' }
+  | { kind: 'fusionHit'; level: 1 | 2 };
 
 /** `subtitleEra`: la era cuyo rótulo de tiempo (`era.<id>.time`) va debajo del título. */
 export type TitleCue = { subtitleEra?: EraId } & (
@@ -27,6 +30,8 @@ export interface SequenceCue {
   sound?: SoundCue;
   /** Pasa al rótulo de tiempo siguiente. */
   rollLabel?: boolean;
+  /** Efecto de ambiente que no se ejecuta si se saltea la secuencia. */
+  skippable?: boolean;
 }
 
 /** Una transición de era a pantalla completa, con su director. */
@@ -62,8 +67,13 @@ export function eraTransition(era: EraId): SequenceKind | null {
   }
 }
 
-/** Cuánto antes del final de `cooling` entra el título: cuando empieza la fase `warm`. */
-const WARM_MS = SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms;
+/** Cuánto antes del final de `cooling` entra el título: cuando empieza el último golpe. */
+const LAST_HIT_MS = SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms;
+
+/** Cuándo suena el choque de `hit1` o `hit2`: al impacto, no al empezar la fase. */
+const hitAt = (name: 'hit1' | 'hit2'): number =>
+  phaseStart('cooling', name) +
+  SEQUENCES.cooling.find((p) => p.name === name)!.ms * COOLING_IMPACT_AT;
 
 function coolingSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
   const total = totalMs('cooling', reduceMotion);
@@ -72,8 +82,15 @@ function coolingSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
     era,
     labels: ['quantum', era],
     cues: [
+      // Con movimiento reducido es un fundido de 500 ms: sin golpes.
+      ...(reduceMotion
+        ? []
+        : ([
+            { atMs: hitAt('hit1'), sound: { kind: 'fusionHit', level: 1 }, skippable: true },
+            { atMs: hitAt('hit2'), sound: { kind: 'fusionHit', level: 2 }, skippable: true },
+          ] as SequenceCue[])),
       {
-        atMs: reduceMotion ? total : total - WARM_MS,
+        atMs: reduceMotion ? total : total - LAST_HIT_MS,
         title: { key: 'fx.newEra', era, subtitleEra: era },
         sound: { kind: 'newEra', era },
         rollLabel: true,

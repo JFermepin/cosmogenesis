@@ -41,6 +41,8 @@ export interface Feedback {
   prologueTap(): void;
   /** La detonación del Big Bang (fuerte). */
   bigBang(): void;
+  /** Un choque de la fusión (transición `cooling`): 1 = primero (media), 2 = segundo (fuerte). */
+  fusionHit(level: 1 | 2): void;
 
   /** La música suena solo entre `startMusic` y `stopMusic`, y con el ajuste encendido. */
   startMusic(): void;
@@ -132,6 +134,7 @@ export function createFeedback({
     bigCrunch: () => emit({ type: 'crunch' }),
     prologueTap: () => emit({ type: 'prologueTap' }),
     bigBang: () => emit({ type: 'bigBang' }),
+    fusionHit: (level) => emit({ type: 'fusionHit', level }),
 
     startMusic() {
       musicStarted = true;

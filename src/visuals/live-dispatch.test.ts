@@ -287,6 +287,22 @@ describe('a cooling transition', () => {
     }
   });
 
+  it('the two fusion hits sound at their impacts, before the title', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(buy);
+      jest.advanceTimersByTime(2295);
+      expect(d.sound).toHaveBeenLastCalledWith({ kind: 'fusionHit', level: 1 });
+      jest.advanceTimersByTime(845);
+      expect(d.sound).toHaveBeenLastCalledWith({ kind: 'fusionHit', level: 2 });
+      expect(d.title).not.toHaveBeenCalled();
+      director.skip();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('skipping brings the title forward', () => {
     jest.useFakeTimers();
     try {
@@ -294,7 +310,9 @@ describe('a cooling transition', () => {
       createLiveHandler(d)(buy);
       director.skip();
       expect(d.title).toHaveBeenCalledTimes(1);
+      // Solo la fanfarria: los golpes de ambiente no se amontonan al saltear.
       expect(d.sound).toHaveBeenCalledTimes(1);
+      expect(d.sound).toHaveBeenCalledWith({ kind: 'newEra', era: 'nucleosynthesis' });
       jest.advanceTimersByTime(10_000);
       expect(d.title).toHaveBeenCalledTimes(1);
     } finally {

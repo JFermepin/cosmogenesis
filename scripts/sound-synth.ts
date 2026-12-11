@@ -354,6 +354,13 @@ const bigBang = (random: Random) => [
   ...arpeggio('square', [523, 659, 784, 1046, 1318, 1568, 2093], 0.12, 0.05, 0.05, 0.25),
 ];
 
+/** Choque de la fusión: un golpe grave seco y una chispa corta y aguda. */
+const fusionHit = (random: Random) => [
+  tone('triangle', 110, 45, 0.22, 0.24),
+  noise(random, 0.12, 0.14, 0, 6000, 800),
+  tone('square', 1800, 900, 0.07, 0.04, 0.02),
+];
+
 const midi = (note: number) => 440 * Math.pow(2, (note - 69) / 12);
 
 /** Un compás por acorde: arpegio en cada paso y bajo cada dos tiempos. */
@@ -385,6 +392,7 @@ function effectVoices(id: SoundId): Voice[] {
   // Ids con guion propio: no entran en el esquema `tipo-era-extra`.
   if (id === 'prologue-tap') return prologueTap();
   if (id === 'big-bang') return bigBang(random);
+  if (id === 'fusion-hit') return fusionHit(random);
   const [kind, era, extra] = id.split('-') as [string, EraId, string?];
   switch (kind) {
     case 'tap':

@@ -6,6 +6,9 @@ export interface Phase {
   ms: number;
 }
 
+/** En `cooling`, en qué punto (0..1) de `hit1` y `hit2` ocurre el choque; `hit3` choca al empezar. */
+export const COOLING_IMPACT_AT = 0.55;
+
 /** Con movimiento reducido toda secuencia es un fundido de esta duración. */
 const REDUCED_MS = 500;
 
@@ -21,11 +24,13 @@ export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
     { name: 'shock', ms: 1400 },
     { name: 'settle', ms: 400 },
   ],
+  // "Tres minutos": tensión (chaos), silencio (cut) e impacto en tres golpes (hit1..hit3).
   cooling: [
-    { name: 'slow', ms: 1000 },
-    { name: 'trios', ms: 1200 },
-    { name: 'fuse', ms: 1300 },
-    { name: 'warm', ms: 900 },
+    { name: 'chaos', ms: 1400 },
+    { name: 'cut', ms: 400 },
+    { name: 'hit1', ms: 900 },
+    { name: 'hit2', ms: 800 },
+    { name: 'hit3', ms: 900 },
   ],
   darkAges: [
     { name: 'fade', ms: 1000 },
@@ -79,7 +84,7 @@ function clamp01(u: number): number {
   return u <= 0 ? 0 : u >= 1 ? 1 : u;
 }
 
-/** Curvas de aceleración: `out3` frena, `in2` cae, `inOut` suaviza ambos extremos. */
+/** Curvas de aceleración: `out3` frena, `in2` y `in3` caen (la segunda más fuerte), `inOut` suaviza. */
 export const ease = {
   out3(u: number): number {
     'worklet';
@@ -90,6 +95,11 @@ export const ease = {
     'worklet';
     const v = clamp01(u);
     return v * v;
+  },
+  in3(u: number): number {
+    'worklet';
+    const v = clamp01(u);
+    return v * v * v;
   },
   inOut(u: number): number {
     'worklet';

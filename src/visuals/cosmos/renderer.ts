@@ -98,11 +98,12 @@ const FIRED_COLLAPSE = 1;
 const FIRED_FLASH = 2;
 const FIRED_SHOCK = 4;
 const FIRED_WARM = 8;
-/** Disolución corta al saltear `cooling` antes de `warm`. */
+/** Disolución corta al saltear `cooling` antes de `hit3`. */
 const SKIP_DISSOLVE_SECONDS = 0.25;
-const COOLING_SLOW_MS = SEQUENCES.cooling[0].ms;
-const COOLING_WARM_MS = phaseStart('cooling', 'warm');
-/** La disolución de `cooling` dura lo que la fase `warm`. */
+const COOLING_CUT_MS = phaseStart('cooling', 'cut');
+/** Desde acá el último golpe suelta el universo viejo y arranca la disolución a naranja. */
+const COOLING_WARM_MS = phaseStart('cooling', 'hit3');
+/** La disolución de `cooling` dura lo que el último golpe. */
 const COOLING_WARM_SECONDS = SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms / 1000;
 /** Partículas de la onda y apertura de los tres anillos (fracción de media diagonal). */
 const SHOCK_PARTICLES = 220;
@@ -210,9 +211,9 @@ export interface CosmosRenderer {
   wasPrologue: boolean;
   /** La disolución en curso parte del fondo vacío del prólogo y no de una era. */
   fromPrologue: boolean;
-  /** `cooling` en curso: el universo viejo está congelado hasta `warm` o hasta `sequenceEnd`. */
+  /** `cooling` en curso: el universo viejo está congelado hasta `hit3` o hasta `sequenceEnd`. */
   cooling: boolean;
-  /** `cooling` ya entró a `warm`: su disolución está en curso (o terminó). */
+  /** `cooling` ya entró a `hit3`: su disolución está en curso (o terminó). */
   coolingWarmed: boolean;
 }
 
@@ -439,7 +440,7 @@ function stepDetonation(r: CosmosRenderer, input: SceneInput): void {
 
 /**
  * Empieza `cooling`. El evento llega antes que el estado nuevo: lo dibujado en el frame anterior es el
- * universo viejo, que se congela hasta `warm` (o hasta el fin de la secuencia si se saltea). Con
+ * universo viejo, que se congela hasta `hit3` (o hasta el fin de la secuencia si se saltea). Con
  * movimiento reducido no hay secuencia que dibujar: la disolución corta de siempre.
  */
 function beginCooling(r: CosmosRenderer, input: SceneInput, now: number): void {
@@ -450,7 +451,7 @@ function beginCooling(r: CosmosRenderer, input: SceneInput, now: number): void {
   }
   r.cooling = true;
   if (r.frozen !== null) {
-    // Ya hay un congelado (la supernova de antes): es el universo viejo, que ahora espera a `warm`.
+    // Ya hay un congelado (la supernova de antes): es el universo viejo, que ahora espera a `hit3`.
     r.frozen.until = Infinity;
   } else if (r.lastInput !== null) {
     r.frozen = { input: r.lastInput, actors: r.lastActors, until: Infinity };
@@ -458,7 +459,7 @@ function beginCooling(r: CosmosRenderer, input: SceneInput, now: number): void {
 }
 
 /**
- * Fin de `cooling` (natural, salteo o reemplazo): suelta el universo viejo. Si `warm` ya había
+ * Fin de `cooling` (natural, salteo o reemplazo): suelta el universo viejo. Si `hit3` ya había
  * empezado, su disolución sigue sola (sin salto). Si se saltea antes, arranca una disolución corta
  * desde el universo viejo hacia la era nueva en vez de cortar en seco.
  */
@@ -479,7 +480,7 @@ function endCooling(r: CosmosRenderer): void {
   r.fromPrologue = false;
 }
 
-/** `warm`: el universo viejo se suelta y la disolución lleva la paleta blanca a la naranja. */
+/** `hit3`: el universo viejo se suelta y la disolución lleva la paleta blanca a la naranja. */
 function stepCooling(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   const seq = r.seq;
@@ -955,6 +956,13 @@ function coolingElapsed(r: CosmosRenderer, rm: boolean): number {
   return seq.t * 1000;
 }
 
+/** Capas de oscuridad sobre el fondo de `cooling` (0 fuera de `cut`, `hit1` y `hit2`). */
+function coolingDim(ms: number): number {
+  'worklet';
+  if (ms < COOLING_CUT_MS || ms >= COOLING_WARM_MS) return 0;
+  return coolingPhaseAt(ms) === 'cut' ? 2 : 1;
+}
+
 function updateShake(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   const s = input.shake ? r.clock.shake : 0;
@@ -1058,6 +1066,10 @@ export function renderCosmos(
   if (input.dimmed) {
     canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
   }
+  // `cut` deja el cosmos casi negro (dos capas) y `hit1`/`hit2` lo mantienen oscuro (una).
+  for (let i = 0; i < coolingDim(coolingMs); i++) {
+    canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
+  }
   // Pares, ondas y supernova avanzan siempre; con la escena atenuada solo se descarta su dibujo.
   drawPairs(r, scene.era, vdt, r.clock.fog, !rm && !input.dimmed && !proMode && coolingMs < 0);
   drawRings(r, vdt);
@@ -1069,14 +1081,16 @@ export function renderCosmos(
     drawParticles(r, t);
     drawPrologueDot(r, t, rm, r.proProgress, r.clock.punch, holding, collapse);
   } else {
-    drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
-    if (!input.dimmed) {
+    // Del corte al último golpe todo se apaga: el contraste es parte de la secuencia.
+    const quiet = coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_WARM_MS;
+    if (!quiet) drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
+    if (!input.dimmed && !quiet) {
       drawActors(r, cast, t, coolingMs >= 0 ? coolingActorKeep(coolingMs) : 1);
       drawParticles(r, t);
     }
     drawPlanet(r, scene, t);
-    // En `trios` y `fuse` el centro es de los núcleos que se forman.
-    if (coolingMs < COOLING_SLOW_MS || coolingMs >= COOLING_WARM_MS) drawCore(r, scene.era, t, rm);
+    // Durante el caos y los choques el centro es de la secuencia.
+    if (coolingMs < 0 || coolingMs >= COOLING_WARM_MS) drawCore(r, scene.era, t, rm);
   }
   drawSequence(r, input);
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) r.seq = null;

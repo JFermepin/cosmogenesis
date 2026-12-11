@@ -19,6 +19,11 @@ describe('SEQUENCES', () => {
     expect(totalMs(kind, false)).toBe(ms);
   });
 
+  it('cooling is tension, silence and three hits, the last one 900 ms before the end', () => {
+    expect(SEQUENCES.cooling.map((p) => p.name)).toEqual(['chaos', 'cut', 'hit1', 'hit2', 'hit3']);
+    expect(phaseStart('cooling', 'hit3')).toBe(totalMs('cooling', false) - 900);
+  });
+
   it('has unique phase names with positive durations', () => {
     for (const kind of KINDS) {
       const names = SEQUENCES[kind].map((phase) => phase.name);
@@ -85,20 +90,24 @@ describe('phaseProgress', () => {
 });
 
 describe('ease', () => {
-  it.each(['out3', 'in2', 'inOut'] as const)('%s maps 0 to 0 and 1 to 1, monotonic', (name) => {
-    const fn = ease[name];
-    expect(fn(0)).toBe(0);
-    expect(fn(1)).toBe(1);
-    let last = 0;
-    for (let u = 0; u <= 1; u += 0.05) {
-      expect(fn(u)).toBeGreaterThanOrEqual(last);
-      last = fn(u);
-    }
-  });
+  it.each(['out3', 'in2', 'in3', 'inOut'] as const)(
+    '%s maps 0 to 0 and 1 to 1, monotonic',
+    (name) => {
+      const fn = ease[name];
+      expect(fn(0)).toBe(0);
+      expect(fn(1)).toBe(1);
+      let last = 0;
+      for (let u = 0; u <= 1; u += 0.05) {
+        expect(fn(u)).toBeGreaterThanOrEqual(last);
+        last = fn(u);
+      }
+    },
+  );
 
   it('out3 brakes and in2 accelerates', () => {
     expect(ease.out3(0.5)).toBeGreaterThan(0.5);
     expect(ease.in2(0.5)).toBeLessThan(0.5);
+    expect(ease.in3(0.5)).toBeLessThan(ease.in2(0.5));
   });
 
   it('clamps outside 0..1', () => {

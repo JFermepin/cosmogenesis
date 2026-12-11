@@ -95,6 +95,26 @@ describe('createDirector', () => {
     expect(h.sequences[h.sequences.length - 1]).toBeNull();
   });
 
+  it('skip leaves out skippable cues, but they run in time otherwise', () => {
+    const h = harness();
+    h.director.start(
+      'darkAges',
+      [{ ...h.cue(100, 'thud'), skippable: true }, h.cue(2000, 'title')],
+      jest.fn(),
+    );
+    h.advance(150);
+    expect(h.log).toContain('thud');
+    const skipped = harness();
+    skipped.director.start(
+      'darkAges',
+      [{ ...skipped.cue(100, 'thud'), skippable: true }, skipped.cue(2000, 'title')],
+      jest.fn(),
+    );
+    skipped.director.skip();
+    expect(skipped.log).not.toContain('thud');
+    expect(skipped.log).toContain('title');
+  });
+
   it('skip is idempotent and nothing fires afterwards', () => {
     const h = harness();
     const onEnd = jest.fn();

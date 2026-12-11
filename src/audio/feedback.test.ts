@@ -65,6 +65,14 @@ describe('feedback effects', () => {
     ]);
   });
 
+  it('plays the fusion hit with a haptic by level', () => {
+    const { feedback, effects, haptics } = setup();
+    feedback.fusionHit(1);
+    feedback.fusionHit(2);
+    expect(effects).toEqual(['fusion-hit', 'fusion-hit']);
+    expect(haptics).toEqual(['medium', 'heavy']);
+  });
+
   it('follows the current era', () => {
     const { feedback, effects } = setup();
     feedback.setEra('stellar');

@@ -63,6 +63,7 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
     if (director === null) {
       deps.emit({ type: 'dissolve' });
       for (const cue of spec.cues) {
+        if (cue.skippable) continue;
         const run = runCue(cue);
         // Un Big Crunch en el medio: el título es del universo viejo.
         deps.schedule(
@@ -77,7 +78,7 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
     // Primero `start`: si cierra otra secuencia, su cierre oculta los rótulos y no debe ocultar estos.
     director.start(
       spec.kind,
-      spec.cues.map((cue) => ({ atMs: cue.atMs, run: runCue(cue) })),
+      spec.cues.map((cue) => ({ atMs: cue.atMs, run: runCue(cue), skippable: cue.skippable })),
       () => {},
     );
     deps.timeLabels?.show(spec.labels);
