@@ -1,14 +1,27 @@
 import { AccessibilityInfo } from 'react-native';
 import { feedback } from '@/audio';
 import i18n from '@/i18n';
+import type { ResourceId } from '@/engine';
 import { anchorCenter, cosmosCore, zoneToCanvas } from '../layout-registry';
 import { emitVisual } from '../visual-bus';
+import type { Point } from '../visual-events';
 import { useFxStore } from './fx-store';
 import { createPurchaseFx } from './purchase';
 
 let reduceMotion = false;
 AccessibilityInfo.isReduceMotionEnabled().then((value) => (reduceMotion = value));
 AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => (reduceMotion = value));
+
+/**
+ * Estela de partículas de `from` al contador de `resource`, que salta al llegar. Con reducir
+ * movimiento (o sin contador medido) no hay estela: el contador salta igual.
+ */
+export function launchTrail(from: Point, resource: ResourceId): void {
+  const fx = useFxStore.getState();
+  const to = anchorCenter(`resource:${resource}`);
+  if (to === null || reduceMotion) fx.bump(resource);
+  else fx.add({ kind: 'trail', from, to, resource });
+}
 
 /** La instancia de la app. Va aparte de `purchase.ts` para que sus tests no carguen el audio nativo. */
 export const purchaseFx = createPurchaseFx({
@@ -41,11 +54,5 @@ export const purchaseFx = createPurchaseFx({
       });
     }
   },
-  trail: (from, resource) => {
-    const fx = useFxStore.getState();
-    const to = anchorCenter(`resource:${resource}`);
-    // Con reducir movimiento no hay estela: el contador salta igual.
-    if (to === null || reduceMotion) fx.bump(resource);
-    else fx.add({ kind: 'trail', from, to, resource });
-  },
+  trail: (from, resource) => launchTrail(from, resource),
 });

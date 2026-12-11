@@ -15,10 +15,10 @@
     "collapse": "Bajar el panel"
   },
   "era": {
-    "quantum": { "name": "Era cuántica" },
-    "nucleosynthesis": { "name": "Nucleosíntesis y recombinación" },
-    "stellar": { "name": "Era estelar" },
-    "planet": { "name": "Primer planeta rocoso" }
+    "quantum": { "name": "Era cuántica", "time": "una millonésima de segundo" },
+    "nucleosynthesis": { "name": "Nucleosíntesis y recombinación", "time": "3 minutos" },
+    "stellar": { "name": "Era estelar", "time": "100 millones de años" },
+    "planet": { "name": "Primer planeta rocoso", "time": "9.000 millones de años" }
   },
   "resource": {
     "energy": "Energía",
@@ -245,6 +245,7 @@
     "gain": "+{{value}}",
     "spend": "-{{value}}",
     "redHot": "¡Al rojo vivo!",
+    "redHotBurst": "¡Ráfaga! +{{seconds}} s de producción",
     "threshold": "¡{{value}} × {{name}}!",
     "newEra": "¡Nueva era!\n{{value}}",
     "milestone": "¡{{value}}!",
@@ -259,7 +260,14 @@
     "owned": "x{{value}}",
     "rate": "+{{value}} {{resource}}/s",
     "buy": "Comprar · {{cost}} {{resource}}",
-    "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}"
+    "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}",
+    "nextThreshold": "Próximo bono: {{at}} → ×{{factor}}",
+    "nextThresholdA11y": "Próximo bono a las {{at}} unidades: producción ×{{factor}}. Tenés {{owned}}."
+  },
+  "nextEra": {
+    "kicker": "Era siguiente",
+    "buy": "Abrir · {{cost}} {{resource}}",
+    "buyA11y": "Abrir {{name}}, {{time}} después del Big Bang, por {{cost}} {{resource}}"
   },
   "upgrades": {
     "empty": "Todavía no hay mejoras disponibles en esta era.",

@@ -4,7 +4,9 @@ import {
   canBuyProject,
   canBuyUpgrade,
   GENERATORS,
+  PROJECTS,
   generatorCost,
+  projectCost,
   type GeneratorId,
   type ProjectId,
   type ResourceId,
@@ -98,13 +100,17 @@ export function createPurchaseFx(deps: PurchaseDeps) {
       return true;
     },
 
-    buyProject(id: ProjectId, from: Point): boolean {
-      if (!canBuyProject(store().game, id)) {
+    /** `formatCost`: formatea el costo real (con el arquetipo), que se lee antes de gastar. */
+    buyProject(id: ProjectId, from: Point, formatCost?: (cost: Decimal) => string): boolean {
+      const { game } = store();
+      if (!canBuyProject(game, id)) {
         deps.feedback.buyFailed();
         return false;
       }
+      const costText = formatCost?.(projectCost(game, id));
       store().buyProject(id);
       deps.feedback.buy();
+      if (costText) deps.spend(PROJECTS[id].cost.resource, costText);
       if (!deps.reduceMotion()) fly(from, deps.core(), []);
       return true;
     },

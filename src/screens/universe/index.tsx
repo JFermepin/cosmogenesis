@@ -6,6 +6,7 @@ import { useSelectedEra } from '@/hooks/use-selected-era';
 import { useGameStore } from '@/store/game-store';
 import { spacing, type } from '@/theme';
 import { GeneratorRow } from './generator-row';
+import { NextEraRow } from './next-era-row';
 import { ProjectRow } from './project-row';
 
 export function UniverseScreen() {
@@ -36,6 +37,7 @@ export function UniverseScreen() {
         {projects.map((id, i) => (
           <ProjectRow key={id} id={id} index={generators.length + i} />
         ))}
+        <NextEraRow index={generators.length + projects.length} />
         {planetLocked && (
           <Text style={[type.muted, styles.hint]}>
             {t('universe.rockyPlanetHint', { name: t('permanent.protoplanetaryDisk.name') })}

@@ -24,6 +24,7 @@ import { spacing, type } from '@/theme';
 import { SPRINGS } from '@/visuals/fx/motion';
 import { purchaseFx } from '@/visuals/fx/purchase-fx';
 import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
+import { ThresholdProgress } from './threshold-progress';
 
 export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) {
   const { t } = useTranslation();
@@ -56,6 +57,7 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
       <Text style={[type.body, styles.rate]}>
         {t('generators.rate', { value: rate, resource: t(`resource.${def.produces.resource}`) })}
       </Text>
+      <ThresholdProgress id={id} />
       {/* collapsable={false}: en Android hace falta para que measureInWindow mida la vista. */}
       <View ref={buttonRef} collapsable={false}>
         <PixelButton

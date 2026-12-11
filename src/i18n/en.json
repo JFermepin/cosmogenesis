@@ -15,10 +15,10 @@
     "collapse": "Lower the panel"
   },
   "era": {
-    "quantum": { "name": "Quantum Era" },
-    "nucleosynthesis": { "name": "Nucleosynthesis and Recombination" },
-    "stellar": { "name": "Stellar Era" },
-    "planet": { "name": "First Rocky Planet" }
+    "quantum": { "name": "Quantum Era", "time": "a millionth of a second" },
+    "nucleosynthesis": { "name": "Nucleosynthesis and Recombination", "time": "3 minutes" },
+    "stellar": { "name": "Stellar Era", "time": "100 million years" },
+    "planet": { "name": "First Rocky Planet", "time": "9 billion years" }
   },
   "resource": {
     "energy": "Energy",
@@ -245,6 +245,7 @@
     "gain": "+{{value}}",
     "spend": "-{{value}}",
     "redHot": "Red hot!",
+    "redHotBurst": "Burst! +{{seconds}} s of production",
     "threshold": "{{value}} × {{name}}!",
     "newEra": "New era!\n{{value}}",
     "milestone": "{{value}}!",
@@ -259,7 +260,14 @@
     "owned": "x{{value}}",
     "rate": "+{{value}} {{resource}}/s",
     "buy": "Buy · {{cost}} {{resource}}",
-    "buyA11y": "Buy {{name}} for {{cost}} {{resource}}"
+    "buyA11y": "Buy {{name}} for {{cost}} {{resource}}",
+    "nextThreshold": "Next bonus: {{at}} → ×{{factor}}",
+    "nextThresholdA11y": "Next bonus at {{at}} units: production ×{{factor}}. You have {{owned}}."
+  },
+  "nextEra": {
+    "kicker": "Next era",
+    "buy": "Open · {{cost}} {{resource}}",
+    "buyA11y": "Open {{name}}, {{time}} after the Big Bang, for {{cost}} {{resource}}"
   },
   "upgrades": {
     "empty": "No upgrades available in this era yet.",

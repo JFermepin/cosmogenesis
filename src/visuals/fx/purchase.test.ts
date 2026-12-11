@@ -1,4 +1,5 @@
-import { D, createInitialState, type GameState } from '@/engine';
+import { D, createInitialState, projectCost, type GameState } from '@/engine';
+import { makeState } from '@/engine/testing';
 import { resetGameStore } from '@/store/game-store';
 import { createPurchaseFx, type PurchaseDeps } from './purchase';
 
@@ -112,5 +113,29 @@ describe('celebrations', () => {
     expect(d.spend).toHaveBeenCalledWith(expect.any(String), '<40>');
     d.landings[0]();
     expect(d.trail).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows what a project really costs with the active archetype', () => {
+    const base = makeState({
+      era: 'planet',
+      resources: { heavyElement: 1e12 },
+      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+    });
+    const fineTuned = makeState({
+      era: 'planet',
+      resources: { heavyElement: 1e12 },
+      prestige: { permanentUpgrades: ['protoplanetaryDisk'], activeArchetype: 'fineTuned' },
+    });
+    // El arquetipo cambia el costo: si no, el test no probaría nada.
+    expect(projectCost(fineTuned, 'rockyPlanet').eq(projectCost(base, 'rockyPlanet'))).toBe(false);
+    resetGameStore(fineTuned);
+    const d = deps();
+    expect(createPurchaseFx(d).buyProject('rockyPlanet', { x: 0, y: 0 }, (c) => c.toString())).toBe(
+      true,
+    );
+    expect(d.spend).toHaveBeenCalledWith(
+      'heavyElement',
+      projectCost(fineTuned, 'rockyPlanet').toString(),
+    );
   });
 });
