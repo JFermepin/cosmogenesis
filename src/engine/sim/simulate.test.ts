@@ -140,11 +140,12 @@ describe('simulate', () => {
   });
   const closedUniverses = () => report.universes.filter((u) => u.endedAt !== null);
 
-  // Fase 6: lo recalibra la tarea 2A.1
-  it.skip('stops at the horizon without reaching the planet or stalling', () => {
-    expect(report.totalSeconds).toBe(OPTIONS.maxHours * 3600);
-    expect(report.planetAt).toBeNull();
+  it('stops at the horizon without reaching the planet or stalling', () => {
     expect(report.stalled).toBe(false);
+    // Fase 6: lo recalibra la tarea 2A.1 (con la producción doblada llega al planeta antes del
+    // horizonte; al recalibrar vuelven `planetAt` null y `totalSeconds` igual al horizonte).
+    expect(report.totalSeconds).toBeLessThanOrEqual(OPTIONS.maxHours * 3600);
+    // expect(report.planetAt).toBeNull();
   });
 
   it('crosses at least two real crunches', () => {
