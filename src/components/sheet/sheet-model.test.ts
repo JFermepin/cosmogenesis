@@ -1,4 +1,12 @@
-import { INITIAL_SHEET, back, selectSection, snapHeight, toggleHandle, lower } from './sheet-model';
+import {
+  INITIAL_SHEET,
+  back,
+  lower,
+  selectSection,
+  snapHeight,
+  step,
+  toggleHandle,
+} from './sheet-model';
 
 describe('sheet model', () => {
   it('starts low on Generate', () => {
@@ -27,6 +35,15 @@ describe('sheet model', () => {
     expect(back({ ...INITIAL_SHEET, height: 'high' })!.height).toBe('mid');
     expect(back({ ...INITIAL_SHEET, height: 'mid' })!.height).toBe('low');
     expect(back(INITIAL_SHEET)).toBeNull();
+  });
+
+  it('step moves one height up or down and stops at the ends', () => {
+    expect(step(INITIAL_SHEET, 'up').height).toBe('mid');
+    expect(step({ ...INITIAL_SHEET, height: 'mid' }, 'up').height).toBe('high');
+    expect(step({ ...INITIAL_SHEET, height: 'high' }, 'up').height).toBe('high');
+    expect(step({ ...INITIAL_SHEET, height: 'high' }, 'down').height).toBe('mid');
+    expect(step(INITIAL_SHEET, 'down')).toEqual(INITIAL_SHEET);
+    expect(step({ section: 'journal', height: 'mid' }, 'up').section).toBe('journal');
   });
 
   it('lower always goes to low and keeps the section', () => {

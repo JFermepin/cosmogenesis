@@ -34,7 +34,8 @@ export function SectionBar({ selected, onSelect, constantsBadge }: SectionBarPro
       {SHEET_SECTIONS.map((section) => {
         const active = section === selected;
         const badge = section === 'constants' && constantsBadge;
-        const color = active ? colors.number : colors.tabInactive;
+        // El inactivo usa el gris claro (contraste ≥ 5:1 sobre la hoja), no el tabInactive.
+        const color = active ? colors.number : colors.textMuted;
         return (
           <Pressable
             key={section}

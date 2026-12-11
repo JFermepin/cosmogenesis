@@ -42,6 +42,12 @@ export function back(state: SheetState): SheetState | null {
   return { ...state, height: state.height === 'high' ? 'mid' : 'low' };
 }
 
+/** Acción de accesibilidad del asa (arrastrar no es accesible): sube o baja un escalón. */
+export function step(state: SheetState, direction: 'up' | 'down'): SheetState {
+  const index = ORDER.indexOf(state.height) + (direction === 'up' ? 1 : -1);
+  return { ...state, height: ORDER[Math.min(ORDER.length - 1, Math.max(0, index))] };
+}
+
 /** Modo contemplar, compras de era, prólogo: la hoja baja sin cambiar de sección. */
 export function lower(state: SheetState): SheetState {
   return state.height === 'low' ? state : { ...state, height: 'low' };

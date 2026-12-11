@@ -28,6 +28,7 @@ import {
   back,
   selectSection,
   snapHeight,
+  step,
   toggleHandle,
   type SheetHeight,
   type SheetSection,
@@ -38,7 +39,8 @@ import {
 const SHEET_SPRING = { damping: 28, stiffness: 300, mass: 1 } as const;
 /** Con movimiento reducido: un ajuste corto en lugar de resorte. */
 const REDUCED_MS = 160;
-const HANDLE_HEIGHT = 40;
+/** Área táctil mínima de Android. */
+const HANDLE_HEIGHT = 48;
 
 const SECTION_VIEWS = {
   generate: UniverseScreen,
@@ -179,6 +181,19 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
               accessibilityRole="button"
               accessibilityLabel={t('sheet.handle')}
               accessibilityHint={t('sheet.handleHint')}
+              // Arrastrar no es accesible: el lector ofrece subir y bajar como acciones.
+              accessibilityActions={[
+                { name: 'expand', label: t('sheet.expand') },
+                { name: 'collapse', label: t('sheet.collapse') },
+              ]}
+              onAccessibilityAction={({ nativeEvent }) =>
+                commit(
+                  step(
+                    useUiStore.getState().sheet,
+                    nativeEvent.actionName === 'expand' ? 'up' : 'down',
+                  ),
+                )
+              }
               onPress={() => commit(toggleHandle(useUiStore.getState().sheet))}
               style={styles.handleArea}
             >
