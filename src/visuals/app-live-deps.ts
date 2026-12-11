@@ -42,7 +42,8 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
             : t('fx.bigBang');
       const tone =
         cue.key === 'fx.newEra' ? 'era' : cue.key === 'fx.milestone' ? 'milestone' : 'bigBang';
-      useFxStore.getState().add({ kind: 'title', text, tone, size: 38 });
+      const subtitle = cue.subtitleEra ? t(`era.${cue.subtitleEra}.time`) : undefined;
+      useFxStore.getState().add({ kind: 'title', text, subtitle, tone, size: 38 });
     },
     flash: (kind) => useFxStore.getState().flashScreen(kind),
     sound: (cue) => {

@@ -1,0 +1,95 @@
+import { SEQUENCES, ease, phaseProgress, totalMs } from './timeline';
+import type { SequenceKind } from '../visual-events';
+
+const KINDS = Object.keys(SEQUENCES) as SequenceKind[];
+const sum = (kind: SequenceKind) => SEQUENCES[kind].reduce((acc, phase) => acc + phase.ms, 0);
+
+describe('SEQUENCES', () => {
+  it('defines the four sequences', () => {
+    expect([...KINDS].sort()).toEqual(['cooling', 'darkAges', 'detonation', 'disk']);
+  });
+
+  it.each([
+    ['detonation', 3000],
+    ['cooling', 4400],
+    ['darkAges', 5000],
+    ['disk', 5000],
+  ] as const)('%s lasts %i ms', (kind, ms) => {
+    expect(sum(kind)).toBe(ms);
+    expect(totalMs(kind, false)).toBe(ms);
+  });
+
+  it('has unique phase names with positive durations', () => {
+    for (const kind of KINDS) {
+      const names = SEQUENCES[kind].map((phase) => phase.name);
+      expect(new Set(names).size).toBe(names.length);
+      for (const phase of SEQUENCES[kind]) expect(phase.ms).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('totalMs', () => {
+  it('is 500 ms for every sequence with reduced motion', () => {
+    for (const kind of KINDS) expect(totalMs(kind, true)).toBe(500);
+  });
+});
+
+describe('phaseProgress', () => {
+  it('is 0 before the phase and 1 after it', () => {
+    for (const kind of KINDS) {
+      let start = 0;
+      for (const phase of SEQUENCES[kind]) {
+        expect(phaseProgress(kind, phase.name, start - 1)).toBe(0);
+        expect(phaseProgress(kind, phase.name, start)).toBe(0);
+        expect(phaseProgress(kind, phase.name, start + phase.ms)).toBe(1);
+        expect(phaseProgress(kind, phase.name, start + phase.ms + 1)).toBe(1);
+        start += phase.ms;
+      }
+    }
+  });
+
+  it('is half way in the middle of a phase', () => {
+    const [first] = SEQUENCES.cooling;
+    expect(phaseProgress('cooling', first.name, first.ms / 2)).toBeCloseTo(0.5);
+  });
+
+  it('never decreases as time passes', () => {
+    for (const kind of KINDS) {
+      for (const phase of SEQUENCES[kind]) {
+        let last = 0;
+        for (let t = 0; t <= totalMs(kind, false); t += 50) {
+          const u = phaseProgress(kind, phase.name, t);
+          expect(u).toBeGreaterThanOrEqual(last);
+          last = u;
+        }
+      }
+    }
+  });
+
+  it('is 0 for an unknown phase', () => {
+    expect(phaseProgress('cooling', 'nope', 1000)).toBe(0);
+  });
+});
+
+describe('ease', () => {
+  it.each(['out3', 'in2', 'inOut'] as const)('%s maps 0 to 0 and 1 to 1, monotonic', (name) => {
+    const fn = ease[name];
+    expect(fn(0)).toBe(0);
+    expect(fn(1)).toBe(1);
+    let last = 0;
+    for (let u = 0; u <= 1; u += 0.05) {
+      expect(fn(u)).toBeGreaterThanOrEqual(last);
+      last = fn(u);
+    }
+  });
+
+  it('out3 brakes and in2 accelerates', () => {
+    expect(ease.out3(0.5)).toBeGreaterThan(0.5);
+    expect(ease.in2(0.5)).toBeLessThan(0.5);
+  });
+
+  it('clamps outside 0..1', () => {
+    expect(ease.out3(-1)).toBe(0);
+    expect(ease.in2(2)).toBe(1);
+  });
+});

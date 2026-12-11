@@ -430,6 +430,9 @@
     "cancel": "Cancelar",
     "confirm": "Colapsar"
   },
+  "sequence": {
+    "skip": "Saltear la animación"
+  },
   "settings": {
     "title": "Ajustes",
     "open": "Abrir ajustes",

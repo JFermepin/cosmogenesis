@@ -1,3 +1,4 @@
+import { UPGRADE_IDS } from '@/engine';
 import { EMPTY_QUEUE, MAX_QUEUED, eventsAfter, pushEvent, type VisualEvent } from './visual-events';
 
 const shake = (amount: number): VisualEvent => ({ type: 'shake', amount });
@@ -26,5 +27,24 @@ describe('visual event queue', () => {
     const queue = pushEvent(EMPTY_QUEUE, shake(1));
     pushEvent(queue, shake(2));
     expect(queue.items).toHaveLength(1);
+  });
+});
+
+describe('sequence events', () => {
+  const events: VisualEvent[] = [
+    { type: 'sequence', kind: 'cooling', durationMs: 4400 },
+    { type: 'sequenceEnd' },
+    { type: 'prologueTap', x: 10, y: 20, progress: 0.5 },
+    { type: 'layerBorn', upgrade: UPGRADE_IDS[0], x: 1, y: 2 },
+  ];
+
+  it('travel through the queue in order', () => {
+    let queue = EMPTY_QUEUE;
+    for (const event of events) queue = pushEvent(queue, event);
+    expect(eventsAfter(queue, 0).map((item) => item.event)).toEqual(events);
+    expect(eventsAfter(queue, 2).map((item) => item.event.type)).toEqual([
+      'prologueTap',
+      'layerBorn',
+    ]);
   });
 });

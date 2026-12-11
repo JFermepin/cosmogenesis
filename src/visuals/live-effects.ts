@@ -14,10 +14,12 @@ const ERA_BURSTS = 4;
 export type SoundCue =
   { kind: 'newEra'; era: EraId } | { kind: 'milestone'; id: MilestoneId } | { kind: 'crunch' };
 
-export type TitleCue =
+/** `subtitleEra`: la era cuyo rótulo de tiempo (`era.<id>.time`) va debajo del título. */
+export type TitleCue = { subtitleEra?: EraId } & (
   | { key: 'fx.newEra'; era: EraId }
   | { key: 'fx.milestone'; id: MilestoneId }
-  | { key: 'fx.bigBang' };
+  | { key: 'fx.bigBang' }
+);
 
 export interface LiveStep {
   delayMs: number;

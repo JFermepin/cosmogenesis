@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -16,6 +16,7 @@ import { colors, fonts } from '@/theme';
 import { cosmosZoneTop } from '../layout-registry';
 import type { Point } from '../visual-events';
 import { useFxStore, type FxItem } from './fx-store';
+import { TimeLabel } from './time-label';
 import { TITLE_MS } from './title-timing';
 
 type Of<K extends FxItem['kind']> = Extract<FxItem, { kind: K }>;
@@ -56,6 +57,7 @@ export function FxLayer() {
             return <TrailFx key={item.id} item={item} />;
         }
       })}
+      <TimeLabelFx />
       <FlashFx />
     </View>
   );
@@ -112,6 +114,9 @@ const FloatFx = memo(function FloatFx({ item }: { item: Of<'float'> }) {
 });
 
 const FLIGHT_MS = 460;
+/** Tamaño del subtítulo respecto del título y paso del rótulo rodante. */
+const SUBTITLE_RATIO = 0.45;
+const TIME_LABEL_STEP_MS = 180;
 
 const ProjectileFx = memo(function ProjectileFx({ item }: { item: Of<'projectile'> }) {
   const p = useSharedValue(0);
@@ -232,17 +237,17 @@ function TrailDot({
 const TitleFx = memo(function TitleFx({ item }: { item: Of<'title'> }) {
   const reduceMotion = useReducedMotion();
   const p = useSharedValue(0);
-  const { id, text, tone, size } = item;
+  const { id, text, subtitle, tone, size } = item;
 
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(text);
+    AccessibilityInfo.announceForAccessibility(subtitle ? `${text}. ${subtitle}` : text);
     p.set(
       withTiming(1, { duration: TITLE_MS[tone], easing: Easing.linear }, () => {
         'worklet';
         scheduleOnRN(finish, id);
       }),
     );
-  }, [p, id, text, tone]);
+  }, [p, id, text, subtitle, tone]);
 
   const style = useAnimatedStyle(() => {
     const t = p.get();
@@ -264,19 +269,41 @@ const TitleFx = memo(function TitleFx({ item }: { item: Of<'title'> }) {
     };
   });
 
+  const shadow = tone === 'hot' ? styles.hot : styles.titleDefault;
   return (
-    <Animated.Text
-      style={[
-        styles.title,
-        { top: cosmosZoneTop() + 40, fontSize: size, lineHeight: size * 0.95 },
-        tone === 'hot' ? styles.hot : styles.titleDefault,
-        style,
-      ]}
-    >
-      {text}
-    </Animated.Text>
+    <Animated.View style={[styles.titleBox, { top: cosmosZoneTop() + 40 }, style]}>
+      <Text style={[styles.title, { fontSize: size, lineHeight: size * 0.95 }, shadow]}>
+        {text}
+      </Text>
+      {subtitle !== undefined && (
+        <Text
+          style={[
+            styles.title,
+            styles.subtitle,
+            { fontSize: size * SUBTITLE_RATIO, lineHeight: size * SUBTITLE_RATIO * 1.2 },
+            shadow,
+          ]}
+        >
+          {subtitle}
+        </Text>
+      )}
+    </Animated.View>
   );
 });
+
+/** Rótulo de tiempo arriba del cosmos mientras corre una secuencia. */
+function TimeLabelFx() {
+  const timeLabels = useFxStore((s) => s.timeLabels);
+  if (timeLabels === null) return null;
+  return (
+    <TimeLabel
+      labels={timeLabels.labels}
+      index={timeLabels.index}
+      stepMs={TIME_LABEL_STEP_MS}
+      top={cosmosZoneTop() + 8}
+    />
+  );
+}
 
 function FlashFx() {
   const flash = useFxStore((s) => s.flash);
@@ -334,10 +361,9 @@ const styles = StyleSheet.create({
     height: 4,
     backgroundColor: colors.amount,
   },
+  titleBox: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  subtitle: { marginTop: 10 },
   title: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
     textAlign: 'center',
     fontFamily: fonts.pixel,
     textShadowOffset: { width: 4, height: 4 },

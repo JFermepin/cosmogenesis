@@ -1,3 +1,4 @@
+import type { UpgradeId } from '@/engine';
 import type { Threshold } from './celebrations';
 
 /** Punto en dp desde la esquina del canvas del cosmos (y de la capa de efectos). */
@@ -5,6 +6,16 @@ export interface Point {
   x: number;
   y: number;
 }
+
+export type SequenceKind =
+  /** Prólogo → Big Bang. */
+  | 'detonation'
+  /** Cuántica → nucleosíntesis. */
+  | 'cooling'
+  /** Nucleosíntesis → estelar. */
+  | 'darkAges'
+  /** Estelar → planeta. */
+  | 'disk';
 
 /**
  * Lo que el canvas tiene que animar. Las coordenadas van en dp del canvas. Las cantidades de
@@ -31,7 +42,15 @@ export type VisualEvent =
   /** Supernova en una estrella; `holdMs` > 0 congela la escena hasta la próxima disolución. */
   | { type: 'supernova'; holdMs: number }
   /** Big Crunch: todo cae al centro y renace con el Big Bang. */
-  | { type: 'crunch' };
+  | { type: 'crunch' }
+  /** Empieza una secuencia a pantalla completa. `durationMs` ya incluye reducir movimiento. */
+  | { type: 'sequence'; kind: SequenceKind; durationMs: number }
+  /** El director terminó (o el jugador salteó): el renderer salta al final de la secuencia. */
+  | { type: 'sequenceEnd' }
+  /** Un toque del prólogo; `progress` 0..1 = toques / meta. */
+  | { type: 'prologueTap'; x: number; y: number; progress: number }
+  /** La capa de una mejora recién comprada nace en (x, y) dp del canvas. */
+  | { type: 'layerBorn'; upgrade: UpgradeId; x: number; y: number };
 
 export interface QueuedEvent {
   id: number;

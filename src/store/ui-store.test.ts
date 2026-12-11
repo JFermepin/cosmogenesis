@@ -1,4 +1,10 @@
-import { getLastInteractionAt, markInteraction, resetUiStore, useUiStore } from './ui-store';
+import {
+  contemplationBlocked,
+  getLastInteractionAt,
+  markInteraction,
+  resetUiStore,
+  useUiStore,
+} from './ui-store';
 
 beforeEach(() => resetUiStore());
 
@@ -52,5 +58,38 @@ describe('ui store', () => {
     markInteraction();
     expect(getLastInteractionAt()).toBe(5_000);
     now.mockRestore();
+  });
+});
+
+describe('sequence', () => {
+  it('starts with no sequence and sets and clears it', () => {
+    expect(useUiStore.getState().sequence).toBeNull();
+    useUiStore.getState().setSequence('cooling');
+    expect(useUiStore.getState().sequence).toBe('cooling');
+    useUiStore.getState().setSequence(null);
+    expect(useUiStore.getState().sequence).toBeNull();
+  });
+
+  it('does not notify when the sequence does not change', () => {
+    const listener = jest.fn();
+    const unsubscribe = useUiStore.subscribe(listener);
+    useUiStore.getState().setSequence(null);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('blocks contemplation while a sequence runs', () => {
+    expect(contemplationBlocked(useUiStore.getState())).toBe(false);
+    useUiStore.getState().setSequence('disk');
+    expect(contemplationBlocked(useUiStore.getState())).toBe(true);
+    useUiStore.getState().setSequence(null);
+    useUiStore.getState().setContemplateBlocked(true);
+    expect(contemplationBlocked(useUiStore.getState())).toBe(true);
+  });
+
+  it('resets the sequence', () => {
+    useUiStore.getState().setSequence('disk');
+    resetUiStore();
+    expect(useUiStore.getState().sequence).toBeNull();
   });
 });

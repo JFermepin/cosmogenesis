@@ -1,0 +1,87 @@
+import type { SequenceKind } from '../visual-events';
+
+/** Una fase de una secuencia: nombre y duración (ms). Los hitos de JS son `Cue` del director. */
+export interface Phase {
+  name: string;
+  ms: number;
+}
+
+/** Con movimiento reducido toda secuencia es un fundido de esta duración. */
+const REDUCED_MS = 500;
+
+/**
+ * Fases de cada secuencia. Las duraciones totales son las del plan (3000, 4400, 5000, 5000); las
+ * tareas 3.1 a 3.4 refinan el contenido de cada fase sin cambiar los totales.
+ */
+export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
+  detonation: [
+    { name: 'hold', ms: 600 },
+    { name: 'collapse', ms: 450 },
+    { name: 'flash', ms: 150 },
+    { name: 'shock', ms: 1400 },
+    { name: 'settle', ms: 400 },
+  ],
+  cooling: [
+    { name: 'slow', ms: 1000 },
+    { name: 'trios', ms: 1200 },
+    { name: 'fuse', ms: 1300 },
+    { name: 'warm', ms: 900 },
+  ],
+  darkAges: [
+    { name: 'fade', ms: 1000 },
+    { name: 'web', ms: 1700 },
+    { name: 'ignite', ms: 1500 },
+    { name: 'light', ms: 800 },
+  ],
+  disk: [
+    { name: 'zoom', ms: 1100 },
+    { name: 'debris', ms: 1100 },
+    { name: 'clump', ms: 1500 },
+    { name: 'ember', ms: 1300 },
+  ],
+};
+
+export function totalMs(kind: SequenceKind, reduceMotion: boolean): number {
+  if (reduceMotion) return REDUCED_MS;
+  return SEQUENCES[kind].reduce((acc, phase) => acc + phase.ms, 0);
+}
+
+/** 0..1 dentro de la fase `name` para un tiempo `tMs` desde el inicio; 0 antes, 1 después. */
+export function phaseProgress(kind: SequenceKind, name: string, tMs: number): number {
+  'worklet';
+  const phases = SEQUENCES[kind];
+  let start = 0;
+  for (let i = 0; i < phases.length; i++) {
+    const phase = phases[i];
+    if (phase.name === name) {
+      const u = (tMs - start) / phase.ms;
+      return u <= 0 ? 0 : u >= 1 ? 1 : u;
+    }
+    start += phase.ms;
+  }
+  return 0;
+}
+
+function clamp01(u: number): number {
+  'worklet';
+  return u <= 0 ? 0 : u >= 1 ? 1 : u;
+}
+
+/** Curvas de aceleración: `out3` frena, `in2` cae, `inOut` suaviza ambos extremos. */
+export const ease = {
+  out3(u: number): number {
+    'worklet';
+    const v = 1 - clamp01(u);
+    return 1 - v * v * v;
+  },
+  in2(u: number): number {
+    'worklet';
+    const v = clamp01(u);
+    return v * v;
+  },
+  inOut(u: number): number {
+    'worklet';
+    const v = clamp01(u);
+    return v * v * (3 - 2 * v);
+  },
+};

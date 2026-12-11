@@ -11,7 +11,6 @@
 import {
   FilterMode,
   MipmapMode,
-  PointMode,
   Skia,
   StrokeCap,
   type SkCanvas,
@@ -29,7 +28,20 @@ import type { Stage } from '../cosmos-stage';
 import { PALETTES } from '../palettes';
 import { isDue } from '../perf/frame-stats';
 import type { SceneConfig } from '../perf/perf-renderer';
-import { eventsAfter, type EventQueue, type VisualEvent } from '../visual-events';
+import {
+  eventsAfter,
+  type EventQueue,
+  type SequenceKind,
+  type VisualEvent,
+} from '../visual-events';
+import {
+  addCross,
+  addPoint,
+  createBatches,
+  discardBatches,
+  flushBatches,
+  type Batch,
+} from './points';
 import { burst, createPool, resizePool, stepParticles, type ParticlePool } from './particles';
 import { COSMOS_SKSL, SCENE_IDS } from './scene-shader';
 import {
@@ -46,8 +58,6 @@ import {
 import type { CosmosLayout, SceneInput, UiShake } from './types';
 
 const WHITE = 8;
-/** Los lotes 9..17 son los mismos colores en puntos de 2 × 2 celdas. */
-const BIG = 9;
 const SCENE_FPS = 60;
 const MAX_RINGS = 8;
 const MAX_PAIRS = 24;
@@ -91,17 +101,20 @@ interface Star {
   big: boolean;
 }
 
-interface Batch {
-  pool: { x: number; y: number }[];
-  used: number;
-  list: { x: number; y: number }[];
-}
-
 interface Frozen {
   input: SceneInput;
   actors: Actor[];
   /** Momento (ms) en que se suelta solo; Infinity = lo suelta el fin del crunch. */
   until: number;
+}
+
+/** Secuencia a pantalla completa en curso (`t` en segundos desde que arrancó). */
+export interface ActiveSequence {
+  kind: SequenceKind;
+  t: number;
+  durationMs: number;
+  /** El director terminó o el jugador salteó: se dibuja el final y se suelta. */
+  done: boolean;
 }
 
 export interface CosmosRenderer {
@@ -150,6 +163,7 @@ export interface CosmosRenderer {
   /** Caída al centro del crunch, 0..1. */
   k: number;
   shake: UiShake;
+  seq: ActiveSequence | null;
 }
 
 /**
@@ -187,8 +201,6 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
       big: Math.random() < 0.25,
     });
   }
-  const batches: Batch[] = [];
-  for (let i = 0; i < BIG * 2; i++) batches.push({ pool: [], used: 0, list: [] });
   const pointPaint = Skia.Paint();
   pointPaint.setAntiAlias(false);
   pointPaint.setStrokeCap(StrokeCap.Square);
@@ -227,7 +239,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     frozen: null,
     lastInput: null,
     lastActors: [],
-    batches,
+    batches: createBatches(),
     wCells: 0,
     hCells: 0,
     zx: 0,
@@ -238,6 +250,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     cy: 0,
     k: 0,
     shake: { x: 0, y: 0, r: 0 },
+    seq: null,
   };
 }
 
@@ -268,50 +281,6 @@ function measure(r: CosmosRenderer, layout: CosmosLayout): void {
   r.zh = layout.zoneHeight / c;
   r.cx = r.zx + r.zw / 2;
   r.cy = r.zy + r.zh / 2;
-}
-
-function addPoint(r: CosmosRenderer, color: number, x: number, y: number, big: boolean): void {
-  'worklet';
-  const X = x + (r.cx - x) * r.k;
-  const Y = y + (r.cy - y) * r.k;
-  const batch = r.batches[color + (big ? BIG : 0)];
-  let point = batch.pool[batch.used];
-  if (point === undefined) {
-    point = { x: 0, y: 0 };
-    batch.pool.push(point);
-  }
-  // Un punto de 1 celda se centra en la celda; uno de 2 × 2, en la esquina compartida.
-  const offset = big ? 1 : 0.5;
-  point.x = (Math.round(X) + offset) * r.cell;
-  point.y = (Math.round(Y) + offset) * r.cell;
-  batch.used++;
-}
-
-function addCross(r: CosmosRenderer, color: number, x: number, y: number, arm: number): void {
-  'worklet';
-  for (let i = -arm; i <= arm; i++) {
-    addPoint(r, color, x + i, y, false);
-    if (i !== 0) addPoint(r, color, x, y + i, false);
-  }
-}
-
-function flushBatches(r: CosmosRenderer, canvas: SkCanvas, colors: SkColor[]): void {
-  'worklet';
-  for (let i = 0; i < r.batches.length; i++) {
-    const batch = r.batches[i];
-    if (batch.used === 0) continue;
-    batch.list.length = 0;
-    for (let j = 0; j < batch.used; j++) batch.list.push(batch.pool[j]);
-    r.pointPaint.setColor(colors[i % BIG]);
-    r.pointPaint.setStrokeWidth(i >= BIG ? r.cell * 2 : r.cell);
-    canvas.drawPoints(PointMode.Points, batch.list, r.pointPaint);
-    batch.used = 0;
-  }
-}
-
-function discardBatches(r: CosmosRenderer): void {
-  'worklet';
-  for (let i = 0; i < r.batches.length; i++) r.batches[i].used = 0;
 }
 
 function addRing(r: CosmosRenderer, x: number, y: number, duration: number, radius: number): void {
@@ -445,6 +414,19 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
         r.frozen = { input: r.lastInput, actors: r.lastActors, until: Infinity };
       }
       kick(r, input, 1.4);
+      return;
+    case 'sequence':
+      r.seq = { kind: event.kind, t: 0, durationMs: event.durationMs, done: false };
+      return;
+    case 'sequenceEnd':
+      if (r.seq !== null) {
+        r.seq.done = true;
+        r.seq.t = r.seq.durationMs / 1000;
+      }
+      return;
+    case 'prologueTap':
+    case 'layerBorn':
+      // Los dibujan las tareas 3.1 (prólogo) y 3.5 (capas).
       return;
   }
 }
@@ -738,6 +720,21 @@ function drawParticles(r: CosmosRenderer, t: number): void {
   }
 }
 
+/** Despacha el dibujo de la secuencia activa. Las tareas 3.1 a 3.4 llenan cada caso. */
+function drawSequence(r: CosmosRenderer, scene: SceneInput): void {
+  'worklet';
+  const seq = r.seq;
+  if (seq === null) return;
+  switch (seq.kind) {
+    case 'detonation':
+    case 'cooling':
+    case 'darkAges':
+    case 'disk':
+      break;
+  }
+  void scene;
+}
+
 function updateShake(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   const s = input.shake ? r.clock.shake : 0;
@@ -799,6 +796,7 @@ export function renderCosmos(
     fogTarget: scene.stage === 'plasma' ? 1 : 0,
   });
   r.k = crunchK(r.clock, rm);
+  if (r.seq !== null && !r.seq.done) r.seq.t += dt;
   const vdt = r.clock.hitstop > 0 ? 0 : dt;
 
   if (isDue(r.lastBackground, now, config.bgFps, displayMs)) {
@@ -831,6 +829,8 @@ export function renderCosmos(
   }
   drawPlanet(r, scene, t);
   drawCore(r, scene.era, t, rm);
+  drawSequence(r, scene);
+  if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) r.seq = null;
   flushBatches(r, canvas, r.colors[scene.era]);
   updateShake(r, input);
   r.lastInput = input;

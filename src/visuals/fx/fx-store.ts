@@ -10,7 +10,7 @@ export type TitleTone = 'era' | 'milestone' | 'hot' | 'bigBang' | 'threshold';
 export type FxItem =
   | { id: number; kind: 'float'; at: Point; text: string; size: number; tone: 'gain' | 'spend' }
   | { id: number; kind: 'projectile'; from: Point; to: Point; land: () => void }
-  | { id: number; kind: 'title'; text: string; tone: TitleTone; size: number }
+  | { id: number; kind: 'title'; text: string; subtitle?: string; tone: TitleTone; size: number }
   | { id: number; kind: 'trail'; from: Point; to: Point; resource: ResourceId };
 
 export type FxKind = FxItem['kind'];
@@ -46,13 +46,24 @@ interface WaitingTitle {
   at: number;
 }
 
+/** Rótulos de tiempo que ruedan durante una secuencia; `index` es el que se ve. */
+export interface TimeLabels {
+  labels: readonly string[];
+  index: number;
+}
+
 interface FxStore {
   items: FxItem[];
+  timeLabels: TimeLabels | null;
   /** Cuántas veces saltó cada contador de recurso (la vista anima al cambiar). */
   bumps: Partial<Record<ResourceId, number>>;
   /** Títulos que esperan su turno: con el tope lleno no se expulsa uno que se está mostrando. */
   waitingTitles: WaitingTitle[];
   flash: Flash | null;
+  showTimeLabels: (labels: readonly string[]) => void;
+  /** Pasa al rótulo siguiente (se queda en el último). */
+  rollTimeLabel: () => void;
+  hideTimeLabels: () => void;
   add: (item: NewFx) => void;
   /** Un Big Crunch descarta los títulos que esperaban: eran del universo anterior. */
   clearWaitingTitles: () => void;
@@ -79,6 +90,18 @@ export const useFxStore = create<FxStore>()((set, get) => ({
   bumps: {},
   waitingTitles: [],
   flash: null,
+  timeLabels: null,
+  showTimeLabels: (labels) => {
+    if (labels.length > 0) set({ timeLabels: { labels, index: 0 } });
+  },
+  rollTimeLabel: () => {
+    const current = get().timeLabels;
+    if (current === null || current.index >= current.labels.length - 1) return;
+    set({ timeLabels: { ...current, index: current.index + 1 } });
+  },
+  hideTimeLabels: () => {
+    if (get().timeLabels !== null) set({ timeLabels: null });
+  },
   add: (item) => {
     if (item.kind === 'title' && showingTitles(get().items) >= FX_CAPS.title) {
       const waiting = [...get().waitingTitles, { item, at: performance.now() }];

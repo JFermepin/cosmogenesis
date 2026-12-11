@@ -129,3 +129,21 @@ describe('live titles with the real translations', () => {
     await i18n.changeLanguage('es');
   });
 });
+
+describe('title subtitle', () => {
+  it('translates the time label of the era named by the cue', () => {
+    useFxStore.setState({ items: [], waitingTitles: [] });
+    const deps = createAppLiveDeps({
+      getPathname: () => '/',
+      getT: () => i18n.getFixedT('es'),
+      reduceMotion: () => false,
+      isAppActive: () => true,
+      emitVisual,
+      feedback,
+      schedule: scheduler.schedule,
+    });
+    deps.title({ key: 'fx.bigBang', subtitleEra: 'quantum' });
+    const [item] = useFxStore.getState().items;
+    expect(item.kind === 'title' && item.subtitle).toBe(i18n.getFixedT('es')('era.quantum.time'));
+  });
+});

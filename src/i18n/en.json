@@ -430,6 +430,9 @@
     "cancel": "Cancel",
     "confirm": "Collapse"
   },
+  "sequence": {
+    "skip": "Skip the animation"
+  },
   "settings": {
     "title": "Settings",
     "open": "Open settings",

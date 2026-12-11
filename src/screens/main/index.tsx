@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { AppState, StyleSheet, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { feedback } from '@/audio';
 import { Hud } from '@/components/hud';
 import { shouldContemplate } from '@/components/sheet/contemplate';
@@ -12,16 +17,27 @@ import { useSelectedEra } from '@/hooks/use-selected-era';
 import { CosmosZone } from '@/screens/universe/cosmos-zone';
 import { setLiveHandler } from '@/store/live-handler';
 import { reportError } from '@/store/report';
-import { getLastInteractionAt, markInteraction, useUiStore } from '@/store/ui-store';
+import {
+  contemplationBlocked,
+  getLastInteractionAt,
+  markInteraction,
+  useUiStore,
+} from '@/store/ui-store';
 import { CosmosCanvas } from '@/visuals/cosmos-canvas';
 import { CrtOverlay } from '@/visuals/crt-overlay';
 import { FxLayer } from '@/visuals/fx/fx-layer';
+import { SkipLayer } from '@/visuals/fx/skip-layer';
 import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
 import { createAppLiveDeps } from '@/visuals/app-live-deps';
 import { createLiveHandler } from '@/visuals/live-dispatch';
 import { createScheduler } from '@/visuals/live-schedule';
+import { createDirector } from '@/visuals/sequence/director';
+import { setDirector } from '@/visuals/sequence/instance';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import { emitVisual, uiShake } from '@/visuals/visual-bus';
+
+/** Fundido del HUD y la hoja al empezar y terminar una secuencia. */
+const CHROME_FADE_MS = 250;
 
 /** Cada cuánto se mira si hace falta bajar la hoja (modo contemplar). */
 const CONTEMPLATE_CHECK_MS = 1000;
@@ -70,6 +86,31 @@ export function MainScreen() {
     };
   }, []);
 
+  // El director de secuencias (prólogo, transiciones de era). Su scheduler es propio: `clear`
+  // cancela solo sus pasos y no los del live handler.
+  useEffect(() => {
+    const scheduler = createScheduler(reportError);
+    setDirector(
+      createDirector({
+        schedule: scheduler.schedule,
+        clear: scheduler.clear,
+        emit: emitVisual,
+        setSequence: (kind) => useUiStore.getState().setSequence(kind),
+        lowerSheet: () => {
+          const { sheet, setSheet } = useUiStore.getState();
+          setSheet(lower(sheet));
+        },
+        reduceMotion: () => reduceMotionRef.current,
+        report: reportError,
+      }),
+    );
+    return () => {
+      scheduler.clear();
+      setDirector(null);
+      useUiStore.getState().setSequence(null);
+    };
+  }, []);
+
   // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
   // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.
   useEffect(() => {
@@ -77,8 +118,16 @@ export function MainScreen() {
   }, [pathname]);
   useEffect(() => {
     const timer = setInterval(() => {
-      const { sheet, contemplateBlocked, setSheet } = useUiStore.getState();
-      if (shouldContemplate(Date.now(), getLastInteractionAt(), contemplateBlocked, sheet.height)) {
+      const state = useUiStore.getState();
+      const { sheet, setSheet } = state;
+      if (
+        shouldContemplate(
+          Date.now(),
+          getLastInteractionAt(),
+          contemplationBlocked(state),
+          sheet.height,
+        )
+      ) {
         setSheet(lower(sheet));
       }
     }, CONTEMPLATE_CHECK_MS);
@@ -104,6 +153,15 @@ export function MainScreen() {
     );
   }, [size, hudBottom, lowHeight]);
 
+  // Durante una secuencia el HUD y la hoja se desvanecen y no reciben toques.
+  const sequence = useUiStore((s) => s.sequence);
+  const chrome = useSharedValue(1);
+  useEffect(() => {
+    const target = sequence === null ? 1 : 0;
+    chrome.set(reduceMotion ? target : withTiming(target, { duration: CHROME_FADE_MS }));
+  }, [sequence, reduceMotion, chrome]);
+  const chromeStyle = useAnimatedStyle(() => ({ opacity: chrome.get() }));
+
   const shakeStyle = useAnimatedStyle(() => {
     const s = uiShake.get();
     return { transform: [{ translateX: s.x }, { translateY: s.y }, { rotate: `${s.r}deg` }] };
@@ -126,11 +184,17 @@ export function MainScreen() {
       <CosmosCanvas active={active} />
       <Animated.View style={[styles.root, shakeStyle]}>
         <CosmosZone era={era} />
-        <Hud />
-        {hudBottom !== null && (
-          <BottomSheet rootHeight={size.height} hudBottom={hudBottom} onLowHeight={onLowHeight} />
-        )}
+        <Animated.View
+          style={[StyleSheet.absoluteFill, chromeStyle]}
+          pointerEvents={sequence === null ? 'box-none' : 'none'}
+        >
+          <Hud />
+          {hudBottom !== null && (
+            <BottomSheet rootHeight={size.height} hudBottom={hudBottom} onLowHeight={onLowHeight} />
+          )}
+        </Animated.View>
       </Animated.View>
+      {sequence !== null && <SkipLayer />}
       <FxLayer />
       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
     </View>

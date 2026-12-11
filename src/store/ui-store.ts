@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { EraId } from '@/engine';
+import type { SequenceKind } from '@/visuals/visual-events';
 import { INITIAL_SHEET, type SheetState } from '@/components/sheet/sheet-model';
 
 /** Multiplicadores de tiempo del modo desarrollo (solo se ofrecen con __DEV__). */
@@ -32,12 +33,22 @@ interface UiStore {
   sheet: SheetState;
   /** Tutorial, prólogo y transiciones lo encienden: el modo contemplar no baja la hoja. */
   contemplateBlocked: boolean;
+  /** Secuencia a pantalla completa en curso (HUD, hoja y contemplar la respetan); la maneja el director. */
+  sequence: SequenceKind | null;
   selectEra: (era: EraId) => void;
   followNewestEra: () => void;
   setDevSpeed: (speed: DevSpeed) => void;
   setHeaderHeight: (height: number) => void;
   setSheet: (sheet: SheetState) => void;
   setContemplateBlocked: (blocked: boolean) => void;
+  setSequence: (sequence: SequenceKind | null) => void;
+}
+
+/** El modo contemplar no baja la hoja si algo lo bloquea o corre una secuencia. */
+export function contemplationBlocked(
+  state: Pick<UiStore, 'contemplateBlocked' | 'sequence'>,
+): boolean {
+  return state.contemplateBlocked || state.sequence !== null;
 }
 
 export const useUiStore = create<UiStore>()((set, get) => ({
@@ -46,6 +57,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   headerHeight: null,
   sheet: INITIAL_SHEET,
   contemplateBlocked: false,
+  sequence: null,
   // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
   selectEra: (era) => {
     if (get().selectedEra !== era) set({ selectedEra: era });
@@ -66,6 +78,9 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   setContemplateBlocked: (contemplateBlocked) => {
     if (get().contemplateBlocked !== contemplateBlocked) set({ contemplateBlocked });
   },
+  setSequence: (sequence) => {
+    if (get().sequence !== sequence) set({ sequence });
+  },
 }));
 
 /** Vuelve al estado inicial (tests). */
@@ -77,5 +92,6 @@ export function resetUiStore(): void {
     headerHeight: null,
     sheet: INITIAL_SHEET,
     contemplateBlocked: false,
+    sequence: null,
   });
 }

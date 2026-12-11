@@ -96,3 +96,38 @@ describe('useFxStore title cap', () => {
     now.mockRestore();
   });
 });
+
+describe('useFxStore time labels', () => {
+  beforeEach(() => useFxStore.setState({ timeLabels: null }));
+
+  it('shows the first label, rolls to the next and stops at the last', () => {
+    useFxStore.getState().showTimeLabels(['a', 'b', 'c']);
+    expect(useFxStore.getState().timeLabels).toEqual({ labels: ['a', 'b', 'c'], index: 0 });
+    useFxStore.getState().rollTimeLabel();
+    useFxStore.getState().rollTimeLabel();
+    useFxStore.getState().rollTimeLabel();
+    expect(useFxStore.getState().timeLabels?.index).toBe(2);
+  });
+
+  it('hides them and ignores a roll when none are shown', () => {
+    useFxStore.getState().rollTimeLabel();
+    expect(useFxStore.getState().timeLabels).toBeNull();
+    useFxStore.getState().showTimeLabels(['a']);
+    useFxStore.getState().hideTimeLabels();
+    expect(useFxStore.getState().timeLabels).toBeNull();
+  });
+
+  it('ignores an empty list', () => {
+    useFxStore.getState().showTimeLabels([]);
+    expect(useFxStore.getState().timeLabels).toBeNull();
+  });
+});
+
+describe('useFxStore title subtitle', () => {
+  it('keeps the optional subtitle of a title', () => {
+    useFxStore.setState({ items: [], waitingTitles: [] });
+    useFxStore.getState().add({ kind: 'title', text: 'T', subtitle: 'S', tone: 'era', size: 38 });
+    const [item] = useFxStore.getState().items;
+    expect(item.kind === 'title' && item.subtitle).toBe('S');
+  });
+});

@@ -1,0 +1,176 @@
+import { createDirector, type Cue } from './director';
+import type { SequenceKind, VisualEvent } from '../visual-events';
+import { totalMs } from './timeline';
+
+/** Reloj manual: `advance` dispara lo que vence, en orden de hora. */
+function harness(reduce = false) {
+  let now = 0;
+  let pending: { at: number; run: () => void; seq: number }[] = [];
+  let seq = 0;
+  const events: VisualEvent[] = [];
+  const log: string[] = [];
+  const sequences: (SequenceKind | null)[] = [];
+  const clear = jest.fn(() => {
+    pending = [];
+  });
+  const director = createDirector({
+    schedule: (run, ms) => pending.push({ at: now + ms, run, seq: seq++ }),
+    clear,
+    emit: (event) => {
+      events.push(event);
+      log.push(event.type);
+    },
+    setSequence: (kind) => sequences.push(kind),
+    lowerSheet: () => log.push('lowerSheet'),
+    reduceMotion: () => reduce,
+  });
+  const advance = (ms: number) => {
+    const target = now + ms;
+    for (;;) {
+      const due = pending
+        .filter((p) => p.at <= target)
+        .sort((a, b) => a.at - b.at || a.seq - b.seq);
+      if (due.length === 0) break;
+      const next = due[0];
+      pending = pending.filter((p) => p !== next);
+      now = next.at;
+      next.run();
+    }
+    now = target;
+  };
+  const cue = (atMs: number, name: string): Cue => ({ atMs, run: () => log.push(name) });
+  return { director, events, log, sequences, clear, advance, cue };
+}
+
+describe('createDirector', () => {
+  it('start emits the sequence, marks it active and lowers the sheet', () => {
+    const h = harness();
+    h.director.start('cooling', [], () => {});
+    expect(h.events).toEqual([
+      { type: 'sequence', kind: 'cooling', durationMs: totalMs('cooling', false) },
+    ]);
+    expect(h.sequences).toEqual(['cooling']);
+    expect(h.log).toContain('lowerSheet');
+    expect(h.director.active()).toBe('cooling');
+  });
+
+  it('runs cues at their time and ends naturally with the same closing path', () => {
+    const h = harness();
+    const onEnd = jest.fn();
+    h.director.start('cooling', [h.cue(1000, 'a'), h.cue(3500, 'b')], onEnd);
+    h.advance(999);
+    expect(h.log).not.toContain('a');
+    h.advance(1);
+    expect(h.log).toContain('a');
+    expect(h.log).not.toContain('b');
+    h.advance(totalMs('cooling', false) - 1000);
+    expect(h.log.filter((x) => x === 'a' || x === 'b')).toEqual(['a', 'b']);
+    expect(h.events[h.events.length - 1]).toEqual({ type: 'sequenceEnd' });
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(h.director.active()).toBeNull();
+    expect(h.sequences).toEqual(['cooling', null]);
+    expect(h.clear).toHaveBeenCalled();
+  });
+
+  it('skip runs the missing cues in order, emits sequenceEnd and ends once', () => {
+    const h = harness();
+    const onEnd = jest.fn();
+    h.director.start(
+      'darkAges',
+      [h.cue(4000, 'late'), h.cue(100, 'early'), h.cue(2000, 'mid')],
+      onEnd,
+    );
+    h.advance(150);
+    h.director.skip();
+    expect(h.log.filter((x) => ['early', 'mid', 'late'].includes(x))).toEqual([
+      'early',
+      'mid',
+      'late',
+    ]);
+    expect(h.events[h.events.length - 1]).toEqual({ type: 'sequenceEnd' });
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(h.director.active()).toBeNull();
+    expect(h.sequences[h.sequences.length - 1]).toBeNull();
+  });
+
+  it('skip is idempotent and nothing fires afterwards', () => {
+    const h = harness();
+    const onEnd = jest.fn();
+    h.director.start('disk', [h.cue(500, 'a')], onEnd);
+    h.director.skip();
+    const before = h.log.length;
+    h.director.skip();
+    h.advance(10000);
+    expect(h.log).toHaveLength(before);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(h.log.filter((x) => x === 'a')).toHaveLength(1);
+  });
+
+  it('skip without an active sequence does nothing', () => {
+    const h = harness();
+    h.director.skip();
+    expect(h.events).toEqual([]);
+    expect(h.sequences).toEqual([]);
+  });
+
+  it('reduced motion uses 500 ms and collapses every cue to at most 500 ms', () => {
+    const h = harness(true);
+    h.director.start('disk', [h.cue(100, 'a'), h.cue(4000, 'b')], () => {});
+    expect(h.events[0]).toEqual({ type: 'sequence', kind: 'disk', durationMs: 500 });
+    h.advance(99);
+    expect(h.log).not.toContain('a');
+    h.advance(1);
+    expect(h.log).toContain('a');
+    expect(h.log).not.toContain('b');
+    h.advance(400);
+    expect(h.log).toContain('b');
+    expect(h.director.active()).toBeNull();
+  });
+
+  it('a new start closes the active sequence first', () => {
+    const h = harness();
+    const first = jest.fn();
+    h.director.start('cooling', [h.cue(3000, 'x')], first);
+    h.advance(100);
+    h.director.start('disk', [], () => {});
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(h.log).toContain('x');
+    expect(h.director.active()).toBe('disk');
+    expect(h.sequences).toEqual(['cooling', null, 'disk']);
+    // El fin viejo no cierra la nueva.
+    h.advance(totalMs('cooling', false) - 100);
+    expect(h.director.active()).toBe('disk');
+  });
+
+  it('a throwing cue does not stop the others nor onEnd', () => {
+    const h = harness();
+    const onEnd = jest.fn();
+    const boom: Cue = {
+      atMs: 10,
+      run: () => {
+        throw new Error('boom');
+      },
+    };
+    h.director.start('cooling', [boom, h.cue(20, 'after')], onEnd);
+    h.advance(10);
+    h.advance(20);
+    expect(h.log).toContain('after');
+    h.advance(totalMs('cooling', false));
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('a throwing cue during skip does not stop the others nor onEnd', () => {
+    const h = harness();
+    const onEnd = jest.fn();
+    const boom: Cue = {
+      atMs: 10,
+      run: () => {
+        throw new Error('boom');
+      },
+    };
+    h.director.start('cooling', [boom, h.cue(20, 'after')], onEnd);
+    h.director.skip();
+    expect(h.log).toContain('after');
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+});
