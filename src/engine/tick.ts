@@ -10,34 +10,33 @@ export interface TickResult {
   discarded: boolean;
 }
 
-export function tick(state: GameState, dtSeconds: number): TickResult {
-  if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {
-    return { state, discarded: false };
-  }
-
+/** Suma `seconds` de producción de todos los generadores. No toca el tiempo de juego. */
+export function addProduction(state: GameState, seconds: number): GameState {
   const resources = { ...state.resources };
   let starsProduced = state.stats.starsProduced;
   for (const id of GENERATOR_IDS) {
     const target = GENERATORS[id].produces.resource;
-    const produced = productionPerSecond(state, id).mul(dtSeconds);
+    const produced = productionPerSecond(state, id).mul(seconds);
     resources[target] = resources[target].add(produced);
     if (target === PRESTIGE_RESOURCE) starsProduced = starsProduced.add(produced);
   }
+  return { ...state, resources, stats: { ...state.stats, starsProduced } };
+}
 
+export function tick(state: GameState, dtSeconds: number): TickResult {
+  if (!state.bigBangDone) return { state, discarded: false };
+  if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {
+    return { state, discarded: false };
+  }
+  const produced = addProduction(state, dtSeconds);
   const next = updateProgress({
-    ...state,
-    resources,
-    stats: {
-      ...state.stats,
-      playTimeSeconds: state.stats.playTimeSeconds + dtSeconds,
-      starsProduced,
-    },
+    ...produced,
+    stats: { ...produced.stats, playTimeSeconds: state.stats.playTimeSeconds + dtSeconds },
     prestige: {
       ...state.prestige,
       lifetimeSeconds: state.prestige.lifetimeSeconds + dtSeconds,
     },
   });
-
   if (!isStateValid(next)) {
     return { state, discarded: true };
   }

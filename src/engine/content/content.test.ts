@@ -1,5 +1,7 @@
 import { D } from '../decimal';
 import {
+  ARCHETYPES,
+  ARCHETYPE_IDS,
   CONSTANTS,
   CONSTANT_IDS,
   CONSTANT_LEVELS,
@@ -7,6 +9,7 @@ import {
   ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  GENERATOR_THRESHOLDS,
   MILESTONES,
   MILESTONE_IDS,
   PERMANENT_UPGRADES,
@@ -16,6 +19,9 @@ import {
   RESOURCES,
   RESOURCE_IDS,
   SINGULARITY_GAIN,
+  THRESHOLD_FACTOR,
+  TIERED_UPGRADES,
+  TIERED_UPGRADE_IDS,
   UPGRADES,
   UPGRADE_IDS,
 } from './index';
@@ -80,6 +86,50 @@ describe('content integrity', () => {
     for (const id of MILESTONE_IDS) expect(MILESTONES[id].id).toBe(id);
     const events = MILESTONE_IDS.map((id) => MILESTONES[id].event).filter(Boolean);
     expect(events.sort()).toEqual(['mvpComplete', 'recombination']);
+  });
+
+  it('only the first era opens by itself; the rest have a positive cost', () => {
+    expect(ERAS[ERA_IDS[0]].cost).toBeNull();
+    for (const id of ERA_IDS.slice(1)) {
+      const cost = ERAS[id].cost;
+      expect(cost).not.toBeNull();
+      expect(D(cost!.amount).gt(0)).toBe(true);
+    }
+  });
+
+  it('generator thresholds are increasing positive integers and the factor is > 1', () => {
+    GENERATOR_THRESHOLDS.forEach((t, i) => {
+      expect(Number.isInteger(t) && t > 0).toBe(true);
+      if (i > 0) expect(t).toBeGreaterThan(GENERATOR_THRESHOLDS[i - 1]);
+    });
+    expect(D(THRESHOLD_FACTOR).gt(1)).toBe(true);
+  });
+
+  it('every archetype has at least one condition and a known effect', () => {
+    for (const id of ARCHETYPE_IDS) {
+      const { condition, effect } = ARCHETYPES[id];
+      expect(ARCHETYPES[id].id).toBe(id);
+      const hasLevels = condition.levels !== undefined && Object.keys(condition.levels).length > 0;
+      expect(hasLevels || condition.allUnlockedAbsAtLeast !== undefined).toBe(true);
+      if (effect.type === 'projectCost') expect(PROJECT_IDS).toContain(effect.project);
+      if (effect.type === 'generatorMultiplier') {
+        for (const g of effect.generators) expect(GENERATOR_IDS).toContain(g);
+      }
+    }
+  });
+
+  it('tiered upgrades cost and give strictly more at each tier', () => {
+    for (const id of TIERED_UPGRADE_IDS) {
+      const { tiers } = TIERED_UPGRADES[id];
+      expect(tiers.length).toBeGreaterThan(0);
+      tiers.forEach((tier, i) => {
+        expect(D(tier.cost).gt(0)).toBe(true);
+        if (i > 0) {
+          expect(D(tier.cost).gt(tiers[i - 1].cost)).toBe(true);
+          expect(D(tier.value).gt(tiers[i - 1].value)).toBe(true);
+        }
+      });
+    }
   });
 
   it('era order values are unique', () => {

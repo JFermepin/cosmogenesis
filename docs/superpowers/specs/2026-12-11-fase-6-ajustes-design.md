@@ -164,7 +164,7 @@ Los factores son iniciales; se ajustan en el balance.
 
 | Prioridad | Arquetipo | Condición | Bono |
 |---|---|---|---|
-| 1 | Universo afinado | G, α y Λ desbloqueadas y todas entre −1 y +1 | ×2 a la era Planeta |
+| 1 | Universo afinado | G, α y Λ desbloqueadas y todas entre −1 y +1 | Planeta rocoso a mitad de costo |
 | 2 | Universo extremo | Todas las desbloqueadas en ±3 | ×1,5 a todo |
 | 3 | Gran Colapso | G ≥ +3 y Λ ≤ −2 | ×2 a la formación estelar |
 | 4 | Universo de fuego | G ≥ +2 y α ≥ +2 | ×2 a supernovas y elementos pesados |
@@ -172,6 +172,8 @@ Los factores son iniciales; se ajustan en el balance.
 | 6 | Universo luminoso | α ≥ +2 y Λ ≥ +1 | ×3 al toque |
 
 Las condiciones sobre una constante bloqueada no se cumplen (su nivel es 0 y no cuenta como desbloqueada).
+
+El afinado no multiplica la era Planeta porque esa era no tiene generadores.
 
 ## 8. Calor (punto 8)
 

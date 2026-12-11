@@ -5,6 +5,8 @@ import {
   createInitialPrestige,
   createInitialState,
   type Decimal,
+  redHotBurst,
+  TIERED_UPGRADES,
   type GameState,
 } from '@/engine';
 import { makeState } from '@/engine/testing';
@@ -280,5 +282,86 @@ describe('encodeSave / decodeSave', () => {
       ),
     );
     expect(decodeSave(raw)!.pendingEvents).toEqual(['lastScattering']);
+  });
+});
+
+describe('bigBangDone', () => {
+  it('round-trips bigBangDone', () => {
+    const loaded = decodeSave(rawSave(createInitialState()))!;
+    expect(loaded.state.bigBangDone).toBe(false);
+  });
+
+  it('repairs a missing bigBangDone as done, and rejects a non-boolean', () => {
+    const env = rawSave(makeState());
+    delete env.state.bigBangDone;
+    expect(decodeSave(env)!.state.bigBangDone).toBe(true);
+    env.state.bigBangDone = 'yes';
+    expect(decodeSave(env)).toBeNull();
+  });
+});
+
+describe('discoveredArchetypes', () => {
+  it('round-trips discovered archetypes and drops unknown ids', () => {
+    const s = makeState({ prestige: { discoveredArchetypes: ['fiery', 'luminous'] } });
+    const env = rawSave(s);
+    expect(decodeSave(env)!.state.prestige.discoveredArchetypes).toEqual(['fiery', 'luminous']);
+    env.state.prestige.discoveredArchetypes = ['fiery', 'nope'];
+    expect(decodeSave(env)!.state.prestige.discoveredArchetypes).toEqual(['fiery']);
+  });
+});
+
+describe('tieredLevels', () => {
+  it('round-trips tiered levels and rejects out-of-range ones', () => {
+    const s = makeState({ prestige: { tieredLevels: { stellarForge: 3 } } });
+    const env = rawSave(s);
+    expect(decodeSave(env)!.state.prestige.tieredLevels.stellarForge).toBe(3);
+    // Un nivel de más (el contenido se recalibró) se recorta al último; lo inválido descarta.
+    env.state.prestige.tieredLevels.stellarForge = 99;
+    expect(decodeSave(env)!.state.prestige.tieredLevels.stellarForge).toBe(
+      TIERED_UPGRADES.stellarForge.tiers.length,
+    );
+    env.state.prestige.tieredLevels.stellarForge = -1;
+    expect(decodeSave(env)).toBeNull();
+    env.state.prestige.tieredLevels.stellarForge = 1.5;
+    expect(decodeSave(env)).toBeNull();
+    env.state.prestige.tieredLevels.stellarForge = 3;
+    delete env.state.prestige.tieredLevels;
+    expect(decodeSave(env)!.state.prestige.tieredLevels.stellarForge).toBe(0);
+  });
+});
+
+describe('lastBurstAt', () => {
+  it('round-trips the last burst; repairs one in the future as null', () => {
+    const s = redHotBurst(makeState({ generators: { fluctuation: 5 } }));
+    const env = rawSave(s);
+    expect(decodeSave(env)!.state.stats.lastBurstAt).toBe(s.stats.lastBurstAt);
+    env.state.stats.lastBurstAt = 1e12;
+    expect(decodeSave(env)!.state.stats.lastBurstAt).toBeNull();
+    env.state.stats.lastBurstAt = 'x';
+    expect(decodeSave(env)).toBeNull();
+  });
+});
+
+describe('activeArchetype', () => {
+  it('round-trips the fixed archetype, even if the constants no longer form it', () => {
+    const s = makeState({ prestige: { activeArchetype: 'extreme' } });
+    expect(decodeSave(rawSave(s))!.state.prestige.activeArchetype).toBe('extreme');
+  });
+
+  it('repairs a missing or unknown one from the active constants', () => {
+    const s = makeState({
+      prestige: {
+        unlockedConstants: ['gravity', 'fineStructure'],
+        constants: {
+          active: constantLevels({ gravity: 2, fineStructure: 2 }),
+          pending: constantLevels(),
+        },
+      },
+    });
+    const env = rawSave(s);
+    delete env.state.prestige.activeArchetype;
+    expect(decodeSave(env)!.state.prestige.activeArchetype).toBe('fiery');
+    env.state.prestige.activeArchetype = 'nope';
+    expect(decodeSave(env)!.state.prestige.activeArchetype).toBe('fiery');
   });
 });

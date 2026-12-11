@@ -44,16 +44,19 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-/** Una supernova que a la vez desbloquea la era `planet`: la era espera 1400 ms. */
+/**
+ * Comprar la era `planet` con heavyElement de sobra alcanza a la vez el hito `stardust`: la era
+ * espera 1400 ms. (Fase 6: las eras se compran, ya no se abren solas al juntar el recurso; el
+ * hito se saca de la lista a mano para que lo alcance esta misma compra.)
+ */
 function stardustAndPlanet() {
-  resetGameStore(
-    makeState({
-      resources: { ...eraResources('stellar'), heavyElement: 0.99 },
-      generators: { supernova: 1 },
-      starsProduced: 10_000,
-    }),
-  );
-  useGameStore.getState().advance(1);
+  const base = makeState({
+    era: 'stellar',
+    resources: { ...eraResources('stellar'), heavyElement: 2 },
+    starsProduced: 10_000,
+  });
+  resetGameStore({ ...base, milestones: base.milestones.filter((m) => m !== 'stardust') });
+  useGameStore.getState().buyEra('planet');
 }
 
 const hasEraNotice = () =>

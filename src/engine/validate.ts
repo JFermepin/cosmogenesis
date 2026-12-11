@@ -1,4 +1,12 @@
-import { CONSTANT_IDS, CONSTANT_LEVELS, PERMANENT_UPGRADE_IDS } from './content';
+import {
+  ARCHETYPE_IDS,
+  CONSTANT_IDS,
+  CONSTANT_LEVELS,
+  PERMANENT_UPGRADE_IDS,
+  TIERED_UPGRADES,
+  TIERED_UPGRADE_IDS,
+  type TieredUpgradeId,
+} from './content';
 import { isValidDecimal, type Decimal } from './decimal';
 import type { GameState } from './state';
 
@@ -14,6 +22,14 @@ function levelsValid(levels: Readonly<Record<(typeof CONSTANT_IDS)[number], numb
   });
 }
 
+/** Cada nivel es un entero entre 0 y la cantidad de niveles de la mejora. */
+function tieredLevelsValid(levels: Readonly<Record<TieredUpgradeId, number>>): boolean {
+  return TIERED_UPGRADE_IDS.every((id) => {
+    const l = levels[id];
+    return Number.isInteger(l) && l >= 0 && l <= TIERED_UPGRADES[id].tiers.length;
+  });
+}
+
 /** Solo ids conocidos y sin duplicados. */
 function knownUniqueIds(ids: readonly string[], known: readonly string[]): boolean {
   return ids.every((id) => known.includes(id)) && new Set(ids).size === ids.length;
@@ -26,6 +42,11 @@ function knownUniqueIds(ids: readonly string[], known: readonly string[]): boole
 export function isStateValid(state: GameState): boolean {
   const { prestige } = state;
   return (
+    typeof state.bigBangDone === 'boolean' &&
+    (state.stats.lastBurstAt === null ||
+      (Number.isFinite(state.stats.lastBurstAt) &&
+        state.stats.lastBurstAt >= 0 &&
+        state.stats.lastBurstAt <= state.stats.playTimeSeconds)) &&
     allValidAndNonNegative(Object.values(state.resources)) &&
     allValidAndNonNegative(Object.values(state.generators)) &&
     allValidAndNonNegative([
@@ -43,6 +64,9 @@ export function isStateValid(state: GameState): boolean {
     levelsValid(prestige.constants.pending) &&
     knownUniqueIds(prestige.unlockedConstants, CONSTANT_IDS) &&
     knownUniqueIds(prestige.permanentUpgrades, PERMANENT_UPGRADE_IDS) &&
+    knownUniqueIds(prestige.discoveredArchetypes, ARCHETYPE_IDS) &&
+    (prestige.activeArchetype === null || ARCHETYPE_IDS.includes(prestige.activeArchetype)) &&
+    tieredLevelsValid(prestige.tieredLevels) &&
     prestige.totalSingularities.gte(prestige.singularities)
   );
 }

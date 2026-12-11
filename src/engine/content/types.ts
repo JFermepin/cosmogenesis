@@ -1,5 +1,6 @@
 import type { DecimalSource } from '../decimal';
 import type {
+  ArchetypeId,
   ConstantId,
   EraId,
   GeneratorId,
@@ -8,6 +9,7 @@ import type {
   PermanentUpgradeId,
   ProjectId,
   ResourceId,
+  TieredUpgradeId,
   UpgradeId,
 } from './ids';
 
@@ -29,7 +31,11 @@ export type MilestoneCondition = Condition | { type: 'eraUnlocked'; era: EraId }
 export interface EraDef {
   id: EraId;
   order: number;
-  unlock: Condition;
+  /**
+   * Costo de comprarla (Fase 6: las eras se compran). `null` solo en la primera: la abre el
+   * Big Bang.
+   */
+  cost: { resource: ResourceId; amount: DecimalSource } | null;
 }
 
 export interface ResourceDef {
@@ -110,4 +116,42 @@ export interface PermanentUpgradeDef {
   id: PermanentUpgradeId;
   cost: DecimalSource;
   effect: PermanentEffect;
+}
+
+export interface LevelRange {
+  min?: number;
+  max?: number;
+}
+
+/** Condición de un arquetipo sobre los niveles de las constantes. */
+export interface ArchetypeCondition {
+  /** Cada constante listada tiene que estar desbloqueada y con su nivel dentro del rango. */
+  levels?: Partial<Record<ConstantId, LevelRange>>;
+  /** Todas las constantes desbloqueadas (al menos una) con |nivel| ≥ este valor. */
+  allUnlockedAbsAtLeast?: number;
+}
+
+export type ArchetypeEffect =
+  | { type: 'globalMultiplier'; factor: DecimalSource }
+  | { type: 'generatorMultiplier'; generators: readonly GeneratorId[]; factor: DecimalSource }
+  | { type: 'tapMultiplier'; factor: DecimalSource }
+  /** Multiplica la eficiencia offline; el total se acota a OFFLINE_EFFICIENCY_CAP. */
+  | { type: 'offlineEfficiency'; factor: DecimalSource }
+  | { type: 'projectCost'; project: ProjectId; factor: DecimalSource };
+
+export interface ArchetypeDef {
+  id: ArchetypeId;
+  condition: ArchetypeCondition;
+  effect: ArchetypeEffect;
+}
+
+/**
+ * Mejora permanente por niveles, en Singularidades; sobrevive al Big Crunch. `tiers[n]` es el
+ * nivel n + 1: lo que cuesta subir a él y el valor que da.
+ */
+export interface TieredUpgradeDef {
+  id: TieredUpgradeId;
+  /** `heatTapCap`: techo del multiplicador del toque con calor al máximo (nivel 0: ×1). */
+  effect: 'heatTapCap';
+  tiers: readonly { cost: DecimalSource; value: DecimalSource }[];
 }

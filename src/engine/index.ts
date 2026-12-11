@@ -4,6 +4,7 @@ export {
   constantLevels,
   createInitialPrestige,
   createInitialState,
+  tieredLevels,
   type GameState,
   type PrestigeState,
 } from './state';
@@ -13,26 +14,34 @@ export {
   updateUnlocks,
   visibleResources,
 } from './conditions';
+export { activeArchetype, archetypeFor, pendingArchetype } from './archetypes';
 export { progressEvents, updateMilestones, updateProgress, type ProgressEvents } from './progress';
 export {
   constantEffects,
   constantFactor,
   generatorCost,
   generatorMultiplier,
+  heatTapMultiplier,
   levelFactor,
+  nextThreshold,
   offlineEfficiency,
   permanentFactor,
   permanentGeneratorMultiplier,
   productionPerSecond,
+  projectCost,
   resourceRatePerSecond,
   tapValue,
+  thresholdMultiplier,
+  tierValue,
   type ConstantEffectView,
 } from './formulas';
 export {
   bigCrunch,
   buyPermanentUpgrade,
+  buyTier,
   canBigCrunch,
   canBuyPermanentUpgrade,
+  canBuyTier,
   canUnlockConstant,
   constantUnlockStatus,
   setPendingConstant,
@@ -42,14 +51,21 @@ export {
   type ConstantUnlockStatus,
 } from './prestige';
 export { isStateValid } from './validate';
-export { tick, type TickResult } from './tick';
+export { addProduction, tick, type TickResult } from './tick';
 export {
+  buyEra,
   buyGenerator,
   buyProject,
   buyUpgrade,
+  canBuyEra,
   canBuyGenerator,
   canBuyProject,
   canBuyUpgrade,
+  canRedHotBurst,
+  igniteBigBang,
+  nextEra,
+  prologueTaps,
+  redHotBurst,
   tap,
 } from './actions';
 export {

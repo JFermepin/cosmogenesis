@@ -3,6 +3,8 @@ import {
   CONSTANT_IDS,
   GENERATOR_IDS,
   RESOURCE_IDS,
+  TIERED_UPGRADE_IDS,
+  type ArchetypeId,
   type ConstantId,
   type EraId,
   type GeneratorId,
@@ -10,6 +12,7 @@ import {
   type PermanentUpgradeId,
   type ProjectId,
   type ResourceId,
+  type TieredUpgradeId,
   type UpgradeId,
 } from './content';
 import { updateProgress } from './progress';
@@ -37,6 +40,15 @@ export interface PrestigeState {
   };
   unlockedConstants: readonly ConstantId[];
   permanentUpgrades: readonly PermanentUpgradeId[];
+  /** Arquetipos que el jugador ya formó alguna vez (sobreviven al Big Crunch). */
+  discoveredArchetypes: readonly ArchetypeId[];
+  /**
+   * Arquetipo del universo en curso: se fija al empezarlo (Big Crunch) y no cambia hasta el
+   * próximo, aunque a mitad de universo se desbloquee una constante.
+   */
+  activeArchetype: ArchetypeId | null;
+  /** Nivel de cada mejora por niveles (0 = sin comprar). */
+  tieredLevels: Readonly<Record<TieredUpgradeId, number>>;
 }
 
 export interface GameState {
@@ -66,12 +78,26 @@ export interface GameState {
     playTimeSeconds: number;
     /** Producción acumulada de PRESTIGE_RESOURCE en este universo (aunque se haya gastado). */
     starsProduced: Decimal;
+    /** playTimeSeconds de la última ráfaga al rojo vivo; null si no hubo en este universo. */
+    lastBurstAt: number | null;
   };
   prestige: PrestigeState;
+  /** false hasta detonar el Big Bang (prólogo); el Big Crunch lo vuelve a false. */
+  bigBangDone: boolean;
 }
 
 function zeroRecord<K extends string>(ids: readonly K[]): Record<K, Decimal> {
   return Object.fromEntries(ids.map((id) => [id, D(0)])) as Record<K, Decimal>;
+}
+
+/** Niveles de las mejoras por niveles completos: los que falten valen 0. */
+export function tieredLevels(
+  levels: Partial<Record<TieredUpgradeId, number>> = {},
+): Record<TieredUpgradeId, number> {
+  return Object.fromEntries(TIERED_UPGRADE_IDS.map((id) => [id, levels[id] ?? 0])) as Record<
+    TieredUpgradeId,
+    number
+  >;
 }
 
 /** Niveles de constantes completos: los que falten valen 0. */
@@ -93,6 +119,9 @@ export function createInitialPrestige(): PrestigeState {
     constants: { active: constantLevels(), pending: constantLevels() },
     unlockedConstants: [],
     permanentUpgrades: [],
+    discoveredArchetypes: [],
+    activeArchetype: null,
+    tieredLevels: tieredLevels(),
   };
 }
 
@@ -104,7 +133,8 @@ export function createInitialState(): GameState {
     projects: [],
     milestones: [],
     unlocked: { eras: [], generators: [], upgrades: [], projects: [] },
-    stats: { playTimeSeconds: 0, starsProduced: D(0) },
+    stats: { playTimeSeconds: 0, starsProduced: D(0), lastBurstAt: null },
     prestige: createInitialPrestige(),
+    bigBangDone: false,
   });
 }

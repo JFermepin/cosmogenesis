@@ -1,14 +1,13 @@
 import { D } from './decimal';
 import { PROJECTS } from './content';
-import { buyGenerator, buyProject } from './actions';
+import { buyEra, buyGenerator, buyProject } from './actions';
 import { progressEvents, updateProgress } from './progress';
-import { createInitialState } from './state';
 import { eraResources, makeState } from './testing';
 import { tick } from './tick';
 
 describe('milestones', () => {
   it('starts with none', () => {
-    expect(createInitialState().milestones).toEqual([]);
+    expect(makeState().milestones).toEqual([]);
   });
 
   it('records a milestone when its condition holds', () => {
@@ -16,11 +15,9 @@ describe('milestones', () => {
   });
 
   it('records several milestones of one pass in content order', () => {
-    expect(makeState({ resources: { hadron: 400, quark: 1 } }).milestones).toEqual([
-      'firstQuark',
-      'firstHadron',
-      'firstThreeMinutes',
-    ]);
+    expect(
+      makeState({ era: 'nucleosynthesis', resources: { hadron: 400, quark: 1 } }).milestones,
+    ).toEqual(['firstQuark', 'firstHadron', 'firstThreeMinutes']);
   });
 
   it('records each milestone only once', () => {
@@ -40,8 +37,7 @@ describe('milestones', () => {
   });
 
   it('era milestones see the era unlocked in the same pass', () => {
-    const base = createInitialState();
-    const s = updateProgress({ ...base, resources: { ...base.resources, hadron: D(400) } });
+    const s = buyEra(makeState({ resources: { hadron: 400 } }), 'nucleosynthesis');
     expect(s.unlocked.eras).toContain('nucleosynthesis');
     expect(s.milestones).toContain('firstThreeMinutes');
   });
@@ -58,6 +54,7 @@ describe('milestones', () => {
 
   it('buying the planet reaches the final milestone', () => {
     const s = makeState({
+      era: 'planet',
       resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
       prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
     });
@@ -69,16 +66,16 @@ describe('milestones', () => {
 
 describe('progressEvents', () => {
   it('is empty between equal states', () => {
-    const s = createInitialState();
+    const s = makeState();
     expect(progressEvents(s, s)).toEqual({ eras: [], milestones: [] });
   });
 
   it('lists the eras and milestones added between two states', () => {
-    const prev = createInitialState();
-    const next = updateProgress({ ...prev, resources: { ...prev.resources, hadron: D(400) } });
+    const prev = makeState({ resources: { hadron: 400 } });
+    const next = buyEra(prev, 'nucleosynthesis');
     expect(progressEvents(prev, next)).toEqual({
       eras: ['nucleosynthesis'],
-      milestones: ['firstHadron', 'firstThreeMinutes'],
+      milestones: ['firstThreeMinutes'],
     });
   });
 

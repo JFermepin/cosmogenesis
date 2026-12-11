@@ -1,4 +1,5 @@
 import {
+  ARCHETYPE_IDS,
   CONSTANT_IDS,
   CONSTANT_LEVELS,
   D,
@@ -9,7 +10,10 @@ import {
   PERMANENT_UPGRADE_IDS,
   PROJECT_IDS,
   RESOURCE_IDS,
+  TIERED_UPGRADES,
+  TIERED_UPGRADE_IDS,
   UPGRADE_IDS,
+  archetypeFor,
   createInitialPrestige,
   createInitialState,
   isStateValid,
@@ -19,6 +23,7 @@ import {
   type Decimal,
   type GameState,
   type MilestoneId,
+  type TieredUpgradeId,
 } from '@/engine';
 import { CURRENT_SAVE_VERSION } from './migrations';
 
@@ -41,13 +46,14 @@ export type LoadedSave = SaveData & SaveMeta;
 type Levels = Record<ConstantId, number>;
 
 export interface SerializedState {
+  bigBangDone: boolean;
   resources: Record<string, string>;
   generators: Record<string, string>;
   upgrades: string[];
   projects: string[];
   milestones: string[];
   unlocked: { eras: string[]; generators: string[]; upgrades: string[]; projects: string[] };
-  stats: { playTimeSeconds: number; starsProduced: string };
+  stats: { playTimeSeconds: number; starsProduced: string; lastBurstAt: number | null };
   prestige: {
     singularities: string;
     totalSingularities: string;
@@ -56,6 +62,9 @@ export interface SerializedState {
     constants: { active: Levels; pending: Levels };
     unlockedConstants: string[];
     permanentUpgrades: string[];
+    discoveredArchetypes: string[];
+    activeArchetype: string | null;
+    tieredLevels: Record<string, number>;
   };
 }
 
@@ -80,6 +89,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
     sequence: meta.sequence,
     savedAt: meta.savedAt,
     state: {
+      bigBangDone: state.bigBangDone,
       resources: strRecord(state.resources),
       generators: strRecord(state.generators),
       upgrades: [...state.upgrades],
@@ -94,6 +104,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
       stats: {
         playTimeSeconds: state.stats.playTimeSeconds,
         starsProduced: str(state.stats.starsProduced),
+        lastBurstAt: state.stats.lastBurstAt,
       },
       prestige: {
         singularities: str(prestige.singularities),
@@ -106,6 +117,9 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         },
         unlockedConstants: [...prestige.unlockedConstants],
         permanentUpgrades: [...prestige.permanentUpgrades],
+        discoveredArchetypes: [...prestige.discoveredArchetypes],
+        activeArchetype: prestige.activeArchetype,
+        tieredLevels: { ...prestige.tieredLevels },
       },
     },
     pendingEvents: [...data.pendingEvents],
@@ -144,6 +158,13 @@ function decimalOr(value: unknown, fallback: Decimal): Decimal {
   return d;
 }
 
+/** Booleano opcional: si falta, el default; si no es booleano, el slot está corrupto. */
+function bool(value: unknown, fallback: boolean): boolean {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'boolean') throw new Corrupt();
+  return value;
+}
+
 function seconds(value: unknown): number {
   if (value === undefined) return 0;
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Corrupt();
@@ -163,6 +184,22 @@ function idList<K extends string>(raw: unknown, known: readonly K[]): K[] {
     if (known.includes(id as K) && !out.includes(id as K)) out.push(id as K);
   }
   return out;
+}
+
+/** Niveles de las mejoras por niveles: si falta, 0; fuera de rango, el slot está corrupto. */
+function tiered(raw: unknown): Record<TieredUpgradeId, number> {
+  const source = isRecord(raw) ? raw : {};
+  return Object.fromEntries(
+    TIERED_UPGRADE_IDS.map((id) => {
+      const l = source[id];
+      if (l === undefined) return [id, 0];
+      if (typeof l !== 'number' || !Number.isInteger(l) || l < 0) {
+        throw new Corrupt();
+      }
+      // El tope sale de contenido que se recalibra: un nivel de más se recorta, no descarta.
+      return [id, Math.min(l, TIERED_UPGRADES[id].tiers.length)];
+    }),
+  ) as Record<TieredUpgradeId, number>;
 }
 
 function levels(raw: unknown): Levels {
@@ -199,14 +236,24 @@ function decodePrestige(raw: unknown): GameState['prestige'] {
     ) as Levels;
   const singularities = decimalOr(raw.singularities, initial.singularities);
   const total = decimalOr(raw.totalSingularities, initial.totalSingularities);
+  const constantsActive = lock(levels(constants.active));
+  // Sin foto guardada (guardado viejo o dato inválido): la que forman las constantes activas.
+  const savedArchetype = ARCHETYPE_IDS.find((id) => id === raw.activeArchetype);
+  const activeArchetype =
+    raw.activeArchetype === null
+      ? null
+      : (savedArchetype ?? archetypeFor(constantsActive, unlockedConstants));
   return {
     singularities,
     totalSingularities: total.lt(singularities) ? singularities : total,
     crunches: crunches as number,
     lifetimeSeconds: seconds(raw.lifetimeSeconds),
-    constants: { active: lock(levels(constants.active)), pending: lock(levels(constants.pending)) },
+    constants: { active: constantsActive, pending: lock(levels(constants.pending)) },
     unlockedConstants,
     permanentUpgrades: idList(raw.permanentUpgrades, PERMANENT_UPGRADE_IDS),
+    discoveredArchetypes: idList(raw.discoveredArchetypes, ARCHETYPE_IDS),
+    activeArchetype,
+    tieredLevels: tiered(raw.tieredLevels),
   };
 }
 
@@ -216,7 +263,20 @@ function decodeState(raw: unknown): GameState {
   const unlocked = isRecord(raw.unlocked) ? raw.unlocked : {};
   const stats = raw.stats === undefined ? {} : raw.stats;
   if (!isRecord(stats)) throw new Corrupt();
+  const playTimeSeconds = seconds(stats.playTimeSeconds);
+  const burst = stats.lastBurstAt;
+  if (
+    burst !== undefined &&
+    burst !== null &&
+    (typeof burst !== 'number' || !Number.isFinite(burst) || burst < 0)
+  ) {
+    throw new Corrupt();
+  }
+  // Una ráfaga "en el futuro" (reloj de juego que retrocedió) se repara como sin ráfaga.
+  const lastBurstAt = typeof burst === 'number' && burst <= playTimeSeconds ? burst : null;
   return {
+    // Si falta, se repara como hecho: nunca mostrar el prólogo en medio de una partida.
+    bigBangDone: bool(raw.bigBangDone, true),
     resources: decimalRecord(raw.resources, RESOURCE_IDS),
     generators: decimalRecord(raw.generators, GENERATOR_IDS),
     upgrades: idList(raw.upgrades, UPGRADE_IDS),
@@ -229,8 +289,9 @@ function decodeState(raw: unknown): GameState {
       projects: idList(unlocked.projects, PROJECT_IDS),
     },
     stats: {
-      playTimeSeconds: seconds(stats.playTimeSeconds),
+      playTimeSeconds,
       starsProduced: decimalOr(stats.starsProduced, fresh.stats.starsProduced),
+      lastBurstAt,
     },
     prestige: decodePrestige(raw.prestige),
   };

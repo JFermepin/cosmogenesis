@@ -4,12 +4,14 @@ import { cosmosStage } from './cosmos-stage';
 
 const recombined = () =>
   makeState({
+    era: 'nucleosynthesis',
     resources: { ...eraResources('nucleosynthesis'), atom: 1 },
     generators: { recombination: 1 },
   });
 
 const firstStar = () =>
   makeState({
+    era: 'stellar',
     resources: { ...eraResources('stellar'), star: 1 },
     generators: { recombination: 1 },
     starsProduced: 1,
@@ -17,6 +19,7 @@ const firstStar = () =>
 
 const formedWorld = () =>
   makeState({
+    era: 'planet',
     resources: eraResources('planet'),
     projects: ['rockyPlanet'],
     starsProduced: 100,
@@ -33,7 +36,7 @@ describe('cosmosStage: era and stage', () => {
   });
 
   it('stays plasma in nucleosynthesis until recombination', () => {
-    const state = makeState({ resources: eraResources('nucleosynthesis') });
+    const state = makeState({ era: 'nucleosynthesis', resources: eraResources('nucleosynthesis') });
     expect(cosmosStage(state)).toMatchObject({ era: 'nucleosynthesis', stage: 'plasma' });
   });
 
@@ -45,7 +48,7 @@ describe('cosmosStage: era and stage', () => {
   });
 
   it('is a nebula in the stellar era before the first star', () => {
-    const state = makeState({ resources: eraResources('stellar') });
+    const state = makeState({ era: 'stellar', resources: eraResources('stellar') });
     expect(cosmosStage(state)).toMatchObject({ era: 'stellar', stage: 'nebula' });
   });
 
@@ -60,7 +63,7 @@ describe('cosmosStage: era and stage', () => {
   });
 
   it('shows the planet stage without a planet yet', () => {
-    const state = makeState({ resources: eraResources('planet') });
+    const state = makeState({ era: 'planet', resources: eraResources('planet') });
     expect(cosmosStage(state)).toMatchObject({
       era: 'planet',
       stage: 'planet',
@@ -73,7 +76,7 @@ describe('cosmosStage: era and stage', () => {
   });
 
   it('takes the newest era by content order, not discovery order', () => {
-    const state = makeState({ resources: eraResources('stellar') });
+    const state = makeState({ era: 'stellar', resources: eraResources('stellar') });
     const shuffled: GameState = {
       ...state,
       unlocked: { ...state.unlocked, eras: ['stellar', 'quantum', 'nucleosynthesis'] },
@@ -110,20 +113,24 @@ describe('cosmosStage: after a Big Crunch', () => {
   });
 
   it('keeps the fog until this universe recombines', () => {
-    const resources = eraResources('nucleosynthesis');
-    expect(cosmosStage(advance(fresh(), { resources })).stage).toBe('plasma');
+    const era = 'nucleosynthesis' as const;
+    const resources = eraResources(era);
+    expect(cosmosStage(advance(fresh(), { era, resources })).stage).toBe('plasma');
     const generators = { recombination: 1 };
-    expect(cosmosStage(advance(fresh(), { resources, generators })).stage).toBe('transparent');
+    expect(cosmosStage(advance(fresh(), { era, resources, generators })).stage).toBe('transparent');
   });
 
   it('stays a nebula until this universe lights a star', () => {
-    const resources = eraResources('stellar');
-    expect(cosmosStage(advance(fresh(), { resources })).stage).toBe('nebula');
-    expect(cosmosStage(advance(fresh(), { resources, starsProduced: 1 })).stage).toBe('stellar');
+    const era = 'stellar' as const;
+    const resources = eraResources(era);
+    expect(cosmosStage(advance(fresh(), { era, resources })).stage).toBe('nebula');
+    expect(cosmosStage(advance(fresh(), { era, resources, starsProduced: 1 })).stage).toBe(
+      'stellar',
+    );
   });
 
   it('has no planet until it is built again', () => {
-    const state = advance(fresh(), { resources: eraResources('planet') });
+    const state = advance(fresh(), { era: 'planet', resources: eraResources('planet') });
     expect(cosmosStage(state).planetFormed).toBe(false);
   });
 });
@@ -151,6 +158,7 @@ describe('cosmosStage: intensity', () => {
     const quantum = makeState({ generators: { fluctuation: 10, quarkField: 10 } });
     expect(cosmosStage(quantum).intensity).toBe(0.2);
     const nucleo = makeState({
+      era: 'nucleosynthesis',
       resources: eraResources('nucleosynthesis'),
       generators: { fluctuation: 80, protonCapture: 5 },
     });
@@ -158,7 +166,7 @@ describe('cosmosStage: intensity', () => {
   });
 
   it('is full in the planet era, which has no generators', () => {
-    const state = makeState({ resources: eraResources('planet') });
+    const state = makeState({ era: 'planet', resources: eraResources('planet') });
     expect(cosmosStage(state).intensity).toBe(1);
   });
 });

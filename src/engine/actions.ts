@@ -1,17 +1,24 @@
 import {
+  ERAS,
+  ERA_IDS,
   GENERATORS,
   PROJECTS,
+  PROLOGUE_TAPS,
+  RED_HOT_BURST,
   TAP_RESOURCE,
   UPGRADES,
+  type EraId,
   type GeneratorId,
   type ProjectId,
   type UpgradeId,
 } from './content';
 import { canAfford, spend } from './afford';
 import { updateProgress } from './progress';
-import { generatorCost, tapValue } from './formulas';
+import { generatorCost, heatTapMultiplier, projectCost, tapValue } from './formulas';
 import type { Decimal } from './decimal';
 import type { GameState } from './state';
+import { addProduction } from './tick';
+import { isStateValid } from './validate';
 
 function withEntry<K extends string>(
   record: Record<K, Decimal>,
@@ -23,14 +30,13 @@ function withEntry<K extends string>(
   return next;
 }
 
-export function tap(state: GameState): GameState {
+/** `heat`: calor del momento (0..1), lo calcula la UI. Default 0: sin calor. */
+export function tap(state: GameState, heat = 0): GameState {
+  if (!state.bigBangDone) return state;
+  const value = tapValue(state).mul(heatTapMultiplier(state, heat));
   return updateProgress({
     ...state,
-    resources: withEntry(
-      state.resources,
-      TAP_RESOURCE,
-      state.resources[TAP_RESOURCE].add(tapValue(state)),
-    ),
+    resources: withEntry(state.resources, TAP_RESOURCE, state.resources[TAP_RESOURCE].add(value)),
   });
 }
 
@@ -73,16 +79,77 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
 export function canBuyProject(state: GameState, id: ProjectId): boolean {
   if (!state.unlocked.projects.includes(id)) return false;
   if (state.projects.includes(id)) return false;
-  const { resource, amount } = PROJECTS[id].cost;
-  return canAfford(state.resources[resource], amount);
+  const { resource } = PROJECTS[id].cost;
+  return canAfford(state.resources[resource], projectCost(state, id));
 }
 
 export function buyProject(state: GameState, id: ProjectId): GameState {
   if (!canBuyProject(state, id)) return state;
-  const { resource, amount } = PROJECTS[id].cost;
+  const { resource } = PROJECTS[id].cost;
+  const amount = projectCost(state, id);
   return updateProgress({
     ...state,
     resources: withEntry(state.resources, resource, spend(state.resources[resource], amount)),
     projects: [...state.projects, id],
   });
+}
+
+/** Detona el Big Bang: abre la primera era. Misma referencia si ya estaba hecho. */
+export function igniteBigBang(state: GameState): GameState {
+  if (state.bigBangDone) return state;
+  return updateProgress({ ...state, bigBangDone: true });
+}
+
+/** Toques del prólogo que pide este universo. */
+export function prologueTaps(state: GameState): number {
+  return state.prestige.crunches === 0 ? PROLOGUE_TAPS.first : PROLOGUE_TAPS.afterCrunch;
+}
+
+/** La era que se puede comprar ahora (la que sigue a la última abierta), o null. */
+export function nextEra(state: GameState): EraId | null {
+  if (!state.bigBangDone) return null;
+  for (let i = 1; i < ERA_IDS.length; i++) {
+    const id = ERA_IDS[i];
+    if (!state.unlocked.eras.includes(id)) {
+      return state.unlocked.eras.includes(ERA_IDS[i - 1]) ? id : null;
+    }
+  }
+  return null;
+}
+
+export function canBuyEra(state: GameState, id: EraId): boolean {
+  const cost = ERAS[id].cost;
+  if (cost === null || nextEra(state) !== id) return false;
+  return canAfford(state.resources[cost.resource], cost.amount);
+}
+
+export function buyEra(state: GameState, id: EraId): GameState {
+  if (!canBuyEra(state, id)) return state;
+  const cost = ERAS[id].cost!;
+  return updateProgress({
+    ...state,
+    resources: withEntry(
+      state.resources,
+      cost.resource,
+      spend(state.resources[cost.resource], cost.amount),
+    ),
+    unlocked: { ...state.unlocked, eras: [...state.unlocked.eras, id] },
+  });
+}
+
+export function canRedHotBurst(state: GameState): boolean {
+  if (!state.bigBangDone) return false;
+  const last = state.stats.lastBurstAt;
+  return last === null || state.stats.playTimeSeconds - last >= RED_HOT_BURST.cooldownSeconds;
+}
+
+/** Paga RED_HOT_BURST.seconds de la producción actual, si pasó el enfriamiento. */
+export function redHotBurst(state: GameState): GameState {
+  if (!canRedHotBurst(state)) return state;
+  const produced = addProduction(state, RED_HOT_BURST.seconds);
+  const next = updateProgress({
+    ...produced,
+    stats: { ...produced.stats, lastBurstAt: state.stats.playTimeSeconds },
+  });
+  return isStateValid(next) ? next : state;
 }

@@ -1,4 +1,5 @@
 import { MILESTONES, MILESTONE_IDS, type EraId, type MilestoneId } from './content';
+import { updateDiscoveries } from './archetypes';
 import { isMilestoneConditionMet, updateUnlocks } from './conditions';
 import type { GameState } from './state';
 
@@ -12,11 +13,11 @@ export function updateMilestones(state: GameState): GameState {
 }
 
 /**
- * Desbloqueos y después hitos (así un hito de tipo `eraUnlocked` ve la era recién abierta).
+ * Desbloqueos, hitos y arquetipos descubiertos (así un hito de tipo `eraUnlocked` ve la era recién abierta).
  * Es lo que corren `createInitialState`, `tick` y todas las acciones.
  */
 export function updateProgress(state: GameState): GameState {
-  return updateMilestones(updateUnlocks(state));
+  return updateDiscoveries(updateMilestones(updateUnlocks(state)));
 }
 
 export interface ProgressEvents {

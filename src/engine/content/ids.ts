@@ -87,3 +87,18 @@ export const PERMANENT_UPGRADE_IDS = [
   'protoplanetaryDisk',
 ] as const;
 export type PermanentUpgradeId = (typeof PERMANENT_UPGRADE_IDS)[number];
+
+/** Arquetipos de universo. El orden es la prioridad: si una combinación cumple dos, gana el primero. */
+export const ARCHETYPE_IDS = [
+  'fineTuned',
+  'extreme',
+  'greatCollapse',
+  'fiery',
+  'bigFreeze',
+  'luminous',
+] as const;
+export type ArchetypeId = (typeof ARCHETYPE_IDS)[number];
+
+/** Mejoras permanentes por niveles (Fase 6). */
+export const TIERED_UPGRADE_IDS = ['stellarForge'] as const;
+export type TieredUpgradeId = (typeof TIERED_UPGRADE_IDS)[number];

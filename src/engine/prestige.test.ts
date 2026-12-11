@@ -6,14 +6,18 @@ import {
   ERA_IDS,
   PERMANENT_UPGRADES,
   SINGULARITY_GAIN,
+  TIERED_UPGRADES,
 } from './content';
+import { buyEra, igniteBigBang } from './actions';
 import { generatorMultiplier } from './formulas';
-import { progressEvents, updateProgress } from './progress';
+import { progressEvents } from './progress';
 import {
   bigCrunch,
   buyPermanentUpgrade,
+  buyTier,
   canBigCrunch,
   canBuyPermanentUpgrade,
+  canBuyTier,
   canUnlockConstant,
   constantUnlockStatus,
   setPendingConstant,
@@ -34,6 +38,7 @@ function expectedGain(stars: number, multiplier = 1): number {
 /** Un universo avanzado: era estelar, recursos, mejoras, hitos y estrellas producidas. */
 function advanced(stars = 10_000) {
   return makeState({
+    era: 'stellar',
     resources: { ...eraResources('stellar'), energy: 500 },
     generators: { fluctuation: 20, quarkField: 3 },
     upgrades: ['strongerFluctuations'],
@@ -43,7 +48,7 @@ function advanced(stars = 10_000) {
 
 describe('singularityGain', () => {
   it('is 0 without stars', () => {
-    expect(singularityGain(createInitialState()).eq(0)).toBe(true);
+    expect(singularityGain(makeState()).eq(0)).toBe(true);
   });
 
   it.each([1, 2, 100, 12_345, 1e12])('is floor(k * stars^p) for %p stars', (stars) => {
@@ -65,7 +70,7 @@ describe('singularityGain', () => {
 
 describe('canBigCrunch', () => {
   it('is false before the first star', () => {
-    expect(canBigCrunch(createInitialState())).toBe(false);
+    expect(canBigCrunch(makeState())).toBe(false);
     expect(canBigCrunch(makeState({ starsProduced: 0.5 }))).toBe(false);
   });
 
@@ -89,7 +94,7 @@ describe('canBigCrunch', () => {
 
 describe('bigCrunch', () => {
   it('returns the same state when it is not available', () => {
-    const s = createInitialState();
+    const s = makeState();
     expect(bigCrunch(s)).toBe(s);
   });
 
@@ -106,6 +111,7 @@ describe('bigCrunch', () => {
   it('resets the universe', () => {
     const next = bigCrunch(advanced());
     const fresh = createInitialState();
+    expect(next.bigBangDone).toBe(false);
     expect(next.resources).toEqual(fresh.resources);
     expect(next.generators).toEqual(fresh.generators);
     expect(next.upgrades).toEqual([]);
@@ -167,11 +173,15 @@ describe('bigCrunch', () => {
     expect(progressEvents(before, next)).toEqual({ eras: [], milestones: [] });
 
     const era = ERA_IDS[1];
-    const regrown = updateProgress({
-      ...next,
-      resources: { ...next.resources, ...makeState({ resources: eraResources(era) }).resources },
-    });
-    expect(progressEvents(next, regrown)).toEqual({ eras: [era], milestones: [] });
+    const lit = igniteBigBang(next);
+    const regrown = buyEra(
+      {
+        ...lit,
+        resources: { ...lit.resources, ...makeState({ resources: eraResources(era) }).resources },
+      },
+      era,
+    );
+    expect(progressEvents(lit, regrown)).toEqual({ eras: [era], milestones: [] });
   });
 
   it('leaves a valid state and does not mutate the input', () => {
@@ -321,6 +331,7 @@ describe('buyPermanentUpgrade', () => {
 
   it('applies the unlocks right away: the disk unlocks the rocky planet in the planet era', () => {
     const s = makeState({
+      era: 'planet',
       resources: eraResources('planet'),
       prestige: { singularities: D(PERMANENT_UPGRADES.protoplanetaryDisk.cost) },
     });
@@ -333,5 +344,38 @@ describe('buyPermanentUpgrade', () => {
   it('keeps the total singularities (it is a statistic)', () => {
     const s = rich(1e6, { totalSingularities: D(1e6) });
     expect(buyPermanentUpgrade(s, 'quantumFoam').prestige.totalSingularities.eq(1e6)).toBe(true);
+  });
+});
+
+describe('tiered upgrades (stellar forge)', () => {
+  it('starts at level 0', () => {
+    expect(makeState().prestige.tieredLevels.stellarForge).toBe(0);
+  });
+
+  it('buys the next tier with singularities', () => {
+    const cost = TIERED_UPGRADES.stellarForge.tiers[0].cost;
+    const s = makeState({ prestige: { singularities: D(cost), totalSingularities: D(cost) } });
+    const next = buyTier(s, 'stellarForge');
+    expect(next.prestige.tieredLevels.stellarForge).toBe(1);
+    expect(next.prestige.singularities.eq(0)).toBe(true);
+  });
+
+  it('cannot buy without enough singularities or past the last tier', () => {
+    const poor = makeState();
+    expect(buyTier(poor, 'stellarForge')).toBe(poor);
+    const max = TIERED_UPGRADES.stellarForge.tiers.length;
+    const full = makeState({
+      prestige: {
+        singularities: D(1e9),
+        totalSingularities: D(1e9),
+        tieredLevels: { stellarForge: max },
+      },
+    });
+    expect(canBuyTier(full, 'stellarForge')).toBe(false);
+  });
+
+  it('survives a Big Crunch', () => {
+    const s = makeState({ starsProduced: 1e6, prestige: { tieredLevels: { stellarForge: 2 } } });
+    expect(bigCrunch(s).prestige.tieredLevels.stellarForge).toBe(2);
   });
 });

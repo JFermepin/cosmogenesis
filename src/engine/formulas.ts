@@ -1,17 +1,27 @@
-import { D, snapDecimal, type Decimal } from './decimal';
+import { activeArchetype, archetypeFactor, archetypeGeneratorFactor } from './archetypes';
+import { D, snapDecimal, type Decimal, type DecimalSource } from './decimal';
 import {
+  ARCHETYPES,
   CONSTANTS,
   CONSTANT_IDS,
   GENERATORS,
   GENERATOR_IDS,
+  GENERATOR_THRESHOLDS,
   OFFLINE_EFFICIENCY_BASE,
+  OFFLINE_EFFICIENCY_CAP,
   PERMANENT_UPGRADES,
+  PROJECTS,
   TAP_BASE,
+  THRESHOLD_FACTOR,
+  TIERED_UPGRADES,
   UPGRADES,
   type ConstantEffect,
   type ConstantId,
   type GeneratorId,
+  type GeneratorThreshold,
+  type ProjectId,
   type ResourceId,
+  type TieredUpgradeId,
 } from './content';
 import type { GameState } from './state';
 
@@ -70,6 +80,19 @@ export function generatorCost(state: GameState, id: GeneratorId): Decimal {
   );
 }
 
+/** THRESHOLD_FACTOR elevado a la cantidad de umbrales alcanzados por el generador. */
+export function thresholdMultiplier(state: GameState, id: GeneratorId): Decimal {
+  const owned = state.generators[id];
+  const reached = GENERATOR_THRESHOLDS.filter((t) => owned.gte(t)).length;
+  return reached === 0 ? D(1) : snapDecimal(D(THRESHOLD_FACTOR).pow(reached));
+}
+
+/** El próximo umbral del generador, o null si ya pasó el último. */
+export function nextThreshold(state: GameState, id: GeneratorId): GeneratorThreshold | null {
+  const owned = state.generators[id];
+  return GENERATOR_THRESHOLDS.find((t) => owned.lt(t)) ?? null;
+}
+
 export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal {
   const era = GENERATORS[id].era;
   const fromUpgrades = state.upgrades.reduce((acc, upgradeId) => {
@@ -82,7 +105,9 @@ export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal 
   }, D(1));
   return fromUpgrades
     .mul(permanentGeneratorMultiplier(state, id))
-    .mul(constantFactor(state, id, 'generatorRate'));
+    .mul(constantFactor(state, id, 'generatorRate'))
+    .mul(thresholdMultiplier(state, id))
+    .mul(archetypeGeneratorFactor(state, id));
 }
 
 export function productionPerSecond(state: GameState, id: GeneratorId): Decimal {
@@ -98,13 +123,38 @@ export function resourceRatePerSecond(state: GameState, resource: ResourceId): D
   );
 }
 
+/** Valor del nivel actual de una mejora por niveles; `base` en el nivel 0. */
+export function tierValue(state: GameState, id: TieredUpgradeId, base: DecimalSource): Decimal {
+  const level = state.prestige.tieredLevels[id];
+  return level === 0 ? D(base) : D(TIERED_UPGRADES[id].tiers[level - 1].value);
+}
+
+/** Multiplicador del toque por calor: 1 + (techo − 1) · calor, con el calor acotado a [0, 1]. */
+export function heatTapMultiplier(state: GameState, heat: number): Decimal {
+  const h = Number.isFinite(heat) ? Math.min(1, Math.max(0, heat)) : 0;
+  const cap = tierValue(state, 'stellarForge', 1);
+  return snapDecimal(cap.sub(1).mul(h).add(1));
+}
+
+/** Costo de un proyecto, con el efecto del arquetipo activo. */
+export function projectCost(state: GameState, id: ProjectId): Decimal {
+  const base = D(PROJECTS[id].cost.amount);
+  const archetype = activeArchetype(state);
+  if (archetype === null) return base;
+  const effect = ARCHETYPES[archetype].effect;
+  return effect.type === 'projectCost' && effect.project === id
+    ? snapDecimal(base.mul(effect.factor))
+    : base;
+}
+
 export function tapValue(state: GameState): Decimal {
   return state.upgrades
     .reduce((acc, upgradeId) => {
       const effect = UPGRADES[upgradeId].effect;
       return effect.type === 'tapMultiplier' ? acc.mul(effect.factor) : acc;
     }, D(TAP_BASE))
-    .mul(permanentFactor(state, 'tapMultiplier'));
+    .mul(permanentFactor(state, 'tapMultiplier'))
+    .mul(archetypeFactor(state, 'tapMultiplier'));
 }
 
 /** Eficiencia del progreso offline (Fase 4): base × efectos `offlineEfficiency` activos. */
@@ -117,7 +167,8 @@ export function offlineEfficiency(state: GameState): Decimal {
       if (effect.type === 'offlineEfficiency') acc = acc.mul(levelFactor(effect.perLevel, level));
     }
   }
-  return acc;
+  acc = acc.mul(archetypeFactor(state, 'offlineEfficiency'));
+  return acc.gt(OFFLINE_EFFICIENCY_CAP) ? D(OFFLINE_EFFICIENCY_CAP) : acc;
 }
 
 /** Un efecto de constante evaluado en un nivel, para mostrarlo en la UI. */

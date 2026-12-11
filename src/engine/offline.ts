@@ -45,7 +45,9 @@ function emptySummary(state: GameState, absentSeconds: number): OfflineSummary {
  */
 export function simulateOffline(state: GameState, seconds: number): OfflineResult {
   const absent = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
-  if (absent === 0) return { state, summary: emptySummary(state, 0), discarded: false };
+  if (absent === 0 || !state.bigBangDone) {
+    return { state, summary: emptySummary(state, absent), discarded: false };
+  }
 
   const credited = Math.min(absent, OFFLINE_CAP_SECONDS);
   const efficiency = offlineEfficiency(state);

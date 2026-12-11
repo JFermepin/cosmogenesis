@@ -1,12 +1,22 @@
 import { D, type Decimal } from './decimal';
-import { PROJECTS } from './content';
+import { ERAS, PROJECTS, PROLOGUE_TAPS, RED_HOT_BURST, TIERED_UPGRADES } from './content';
+import { resourceRatePerSecond, tapValue } from './formulas';
+import { bigCrunch } from './prestige';
+import { tick } from './tick';
 import {
   buyGenerator,
   buyProject,
+  buyEra,
   buyUpgrade,
+  canBuyEra,
   canBuyGenerator,
   canBuyProject,
   canBuyUpgrade,
+  canRedHotBurst,
+  igniteBigBang,
+  nextEra,
+  prologueTaps,
+  redHotBurst,
   tap,
 } from './actions';
 import { createInitialState } from './state';
@@ -15,7 +25,7 @@ import { isStateValid } from './validate';
 
 describe('tap', () => {
   it('adds tapValue energy', () => {
-    expect(tap(createInitialState()).resources.energy.toNumber()).toBe(1);
+    expect(tap(makeState()).resources.energy.toNumber()).toBe(1);
     expect(tap(makeState({ upgrades: ['vacuumResonance'] })).resources.energy.toNumber()).toBe(3);
   });
 
@@ -39,7 +49,7 @@ describe('buyGenerator', () => {
   });
 
   it('returns the same state when the generator is locked', () => {
-    const base = createInitialState();
+    const base = makeState();
     const rich = { ...base, resources: { ...base.resources, energy: D(1000) } };
     expect(rich.unlocked.generators).not.toContain('quarkField');
     expect(buyGenerator(rich, 'quarkField')).toBe(rich);
@@ -138,6 +148,7 @@ describe('buyProject', () => {
   const cost = D(PROJECTS.rockyPlanet.cost.amount);
   const withHeavy = (amount: Decimal) =>
     makeState({
+      era: 'planet',
       resources: { ...eraResources('planet'), heavyElement: amount },
       prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
     });
@@ -163,7 +174,7 @@ describe('buyProject', () => {
   });
 
   it('returns the same state when the project is not unlocked yet', () => {
-    const base = createInitialState();
+    const base = makeState();
     const rich = { ...base, resources: { ...base.resources, heavyElement: cost.mul(10) } };
     expect(rich.unlocked.projects).toEqual([]);
     expect(buyProject(rich, 'rockyPlanet')).toBe(rich);
@@ -172,5 +183,137 @@ describe('buyProject', () => {
   it('tolerates floating-point noise', () => {
     const s = withHeavy(cost.mul(1 - 1e-12));
     expect(buyProject(s, 'rockyPlanet').projects).toEqual(['rockyPlanet']);
+  });
+});
+
+describe('Big Bang', () => {
+  it('a new universe starts before the Big Bang, with no era open', () => {
+    const s = createInitialState();
+    expect(s.bigBangDone).toBe(false);
+    expect(s.unlocked.eras).toEqual([]);
+  });
+
+  it('igniteBigBang opens the first era', () => {
+    const s = igniteBigBang(createInitialState());
+    expect(s.bigBangDone).toBe(true);
+    expect(s.unlocked.eras).toEqual(['quantum']);
+  });
+
+  it('igniteBigBang twice returns the same state', () => {
+    const s = igniteBigBang(createInitialState());
+    expect(igniteBigBang(s)).toBe(s);
+  });
+
+  it('a tap before the Big Bang does nothing', () => {
+    const s = createInitialState();
+    expect(tap(s)).toBe(s);
+  });
+
+  it('asks for more taps in the first universe than after a crunch', () => {
+    const first = createInitialState();
+    const later = makeState({ prestige: { crunches: 1 } });
+    expect(prologueTaps(first)).toBe(PROLOGUE_TAPS.first);
+    expect(prologueTaps(later)).toBe(PROLOGUE_TAPS.afterCrunch);
+  });
+});
+
+describe('buyEra', () => {
+  it('eras no longer open by reaching their cost', () => {
+    const s = makeState({ resources: eraResources('nucleosynthesis') });
+    expect(s.unlocked.eras).toEqual(['quantum']);
+  });
+
+  it('the next era is the one after the newest open era', () => {
+    expect(nextEra(makeState())).toBe('nucleosynthesis');
+    expect(nextEra(makeState({ era: 'stellar' }))).toBe('planet');
+    expect(nextEra(makeState({ era: 'planet' }))).toBeNull();
+    expect(nextEra(createInitialState())).toBeNull();
+  });
+
+  it('buys the next era and spends its cost', () => {
+    const cost = ERAS.nucleosynthesis.cost!;
+    const s = makeState({ resources: { [cost.resource]: D(cost.amount).mul(3) } });
+    expect(canBuyEra(s, 'nucleosynthesis')).toBe(true);
+    const next = buyEra(s, 'nucleosynthesis');
+    expect(next.unlocked.eras).toEqual(['quantum', 'nucleosynthesis']);
+    expect(next.resources[cost.resource].eq(D(cost.amount).mul(2))).toBe(true);
+  });
+
+  it('cannot buy an era it cannot afford, out of order, twice or the first one', () => {
+    const poor = makeState();
+    expect(buyEra(poor, 'nucleosynthesis')).toBe(poor);
+    const rich = makeState({ resources: eraResources('planet') });
+    expect(canBuyEra(rich, 'stellar')).toBe(false);
+    expect(canBuyEra(rich, 'quantum')).toBe(false);
+    const bought = buyEra(rich, 'nucleosynthesis');
+    expect(canBuyEra(bought, 'nucleosynthesis')).toBe(false);
+  });
+
+  it('buying an era unlocks its generators', () => {
+    const cost = ERAS.nucleosynthesis.cost!;
+    const s = buyEra(makeState({ resources: { [cost.resource]: cost.amount } }), 'nucleosynthesis');
+    expect(s.unlocked.generators).toContain('protonCapture');
+  });
+});
+
+describe('tap with heat', () => {
+  it('without the forge, heat does not change the tap', () => {
+    const s = makeState();
+    expect(tap(s, 1).resources.energy.eq(tap(s, 0).resources.energy)).toBe(true);
+  });
+
+  it('with the forge, the tap grows linearly with heat up to the cap', () => {
+    const s = makeState({ prestige: { tieredLevels: { stellarForge: 2 } } });
+    const cap = D(TIERED_UPGRADES.stellarForge.tiers[1].value);
+    const base = tapValue(s);
+    expect(tap(s, 0).resources.energy.eq(base)).toBe(true);
+    expect(tap(s, 1).resources.energy.eq(base.mul(cap))).toBe(true);
+    const half = cap.sub(1).mul(0.5).add(1);
+    expect(tap(s, 0.5).resources.energy.eq(base.mul(half))).toBe(true);
+  });
+
+  it('clamps heat to [0, 1] and treats NaN as 0', () => {
+    const s = makeState({ prestige: { tieredLevels: { stellarForge: 1 } } });
+    expect(tap(s, 7).resources.energy.eq(tap(s, 1).resources.energy)).toBe(true);
+    expect(tap(s, -2).resources.energy.eq(tap(s, 0).resources.energy)).toBe(true);
+    expect(tap(s, NaN).resources.energy.eq(tap(s, 0).resources.energy)).toBe(true);
+  });
+});
+
+describe('red-hot burst', () => {
+  const producing = () => makeState({ generators: { fluctuation: 5 } });
+
+  it('gives RED_HOT_BURST.seconds of current production at once', () => {
+    const s = producing();
+    const rate = resourceRatePerSecond(s, 'energy');
+    const next = redHotBurst(s);
+    expect(next.resources.energy.eq(s.resources.energy.add(rate.mul(RED_HOT_BURST.seconds)))).toBe(
+      true,
+    );
+    expect(next.stats.lastBurstAt).toBe(s.stats.playTimeSeconds);
+  });
+
+  it('waits for the cooldown before paying again', () => {
+    const first = redHotBurst(producing());
+    expect(canRedHotBurst(first)).toBe(false);
+    expect(redHotBurst(first)).toBe(first);
+    const later = tick(first, RED_HOT_BURST.cooldownSeconds).state;
+    expect(canRedHotBurst(later)).toBe(true);
+  });
+
+  it('counts burst stars for the Big Crunch', () => {
+    const s = makeState({ era: 'stellar', generators: { stellarCollapse: 10 } });
+    const next = redHotBurst(s);
+    expect(next.stats.starsProduced.gt(s.stats.starsProduced)).toBe(true);
+  });
+
+  it('does nothing before the Big Bang', () => {
+    const s = makeState({ bigBangDone: false });
+    expect(redHotBurst(s)).toBe(s);
+  });
+
+  it('a Big Crunch resets the cooldown', () => {
+    const s = redHotBurst(makeState({ starsProduced: 1e6, generators: { fluctuation: 5 } }));
+    expect(bigCrunch(s).stats.lastBurstAt).toBeNull();
   });
 });
