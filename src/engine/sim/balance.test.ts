@@ -1,3 +1,4 @@
+import { TIERED_UPGRADES } from '../content';
 import { DEFAULT_DT, simulate, type SimReport } from './simulate';
 import { inRange, planetMissReason, summarize, type SimSummary } from './targets';
 
@@ -40,5 +41,24 @@ describe('balance guard (base profile)', () => {
         : `${key} = ${value === null ? 'never' : value.toFixed(2)} (guard ${lo}–${hi})`;
     // El diff de Jest muestra el valor y el rango cuando falla.
     expect(inRange(value, GUARD[key]) ? 'within guard' : detail).toBe('within guard');
+  });
+
+  describe('stellar forge costs (not modelled by the simulator)', () => {
+    const { tiers } = TIERED_UPGRADES.stellarForge;
+    const gains = () => report.universes.map((u) => u.gain ?? 0);
+    const earned = (crunches: number) =>
+      gains()
+        .slice(0, crunches)
+        .reduce((a, b) => a + b, 0);
+
+    it('can buy the first level with the singularities of the first crunch', () => {
+      expect(tiers[0].cost).toBeLessThanOrEqual(earned(1));
+    });
+
+    it('cannot buy the last level before the third crunch, but can by then', () => {
+      const last = tiers[tiers.length - 1].cost;
+      expect(last).toBeGreaterThan(earned(2));
+      expect(last).toBeLessThanOrEqual(earned(3));
+    });
   });
 });

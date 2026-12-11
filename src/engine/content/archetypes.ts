@@ -3,7 +3,10 @@ import type { ArchetypeDef } from './types';
 
 const NEAR_ZERO = { min: -1, max: 1 };
 
-/** Factores iniciales; los recalibra la tarea 2A.1. Prioridad: orden de ARCHETYPE_IDS. */
+/**
+ * Factores verificados con los perfiles `archetype:<id>` de `npm run balance` (planeta a 0,6–1,6×
+ * el del perfil base). Prioridad: orden de ARCHETYPE_IDS.
+ */
 export const ARCHETYPES: Readonly<Record<ArchetypeId, Readonly<ArchetypeDef>>> = {
   /** Principio antrópico: las tres constantes cerca de sus valores reales. */
   fineTuned: {

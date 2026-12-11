@@ -5,7 +5,7 @@ import {
   updateUnlocks,
   visibleResources,
 } from './conditions';
-import type { Condition } from './content';
+import { ERAS, type Condition } from './content';
 import { buyEra } from './actions';
 import { createInitialState } from './state';
 import { eraResources, makeState } from './testing';
@@ -281,7 +281,10 @@ describe('era gating', () => {
   });
 
   it('buying the stellar era makes its gas clouds available', () => {
-    const rich = makeState({ era: 'nucleosynthesis', resources: { atom: 15000 } });
+    const rich = makeState({
+      era: 'nucleosynthesis',
+      resources: { atom: ERAS.stellar.cost!.amount },
+    });
     expect(rich.unlocked.eras).not.toContain('stellar');
     expect(rich.unlocked.generators).not.toContain('gasCloud');
     const s = buyEra(rich, 'stellar');

@@ -62,11 +62,19 @@ describe('pulseMetrics', () => {
     expect(m.recoveryPurchases!).toBeLessThanOrEqual(PULSE_MAX_PURCHASES + 3);
   });
 
-  it('uses null when the pace never comes back', () => {
+  it('does not penalize a slower pace: only the burst counts', () => {
     const before = steady(at, 10);
     const crossing = before[before.length - 1];
     const slow = steady(30, 40, crossing + 40);
     const [m] = pulseMetrics({ fluctuation: [...before, ...slow] });
+    expect(m.recoveryPurchases).toBe(1);
+  });
+
+  it('uses null when the burst never ends', () => {
+    const before = steady(at, 10);
+    const crossing = before[before.length - 1];
+    const fast = steady(30, 2, crossing + 2);
+    const [m] = pulseMetrics({ fluctuation: [...before, ...fast] });
     expect(m.recoveryPurchases).toBeNull();
     expect(m.purchasesAfter).toBe(30);
   });

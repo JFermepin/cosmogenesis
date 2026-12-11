@@ -273,7 +273,7 @@ function pulseChart(metrics: readonly PulseMetric[]): string {
     ${ticksX.map((v) => `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(v)}" y="${H - B + 16}" text-anchor="middle">${v}</text>`).join('')}
     <line class="reference" x1="${limit}" x2="${limit}" y1="${T}" y2="${H - B}" stroke-dasharray="4 3"/>
     ${rows}
-    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">compras hasta volver a ±${PULSE_TOLERANCE * 100} % del intervalo previo (límite ${PULSE_MAX_PURCHASES})</text>
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">compras hasta que termina la ráfaga (intervalo ≥ ${100 - PULSE_TOLERANCE * 100} % del previo) (límite ${PULSE_MAX_PURCHASES})</text>
   </svg>`;
 }
 
@@ -435,7 +435,7 @@ export function renderReportHtml(
 <section><h2>Horas hasta comprar el planeta rocoso por perfil de constantes</h2><p class="sub">Cada perfil lleva una constante a −3 o +3; el resto queda en 0.</p>${planetChart(results)}</section>
 <section><h2>Tiempo en cada era por universo · perfil base</h2><p class="sub">Llegar a la era Planeta no es comprar el planeta rocoso: ese proyecto es el final del recorrido.</p>${eraLegend()}${erasChart(base.report)}</section>
 <section><h2>Tabla por perfil</h2>${profilesTable(results)}</section>
-<section><h2>Pulso de compras por umbral · perfil base, primer universo</h2><p class="sub">Cuántas compras del generador hacen falta, tras cruzar cada umbral, para que el intervalo entre compras vuelva a ±${PULSE_TOLERANCE * 100} % del previo. Corrida aparte con dt = 1 s.</p>${pulseChart(pulse)}${pulseTable(pulse)}</section>
+<section><h2>Pulso de compras por umbral · perfil base, primer universo</h2><p class="sub">Cuántas compras del generador hacen falta, tras cruzar cada umbral, para que el intervalo entre compras deje de ser más de ${PULSE_TOLERANCE * 100} % más corto que el previo (fin de la ráfaga). Corrida aparte con dt = 1 s.</p>${pulseChart(pulse)}${pulseTable(pulse)}</section>
 <section><h2>Tabla por universo · perfil base</h2>${universesTable(base.report)}</section>
 <div id="tip" hidden></div>
 </main><script>${SCRIPT}</script></body></html>

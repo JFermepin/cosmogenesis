@@ -9,7 +9,12 @@ import { GENERATOR_THRESHOLDS, type GeneratorId } from '../content';
 
 /** Ventana (segundos) a cada lado del cruce para medir compras por minuto. */
 export const PULSE_WINDOW_SECONDS = 120;
-/** El ritmo "volvió" cuando el intervalo medido queda a ±10 % de la línea base. */
+/**
+ * El ritmo "volvió" cuando el intervalo medido ya no es más corto que la línea base por más de
+ * 10 %: se terminó la ráfaga que provoca el umbral. Es una condición de un solo lado a propósito:
+ * con costos exponenciales el intervalo entre compras crece solo (tendencia, no pulso), y una
+ * banda de ±10 % se "pasaría de largo" sin que haya habido ninguna ráfaga que medir.
+ */
 export const PULSE_TOLERANCE = 0.1;
 /**
  * Tamaño de la ventana móvil de intervalos: la línea base y cada medición posterior promedian
@@ -46,7 +51,8 @@ export interface PulseMetric {
   purchasesAfter: number;
   /**
    * Cuántas compras después del cruce hacen falta para que el intervalo de la ventana móvil de
-   * 3 compras vuelva a ±10 % de la línea base. `null` si nunca vuelve en ese universo.
+   * 3 compras deje de estar más de 10 % por debajo de la línea base (1 = no hubo ráfaga).
+   * `null` si nunca pasa en ese universo.
    */
   recoveryPurchases: number | null;
 }
@@ -83,7 +89,7 @@ function metricFor(
   if (baselineInterval !== null) {
     for (let k = 1; c + k < times.length; k++) {
       const interval = (times[c + k] - times[c + k - n]) / n;
-      if (Math.abs(interval - baselineInterval) <= PULSE_TOLERANCE * baselineInterval) {
+      if (interval >= baselineInterval * (1 - PULSE_TOLERANCE)) {
         recoveryPurchases = k;
         break;
       }
