@@ -327,6 +327,16 @@ describe('a cooling transition', () => {
     expect(d.title).toHaveBeenCalledTimes(1);
   });
 
+  it('without a director, the cues of an older universe do not run after a crunch', () => {
+    const d = deps();
+    const handler = createLiveHandler(d);
+    handler(buy);
+    handler({ prev: base, next: base, events: { eras: [], milestones: [] }, crunch: true });
+    d.title.mockClear();
+    for (const [run] of d.schedule.mock.calls) run();
+    expect(d.title).not.toHaveBeenCalled();
+  });
+
   it('buying another era mid-sequence ends the first and starts the new one', () => {
     jest.useFakeTimers();
     try {

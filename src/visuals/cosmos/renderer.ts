@@ -98,6 +98,8 @@ const FIRED_COLLAPSE = 1;
 const FIRED_FLASH = 2;
 const FIRED_SHOCK = 4;
 const FIRED_WARM = 8;
+/** Disolución corta al saltear `cooling` antes de `warm`. */
+const SKIP_DISSOLVE_SECONDS = 0.25;
 const COOLING_SLOW_MS = SEQUENCES.cooling[0].ms;
 const COOLING_WARM_MS = phaseStart('cooling', 'warm');
 /** La disolución de `cooling` dura lo que la fase `warm`. */
@@ -210,6 +212,8 @@ export interface CosmosRenderer {
   fromPrologue: boolean;
   /** `cooling` en curso: el universo viejo está congelado hasta `warm` o hasta `sequenceEnd`. */
   cooling: boolean;
+  /** `cooling` ya entró a `warm`: su disolución está en curso (o terminó). */
+  coolingWarmed: boolean;
 }
 
 /**
@@ -301,6 +305,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     wasPrologue: false,
     fromPrologue: false,
     cooling: false,
+    coolingWarmed: false,
   };
 }
 
@@ -355,6 +360,8 @@ function randomInZone(r: CosmosRenderer): { x: number; y: number } {
 function bigBang(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   r.frozen = null;
+  r.cooling = false;
+  r.coolingWarmed = false;
   r.clock.crunch = -1;
   r.clock.dissolve = 1;
   r.drawnEra = input.era;
@@ -378,6 +385,8 @@ function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   const from = r.frozen !== null ? r.frozen.input.era : input.era;
   r.frozen = null;
+  r.cooling = false;
+  r.coolingWarmed = false;
   r.clock.crunch = -1;
   r.drawnEra = input.era;
   r.hidden = [];
@@ -448,14 +457,25 @@ function beginCooling(r: CosmosRenderer, input: SceneInput, now: number): void {
   }
 }
 
-/** Fin de `cooling` (natural, salteo o reemplazo): suelta el universo viejo y deja la disolución completa. */
+/**
+ * Fin de `cooling` (natural, salteo o reemplazo): suelta el universo viejo. Si `warm` ya había
+ * empezado, su disolución sigue sola (sin salto). Si se saltea antes, arranca una disolución corta
+ * desde el universo viejo hacia la era nueva en vez de cortar en seco.
+ */
 function endCooling(r: CosmosRenderer): void {
   'worklet';
   if (!r.cooling) return;
   r.cooling = false;
+  const warmed = r.coolingWarmed;
+  r.coolingWarmed = false;
   // Un crunch en curso es dueño de su propio congelado.
-  if (r.frozen !== null && r.clock.crunch < 0) r.frozen = null;
-  r.clock.dissolve = 1;
+  if (r.frozen !== null && r.clock.crunch < 0) {
+    if (!warmed) {
+      startDissolve(r.clock, r.frozen.input.era, r.clock.fog);
+      r.clock.dissolveSeconds = SKIP_DISSOLVE_SECONDS;
+    }
+    r.frozen = null;
+  }
   r.fromPrologue = false;
 }
 
@@ -466,6 +486,7 @@ function stepCooling(r: CosmosRenderer, input: SceneInput): void {
   if (seq === null || seq.kind !== 'cooling' || seq.done || !r.cooling) return;
   if ((seq.fired & FIRED_WARM) !== 0 || seq.t * 1000 < COOLING_WARM_MS) return;
   seq.fired |= FIRED_WARM;
+  r.coolingWarmed = true;
   const from = r.frozen !== null ? r.frozen.input.era : r.clock.fromEra;
   if (r.frozen !== null && r.clock.crunch < 0) r.frozen = null;
   startDissolve(r.clock, from, r.clock.fog);
@@ -531,6 +552,8 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       kick(r, input, event.shake);
       return;
     case 'dissolve':
+      // Durante `cooling` el congelado y la disolución son de la secuencia.
+      if (r.cooling) return;
       r.dissolveUntil = now + DISSOLVE_WAIT_MS;
       if (r.frozen !== null && r.clock.crunch < 0) r.frozen = null;
       return;

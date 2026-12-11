@@ -96,6 +96,11 @@ const KEEP_MODAL: readonly MilestoneId[] = ['firstWorld'];
  */
 function staggerTitles(steps: LiveStep[]): LiveStep[] {
   const result: LiveStep[] = [];
+  const reserved = steps.flatMap((s) =>
+    (s.sequence?.cues ?? [])
+      .filter((cue) => cue.title)
+      .map((cue) => ({ from: s.delayMs + cue.atMs, to: s.delayMs + cue.atMs + TITLE_MS.era })),
+  );
   let free = 0;
   // Por hora de inicio y, a igual hora, la era primero: es la noticia principal.
   const rank = (s: LiveStep) => (s.title?.key === 'fx.newEra' ? 0 : 1);
@@ -105,7 +110,11 @@ function staggerTitles(steps: LiveStep[]): LiveStep[] {
       result.push(current);
       continue;
     }
-    const at = Math.max(current.delayMs, free);
+    let at = Math.max(current.delayMs, free);
+    // El título de era de una secuencia sale como cue: un título de hito no se le superpone.
+    for (const window of reserved) {
+      if (at < window.to && at + titleMs(current.title) > window.from) at = window.to;
+    }
     free = at + titleMs(current.title);
     if (at === current.delayMs) {
       result.push(current);

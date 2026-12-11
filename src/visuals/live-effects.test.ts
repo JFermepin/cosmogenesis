@@ -223,6 +223,27 @@ describe('liveEffects', () => {
       expect(steps.filter((s) => s.sequence)).toHaveLength(1);
     });
 
+    it('delays a milestone title that would overlap the era title cue', () => {
+      const cueAt = totalMs('cooling', false) - 900;
+      const { steps } = buy(false, ['firstThreeMinutes']);
+      const titles = steps.filter((s) => s.title);
+      expect(titles).toHaveLength(1);
+      // Sale a los 0 ms y termina antes de la cue: no se mueve.
+      expect(titles[0].delayMs).toBe(0);
+      expect(TITLE_MS.milestone).toBeLessThanOrEqual(cueAt);
+      const two = liveEffects(
+        {
+          prev: base,
+          next: base,
+          events: { eras: ['nucleosynthesis'], milestones: ['firstThreeMinutes', 'firstHadron'] },
+          crunch: false,
+        },
+        false,
+      ).steps.filter((s) => s.title);
+      // El segundo caería en [3000, 6000), encima de la cue: espera a que termine el título de era.
+      expect(two.map((s) => s.delayMs).sort((a, b) => a - b)).toEqual([0, cueAt + TITLE_MS.era]);
+    });
+
     it('the sequence waits for the supernova when stardust comes with the era', () => {
       const { steps } = buy(false, ['stardust']);
       expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);

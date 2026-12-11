@@ -53,7 +53,7 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
   // (si no, la era `planet` del universo viejo pisaría a la `quantum` del nuevo).
   let generation = 0;
   const isLive = (crunch: boolean) => (crunch ? deps.isActive() : deps.isLive());
-  const startSequence = (spec: SequenceSpec) => {
+  const startSequence = (spec: SequenceSpec, scheduledIn: number) => {
     const runCue = (cue: SequenceSpec['cues'][number]) => () => {
       if (cue.rollLabel) deps.timeLabels?.roll();
       if (cue.title) deps.title(cue.title);
@@ -62,7 +62,16 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
     const director = deps.director?.() ?? null;
     if (director === null) {
       deps.emit({ type: 'dissolve' });
-      for (const cue of spec.cues) deps.schedule(runCue(cue), Math.min(cue.atMs, NO_DIRECTOR_MS));
+      for (const cue of spec.cues) {
+        const run = runCue(cue);
+        // Un Big Crunch en el medio: el título es del universo viejo.
+        deps.schedule(
+          () => {
+            if (generation === scheduledIn) run();
+          },
+          Math.min(cue.atMs, NO_DIRECTOR_MS),
+        );
+      }
       return;
     }
     // Primero `start`: si cierra otra secuencia, su cierre oculta los rótulos y no debe ocultar estos.
@@ -73,8 +82,8 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
     );
     deps.timeLabels?.show(spec.labels);
   };
-  const run = (step: LiveStep) => {
-    if (step.sequence) startSequence(step.sequence);
+  const run = (step: LiveStep, scheduledIn: number) => {
+    if (step.sequence) startSequence(step.sequence, scheduledIn);
     for (const visual of step.visuals) deps.emit(visual);
     if (step.title) deps.title(step.title);
     if (step.flash) deps.flash(step.flash);
@@ -96,7 +105,7 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
         deps.schedule(() => {
           // Al llegar su hora, vuelve a mirar si sigue a la vista y si es el mismo universo.
           if (generation !== scheduledIn) return;
-          if (isLive(change.crunch)) run(step);
+          if (isLive(change.crunch)) run(step, scheduledIn);
           else {
             // Ya estaba marcado como manejado: sin esto no se avisaría en ningún lado.
             const notice = step.sequence
@@ -105,7 +114,7 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
             if (notice) deps.fallback(notice);
           }
         }, step.delayMs);
-      } else run(step);
+      } else run(step, scheduledIn);
     }
     return handled;
   };

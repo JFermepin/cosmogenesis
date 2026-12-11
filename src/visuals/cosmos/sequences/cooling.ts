@@ -58,7 +58,7 @@ export function coolingPhaseScale(ms: number): number {
   const warmAt = phaseStart('cooling', 'warm');
   if (ms < slow) return 1 - 0.8 * ease.out3(ms / slow);
   if (ms < warmAt) return 0.2;
-  const warm = SEQUENCES.cooling[3].ms;
+  const warm = SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms;
   return 0.2 + 0.8 * ease.inOut((ms - warmAt) / warm);
 }
 
@@ -69,7 +69,7 @@ export function coolingActorKeep(ms: number): number {
   const warmAt = phaseStart('cooling', 'warm');
   if (ms < slow) return 1 - clamp01(ms / slow);
   if (ms < warmAt) return 0;
-  return clamp01((ms - warmAt) / SEQUENCES.cooling[3].ms);
+  return clamp01((ms - warmAt) / SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms);
 }
 
 /** Punto de la zona donde termina el trío `i`. */
