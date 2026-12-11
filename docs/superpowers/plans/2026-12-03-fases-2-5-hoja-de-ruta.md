@@ -203,6 +203,7 @@ Resueltos: todos los pendientes de la revisión de Fase 3 que iban en la tarea 1
 ## Fases siguientes (hoja de ruta del spec, sección 8, actualizada el 2026-12-08)
 - **Fase 6, Ajustes y mecánicas.** Va **antes** de publicar, por decisión del autor. Mejoras y cambios del autor sobre el juego ya construido, diseñados en un chat aparte con Opus (brainstorming → plan). Reabre engine y balance.
   - Candidatas anotadas antes: sinergias ligadas a las 3 constantes, bonificaciones por umbral de generadores y una racha de calor que sí recompense. Sin referencias directas a Balatro.
+  - **Diseñada el 2026-12-11:** spec en `docs/superpowers/specs/2026-12-11-fase-6-ajustes-design.md` y plan en `docs/superpowers/plans/2026-12-11-fase-6-ajustes.md`, a ejecutar en 4 chats.
   - En paralelo, el autor adelanta los trámites de Google Play: cuenta, 12 testers y nombre final.
 - **Fase 7, Rendimiento.** Juego completo en el celular, con el APK `perf`.
 - **Fase 8, Publicación Android.** Checklist en `2026-12-03-fase-6-publicacion-checklist.md`.
