@@ -6,6 +6,8 @@ import {
   visibleResources,
 } from './conditions';
 import type { Condition } from './content';
+import { buyEra } from './actions';
+import { createInitialState } from './state';
 import { eraResources, makeState } from './testing';
 
 describe('makeState', () => {
@@ -30,7 +32,7 @@ describe('makeState', () => {
 
 describe('createInitialState', () => {
   it('starts with zero resources and generators', () => {
-    const s = makeState();
+    const s = createInitialState();
     expect(s.resources.energy.eq(0)).toBe(true);
     expect(s.resources.hadron.eq(0)).toBe(true);
     expect(s.generators.fluctuation.eq(0)).toBe(true);
@@ -40,7 +42,7 @@ describe('createInitialState', () => {
   });
 
   it('starts with an empty prestige and no stars produced', () => {
-    const s = makeState();
+    const s = createInitialState();
     expect(s.stats.starsProduced.eq(0)).toBe(true);
     expect(s.prestige.singularities.eq(0)).toBe(true);
     expect(s.prestige.totalSingularities.eq(0)).toBe(true);
@@ -49,9 +51,18 @@ describe('createInitialState', () => {
     expect(s.prestige.constants.pending).toEqual({ gravity: 0, fineStructure: 0, darkEnergy: 0 });
     expect(s.prestige.unlockedConstants).toEqual([]);
     expect(s.prestige.permanentUpgrades).toEqual([]);
+    expect(s.prestige.activeArchetype).toBeNull();
   });
 
-  it('unlocks the quantum era and the always-available generator', () => {
+  it('starts before the Big Bang: no era, no generator and no upgrade unlocked', () => {
+    const s = createInitialState();
+    expect(s.bigBangDone).toBe(false);
+    expect(s.unlocked.eras).toEqual([]);
+    expect(s.unlocked.generators).toEqual([]);
+    expect(s.unlocked.upgrades).toEqual([]);
+  });
+
+  it('the Big Bang unlocks the quantum era and the always-available generator', () => {
     const s = makeState();
     expect(s.unlocked.eras).toEqual(['quantum']);
     expect(s.unlocked.generators).toEqual(['fluctuation']);
@@ -205,13 +216,13 @@ describe('era gating', () => {
     expect(s.unlocked.eras).toEqual(['quantum']);
   });
 
-  it('unlocks consecutive eras in the same pass', () => {
-    expect(makeState({ era: 'planet', resources: eraResources('planet') }).unlocked.eras).toEqual([
-      'quantum',
-      'nucleosynthesis',
-      'stellar',
-      'planet',
-    ]);
+  it('opens the eras one by one as they are bought, never all at once', () => {
+    let s = makeState({ resources: eraResources('planet') });
+    expect(s.unlocked.eras).toEqual(['quantum']);
+    s = buyEra(s, 'nucleosynthesis');
+    expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis']);
+    s = buyEra(buyEra(s, 'stellar'), 'planet');
+    expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar', 'planet']);
   });
 
   it('unlocks the planet era with the first heavy element, and its project with the disk', () => {
@@ -269,10 +280,11 @@ describe('era gating', () => {
     ).toContain('deuteriumBottleneck');
   });
 
-  it('unlocks the stellar era at 15000 atoms, with gas clouds available', () => {
-    const before = makeState({ era: 'nucleosynthesis', resources: { hadron: 400, atom: 14999 } });
-    expect(before.unlocked.eras).not.toContain('stellar');
-    const s = makeState({ era: 'stellar', resources: { hadron: 400, atom: 15000 } });
+  it('buying the stellar era makes its gas clouds available', () => {
+    const rich = makeState({ era: 'nucleosynthesis', resources: { atom: 15000 } });
+    expect(rich.unlocked.eras).not.toContain('stellar');
+    expect(rich.unlocked.generators).not.toContain('gasCloud');
+    const s = buyEra(rich, 'stellar');
     expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar']);
     expect(s.unlocked.generators).toContain('gasCloud');
     expect(s.unlocked.generators).not.toContain('supernova');
