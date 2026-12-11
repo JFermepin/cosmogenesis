@@ -7,18 +7,20 @@ export interface DevPreview {
   kind: SequenceKind;
   /** Era que se anuncia en la vista previa (no depende de la era del jugador). */
   era: EraId;
-  spec: (era: EraId, reduceMotion: boolean) => SequenceSpec;
+  /** `null`: la secuencia no es de una compra de era (la detonación tiene sus propios hitos, ver `detonate`). */
+  spec: ((era: EraId, reduceMotion: boolean) => SequenceSpec) | null;
 }
 
-/** Una línea por transición con secuencia propia. */
+/** Una línea por secuencia con vista previa: las tres transiciones de era y el Big Bang. */
 export const DEV_PREVIEWS: readonly DevPreview[] = [
+  { kind: 'detonation', era: 'quantum', spec: null },
   { kind: 'cooling', era: 'nucleosynthesis', spec: coolingSpec },
   { kind: 'darkAges', era: 'stellar', spec: darkAgesSpec },
   { kind: 'disk', era: 'planet', spec: diskSpec },
 ];
 
-/** La spec real de la transición `kind`, o `null` si no tiene vista previa. */
+/** La spec real de la transición `kind`, o `null` si no tiene (o si no es una transición de era). */
 export function previewSpec(kind: SequenceKind, reduceMotion: boolean): SequenceSpec | null {
   const preview = DEV_PREVIEWS.find((p) => p.kind === kind);
-  return preview ? preview.spec(preview.era, reduceMotion) : null;
+  return preview?.spec ? preview.spec(preview.era, reduceMotion) : null;
 }

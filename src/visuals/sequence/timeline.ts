@@ -24,20 +24,25 @@ export const DISK_MERGE_MS = [225, 450, 675, 975] as const;
 /** Cuánto después de entrar a `ember` llega el pico del destello (y arranca la disolución). */
 export const DISK_SWAP_AFTER_MS = 80;
 
+/** En `detonation`, cuánto después de entrar a `blast` llega el pico del destello (y arranca la disolución). */
+export const DETONATION_PEAK_AFTER_MS = 90;
+
 /** Con movimiento reducido toda secuencia es un fundido de esta duración. */
 const REDUCED_MS = 500;
 
 /**
- * Fases de cada secuencia. Las duraciones totales son las del plan (3000, 4400, 5000, 5000); las
+ * Fases de cada secuencia. Las duraciones totales son las del plan (4500, 4400, 5000, 5000); las
  * tareas 3.1 a 3.4 refinan el contenido de cada fase sin cambiar los totales.
  */
 export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
+  // "Todo el universo estalla": el punto aguanta (hold), todo cae hacia él (collapse), silencio
+  // total (silence), el destello y la onda (blast) y la luz que se enfría a la paleta real (cool).
   detonation: [
-    { name: 'hold', ms: 600 },
-    { name: 'collapse', ms: 450 },
-    { name: 'flash', ms: 150 },
-    { name: 'shock', ms: 1400 },
-    { name: 'settle', ms: 400 },
+    { name: 'hold', ms: 800 },
+    { name: 'collapse', ms: 700 },
+    { name: 'silence', ms: 500 },
+    { name: 'blast', ms: 800 },
+    { name: 'cool', ms: 1700 },
   ],
   // "Tres minutos": tensión (chaos), silencio (cut) e impacto en tres golpes (hit1..hit3).
   cooling: [

@@ -39,8 +39,10 @@ export interface Feedback {
   bigCrunch(): void;
   /** Un toque del prólogo (suave). */
   prologueTap(): void;
-  /** La detonación del Big Bang (fuerte). */
+  /** El golpe del Big Bang: grave, un barrido que sube y una chispa (fuerte). */
   bigBang(): void;
+  /** Un latido de vibración de la tensión de la detonación, sin sonido: 1 suave, 3 fuerte. */
+  rumble(level: 1 | 2 | 3): void;
   /** Un choque de la fusión (transición `cooling`): 1 = primero (media), 2 = segundo (fuerte). */
   fusionHit(level: 1 | 2): void;
   /** Una estrella se enciende (transición `darkAges`). */
@@ -136,6 +138,7 @@ export function createFeedback({
     bigCrunch: () => emit({ type: 'crunch' }),
     prologueTap: () => emit({ type: 'prologueTap' }),
     bigBang: () => emit({ type: 'bigBang' }),
+    rumble: (level) => emit({ type: 'rumble', level }),
     fusionHit: (level) => emit({ type: 'fusionHit', level }),
     ignite: () => emit({ type: 'ignite' }),
 

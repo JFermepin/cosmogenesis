@@ -13,6 +13,8 @@ export const WEB_EDGES = 12;
 export const WEB_LIGHTS = 9;
 /** Floats de `diskA`, el último bloque de uniformes (la transición `disk`). */
 export const DISK_UNIFORM_FLOATS = 4;
+/** Floats de `bangA` y `bangB`, el último bloque (el vacío agrietado, el destello y el temblor del Big Bang). */
+export const BANG_UNIFORM_FLOATS = 6;
 /** Floats del bloque de capas por mejora (`layerA`, `layerB`, `pulseA`, `pulseB`: 4 float4). */
 export const LAYER_UNIFORM_FLOATS = 16;
 export const UNIFORM_COUNT =
@@ -24,7 +26,8 @@ export const UNIFORM_COUNT =
   WEB_EDGES * 4 +
   WEB_LIGHTS * 3 +
   2 +
-  DISK_UNIFORM_FLOATS;
+  DISK_UNIFORM_FLOATS +
+  BANG_UNIFORM_FLOATS;
 
 /**
  * Las capas usan un reloj que da la vuelta cada `LAYER_TIME_PERIOD` segundos (el tiempo sin límite
@@ -66,6 +69,8 @@ export const UNIFORM_ORDER = [
   'webLit',
   'webA',
   'diskA',
+  'bangA',
+  'bangB',
 ] as const;
 
 /** Índice del primer float de `layerA`: las capas van antes de las transiciones, que se limpian en cada frame. */
@@ -73,7 +78,9 @@ export const LAYER_UNIFORM_AT = 12 + 18 + 18;
 /** Índice del primer float de `fxA` en el arreglo de uniformes. */
 export const FX_UNIFORM_AT = LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS;
 /** Índice del primer float de `diskA` (los últimos `DISK_UNIFORM_FLOATS`). */
-export const DISK_UNIFORM_AT = UNIFORM_COUNT - DISK_UNIFORM_FLOATS;
+export const DISK_UNIFORM_AT = UNIFORM_COUNT - DISK_UNIFORM_FLOATS - BANG_UNIFORM_FLOATS;
+/** Índice del primer float de `bangA` (los últimos `BANG_UNIFORM_FLOATS`). */
+export const BANG_UNIFORM_AT = UNIFORM_COUNT - BANG_UNIFORM_FLOATS;
 
 /**
  * Las cuatro escenas del prototipo en SkSL, con tramado Bayer 4×4 sobre 6 niveles de la paleta
@@ -83,7 +90,7 @@ export const DISK_UNIFORM_AT = UNIFORM_COUNT - DISK_UNIFORM_FLOATS;
  *
  * La escena -1 es el vacío del prólogo (antes del Big Bang). Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
  * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), layerA, layerB, pulseA, pulseB,
- * fxA, fxB, webEdges, webLit, webA, diskA.
+ * fxA, fxB, webEdges, webLit, webA, diskA, bangA, bangB.
  *
  * `layerA`, `layerB`, `pulseA` y `pulseB` son las capas por mejora (todo en 0, nada): las capas
  * modulan el propio fondo. layerA = (espuma, enfriamiento, nubes de gas, banda de galaxias) y
@@ -105,6 +112,14 @@ export const DISK_UNIFORM_AT = UNIFORM_COUNT - DISK_UNIFORM_FLOATS;
  * anillo en unidades de ancho, brasa). El zoom oscurece los bordes y enciende el centro (la estrella
  * joven); el anillo es una elipse (aplastada 0,27) que gira; la brasa es un resplandor rojo vivo que
  * se enfría. Los choques de los grumos usan la onda de `fxA` y `fxB` (como los golpes de `cooling`).
+ *
+ * `bangA` es el vacío agrietado y el destello del Big Bang (todo en 0, nada): (avance de las grietas,
+ * brillo de las grietas, blanco, apagón del vacío). Las grietas son los bordes de una red de Voronoi que
+ * crece desde el punto; el blanco inunda la pantalla tramado (una celda es blanca si el valor supera su
+ * umbral Bayer: con 1 o más, toda); el apagón deja el vacío en negro sin tocar la escena real, que ya
+ * puede estar debajo. `bangB` (dx, dy) es el temblor: desplaza todo el contenido de la escena en celdas
+ * enteras (el tramado queda fijo a la pantalla). La onda y el pulso del vacío usan `fxA` y `fxB` (como los golpes de `cooling`), y
+ * la caída del colapso usa `crunch` (el vacío se contrae hacia el punto).
  */
 export const COSMOS_SKSL = `
 uniform float width;
@@ -130,6 +145,8 @@ uniform float4 webEdges[12];
 uniform float3 webLit[9];
 uniform float2 webA;
 uniform float4 diskA;
+uniform float4 bangA;
+uniform float2 bangB;
 
 float bayer2(float2 p) {
   p = floor(p);
@@ -309,6 +326,35 @@ float goldLight(float2 p) {
   return layerB.w * 0.1 * exp(-x * x) * swirl;
 }
 
+// Grietas del vacío del prólogo: los bordes de una red de celdas de Voronoi (18 celdas de lado) brillan
+// y crecen desde el punto con bangA.x; cada celda nace un poco antes o después. r es la distancia al
+// punto en anchos.
+float crackLight(float2 p, float r) {
+  float2 q = p / 18.0;
+  float2 g = floor(q);
+  float2 f = q - g;
+  float d1 = 9.0;
+  float d2 = 9.0;
+  float hid = 0.0;
+  for (int i = 0; i < 9; ++i) {
+    float fi = float(i);
+    float2 o = float2(mod(fi, 3.0) - 1.0, floor(fi / 3.0) - 1.0);
+    float2 h = float2(hash21(g + o), hash21(g + o + 31.7));
+    float d = length(o + h - f);
+    if (d < d1) {
+      d2 = d1;
+      d1 = d;
+      hid = hash21(g + o + 7.3);
+    } else if (d < d2) {
+      d2 = d;
+    }
+  }
+  float edge = (d2 - d1) * 18.0;
+  float grow = clamp((bangA.x * 2.0 - r - hid * 0.4) * 5.0, 0.0, 1.0);
+  float flicker = 0.75 + 0.25 * sin(phase * 5.0 + hid * 40.0);
+  return grow * flicker * exp(-edge * edge / 1.2);
+}
+
 // Lo que las capas de la mejora suman al fondo de la escena id.
 float layerLight(float id, float2 p) {
   float g = 0.0;
@@ -332,9 +378,15 @@ float sceneValue(float id, float f, float2 cell) {
   float v;
   float ring = fxA.z > 0.0 ? coolingRing(cell) : 0.0;
   if (id < -0.5) {
-    // El vacío del prólogo: casi negro, con un velo tramado que se enciende cerca del punto de luz.
-    float r = length(cell + 0.5 - center) / width;
-    return clamp(0.015 + 0.09 * max(0.0, 1.0 - r * 3.0), 0.0, 0.999);
+    // El vacío del prólogo: casi negro, con un velo tramado que se enciende cerca del punto de luz, las
+    // grietas que crecen con los toques (el colapso las contrae hacia el punto) y la onda de cada toque.
+    float2 d = cell + 0.5 - center;
+    float r = length(d) / width;
+    float veil = 0.015 + 0.09 * max(0.0, 1.0 - r * 3.0);
+    float cr = bangA.x > 0.0 ? crackLight(center + d * (1.0 + crunch * 3.0), r) : 0.0;
+    float lit = 0.25 + 0.75 * bangA.y + 2.5 * ring;
+    float voidV = (veil + cr * lit + fxA.x + ring * 0.35) * (1.0 - bangA.w);
+    return clamp(voidV, 0.0, 0.999);
   } else if (id < 0.5) {
     v = plasma(cell, phase * 1.2 + ring * 2.5);
   } else if (id < 1.5) {
@@ -370,7 +422,8 @@ half4 main(float2 coord) {
   float2 tc = fxB.x > 0.3 + 0.4 * bayer2(block) ? block : cell;
   float threshold = bayer2(0.5 * tc) * 0.25 + bayer2(tc) + 0.03125;
   bool old = dissolve < 1.0 && threshold >= dissolve;
-  float v = old ? sceneValue(fromScene, fromFog, cell) : sceneValue(scene, fog, cell);
+  float2 shaken = cell - bangB;
+  float v = old ? sceneValue(fromScene, fromFog, shaken) : sceneValue(scene, fog, shaken);
   float scaled = v * 5.99;
   float level = floor(scaled);
   if (fract(scaled) > threshold) level += 1.0;
@@ -384,6 +437,8 @@ half4 main(float2 coord) {
   if (layerA.y > 0.0 && abs((old ? fromScene : scene) - layerB.x) < 0.5) {
     color = mix(color, float3(0.45, 0.72, 0.95) * (0.3 + 0.7 * level / 5.0), layerA.y * 0.25);
   }
+  // El destello del Big Bang: el blanco inunda la pantalla tramado, celda a celda.
+  if (bangA.z > threshold) color = float3(1.0, 1.0, 1.0);
   return half4(half3(color), 1.0);
 }
 `;

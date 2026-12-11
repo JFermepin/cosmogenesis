@@ -65,6 +65,15 @@ describe('feedback effects', () => {
     ]);
   });
 
+  it('rumbles with haptics only: no effect plays', () => {
+    const { feedback, effects, haptics } = setup();
+    feedback.rumble(1);
+    feedback.rumble(2);
+    feedback.rumble(3);
+    expect(effects).toEqual([]);
+    expect(haptics).toEqual(['light', 'medium', 'heavy']);
+  });
+
   it('plays the fusion hit with a haptic by level', () => {
     const { feedback, effects, haptics } = setup();
     feedback.fusionHit(1);

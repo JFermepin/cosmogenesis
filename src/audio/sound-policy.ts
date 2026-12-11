@@ -41,6 +41,8 @@ export type SoundEvent =
   | { type: 'crunch' }
   | { type: 'prologueTap' }
   | { type: 'bigBang' }
+  /** Un latido de vibración de la tensión de la detonación (solo háptica, sin sonido): 1 suave, 3 fuerte. */
+  | { type: 'rumble'; level: 1 | 2 | 3 }
   /** Un choque de la fusión (`cooling`): nivel 1 = primero, 2 = segundo. */
   | { type: 'fusionHit'; level: 1 | 2 }
   /** Una estrella se enciende (`darkAges`). */
@@ -98,6 +100,8 @@ export function soundFor(event: SoundEvent, era: EraId, settings: SoundSettings)
       return 'prologue-tap';
     case 'bigBang':
       return 'big-bang';
+    case 'rumble':
+      return null;
     case 'fusionHit':
       return 'fusion-hit';
     case 'ignite':
@@ -122,6 +126,8 @@ const HAPTICS: Readonly<Record<SoundEvent['type'], HapticKind>> = {
   prologueTap: 'light',
   bigBang: 'heavy',
   // Se resuelve por nivel en `hapticFor`.
+  rumble: 'light',
+  // Se resuelve por nivel en `hapticFor`.
   fusionHit: 'medium',
   ignite: 'light',
 };
@@ -129,6 +135,8 @@ const HAPTICS: Readonly<Record<SoundEvent['type'], HapticKind>> = {
 export function hapticFor(event: SoundEvent, settings: SoundSettings): HapticKind | null {
   if (!settings.haptics) return null;
   if (event.type === 'fusionHit') return event.level === 1 ? 'medium' : 'heavy';
+  if (event.type === 'rumble')
+    return event.level === 1 ? 'light' : event.level === 2 ? 'medium' : 'heavy';
   return HAPTICS[event.type];
 }
 

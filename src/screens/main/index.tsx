@@ -15,6 +15,7 @@ import { BottomSheet } from '@/components/sheet/bottom-sheet';
 import { lower } from '@/components/sheet/sheet-model';
 import { SettingsButton } from '@/components/settings-button';
 import { useSelectedEra } from '@/hooks/use-selected-era';
+import { detonate } from '@/screens/prologue/detonate';
 import { PrologueScreen } from '@/screens/prologue/prologue-screen';
 import { useCrunchFall } from '@/screens/prologue/use-crunch-fall';
 import { CosmosZone } from '@/screens/universe/cosmos-zone';
@@ -130,6 +131,11 @@ export function MainScreen() {
     const kind = useUiStore.getState().takeDevPreview();
     const director = getDirector();
     const deps = liveDepsRef.current;
+    if (kind === 'detonation') {
+      // Sin tocar la partida: en el prólogo de verdad no hace falta (y se descarta).
+      if (useGameStore.getState().game.bigBangDone) detonate(reduceMotionRef.current, true);
+      return;
+    }
     const spec = kind && previewSpec(kind, reduceMotionRef.current);
     if (spec && director && deps) playSequence(director, spec, deps);
   }, [devPreview, pathname]);

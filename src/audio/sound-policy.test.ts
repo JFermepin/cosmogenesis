@@ -65,6 +65,16 @@ describe('sound policy', () => {
     expect(ALL_SOUND_IDS).toEqual(expect.arrayContaining(['prologue-tap', 'big-bang']));
   });
 
+  it('vibrates the tension of the detonation by level, with no sound at all', () => {
+    for (const level of [1, 2, 3] as const) {
+      expect(soundFor({ type: 'rumble', level }, 'quantum', ON)).toBeNull();
+    }
+    expect(hapticFor({ type: 'rumble', level: 1 }, ON)).toBe('light');
+    expect(hapticFor({ type: 'rumble', level: 2 }, ON)).toBe('medium');
+    expect(hapticFor({ type: 'rumble', level: 3 }, ON)).toBe('heavy');
+    expect(hapticFor({ type: 'rumble', level: 3 }, { ...ON, haptics: false })).toBeNull();
+  });
+
   it('gives the supernova its own sound whatever the current era is', () => {
     expect(soundFor({ type: 'milestone', supernova: false }, 'stellar', ON)).toBe(
       'milestone-stellar',

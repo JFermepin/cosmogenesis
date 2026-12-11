@@ -1,4 +1,5 @@
 import {
+  DETONATION_PEAK_AFTER_MS,
   DISK_MERGE_MS,
   DISK_SWAP_AFTER_MS,
   SEQUENCES,
@@ -18,13 +19,28 @@ describe('SEQUENCES', () => {
   });
 
   it.each([
-    ['detonation', 3000],
+    ['detonation', 4500],
     ['cooling', 4400],
     ['darkAges', 5000],
     ['disk', 5000],
   ] as const)('%s lasts %i ms', (kind, ms) => {
     expect(sum(kind)).toBe(ms);
     expect(totalMs(kind, false)).toBe(ms);
+  });
+
+  it('detonation holds, collapses, goes silent, blasts and cools, within 5 s', () => {
+    expect(SEQUENCES.detonation.map((p) => p.name)).toEqual([
+      'hold',
+      'collapse',
+      'silence',
+      'blast',
+      'cool',
+    ]);
+    expect(sum('detonation')).toBeLessThanOrEqual(5000);
+    // El silencio dura ~500 ms y el pico del destello cae dentro del golpe.
+    expect(SEQUENCES.detonation[2].ms).toBe(500);
+    expect(DETONATION_PEAK_AFTER_MS).toBeGreaterThan(0);
+    expect(DETONATION_PEAK_AFTER_MS).toBeLessThan(SEQUENCES.detonation[3].ms);
   });
 
   it('cooling is tension, silence and three hits, the last one 900 ms before the end', () => {

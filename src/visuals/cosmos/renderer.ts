@@ -85,7 +85,19 @@ import {
   diskPhaseScale,
   drawDisk,
 } from './sequences/disk';
-import { drawFlashCross, drawPrologueDot } from './sequences/prologue';
+import {
+  DETONATION_BLAST_AT,
+  DETONATION_DISSOLVE_SECONDS,
+  DETONATION_PEAK_AT,
+  detonationBackdrop,
+  detonationBuild,
+  detonationFall,
+  detonationShakeX,
+  detonationShakeY,
+  detonationTremble,
+  drawFlungStars,
+} from './sequences/detonation';
+import { drawPrologueDot, drawVoidStars, prologueBackdrop } from './sequences/prologue';
 import {
   SCRATCH_SIZE,
   createEchoes,
@@ -96,6 +108,7 @@ import {
 } from './layers';
 import { atomAt, sparkAt } from './layers/common';
 import {
+  BANG_UNIFORM_AT,
   COSMOS_SKSL,
   DISK_UNIFORM_AT,
   FX_UNIFORM_AT,
@@ -135,11 +148,10 @@ const NOVA_COLORS = [5, 6, 7, WHITE];
 /** Escena "vacío" del shader (el prólogo). */
 const PROLOGUE_SCENE = -1;
 const DETONATION_COLLAPSE_MS = phaseStart('detonation', 'collapse');
-const DETONATION_FLASH_MS = phaseStart('detonation', 'flash');
-const DETONATION_SHOCK_MS = phaseStart('detonation', 'shock');
-const FIRED_COLLAPSE = 1;
-const FIRED_FLASH = 2;
-const FIRED_SHOCK = 4;
+const DETONATION_SILENCE_MS = phaseStart('detonation', 'silence');
+/** `detonation`: hitos de dibujo (bits de `seq.fired`): el silencio es negro y el golpe lo estalla. */
+const FIRED_SILENCE = 1;
+const FIRED_BLAST = 2;
 const FIRED_WARM = 8;
 /** `disk`: un bit por cada una de las 4 primeras fusiones (16, 32, 64 y 128); el pico (la quinta) lo dispara `FIRED_WARM`. */
 const FIRED_FUSION = 16;
@@ -166,14 +178,15 @@ const COOLING_WARM_MS = COOLING_HIT3_MS + COOLING_SWAP_AFTER_MS;
 /** La disolución de `cooling` dura lo que le queda al último golpe tras el pico. */
 const COOLING_WARM_SECONDS =
   (SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms - COOLING_SWAP_AFTER_MS) / 1000;
-/** Partículas de la onda y apertura de los tres anillos (fracción de media diagonal). */
-const SHOCK_PARTICLES = 220;
-const SHOCK_RINGS = [
-  { seconds: 1.4, reach: 1 },
-  { seconds: 1.2, reach: 0.72 },
-  { seconds: 1, reach: 0.45 },
-] as const;
+/** Partículas que salen despedidas con el golpe de la detonación (no se crean más que el pool). */
+const BLAST_PARTICLES = 240;
+const BLAST_SPEED = 130;
+const BLAST_COLORS = [5, 6, 7, WHITE];
 const PROLOGUE_STAR_ALPHA = 0.4;
+/** Cuánto más se ven las estrellas con todos los toques. */
+const PROLOGUE_STAR_GAIN = 0.3;
+/** Una vista previa de la detonación (el universo ya existe) se disuelve al vacío en este tiempo. */
+const VOID_ENTER_SECONDS = 0.5;
 /** Una capa comprada que no llega a nacer (sin `layerBorn`) aparece sola pasado este tiempo. */
 const LAYER_HIDE_SECONDS = 1.5;
 /** El estallido chico con que nace la capa de una mejora. */
@@ -274,6 +287,10 @@ export interface CosmosRenderer {
   seq: ActiveSequence | null;
   /** Prólogo: avance del punto (toques / meta), 0..1. */
   proProgress: number;
+  /** Prólogo: `clock.time` y posición (celdas) del último toque, para su onda en el fondo. */
+  proTapAt: number;
+  proTapX: number;
+  proTapY: number;
   /** El frame anterior dibujó el prólogo (para disolver al universo cuando termina). */
   wasPrologue: boolean;
   /** La disolución en curso parte del fondo vacío del prólogo y no de una era. */
@@ -390,6 +407,9 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     shake: { x: 0, y: 0, r: 0 },
     seq: null,
     proProgress: 0,
+    proTapAt: -1e9,
+    proTapX: 0,
+    proTapY: 0,
     wasPrologue: false,
     fromPrologue: false,
     transition: false,
@@ -497,6 +517,7 @@ function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
   r.pairs = [];
   clearParticles(r);
   r.proProgress = 0;
+  r.proTapAt = -1e9;
   r.wasPrologue = true;
   r.fromPrologue = false;
   startDissolve(r.clock, from, r.clock.fog);
@@ -519,22 +540,16 @@ function stepDetonation(r: CosmosRenderer, input: SceneInput): void {
   const seq = r.seq;
   const ms = detonationMs(r);
   if (seq === null || ms < 0 || input.reduceMotion) return;
-  if ((seq.fired & FIRED_COLLAPSE) === 0 && ms >= DETONATION_COLLAPSE_MS) {
-    seq.fired |= FIRED_COLLAPSE;
+  if ((seq.fired & FIRED_SILENCE) === 0 && ms >= DETONATION_SILENCE_MS) {
+    seq.fired |= FIRED_SILENCE;
+    // El silencio es negro con un solo punto: no queda ninguna partícula del prólogo.
     clearParticles(r);
   }
-  if ((seq.fired & FIRED_FLASH) === 0 && ms >= DETONATION_FLASH_MS) {
-    seq.fired |= FIRED_FLASH;
+  if ((seq.fired & FIRED_BLAST) === 0 && ms >= DETONATION_BLAST_AT) {
+    seq.fired |= FIRED_BLAST;
     r.clock.punch = 1;
     kick(r, input, 1);
-  }
-  if ((seq.fired & FIRED_SHOCK) === 0 && ms >= DETONATION_SHOCK_MS) {
-    seq.fired |= FIRED_SHOCK;
-    const cover = Math.hypot(r.wCells, r.hCells) / 2;
-    for (let i = 0; i < SHOCK_RINGS.length; i++) {
-      addRing(r, r.cx, r.cy, SHOCK_RINGS[i].seconds, cover * SHOCK_RINGS[i].reach);
-    }
-    burst(r.pool, r.cx, r.cy, SHOCK_PARTICLES, 60, BURST_COLORS, 1.6);
+    burst(r.pool, r.cx, r.cy, BLAST_PARTICLES, BLAST_SPEED, BLAST_COLORS, 1.8);
   }
 }
 
@@ -805,6 +820,9 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       r.proProgress = event.progress;
       r.clock.punch = 1;
       if (rm) return;
+      r.proTapAt = r.clock.time;
+      r.proTapX = event.x / r.cell;
+      r.proTapY = event.y / r.cell;
       spiralBurst(
         r.pool,
         event.x / r.cell,
@@ -869,6 +887,9 @@ function renderBackground(
   coolingMs: number,
   darkMs: number,
   diskMs: number,
+  proMode: boolean,
+  detMs: number,
+  proProgress: number,
 ): void {
   'worklet';
   const c = r.clock;
@@ -881,7 +902,13 @@ function renderBackground(
   let shakeY = 0;
   // Todo en 0 es la escena de siempre: se limpia el bloque de transiciones y se escribe el que corre.
   for (let i = FX_UNIFORM_AT; i < UNIFORM_COUNT; i++) u[i] = 0;
-  if (diskMs >= 0) {
+  if (detMs >= 0) {
+    detonationBackdrop(u, FX_UNIFORM_AT, BANG_UNIFORM_AT, detMs, r.cx, r.cy, proProgress);
+  } else if (proMode) {
+    // Sin movimiento reducido cada toque lanza una onda por las grietas; con él, las grietas crecen quietas.
+    const tapAge = scene.reduceMotion ? -1 : c.time - r.proTapAt;
+    prologueBackdrop(u, FX_UNIFORM_AT, BANG_UNIFORM_AT, proProgress, tapAge, r.proTapX, r.proTapY);
+  } else if (diskMs >= 0) {
     diskBackdrop(u, FX_UNIFORM_AT, DISK_UNIFORM_AT, diskMs, r.cx, r.cy, r.wCells);
   } else if (darkMs >= 0) {
     darkAgesBackdrop(u, FX_UNIFORM_AT, darkMs, r.web, r.webRank, r.cx, r.cy);
@@ -901,7 +928,7 @@ function renderBackground(
   u[3] = c.phase;
   u[4] = c.heat;
   u[5] = r.k;
-  u[6] = scene.prologue ? PROLOGUE_SCENE : SCENE_IDS[scene.era];
+  u[6] = proMode ? PROLOGUE_SCENE : SCENE_IDS[scene.era];
   u[7] = c.fog;
   u[8] = r.fromPrologue ? PROLOGUE_SCENE : SCENE_IDS[c.fromEra];
   u[9] = c.fromFog;
@@ -1207,10 +1234,10 @@ function drawSequence(r: CosmosRenderer, input: SceneInput, starsAlpha: number):
   if (seq === null) return;
   switch (seq.kind) {
     case 'detonation': {
+      // El destello, la onda y el temblor son del fondo (shader): acá solo salen las estrellas despedidas.
       const ms = detonationMs(r);
-      // El destello: de ahí a la onda (que son anillos y partículas comunes) no hay nada más fijo.
-      if (ms >= DETONATION_FLASH_MS && ms < DETONATION_SHOCK_MS && !input.reduceMotion) {
-        drawFlashCross(r, phaseProgress('detonation', 'flash', ms));
+      if (ms >= DETONATION_BLAST_AT && !input.reduceMotion) {
+        drawFlungStars(r, ms, detonationShakeX(ms), detonationShakeY(ms));
       }
       break;
     }
@@ -1330,12 +1357,22 @@ export function renderCosmos(
     }
     r.drawnEra = scene.era;
   }
-  const proMode = scene.prologue;
-  if (r.wasPrologue && !proMode) {
+  // La detonación dibuja el vacío hasta el pico del destello aunque el estado ya esté encendido (o, en una
+  // vista previa, aunque el universo ya exista): desde ahí la escena real aparece por disolución.
+  const lastDet = rm ? -1 : detonationMs(r);
+  const voidWindow = lastDet >= 0 && lastDet < DETONATION_PEAK_AT;
+  const proMode = scene.prologue || voidWindow;
+  if (voidWindow && !r.wasPrologue && !scene.prologue) {
+    startDissolve(r.clock, scene.era, r.clock.fog);
+    r.clock.dissolveSeconds = VOID_ENTER_SECONDS;
+    r.fromPrologue = false;
+  } else if (r.wasPrologue && !proMode) {
     // El Big Bang se encendió: el vacío se disuelve en el plasma de la era cuántica.
     startDissolve(r.clock, scene.era, r.clock.fog);
     r.fromPrologue = true;
     r.proProgress = 0;
+    // La luz blanca se enfría mientras tanto: la disolución es parte del golpe.
+    if (lastDet >= 0) r.clock.dissolveSeconds = DETONATION_DISSOLVE_SECONDS;
   }
   r.wasPrologue = proMode;
   if (r.clock.dissolve >= 1) r.fromPrologue = false;
@@ -1358,6 +1395,11 @@ export function renderCosmos(
   });
   r.k = crunchK(r.clock, rm);
   if (r.seq !== null && !r.seq.done) r.seq.t += dt;
+  const det = rm ? -1 : detonationMs(r);
+  // Todo el universo cae hacia el punto (estrellas y partículas incluidas) y vuelve con el golpe.
+  if (det >= 0) r.k = detonationFall(det);
+  // Una vista previa sin toques arma el punto grande y las grietas durante la pausa.
+  const proProgress = det >= 0 ? Math.max(r.proProgress, detonationBuild(det)) : r.proProgress;
   const vdt = r.clock.hitstop > 0 ? 0 : dt;
 
   // Durante una transición el fondo se redibuja en cada frame (a pleno, sin `bgFps`): los pulsos, el
@@ -1366,14 +1408,15 @@ export function renderCosmos(
     coolingMs >= 0 ||
     darkMs >= 0 ||
     diskMs >= 0 ||
+    det >= 0 ||
+    (proMode && !rm) ||
     isDue(r.lastBackground, now, config.bgFps, displayMs)
   ) {
     r.lastBackground = now;
-    renderBackground(r, scene, coolingMs, darkMs, diskMs);
+    renderBackground(r, scene, coolingMs, darkMs, diskMs, proMode, det, proProgress);
   }
   stepDetonation(r, input);
   stepDisk(r, input);
-  const det = detonationMs(r);
   // La pausa antes de colapsar: las partículas del prólogo dejan de caer.
   const holding = det >= 0 && det < DETONATION_COLLAPSE_MS && !rm;
   stepParticles(r.pool, holding ? 0 : vdt);
@@ -1403,10 +1446,14 @@ export function renderCosmos(
   drawNova(r, vdt);
   if (input.dimmed) discardBatches(r);
   if (proMode) {
-    const collapse = det < 0 || rm ? 0 : phaseProgress('detonation', 'collapse', det);
-    drawStars(r, PROLOGUE_STAR_ALPHA * (1 - collapse), t);
+    // Silencio y golpe: solo el punto (las estrellas ya cayeron en él y salen despedidas más tarde).
+    if (det < DETONATION_SILENCE_MS) {
+      const alpha = PROLOGUE_STAR_ALPHA + PROLOGUE_STAR_GAIN * proProgress;
+      drawVoidStars(r, t, alpha, proProgress, det >= 0 ? detonationTremble(det) : 0);
+    }
     drawParticles(r, t);
-    drawPrologueDot(r, t, rm, r.proProgress, r.clock.punch, holding, collapse);
+    const collapse = det < 0 ? 0 : phaseProgress('detonation', 'collapse', det);
+    drawPrologueDot(r, t, rm, proProgress, r.clock.punch, holding, collapse);
   } else {
     // Del corte al último golpe el universo contiene el aliento: el fondo se apaga (shader) y quedan
     // solo las estrellas más tenues, titilando muy lento.

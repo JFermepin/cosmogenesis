@@ -12,50 +12,19 @@ import Animated, {
 } from 'react-native-reanimated';
 import { feedback } from '@/audio';
 import { prologueTaps } from '@/engine';
-import { lower } from '@/components/sheet/sheet-model';
-import i18n from '@/i18n';
 import { useGameStore } from '@/store/game-store';
-import { markInteraction, useUiStore } from '@/store/ui-store';
-import { useFxStore } from '@/visuals/fx/fx-store';
+import { markInteraction } from '@/store/ui-store';
 import { cosmosCore } from '@/visuals/layout-registry';
-import { getDirector } from '@/visuals/sequence/instance';
 import { cosmosLayout, emitVisual } from '@/visuals/visual-bus';
 import { fonts, colors, hardShadow } from '@/theme';
-import { createPrologue, detonationCues, pressDot, progress } from './prologue-model';
+import { detonate } from './detonate';
+import { createPrologue, pressDot, progress } from './prologue-model';
 
 /** Cuánto baja el "Tocá" respecto del centro del punto, en dp. */
 const HINT_OFFSET = 64;
 const HINT_BLINK_MS = 700;
 /** Acción de accesibilidad y onPress del mismo doble toque no cuentan dos veces. */
 const ACTIVATE_DEDUP_MS = 150;
-
-/** La detonación: la secuencia del director con sus hitos de JS (destello, sonido, encendido, título). */
-function detonate(): void {
-  const actions = {
-    flash: () => useFxStore.getState().flashScreen('bigBang'),
-    bang: () => feedback.bigBang(),
-    ignite: () => useGameStore.getState().igniteBigBang(),
-    title: () =>
-      useFxStore.getState().add({
-        kind: 'title',
-        text: i18n.t('fx.bigBang'),
-        subtitle: i18n.t('era.quantum.time'),
-        tone: 'bigBang',
-        size: 38,
-      }),
-  };
-  const director = getDirector();
-  if (director === null) {
-    // Sin director no hay animación, pero el universo tiene que empezar igual.
-    actions.ignite();
-    return;
-  }
-  director.start('detonation', detonationCues(actions), () => {
-    const { sheet, setSheet } = useUiStore.getState();
-    setSheet(lower(sheet));
-    markInteraction();
-  });
-}
 
 /**
  * El prólogo: la pantalla de antes del Big Bang. No dibuja nada (el vacío, las partículas y el
@@ -90,7 +59,7 @@ export function PrologueScreen() {
     emitVisual({ type: 'prologueTap', x, y, progress: progress(after) });
     feedback.prologueTap();
     setTouched(true);
-    if (after.detonating) detonate();
+    if (after.detonating) detonate(reduceMotion);
   };
 
   // El "Tocá" titila; con movimiento reducido queda fijo.

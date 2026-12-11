@@ -1,4 +1,6 @@
 import {
+  BANG_UNIFORM_AT,
+  BANG_UNIFORM_FLOATS,
   COSMOS_SKSL,
   DISK_UNIFORM_AT,
   DISK_UNIFORM_FLOATS,
@@ -77,13 +79,37 @@ describe('cosmos shader uniforms', () => {
     expect(list.reduce((n, u) => n + u.floats, 0)).toBe(UNIFORM_COUNT);
     const at = list.findIndex((u) => u.name === 'fxA');
     expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(FX_UNIFORM_AT);
-    // fxA, fxB, webEdges (12 x 4), webLit (9 x 3), webA, diskA.
-    expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4, 48, 27, 2, 4]);
-    expect(UNIFORM_COUNT).toBe(FX_UNIFORM_AT + 4 + 4 + 48 + 27 + 2 + 4);
-    // diskA es lo último: los 4 floats del final del arreglo.
+    // fxA, fxB, webEdges (12 x 4), webLit (9 x 3), webA, diskA, bangA (4), bangB (2).
+    expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4, 48, 27, 2, 4, 4, 2]);
+    expect(UNIFORM_COUNT).toBe(FX_UNIFORM_AT + 4 + 4 + 48 + 27 + 2 + 4 + 4 + 2);
+    // diskA, bangA y bangB son lo último: los floats del final del arreglo.
     const disk = list.findIndex((u) => u.name === 'diskA');
-    expect(disk).toBe(list.length - 1);
+    expect(disk).toBe(list.length - 3);
     expect(list.slice(0, disk).reduce((n, u) => n + u.floats, 0)).toBe(DISK_UNIFORM_AT);
     expect(list[disk].floats).toBe(DISK_UNIFORM_FLOATS);
+    const bang = list.findIndex((u) => u.name === 'bangA');
+    expect(bang).toBe(list.length - 2);
+    expect(list.slice(0, bang).reduce((n, u) => n + u.floats, 0)).toBe(BANG_UNIFORM_AT);
+    expect(list.slice(bang).reduce((n, u) => n + u.floats, 0)).toBe(BANG_UNIFORM_FLOATS);
+  });
+});
+
+describe('cosmos shader Big Bang void', () => {
+  const crack = COSMOS_SKSL.slice(
+    COSMOS_SKSL.indexOf('float crackLight'),
+    COSMOS_SKSL.indexOf('// Lo que las capas'),
+  );
+
+  it('draws the cracks with one constant loop and float-only arithmetic', () => {
+    expect(crack).toMatch(/for \(int i = 0; i < 9; \+\+i\)/);
+    expect(crack.match(/for \(/g)?.length).toBe(1);
+    expect(crack.match(/\bint\b/g)?.length).toBe(1);
+    expect(crack).not.toMatch(/[^.\w]\d+\s*[*/+-]\s*float|float\([^)]*\)\s*[*/+-]\s*\d+[^.\d]/);
+  });
+
+  it('keeps the empty void identical when bangA is 0 (no cracks, no dimming, no flash)', () => {
+    expect(COSMOS_SKSL).toMatch(/bangA\.x > 0\.0 \? crackLight/);
+    expect(COSMOS_SKSL).toMatch(/\* \(1\.0 - bangA\.w\)/);
+    expect(COSMOS_SKSL).toMatch(/if \(bangA\.z > threshold\) color = float3\(1\.0, 1\.0, 1\.0\);/);
   });
 });

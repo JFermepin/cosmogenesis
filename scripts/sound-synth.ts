@@ -346,12 +346,22 @@ const prologueTap = () => [
   tone('square', 880, 880, 0.04, 0.02, 0.01),
 ];
 
-/** La detonación: estallido de ruido, bajo que cae y la fanfarria del universo naciendo. */
+/**
+ * El golpe del Big Bang (suena justo cuando empieza el destello, tras el silencio): un golpe grave que
+ * cae, un barrido ascendente con ruido que crece, una chispa aguda y la cola de la onda. Dura unos 2 s.
+ */
 const bigBang = (random: Random) => [
-  noise(random, 0.9, 0.3, 0, 9000, 300),
-  tone('triangle', 65, 40, 1.4, 0.28),
-  tone('square', 1400, 200, 0.25, 0.05),
-  ...arpeggio('square', [523, 659, 784, 1046, 1318, 1568, 2093], 0.12, 0.05, 0.05, 0.25),
+  // El golpe: ruido grave seco y un bajo que cae (con un segundo bajo más lento, que le da peso).
+  noise(random, 0.5, 0.36, 0, 2400, 120),
+  tone('triangle', 90, 28, 1.1, 0.4),
+  tone('square', 55, 30, 0.7, 0.12, 0.01),
+  // El barrido ascendente: la onda que se abre.
+  tone('triangle', 110, 1760, 1.3, 0.14, 0.04),
+  noise(random, 1.1, 0.16, 0.05, 400, 7000, true),
+  // La chispa y su eco.
+  tone('square', 2200, 700, 0.18, 0.06),
+  tone('square', 3300, 1500, 0.1, 0.03, 0.12),
+  tone('triangle', 1318, 1318, 0.9, 0.06, 0.5),
 ];
 
 /** Choque de la fusión: un golpe grave seco y una chispa corta y aguda. */
