@@ -4,13 +4,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_DT, simulate } from '../src/engine/sim/simulate';
 import {
-  BALANCE_PROFILES,
+  ALL_BALANCE_PROFILES,
   SESSION_PATTERN,
   checkSessionTargets,
   checkTargets,
   summarize,
   type BalanceResult,
 } from '../src/engine/sim/targets';
+import { checkPulse, pulseMetrics, purchaseTimes } from '../src/engine/sim/pulse';
 import { renderReportHtml } from './balance-report';
 
 /** Corre todos los perfiles, imprime una tabla y escribe docs/balance/report.{json,html}. */
@@ -21,7 +22,7 @@ const SAMPLE_EVERY_SECONDS = 300;
 const OUT_DIR = fileURLToPath(new URL('../docs/balance/', import.meta.url));
 
 const startedAt = Date.now();
-const results: BalanceResult[] = BALANCE_PROFILES.map(({ name, profile }) => ({
+const results: BalanceResult[] = ALL_BALANCE_PROFILES.map(({ name, profile }) => ({
   name,
   report: simulate({
     profile,
@@ -38,7 +39,11 @@ console.table(
     return {
       profile: name,
       'era 2 (min)': fixed(s.era2Minutes, 1),
-      '1st crunch (h)': fixed(s.firstCrunchHours, 2),
+      '1st crunch avail. (h)': fixed(s.firstCrunchHours, 2),
+      '1st crunch real (h)': fixed(
+        report.universes[0]?.endedAt == null ? null : report.universes[0].endedAt / 3600,
+        2,
+      ),
       crunches: s.crunches,
       'planet (h)': fixed(s.planetHours, 2),
       'stalled at (h)': fixed(s.stalledHours, 2),
@@ -48,7 +53,7 @@ console.table(
 
 /** Tope total (activo + offline) para el perfil de sesiones: 30 h activas. */
 const SESSIONS_MAX_HOURS = 30 * 9;
-const sessionResults: BalanceResult[] = BALANCE_PROFILES.map(({ name, profile }) => ({
+const sessionResults: BalanceResult[] = ALL_BALANCE_PROFILES.map(({ name, profile }) => ({
   name,
   report: simulate({
     profile,
@@ -78,7 +83,30 @@ console.table(
   }),
 );
 
-const failures = [...checkTargets(results), ...checkSessionTargets(sessionResults)];
+/**
+ * Pulso: perfil base, primer universo, con dt = 1 (el dt default es grueso para contar
+ * compras). Se corre hasta un poco después del primer crunch de la corrida normal.
+ */
+const baseReport = results.find((r) => r.name === 'base')?.report;
+const firstEnd = baseReport?.universes[0]?.endedAt ?? MAX_HOURS * 3600;
+const pulseRun = simulate({ dt: 1, maxHours: (firstEnd * 1.1) / 3600, trackPurchases: true });
+const pulse = pulseMetrics(purchaseTimes(pulseRun.purchases ?? [], 0));
+console.log('Pulse: purchases to recover the pace after each threshold (base, first universe)');
+console.table(
+  pulse.map((m) => ({
+    threshold: `${m.generator} x${m.threshold}`,
+    'at (min)': fixed(m.crossedAt / 60, 1),
+    'per min before': fixed(m.perMinuteBefore, 1),
+    'per min after': fixed(m.perMinuteAfter, 1),
+    'recovers in': m.recoveryPurchases ?? '—',
+  })),
+);
+
+const failures = [
+  ...checkTargets(results),
+  ...checkSessionTargets(sessionResults),
+  ...checkPulse(pulse),
+];
 if (failures.length === 0) console.log('All balance targets met.');
 else console.log(`Targets missed:\n- ${failures.join('\n- ')}`);
 
@@ -87,7 +115,10 @@ fs.writeFileSync(
   path.join(OUT_DIR, 'report.json'),
   `${JSON.stringify({ failures, results, sessionResults }, null, 2)}\n`,
 );
-fs.writeFileSync(path.join(OUT_DIR, 'report.html'), renderReportHtml(results, failures));
+fs.writeFileSync(
+  path.join(OUT_DIR, 'report.html'),
+  renderReportHtml(results, failures, undefined, pulse),
+);
 console.log(`Simulated in ${((Date.now() - startedAt) / 1000).toFixed(1)} s.`);
 console.log(
   `Wrote ${path.relative(process.cwd(), OUT_DIR).split(path.sep).join('/')}/report.{json,html}`,

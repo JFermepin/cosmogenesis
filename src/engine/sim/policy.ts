@@ -90,7 +90,7 @@ export function playStep(state: GameState, dtSeconds: number): GameState {
 }
 
 /** Constantes a desbloquear: hasta la última con nivel distinto de 0 (se desbloquean en orden). */
-function constantsNeeded(profile: ConstantProfile): readonly ConstantId[] {
+export function constantsNeeded(profile: ConstantProfile): readonly ConstantId[] {
   const last = CONSTANT_IDS.reduce((acc, id, i) => ((profile[id] ?? 0) !== 0 ? i : acc), -1);
   return CONSTANT_IDS.slice(0, last + 1);
 }

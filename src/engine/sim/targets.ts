@@ -1,4 +1,10 @@
-import { CONSTANT_IDS, CONSTANT_LEVELS, ERA_IDS } from '../content';
+import {
+  ARCHETYPE_IDS,
+  CONSTANT_IDS,
+  CONSTANT_LEVELS,
+  ERA_IDS,
+  type ArchetypeId,
+} from '../content';
 import type { ConstantProfile } from './policy';
 import type { SimReport } from './simulate';
 
@@ -21,6 +27,34 @@ export const BALANCE_PROFILES: readonly BalanceProfile[] = [
       profile: { [id]: level },
     })),
   ),
+];
+
+/**
+ * Niveles que forman cada arquetipo, sin que gane otro de mayor prioridad (el test de
+ * `targets.test.ts` lo verifica con `archetypeFor`). Ojo: el arquetipo se fija al crunch, así
+ * que recién actúa desde el universo 2; el primero se juega siempre sin arquetipo.
+ * Las constantes se desbloquean hasta la última con nivel distinto de 0, por eso `fineTuned`
+ * usa niveles ±1 en las tres.
+ */
+const ARCHETYPE_LEVELS: Readonly<Record<ArchetypeId, ConstantProfile>> = {
+  fineTuned: { gravity: 1, fineStructure: 1, darkEnergy: 1 },
+  extreme: { gravity: 3, fineStructure: -3, darkEnergy: 3 },
+  greatCollapse: { gravity: 3, darkEnergy: -2 },
+  fiery: { gravity: 2, fineStructure: 2 },
+  bigFreeze: { gravity: -1, darkEnergy: 2 },
+  luminous: { fineStructure: 2, darkEnergy: 1 },
+};
+
+/** Un perfil por arquetipo: tiene que llegar al planeta en 0,6–1,6× el tiempo del base. */
+export const ARCHETYPE_PROFILES: readonly BalanceProfile[] = ARCHETYPE_IDS.map((id) => ({
+  name: `archetype:${id}`,
+  profile: ARCHETYPE_LEVELS[id],
+}));
+
+/** Todo lo que corre `npm run balance`: base, constantes en sus extremos y arquetipos. */
+export const ALL_BALANCE_PROFILES: readonly BalanceProfile[] = [
+  ...BALANCE_PROFILES,
+  ...ARCHETYPE_PROFILES,
 ];
 
 /** Perfil de sesiones del reporte: 1 h activa + 8 h con la app cerrada, repetido. */
