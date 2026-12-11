@@ -102,7 +102,10 @@ describe('numbers that come from the content', () => {
 
   it('the descriptions do not repeat the number as a word or digit', () => {
     for (const key of withNumber.filter((k) => !k.startsWith('archetype.'))) {
-      expect({ key, es: /\d|el doble|el triple|veces/i.test(flatEs[key]) }).toEqual({ key, es: false });
+      expect({ key, es: /\d|el doble|el triple|veces/i.test(flatEs[key]) }).toEqual({
+        key,
+        es: false,
+      });
       expect({ key, en: /\d|twice|three times|five times/i.test(flatEn[key]) }).toEqual({
         key,
         en: false,
