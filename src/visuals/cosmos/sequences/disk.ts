@@ -45,9 +45,11 @@ export interface DiskTarget extends FlatTarget {
   /** Posiciones (x, y, en celdas) de lo que había en el universo viejo; `seedCount` son válidas. */
   seeds: number[];
   seedCount: number;
-  /** Cielo: (x, y, fase) de cada estrella, en celdas; `skyCount` son válidas. */
+  /** Cielo: (x, y, fase, grande) de cada estrella, en celdas; `skyCount` son válidas. */
   sky: number[];
   skyCount: number;
+  /** Por semilla: índice de su estrella en `sky`, o -1 si viene de un actor. */
+  seedSky: number[];
 }
 
 const WHITE = 8;
@@ -226,21 +228,26 @@ function skyMotion(ms: number): number {
  * El cielo viene hacia nosotros: cada estrella (con su propia profundidad) se aleja del centro
  * según el zoom y deja una estela corta; al retroceder la cámara vuelve a su lugar de siempre.
  */
-function drawSky(r: DiskTarget, ms: number): void {
+function drawSky(r: DiskTarget, ms: number, t: number, alpha: number): void {
   'worklet';
   const zoom = diskZoom(ms);
   const motion = skyMotion(ms);
   const outward = ms >= EMBER_AT ? 1 : -1;
-  const sec = ms / 1000;
+  const tick = Math.floor(t * 12) * 0.618;
   for (let j = 0; j < r.skyCount; j++) {
-    const x0 = r.sky[j * 3];
-    const y0 = r.sky[j * 3 + 1];
+    const x0 = r.sky[j * 4];
+    const y0 = r.sky[j * 4 + 1];
+    const p = r.sky[j * 4 + 2];
     const depth = 0.3 + 0.7 * hash01(j, 50);
     const scale = 1 + SKY_ZOOM * depth * zoom;
     const x = r.cx + (x0 - r.cx) * scale;
     const y = r.cy + (y0 - r.cy) * scale;
     if (x < 0 || x >= r.wCells || y < 0 || y >= r.hCells) continue;
-    addPoint(r, Math.sin(sec * 1.5 + r.sky[j * 3 + 2]) > 0.2 ? 7 : 5, x, y, false);
+    // El mismo titileo y tramado que el cielo de siempre (reloj visual), para no saltar al empezar ni al terminar.
+    if ((p * 7.31 + tick) % 1 > alpha) continue;
+    const twinkle = Math.sin(t * 1.5 + p);
+    addPoint(r, twinkle > 0.2 ? 7 : 5, x, y, false);
+    if (r.sky[j * 4 + 3] > 0 && twinkle > 0.8) addCross(r, 5, x, y, 1);
     const trail = Math.round(3 * depth * motion);
     for (let s = 1; s <= trail; s++) {
       const k = scale + outward * 0.12 * depth * s;
@@ -250,16 +257,27 @@ function drawSky(r: DiskTarget, ms: number): void {
 }
 
 /** Semilla `i` (del universo viejo, ya acercada por el zoom) o, si no hay, un punto del borde. */
+function seedScale(r: DiskTarget, s: number): number {
+  'worklet';
+  const star = r.seedSky[s];
+  // Una semilla que es una estrella del cielo nace donde se ve esa estrella (su propia profundidad).
+  return star >= 0 ? 1 + SKY_ZOOM * (0.3 + 0.7 * hash01(star, 50)) : 1 + ACTOR_ZOOM;
+}
+
 function seedX(r: DiskTarget, i: number): number {
   'worklet';
-  if (r.seedCount > 0) return r.cx + (r.seeds[(i % r.seedCount) * 2] - r.cx) * (1 + ACTOR_ZOOM);
+  if (r.seedCount > 0) {
+    const s = i % r.seedCount;
+    return r.cx + (r.seeds[s * 2] - r.cx) * seedScale(r, s);
+  }
   return r.cx + Math.cos(hash01(i, 58) * TWO_PI) * r.zw * 0.55;
 }
 
 function seedY(r: DiskTarget, i: number): number {
   'worklet';
   if (r.seedCount > 0) {
-    return r.cy + (r.seeds[(i % r.seedCount) * 2 + 1] - r.cy) * (1 + ACTOR_ZOOM);
+    const s = i % r.seedCount;
+    return r.cy + (r.seeds[s * 2 + 1] - r.cy) * seedScale(r, s);
   }
   return r.cy + Math.sin(hash01(i, 58) * TWO_PI) * r.zh * 0.5;
 }
@@ -374,7 +392,7 @@ function drawEmber(r: DiskTarget, ms: number): void {
 }
 
 /** La estrella joven del centro: crece de cruz de 1 a disco de 3 celdas con el zoom y late. */
-function drawCentralStar(r: DiskTarget, ms: number): void {
+function drawCentralStar(r: DiskTarget, ms: number, t: number): void {
   'worklet';
   const growth = ms < DEBRIS_AT ? ease.out3(ms / ZOOM_MS) : 1;
   const radius = 1.5 * growth;
@@ -388,19 +406,29 @@ function drawCentralStar(r: DiskTarget, ms: number): void {
       addPoint(r, 7, r.cx + xx, r.cy + yy, false);
     }
   }
-  addCross(r, 7, r.cx, r.cy, 1 + Math.round(growth) + beat);
+  // La cruz arranca ya en su tamaño de siempre (brazo 2): es la del núcleo estelar que había.
+  addCross(r, 7, r.cx, r.cy, 2 + beat);
   addPoint(r, WHITE, r.cx, r.cy, false);
+  // El anillo de polvo del núcleo de la era planeta aparece con la brasa (tramado), igual al de siempre.
+  if (ms >= EMBER_AT) {
+    const born = ease.inOut((ms - EMBER_AT) / EMBER_MS);
+    for (let j = 0; j < 40; j++) {
+      if (hash01(j, 59) >= born) continue;
+      const a = (j / 40) * TWO_PI + t * 0.1;
+      addPoint(r, 3, r.cx + Math.cos(a) * 22, r.cy + Math.sin(a) * 6, false);
+    }
+  }
 }
 
 /** Lo que se dibuja encima de la escena en `ms` desde el inicio. */
-export function drawDisk(r: DiskTarget, ms: number): void {
+export function drawDisk(r: DiskTarget, ms: number, t: number, starsAlpha: number): void {
   'worklet';
-  drawSky(r, ms);
+  drawSky(r, ms, t, starsAlpha);
   drawGrains(r, ms);
   drawBodies(r, ms);
   drawEmber(r, ms);
   drawFlashes(r, ms);
-  drawCentralStar(r, ms);
+  drawCentralStar(r, ms, t);
 }
 
 /**
@@ -437,13 +465,16 @@ export function diskBackdrop(
     ring = 0.55 - 0.3 * ((ms - CLUMP_AT) / CLUMP_MS);
   } else {
     const t = ms - EMBER_AT;
-    // Sube al pico justo cuando cambia la paleta y después decae: el destello es el cambio.
+    // Los primeros DISK_SWAP_AFTER_MS ms siguen con la paleta estelar; en el pico arranca la disolución
+    // a la paleta planeta y el destello decae: el destello es el cambio.
     dim = t < DISK_SWAP_AFTER_MS ? DISK_DIM * (1 - ease.inOut(t / DISK_SWAP_AFTER_MS)) : 0;
     ring = 0.25 * (1 - ease.inOut(t / EMBER_MS));
     ember =
       t < DISK_SWAP_AFTER_MS
         ? t / DISK_SWAP_AFTER_MS
         : Math.exp(-((t - DISK_SWAP_AFTER_MS) / 1000) * 2);
+    // Se apaga del todo antes del final: el fondo normal no debe dar un salto al soltar la secuencia.
+    ember *= 1 - ease.inOut((t - (EMBER_MS - 400)) / 400);
     pulse =
       t < DISK_SWAP_AFTER_MS
         ? (1.25 * t) / DISK_SWAP_AFTER_MS

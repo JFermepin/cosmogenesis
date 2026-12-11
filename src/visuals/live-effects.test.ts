@@ -401,12 +401,19 @@ describe('liveEffects', () => {
 
     it('a milestone title that would overlap the era title cue waits for it', () => {
       const cueAt = phaseStart('disk', 'ember');
-      const { steps } = buy(false, ['firstThreeMinutes']);
-      const titles = steps.filter((s) => s.title);
-      expect(titles).toHaveLength(1);
-      // Sale a los 0 ms y termina antes de la cue: no se mueve.
-      expect(titles[0].delayMs).toBe(0);
-      expect(TITLE_MS.milestone).toBeLessThanOrEqual(cueAt);
+      const two = liveEffects(
+        {
+          prev: base,
+          next: base,
+          events: { eras: ['planet'], milestones: ['firstThreeMinutes', 'firstHadron'] },
+          crunch: false,
+        },
+        false,
+      ).steps.filter((s) => s.title);
+      // El segundo caería en [3000, 6000), encima del título de la cue: espera a que termine.
+      expect(TITLE_MS.milestone).toBeLessThan(cueAt);
+      expect(TITLE_MS.milestone * 2).toBeGreaterThan(cueAt);
+      expect(two.map((s) => s.delayMs).sort((a, b) => a - b)).toEqual([0, cueAt + TITLE_MS.era]);
     });
   });
 });

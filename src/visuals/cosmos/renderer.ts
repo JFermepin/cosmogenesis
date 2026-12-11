@@ -131,7 +131,7 @@ const FIRED_COLLAPSE = 1;
 const FIRED_FLASH = 2;
 const FIRED_SHOCK = 4;
 const FIRED_WARM = 8;
-/** `disk`: un bit por fusión de grumos (16, 32, 64 y 128; la última es el pico y la dispara el destello). */
+/** `disk`: un bit por cada una de las 4 primeras fusiones (16, 32, 64 y 128); el pico (la quinta) lo dispara `FIRED_WARM`. */
 const FIRED_FUSION = 16;
 /** Disolución corta al saltear `cooling` antes de `hit3`. */
 const SKIP_DISSOLVE_SECONDS = 0.25;
@@ -267,12 +267,14 @@ export interface CosmosRenderer {
   /** Posiciones (x, y) del universo viejo de las que nacen los puntos de `cooling`. */
   seeds: number[];
   seedCount: number;
+  /** Por semilla: índice de su estrella en `sky` (para `disk`), o -1 si viene de un actor. */
+  seedSky: number[];
   /** La transición ya llegó al pico del destello: su disolución está en curso (o terminó). */
   transitionWarmed: boolean;
   /** Telaraña de `darkAges`: posición (x, y) de cada nudo y orden en que se enciende. */
   web: number[];
   webRank: number[];
-  /** Cielo de `disk`: (x, y, fase) de cada estrella en celdas, tal como estaba al empezar. */
+  /** Cielo de `disk`: (x, y, fase, grande) de cada estrella en celdas, tal como estaba al empezar. */
   sky: number[];
   skyCount: number;
 }
@@ -368,10 +370,11 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     transition: false,
     seeds: new Array<number>(COOLING_SEEDS * 2).fill(0),
     seedCount: 0,
+    seedSky: new Array<number>(COOLING_SEEDS).fill(-1),
     transitionWarmed: false,
     web: new Array<number>(DARK_AGES_NODES * 2).fill(0),
     webRank: new Array<number>(DARK_AGES_NODES).fill(0),
-    sky: new Array<number>(STAR_COUNT * 3).fill(0),
+    sky: new Array<number>(STAR_COUNT * 4).fill(0),
     skyCount: 0,
   };
 }
@@ -512,11 +515,13 @@ function captureSeeds(r: CosmosRenderer, actors: Actor[]): void {
   for (let i = 0; i < actors.length && n < COOLING_SEEDS - 4; i += step) {
     r.seeds[n * 2] = r.zx + actors[i].x * r.zw;
     r.seeds[n * 2 + 1] = r.zy + actors[i].y * r.zh;
+    r.seedSky[n] = -1;
     n++;
   }
   for (let i = 0; i < r.stars.length && n < COOLING_SEEDS; i += 3) {
     r.seeds[n * 2] = r.stars[i].x * r.wCells;
     r.seeds[n * 2 + 1] = r.stars[i].y * r.hCells;
+    r.seedSky[n] = i;
     n++;
   }
   r.seedCount = n;
@@ -526,9 +531,10 @@ function captureSeeds(r: CosmosRenderer, actors: Actor[]): void {
 function captureSky(r: CosmosRenderer): void {
   'worklet';
   for (let i = 0; i < r.stars.length; i++) {
-    r.sky[i * 3] = r.stars[i].x * r.wCells;
-    r.sky[i * 3 + 1] = r.stars[i].y * r.hCells;
-    r.sky[i * 3 + 2] = r.stars[i].p;
+    r.sky[i * 4] = r.stars[i].x * r.wCells;
+    r.sky[i * 4 + 1] = r.stars[i].y * r.hCells;
+    r.sky[i * 4 + 2] = r.stars[i].p;
+    r.sky[i * 4 + 3] = r.stars[i].big ? 1 : 0;
   }
   r.skyCount = r.stars.length;
 }
@@ -1102,7 +1108,7 @@ function drawParticles(r: CosmosRenderer, t: number): void {
 }
 
 /** Despacha el dibujo de la secuencia activa. Las tareas 3.2 a 3.4 llenan sus casos. */
-function drawSequence(r: CosmosRenderer, input: SceneInput): void {
+function drawSequence(r: CosmosRenderer, input: SceneInput, starsAlpha: number): void {
   'worklet';
   const seq = r.seq;
   if (seq === null) return;
@@ -1128,7 +1134,7 @@ function drawSequence(r: CosmosRenderer, input: SceneInput): void {
       break;
     case 'disk':
       if (seq.done || input.reduceMotion) break;
-      drawDisk(r, seq.t * 1000);
+      drawDisk(r, seq.t * 1000, r.clock.time, starsAlpha);
       break;
   }
 }
@@ -1319,10 +1325,10 @@ export function renderCosmos(
     const coreOut =
       (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_WARM_MS) ||
       (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS);
-    // En `disk` la estrella del centro la dibuja la secuencia.
+    // En `disk` el núcleo (cruz y, al final, el anillo de polvo) lo dibuja la secuencia.
     if (!coreOut && diskMs < 0) drawCore(r, scene.era, t, rm);
   }
-  drawSequence(r, input);
+  drawSequence(r, input, starAlpha(scene.stage, r.clock.fog));
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) r.seq = null;
   flushBatches(r, canvas, r.colors[scene.era]);
   updateShake(r, input);
