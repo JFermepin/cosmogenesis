@@ -6,8 +6,10 @@ export const colors = {
   background: '#0a0824',
   /** Tarjetas: un poco transparentes, dejan ver el cosmos. */
   surface: '#1c0b33e6',
-  /** Barra de tabs, diálogos, toasts. */
+  /** Diálogos, toasts. */
   surfaceSolid: '#1c0b33',
+  /** Hoja inferior: la superficie con alfa 0,88, deja ver el cosmos muy leve (sin blur). */
+  sheet: '#1c0b33e0',
   /** Chips sin elegir. */
   surfaceAlt: '#2a1248',
   border: '#7a3ea0',

@@ -2,8 +2,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { UPGRADES_BY_ERA } from '@/engine';
-import { EraSelector } from '@/components/era-selector';
-import { ResourceBar } from '@/components/resource-bar';
 import { useSelectedEra } from '@/hooks/use-selected-era';
 import { useGameStore } from '@/store/game-store';
 import { spacing, type } from '@/theme';
@@ -27,8 +25,6 @@ export function UpgradesScreen() {
 
   return (
     <View style={styles.container}>
-      <EraSelector />
-      <ResourceBar era={era} />
       <ScrollView contentContainerStyle={styles.content}>
         {ids.length === 0 ? (
           <Text style={[type.muted, styles.empty]}>

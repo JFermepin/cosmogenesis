@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { expoHapticsPlayer } from '@/audio/expo-haptics-player';
+import { EraSelector } from '@/components/era-selector';
+import { ConstantsScreen } from '@/screens/constants';
+import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
+import { JournalScreen } from '@/screens/journal';
+import { UniverseScreen } from '@/screens/universe';
+import { UpgradesScreen } from '@/screens/upgrades';
+import { useGameStore } from '@/store/game-store';
+import { useSettingsStore } from '@/store/settings-store';
+import { useUiStore } from '@/store/ui-store';
+import { colors, radius, spacing } from '@/theme';
+import { SectionBar } from './section-bar';
+import {
+  back,
+  selectSection,
+  snapHeight,
+  step,
+  toggleHandle,
+  type SheetHeight,
+  type SheetSection,
+  type SheetState,
+} from './sheet-model';
+
+/** Resorte sin rebote: la hoja no debe pasarse de su tope. */
+const SHEET_SPRING = { damping: 28, stiffness: 300, mass: 1 } as const;
+/** Con movimiento reducido: un ajuste corto en lugar de resorte. */
+const REDUCED_MS = 160;
+/** Área táctil mínima de Android. */
+const HANDLE_HEIGHT = 48;
+
+const SECTION_VIEWS = {
+  generate: UniverseScreen,
+  upgrades: UpgradesScreen,
+  constants: ConstantsScreen,
+  journal: JournalScreen,
+} as const satisfies Record<SheetSection, () => React.JSX.Element>;
+
+/** Cambia la altura o la sección, con un toque háptico suave si cambió la altura. */
+function commit(next: SheetState): void {
+  const { sheet, setSheet } = useUiStore.getState();
+  if (next.height !== sheet.height && useSettingsStore.getState().haptics) {
+    expoHapticsPlayer.play('light');
+  }
+  setSheet(next);
+}
+
+interface BottomSheetProps {
+  /** Alto de la pantalla (la raíz). */
+  rootHeight: number;
+  /** Donde termina el HUD: la hoja alta llega hasta ahí. */
+  hudBottom: number;
+  /** Alto visible de la hoja baja (asa + secciones), para ubicar el centro del cosmos. */
+  onLowHeight: (height: number) => void;
+}
+
+/**
+ * Hoja inferior de 3 alturas (baja, media, alta). Se anima solo con `translateY` en el hilo de UI:
+ * mide su alto máximo una vez y se desplaza. Solo la cabecera arrastra; las listas solo scrollean.
+ */
+export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetProps) {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  const sheet = useUiStore((s) => s.sheet);
+  const badge = useGameStore((s) => crunchUnlocksPurchase(s.game));
+  const [topHeight, setTopHeight] = useState(0);
+
+  const maxHeight = Math.max(0, rootHeight - hudBottom);
+  const midVisible = Math.min(Math.round(rootHeight * 0.5), maxHeight);
+  const lowVisible = Math.min(topHeight + insets.bottom, midVisible);
+  const offsets: Record<SheetHeight, number> = {
+    high: 0,
+    mid: maxHeight - midVisible,
+    low: maxHeight - lowVisible,
+  };
+
+  const translateY = useSharedValue(rootHeight);
+  const startY = useSharedValue(0);
+  const midOffset = useSharedValue(offsets.mid);
+  const lowOffset = useSharedValue(offsets.low);
+  // Destino al que ya se mandó la animación (-1 = todavía no se posicionó).
+  const lastTarget = useSharedValue(-1);
+
+  useEffect(() => {
+    midOffset.set(offsets.mid);
+    lowOffset.set(offsets.low);
+  }, [offsets.mid, offsets.low, midOffset, lowOffset]);
+
+  useEffect(() => {
+    if (topHeight > 0) onLowHeight(lowVisible);
+  }, [topHeight, lowVisible, onLowHeight]);
+
+  const target = offsets[sheet.height];
+  useEffect(() => {
+    if (maxHeight === 0 || topHeight === 0 || lastTarget.get() === target) return;
+    const first = lastTarget.get() < 0;
+    lastTarget.set(target);
+    translateY.set(
+      first
+        ? target
+        : reduceMotion
+          ? withTiming(target, { duration: REDUCED_MS })
+          : withSpring(target, SHEET_SPRING),
+    );
+  }, [target, maxHeight, topHeight, reduceMotion, lastTarget, translateY]);
+
+  const commitHeight = useCallback((height: SheetHeight) => {
+    commit({ ...useUiStore.getState().sheet, height });
+  }, []);
+
+  const pan = usePanGesture({
+    // Vertical gana: un arrastre horizontal es de los chips de era.
+    activeOffsetY: [-8, 8],
+    failOffsetX: [-24, 24],
+    onBegin: () => {
+      'worklet';
+      startY.set(translateY.get());
+    },
+    onUpdate: (event) => {
+      'worklet';
+      translateY.set(Math.min(lowOffset.get(), Math.max(0, startY.get() + event.translationY)));
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      const mid = midOffset.get();
+      const low = lowOffset.get();
+      const next = snapHeight({ high: 0, mid, low }, translateY.get(), event.velocityY);
+      const to = next === 'high' ? 0 : next === 'mid' ? mid : low;
+      lastTarget.set(to);
+      translateY.set(
+        reduceMotion
+          ? withTiming(to, { duration: REDUCED_MS })
+          : withSpring(to, { ...SHEET_SPRING, velocity: event.velocityY }),
+      );
+      scheduleOnRN(commitHeight, next);
+    },
+  });
+
+  // Atrás de Android: baja un escalón. Solo con esta pantalla a la vista (si no, taparía el de Ajustes).
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        const next = back(useUiStore.getState().sheet);
+        if (next === null) return false;
+        commit(next);
+        return true;
+      });
+      return () => subscription.remove();
+    }, []),
+  );
+
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.get() }] }));
+
+  const low = sheet.height === 'low';
+  const showChips = !low && (sheet.section === 'generate' || sheet.section === 'upgrades');
+  const SectionView = SECTION_VIEWS[sheet.section];
+  // Con la hoja a media altura el borde de abajo de la ventana es el de la pantalla: el scroll
+  // termina ahí y no en el fondo de la hoja alta.
+  const hiddenBelow = sheet.height === 'high' ? 0 : offsets.mid;
+
+  return (
+    <Animated.View style={[styles.sheet, { height: maxHeight }, sheetStyle]}>
+      <GestureDetector gesture={pan}>
+        <View collapsable={false}>
+          <View onLayout={({ nativeEvent }) => setTopHeight(nativeEvent.layout.height)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('sheet.handle')}
+              accessibilityHint={t('sheet.handleHint')}
+              // Arrastrar no es accesible: el lector ofrece subir y bajar como acciones.
+              accessibilityActions={[
+                { name: 'expand', label: t('sheet.expand') },
+                { name: 'collapse', label: t('sheet.collapse') },
+              ]}
+              onAccessibilityAction={({ nativeEvent }) =>
+                commit(
+                  step(
+                    useUiStore.getState().sheet,
+                    nativeEvent.actionName === 'expand' ? 'up' : 'down',
+                  ),
+                )
+              }
+              onPress={() => commit(toggleHandle(useUiStore.getState().sheet))}
+              style={styles.handleArea}
+            >
+              <View style={styles.handle} />
+            </Pressable>
+            <SectionBar
+              selected={sheet.section}
+              constantsBadge={badge}
+              onSelect={(section) => commit(selectSection(useUiStore.getState().sheet, section))}
+            />
+            <View style={styles.gap} />
+          </View>
+          {showChips && <EraSelector />}
+        </View>
+      </GestureDetector>
+      <View
+        style={[styles.content, { marginBottom: hiddenBelow, paddingBottom: insets.bottom }]}
+        // Con la hoja baja las cards están fuera de pantalla: que el lector no las recorra.
+        accessibilityElementsHidden={low}
+        importantForAccessibility={low ? 'no-hide-descendants' : 'auto'}
+      >
+        <SectionView />
+      </View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.sheet,
+    borderTopWidth: 2,
+    borderColor: colors.border,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  handleArea: { height: HANDLE_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  handle: { width: 48, height: 5, borderRadius: 3, backgroundColor: colors.border },
+  gap: { height: spacing.xs },
+  content: { flex: 1 },
+});

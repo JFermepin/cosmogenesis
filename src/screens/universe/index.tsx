@@ -2,11 +2,9 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { GENERATORS_BY_ERA, PROJECTS_BY_ERA } from '@/engine';
-import { ResourceBar } from '@/components/resource-bar';
 import { useSelectedEra } from '@/hooks/use-selected-era';
 import { useGameStore } from '@/store/game-store';
 import { spacing, type } from '@/theme';
-import { CosmosZone } from './cosmos-zone';
 import { GeneratorRow } from './generator-row';
 import { ProjectRow } from './project-row';
 
@@ -31,8 +29,6 @@ export function UniverseScreen() {
 
   return (
     <View style={styles.container}>
-      <CosmosZone era={era} />
-      <ResourceBar era={era} />
       <ScrollView contentContainerStyle={styles.content}>
         {generators.map((id, i) => (
           <GeneratorRow key={id} id={id} index={i} />
