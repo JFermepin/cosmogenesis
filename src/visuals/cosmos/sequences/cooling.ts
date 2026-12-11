@@ -1,17 +1,28 @@
 /**
  * Dibujo de la transición `cooling` (cuántica a nucleosíntesis), "Tres minutos": el caos que se
  * acelera (`chaos`), el corte en seco y el silencio (`cut`) y tres choques de fusión cada vez más
- * grandes (`hit1`, `hit2`, `hit3`: helio). Todo en celdas, con colores de la paleta (5..7) o blanco
- * (8): sin alfa, los fundidos son tramados. Nada es aleatorio dentro del frame: cada posición y cada
+ * grandes (`hit1`, `hit2`, `hit3`: helio). Los puntos nacen de lo que había en el universo (los
+ * `seeds`) y el fondo (shader) vive la secuencia: se calienta en `chaos`, se apaga en `cut`, y cada golpe
+ * lo ilumina con un pulso y una onda (`coolingBackdrop`). Todo en celdas, con colores de la paleta
+ * (5..7) o blanco (8): sin alfa, los fundidos son tramados. Nada es aleatorio dentro del frame: cada posición y cada
  * temblor salen de un hash por índice o por número de frame, así el dibujo se repite igual. Las
  * funciones son worklets y solo llaman a lo importado con `'worklet'` o definido más arriba.
  */
-import { COOLING_IMPACT_AT, SEQUENCES, ease, phaseStart } from '../../sequence/timeline';
+import {
+  COOLING_IMPACT_AT,
+  SEQUENCES,
+  ease,
+  phaseProgress,
+  phaseStart,
+} from '../../sequence/timeline';
 import { addCross, addPoint } from '../points';
-import { drawFlashCross, type FlatTarget } from './prologue';
+import type { FlatTarget } from './prologue';
 
 export const COOLING_CHAOS_POINTS = 260;
-export const COOLING_THREAD_POINTS = 12;
+/** Cuántos puntos de partida (actores y estrellas del universo viejo) guarda el renderer. */
+export const COOLING_SEEDS = 16;
+/** Retraso del cambio de paleta tras empezar `hit3`: el pico del destello. */
+export const COOLING_SWAP_AFTER_MS = 60;
 /** Cuántos puntos pide, como mucho, un frame de la secuencia (el test lo verifica). */
 export const COOLING_MAX_POINTS = 420;
 
@@ -21,13 +32,14 @@ export type CoolingPhase = 'chaos' | 'cut' | 'hit1' | 'hit2' | 'hit3';
 export interface CoolingTarget extends FlatTarget {
   zw: number;
   zh: number;
+  /** Posiciones (x, y, en celdas) de lo que había en el universo viejo; `seedCount` son válidas. */
+  seeds: number[];
+  seedCount: number;
 }
 
 const WHITE = 8;
 const TWO_PI = Math.PI * 2;
 const CHAOS_SECONDS = SEQUENCES.cooling[0].ms / 1000;
-/** Fracción de `hit3` que dura el destello a pantalla completa (~150 ms). */
-const HIT3_FLASH = 150 / 900;
 /** Temblor de cámara, en celdas, de cada golpe al chocar. */
 const SHAKE_HIT1 = 2;
 const SHAKE_HIT2 = 4;
@@ -112,49 +124,66 @@ function drawBlock(
   }
 }
 
-function drawRing(r: FlatTarget, x: number, y: number, radius: number, color: number): void {
+/** Desplazamiento horizontal del temblor de cámara, en celdas (el mismo para puntos y fondo). */
+export function coolingShakeX(phase: CoolingPhase, u: number, t: number): number {
   'worklet';
-  const count = Math.min(80, Math.max(8, Math.round(radius * 5)));
-  for (let j = 0; j < count; j += 2) {
-    const a = (j / count) * TWO_PI;
-    addPoint(r, color, x + Math.cos(a) * radius, y + Math.sin(a) * radius, false);
-  }
+  const amount = coolingShakeAmount(phase, u);
+  return amount > 0 ? Math.round((hash01(Math.floor(t * 60), 11) - 0.5) * 2 * amount) : 0;
 }
 
-/** Cientos de puntos que chocan cada vez más rápido, más densos y más juntos. */
+export function coolingShakeY(phase: CoolingPhase, u: number, t: number): number {
+  'worklet';
+  const amount = coolingShakeAmount(phase, u);
+  return amount > 0 ? Math.round((hash01(Math.floor(t * 60), 12) - 0.5) * 2 * amount) : 0;
+}
+
+/** Punto de partida `i` (del universo viejo) o, si no hay, el de reserva. */
+function seedX(r: CoolingTarget, i: number, fallback: number): number {
+  'worklet';
+  return r.seedCount > 0 ? r.seeds[(i % r.seedCount) * 2] : fallback;
+}
+
+function seedY(r: CoolingTarget, i: number, fallback: number): number {
+  'worklet';
+  return r.seedCount > 0 ? r.seeds[(i % r.seedCount) * 2 + 1] : fallback;
+}
+
+/**
+ * Cientos de puntos que nacen de lo que ya había (actores y estrellas) y chocan cada vez más
+ * rápido, más densos y más juntos; con la intensidad se vuelven blancos, como el fondo.
+ */
 function drawChaos(r: CoolingTarget, u: number, ox: number, oy: number): void {
   'worklet';
-  const ax = Math.min(r.zw * 0.45, 40) * (1 - 0.55 * u);
-  const ay = Math.min(r.zh * 0.4, 30) * (1 - 0.55 * u);
+  const pull = 1 - 0.55 * u;
   const seconds = u * CHAOS_SECONDS;
   // Velocidad angular proporcional a `1 + 8 u²`: su integral es el avance acumulado.
   const travelled =
     seconds + (8 * seconds * seconds * seconds) / (3 * CHAOS_SECONDS * CHAOS_SECONDS);
   const shown = Math.round(COOLING_CHAOS_POINTS * (0.25 + 0.75 * u));
+  const spreadX = Math.min(r.zw * 0.45, 40);
+  const spreadY = Math.min(r.zh * 0.4, 30);
   for (let i = 0; i < shown; i++) {
     const w = 4 + hash01(i, 2) * 6;
     const phase = hash01(i, 3) * TWO_PI;
     const wobble = 3 + 6 * (1 - u);
-    const x = r.cx + (hash01(i, 1) - 0.5) * 2 * ax + Math.sin(phase + w * travelled) * wobble;
-    const y = r.cy + (hash01(i, 5) - 0.5) * 2 * ay + Math.cos(phase * 1.7 + w * travelled) * wobble;
-    addPoint(r, 5 + (i % 3), x + ox, y + oy, i % 10 === 0);
+    const bx = seedX(r, i, r.cx + (hash01(i, 1) - 0.5) * 2 * spreadX);
+    const by = seedY(r, i, r.cy + (hash01(i, 5) - 0.5) * 2 * spreadY);
+    const x = r.cx + (bx - r.cx) * pull + Math.sin(phase + w * travelled) * wobble;
+    const y = r.cy + (by - r.cy) * pull + Math.cos(phase * 1.7 + w * travelled) * wobble;
+    const hot = hash01(i, 6) < u * 0.5;
+    addPoint(r, hot ? WHITE : 5 + (i % 3), x + ox, y + oy, i % 10 === 0);
   }
 }
 
-/** El corte: casi negro y solo un hilo tenue de puntos inmóviles. Sin temblor. */
-function drawCut(r: CoolingTarget): void {
-  'worklet';
-  for (let j = 0; j < COOLING_THREAD_POINTS; j++) {
-    addPoint(r, 5, r.cx - COOLING_THREAD_POINTS + 1 + 2 * j, r.cy, false);
-  }
-}
-
-/** Dos bloques de `n` se atraen (`ease.in3`) y chocan en `impact`; después queda uno de `n + 1`. */
+/**
+ * Dos bloques de `n` salen de dos puntos del universo, se atraen (`ease.in3`) y chocan en `impact`;
+ * después queda uno de `n + 1` y un destello en cruz. El brillo y la onda los pone el fondo.
+ */
 function drawCollision(
   r: CoolingTarget,
   u: number,
   n: number,
-  start: number,
+  first: number,
   ox: number,
   oy: number,
 ): void {
@@ -163,28 +192,27 @@ function drawCollision(
   const y = r.cy + oy;
   if (u < COOLING_IMPACT_AT) {
     const k = ease.in3(u / COOLING_IMPACT_AT);
-    const reach = (start - n) * (1 - k) + n;
-    drawBlock(r, 7, x - reach, y, n, 0);
-    drawBlock(r, 6, x + reach, y, n, 0);
+    const ax = seedX(r, first, r.cx - 22);
+    const ay = seedY(r, first, r.cy);
+    const bx = seedX(r, first + 1, r.cx + 22);
+    const by = seedY(r, first + 1, r.cy);
+    drawBlock(r, 7, ax + (x - n - ax) * k, ay + (y - ay) * k, n, 0);
+    drawBlock(r, 6, bx + (x + n - bx) * k, by + (y - by) * k, n, 0);
     return;
   }
   const since = (u - COOLING_IMPACT_AT) / (1 - COOLING_IMPACT_AT);
   drawBlock(r, since < 0.12 ? WHITE : 7, x, y, n + 1, 0);
   if (since < 0.12) addCross(r, WHITE, x, y, n + 2);
-  else if (since < 0.5) addCross(r, 7, x, y, n + 1);
-  if (n > 1 && since < 0.5) drawRing(r, x, y, 3 + (since / 0.5) * 12, since < 0.2 ? WHITE : 6);
+  else if (since < 0.5) addCross(r, 7, x, y, n);
 }
 
-/** El helio: 8 × 8 celdas (color 7, borde 6) tras el destello a pantalla completa. */
+/** El helio: 8 × 8 celdas (color 7, borde 6), un sol pequeño; el fondo lo ilumina de naranja. */
 function drawHit3(r: CoolingTarget, u: number, ox: number, oy: number): void {
   'worklet';
   const x = r.cx + ox;
   const y = r.cy + oy;
-  if (u < HIT3_FLASH) {
-    drawFlashCross(r, u / HIT3_FLASH);
-    addCross(r, WHITE, x, y, 6);
-  }
-  // Borde (6) y relleno (7): el bloque de 4 × 4 puntos con las esquinas y bordes en 6.
+  if (u < 0.12) addCross(r, WHITE, x, y, 6);
+  // Borde (6) y relleno (7): el bloque de 4 × 4 puntos con el contorno en 6.
   const fade = clamp01((u - 0.65) / 0.35);
   for (let j = 0; j < 4; j++) {
     for (let i = 0; i < 4; i++) {
@@ -193,22 +221,77 @@ function drawHit3(r: CoolingTarget, u: number, ox: number, oy: number): void {
       addPoint(r, edge ? 6 : 7, x - 3 + 2 * i, y - 3 + 2 * j, true);
     }
   }
-  if (u > HIT3_FLASH && u < 0.7) drawRing(r, x, y, 4 + ((u - HIT3_FLASH) / 0.55) * 36, 7);
 }
 
 /**
  * Lo que se dibuja encima de la escena en la fase `phase`; `u` 0..1 dentro de ella y `t` el
- * tiempo visual (solo da el número de frame del temblor, que es un offset determinista).
+ * tiempo visual (solo da el número de frame del temblor, que es un offset determinista). `cut` no
+ * dibuja nada: es el universo conteniendo el aliento (lo hace el fondo).
  */
 export function drawCooling(r: CoolingTarget, u: number, phase: CoolingPhase, t: number): void {
   'worklet';
-  const amount = coolingShakeAmount(phase, u);
-  const frame = Math.floor(t * 60);
-  const ox = amount > 0 ? Math.round((hash01(frame, 11) - 0.5) * 2 * amount) : 0;
-  const oy = amount > 0 ? Math.round((hash01(frame, 12) - 0.5) * 2 * amount) : 0;
+  const ox = coolingShakeX(phase, u, t);
+  const oy = coolingShakeY(phase, u, t);
   if (phase === 'chaos') drawChaos(r, u, ox, oy);
-  else if (phase === 'cut') drawCut(r);
-  else if (phase === 'hit1') drawCollision(r, u, 1, 22, ox, oy);
-  else if (phase === 'hit2') drawCollision(r, u, 2, 26, ox, oy);
-  else drawHit3(r, u, ox, oy);
+  else if (phase === 'hit1') drawCollision(r, u, 1, 0, ox, oy);
+  else if (phase === 'hit2') drawCollision(r, u, 2, 2, ox, oy);
+  else if (phase === 'hit3') drawHit3(r, u, ox, oy);
+}
+
+/** Cuántos uniformes del shader escribe `coolingBackdrop` (`fxA` y `fxB`, 2 × float4). */
+export const COOLING_BACKDROP_FLOATS = 8;
+
+/**
+ * El fondo (shader) de la secuencia, en `out[at..at+7]`: `fxA` = (pulso de brillo, radio de la onda,
+ * fuerza de la onda, oscurecimiento) y `fxB` = (calor, x y del impacto, brillo del sol). Todo en 0
+ * es la escena de siempre. `ms` desde el inicio de la secuencia; el impacto es el centro.
+ */
+export function coolingBackdrop(
+  out: number[],
+  at: number,
+  ms: number,
+  cx: number,
+  cy: number,
+): void {
+  'worklet';
+  const phase = coolingPhaseAt(ms);
+  const u = phaseProgress('cooling', phase, ms);
+  let pulse = 0;
+  let radius = 0;
+  let strength = 0;
+  let dim = 0;
+  let hot = 0;
+  let sun = 0;
+  if (phase === 'chaos') {
+    hot = ease.in2(u);
+  } else if (phase === 'cut') {
+    dim = 0.93;
+  } else if (phase === 'hit1' || phase === 'hit2') {
+    const first = phase === 'hit1';
+    dim = first ? 0.93 - 0.33 * u : 0.6 - 0.3 * u;
+    if (u >= COOLING_IMPACT_AT) {
+      const s = ((u - COOLING_IMPACT_AT) * SEQUENCES.cooling[first ? 2 : 3].ms) / 1000;
+      pulse = (first ? 0.35 : 0.6) * Math.exp(-s * (first ? 8 : 7));
+      radius = s * (first ? 0.9 : 1.1);
+      strength = (first ? 0.5 : 0.7) * Math.exp(-s * (first ? 3.5 : 3));
+    }
+  } else {
+    const t3 = ms - phaseStart('cooling', 'hit3');
+    // Sube al pico justo cuando cambia la paleta y después decae: el destello es el cambio.
+    pulse =
+      t3 < COOLING_SWAP_AFTER_MS
+        ? (1.2 * t3) / COOLING_SWAP_AFTER_MS
+        : 1.2 * Math.exp(-((t3 - COOLING_SWAP_AFTER_MS) / 1000) * 5);
+    radius = (t3 / 1000) * 1.6;
+    strength = 0.9 * Math.exp(-(t3 / 1000) * 2.2);
+    sun = 0.6 * ease.out3(t3 / 250) * (1 - ease.inOut((u - 0.6) / 0.4));
+  }
+  out[at] = pulse;
+  out[at + 1] = radius;
+  out[at + 2] = strength;
+  out[at + 3] = dim;
+  out[at + 4] = hot;
+  out[at + 5] = cx;
+  out[at + 6] = cy;
+  out[at + 7] = sun;
 }

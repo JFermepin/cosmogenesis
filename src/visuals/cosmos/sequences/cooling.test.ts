@@ -6,7 +6,11 @@ import { createBatches } from '../points';
 import {
   COOLING_CHAOS_POINTS,
   COOLING_MAX_POINTS,
-  COOLING_THREAD_POINTS,
+  COOLING_BACKDROP_FLOATS,
+  COOLING_SWAP_AFTER_MS,
+  coolingBackdrop,
+  coolingShakeX,
+  coolingShakeY,
   coolingActorKeep,
   coolingPhaseAt,
   coolingPhaseScale,
@@ -29,6 +33,8 @@ function target(): CoolingTarget {
     hCells: 200,
     zw: 90,
     zh: 120,
+    seeds: [10, 20, 80, 30, 20, 100, 70, 110],
+    seedCount: 4,
   };
 }
 
@@ -52,10 +58,7 @@ describe('cooling drawing', () => {
     for (const { phase, u, ms } of frames()) {
       const r = target();
       drawCooling(r, u, phase, ms / 1000);
-      // El destello a pantalla completa de `hit3` (150 ms) es una cruz de barras de hasta 5 filas.
-      const flash = phase === 'hit3' && u < 150 / 900;
-      const cap = flash ? COOLING_MAX_POINTS + 5 * (r.wCells + r.hCells) * 2 : COOLING_MAX_POINTS;
-      expect(used(r)).toBeLessThanOrEqual(cap);
+      expect(used(r)).toBeLessThanOrEqual(COOLING_MAX_POINTS);
     }
     expect(COOLING_CHAOS_POINTS).toBeLessThanOrEqual(COOLING_MAX_POINTS);
   });
@@ -79,14 +82,28 @@ describe('cooling drawing', () => {
     expect(used(early)).toBeLessThan(used(late));
   });
 
-  it('the cut is a still thread of dim points with no shake', () => {
-    const a = target();
-    drawCooling(a, 0.2, 'cut', 1);
-    const b = target();
-    drawCooling(b, 0.9, 'cut', 7.3);
-    expect(used(a)).toBe(COOLING_THREAD_POINTS);
-    expect(snapshot(a)).toEqual(snapshot(b));
+  it('the cut draws nothing on top: the universe holds its breath (the shader does it)', () => {
+    const r = target();
+    drawCooling(r, 0.5, 'cut', 3);
+    expect(used(r)).toBe(0);
     expect(coolingShakeAmount('cut', 0.5)).toBe(0);
+    expect(coolingShakeX('cut', 0.5, 3)).toBe(0);
+    expect(coolingShakeY('cut', 0.5, 3)).toBe(0);
+  });
+
+  it('the points are born from what was in the universe', () => {
+    // Sin avance, el primer bloque de hit1 está en el primer punto de partida.
+    const r = target();
+    drawCooling(r, 0, 'hit1', 0);
+    const first = r.batches[7 + 9].pool[0];
+    // Un punto de 2 x 2 (lotes 9..17) se centra en la esquina de su celda: (10 + 1) * 4, (20 + 1) * 4.
+    expect([first.x, first.y]).toEqual([44, 84]);
+  });
+
+  it('without seeds it still draws (fallback positions)', () => {
+    const r = { ...target(), seeds: [], seedCount: 0 };
+    drawCooling(r, 0.2, 'hit2', 0);
+    expect(big(r)).toBe(8);
   });
 
   it('the hits shake more each time, only after the impact, and decay', () => {
@@ -110,11 +127,57 @@ describe('cooling drawing', () => {
     expect(big(helium)).toBe(16);
   });
 
-  it('hit3 starts with a screen-wide flash', () => {
-    const r = target();
-    drawCooling(r, 0.05, 'hit3', 0);
-    // La cruz tramada cubre el ancho de la pantalla.
-    expect(r.batches[8].used).toBeGreaterThan(r.wCells / 2);
+  it('the backdrop is the plain scene (all zeros) when nothing is happening', () => {
+    expect(COOLING_BACKDROP_FLOATS).toBe(8);
+  });
+
+  it('the backdrop heats up in chaos, darkens in the cut and pulses on every hit', () => {
+    const out = new Array<number>(8).fill(0);
+    const at = (ms: number) => {
+      coolingBackdrop(out, 0, ms, 45, 60);
+      return [...out];
+    };
+    // [pulso, radio, fuerza de onda, oscurecimiento, calor, x, y, sol]
+    expect(at(0)[4]).toBe(0);
+    expect(at(1399)[4]).toBeGreaterThan(0.95);
+    const cut = at(1500);
+    expect(cut[3]).toBeGreaterThan(0.9);
+    expect(cut[0]).toBe(0);
+    expect(cut[4]).toBe(0);
+    // Un golpe: sin pulso antes del impacto, con pulso y onda después, y decae.
+    expect(at(1800 + 100)[0]).toBe(0);
+    const hit1 = at(2300);
+    expect(hit1[0]).toBeGreaterThan(0.3);
+    expect(hit1[2]).toBeGreaterThan(0);
+    expect(at(2600)[0]).toBeLessThan(hit1[0]);
+    expect(at(2600)[1]).toBeGreaterThan(hit1[1]);
+    const hit2 = at(3150);
+    expect(hit2[0]).toBeGreaterThan(hit1[0]);
+    expect([hit1[5], hit1[6]]).toEqual([45, 60]);
+  });
+
+  it('the last hit peaks exactly when the palette swaps, then becomes a small sun', () => {
+    const out = new Array<number>(8).fill(0);
+    const at = (ms: number) => {
+      coolingBackdrop(out, 0, ms, 45, 60);
+      return [...out];
+    };
+    const hit3 = 3500;
+    expect(at(hit3)[0]).toBe(0);
+    const peak = at(hit3 + COOLING_SWAP_AFTER_MS);
+    expect(peak[0]).toBeGreaterThan(1);
+    expect(at(hit3 + 30)[0]).toBeLessThan(peak[0]);
+    expect(at(hit3 + 300)[0]).toBeLessThan(peak[0]);
+    expect(at(hit3 + 300)[7]).toBeGreaterThan(0.3);
+    expect(at(4399)[7]).toBeLessThan(0.05);
+    expect(at(hit3 + 300)[3]).toBe(0);
+  });
+
+  it('writes at the requested offset and nothing else', () => {
+    const out = new Array<number>(12).fill(-1);
+    coolingBackdrop(out, 2, 1500, 45, 60);
+    expect(out.slice(0, 2)).toEqual([-1, -1]);
+    expect(out.slice(10)).toEqual([-1, -1]);
   });
 
   it('hash is stable and within 0..1', () => {

@@ -8,6 +8,30 @@ export const SCENE_IDS: Readonly<Record<EraId, number>> = {
   planet: 3,
 };
 
+export const UNIFORM_COUNT = 12 + 18 + 18 + 8;
+
+/** Los uniformes en orden, para el test que lo verifica contra el SkSL. */
+export const UNIFORM_ORDER = [
+  'width',
+  'center',
+  'phase',
+  'heat',
+  'crunch',
+  'scene',
+  'fog',
+  'fromScene',
+  'fromFog',
+  'dissolve',
+  'glow',
+  'palette',
+  'fromPalette',
+  'fxA',
+  'fxB',
+] as const;
+
+/** Índice del primer float de `fxA` en el arreglo de uniformes. */
+export const FX_UNIFORM_AT = 12 + 18 + 18;
+
 /**
  * Las cuatro escenas del prototipo en SkSL, con tramado Bayer 4×4 sobre 6 niveles de la paleta
  * de la era. Cada fragmento es un píxel gordo de la superficie chica. Durante una disolución, las
@@ -15,7 +39,10 @@ export const SCENE_IDS: Readonly<Record<EraId, number>> = {
  * SkSL no deja indexar un array con un valor calculado: de ahí el bucle para elegir el color.
  *
  * La escena -1 es el vacío del prólogo (antes del Big Bang). Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
- * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb).
+ * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), fxA, fxB.
+ *
+ * `fxA` y `fxB` son el fondo de la transición `cooling` (en 0, la escena de siempre): fxA = (pulso de
+ * brillo, radio de la onda, fuerza de la onda, oscurecimiento) y fxB = (calor, x e y del impacto, sol).
  */
 export const COSMOS_SKSL = `
 uniform float width;
@@ -31,6 +58,8 @@ uniform float dissolve;
 uniform float glow;
 uniform float3 palette[6];
 uniform float3 fromPalette[6];
+uniform float4 fxA;
+uniform float4 fxB;
 
 float bayer2(float2 p) {
   p = floor(p);
@@ -53,17 +82,24 @@ float nebula(float2 cell, float p) {
   return v * v;
 }
 
+// Onda de un golpe de cooling: un anillo que se expande desde el impacto.
+float coolingRing(float2 cell) {
+  float x = (length(cell + 0.5 - fxB.yz) / width - fxA.y) / 0.07;
+  return fxA.z * exp(-x * x);
+}
+
 float sceneValue(float id, float f, float2 cell) {
   float v;
+  float ring = fxA.z > 0.0 ? coolingRing(cell) : 0.0;
   if (id < -0.5) {
     // El vacío del prólogo: casi negro, con un velo tramado que se enciende cerca del punto de luz.
     float r = length(cell + 0.5 - center) / width;
     return clamp(0.015 + 0.09 * max(0.0, 1.0 - r * 3.0), 0.0, 0.999);
   } else if (id < 0.5) {
-    v = plasma(cell, phase * 1.2);
+    v = plasma(cell, phase * 1.2 + ring * 2.5);
   } else if (id < 1.5) {
     float mist = 0.1 + 0.05 * sin(cell.x * 0.4 + cell.y * 0.3 + phase * 0.3);
-    v = plasma(cell, phase * 0.7) * f + mist * (1.0 - f);
+    v = plasma(cell, phase * 0.7 + ring * 2.5) * f + mist * (1.0 - f);
   } else if (id < 2.5) {
     v = nebula(cell, phase) * 1.1;
   } else {
@@ -72,12 +108,18 @@ float sceneValue(float id, float f, float2 cell) {
   }
   float hot = id < 1.5 ? 1.0 : 0.6;
   v = v * (1.0 - crunch * 0.6) + heat * 0.2 * hot + glow;
+  // cooling: más contraste con el calor, el universo que se apaga, el pulso, la onda y el sol.
+  if (fxB.x > 0.0) v = mix(v, clamp((v - 0.4) * (1.0 + fxB.x * 1.6) + 0.4, 0.0, 1.0), fxB.x);
+  float sun = fxB.w > 0.0 ? fxB.w * max(0.0, 0.5 - length(cell + 0.5 - fxB.yz) / width * 1.7) : 0.0;
+  v = v * (1.0 - fxA.w) + fxA.x + ring + sun;
   return clamp(v, 0.0, 0.999);
 }
 
 half4 main(float2 coord) {
   float2 cell = floor(coord);
-  float threshold = bayer2(0.5 * cell) * 0.25 + bayer2(cell) + 0.03125;
+  // Con el calor del caos el tramado se hace más grueso (celdas de 2 × 2).
+  float2 tc = fxB.x > 0.5 ? floor(cell / 2.0) : cell;
+  float threshold = bayer2(0.5 * tc) * 0.25 + bayer2(tc) + 0.03125;
   bool old = dissolve < 1.0 && threshold >= dissolve;
   float v = old ? sceneValue(fromScene, fromFog, cell) : sceneValue(scene, fog, cell);
   float scaled = v * 5.99;
@@ -88,6 +130,7 @@ half4 main(float2 coord) {
   for (int i = 1; i < 6; ++i) {
     if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
   }
+  if (fxB.x > 0.0) color = mix(color, float3(1.0, 0.82, 0.9), fxB.x * 0.55 * level / 5.0);
   return half4(half3(color), 1.0);
 }
 `;

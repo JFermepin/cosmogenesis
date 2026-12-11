@@ -52,13 +52,19 @@ import {
   type ParticlePool,
 } from './particles';
 import {
+  COOLING_BACKDROP_FLOATS,
+  COOLING_SEEDS,
+  COOLING_SWAP_AFTER_MS,
   coolingActorKeep,
+  coolingBackdrop,
   coolingPhaseAt,
   coolingPhaseScale,
+  coolingShakeX,
+  coolingShakeY,
   drawCooling,
 } from './sequences/cooling';
 import { drawFlashCross, drawPrologueDot } from './sequences/prologue';
-import { COSMOS_SKSL, SCENE_IDS } from './scene-shader';
+import { COSMOS_SKSL, FX_UNIFORM_AT, SCENE_IDS, UNIFORM_COUNT } from './scene-shader';
 import {
   FOG_WINDOW_SECONDS,
   HITSTOP_SECONDS,
@@ -88,7 +94,6 @@ const DIM_ALPHA = 0.65;
 const GLOW = 0.08;
 const BURST_COLORS = [5, 6, 7];
 const NOVA_COLORS = [5, 6, 7, WHITE];
-const UNIFORM_COUNT = 12 + 18 + 18;
 /** Escena "vacío" del shader (el prólogo). */
 const PROLOGUE_SCENE = -1;
 const DETONATION_COLLAPSE_MS = phaseStart('detonation', 'collapse');
@@ -100,11 +105,16 @@ const FIRED_SHOCK = 4;
 const FIRED_WARM = 8;
 /** Disolución corta al saltear `cooling` antes de `hit3`. */
 const SKIP_DISSOLVE_SECONDS = 0.25;
+/** Las estrellas del corte: tenues y casi quietas. */
+const COOLING_QUIET_STAR_ALPHA = 0.22;
+const COOLING_QUIET_STAR_SPEED = 0.12;
 const COOLING_CUT_MS = phaseStart('cooling', 'cut');
-/** Desde acá el último golpe suelta el universo viejo y arranca la disolución a naranja. */
-const COOLING_WARM_MS = phaseStart('cooling', 'hit3');
-/** La disolución de `cooling` dura lo que el último golpe. */
-const COOLING_WARM_SECONDS = SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms / 1000;
+const COOLING_HIT3_MS = phaseStart('cooling', 'hit3');
+/** El pico del destello del último golpe: suelta el universo viejo y arranca la disolución a naranja. */
+const COOLING_WARM_MS = COOLING_HIT3_MS + COOLING_SWAP_AFTER_MS;
+/** La disolución de `cooling` dura lo que le queda al último golpe tras el pico. */
+const COOLING_WARM_SECONDS =
+  (SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms - COOLING_SWAP_AFTER_MS) / 1000;
 /** Partículas de la onda y apertura de los tres anillos (fracción de media diagonal). */
 const SHOCK_PARTICLES = 220;
 const SHOCK_RINGS = [
@@ -213,6 +223,9 @@ export interface CosmosRenderer {
   fromPrologue: boolean;
   /** `cooling` en curso: el universo viejo está congelado hasta `hit3` o hasta `sequenceEnd`. */
   cooling: boolean;
+  /** Posiciones (x, y) del universo viejo de las que nacen los puntos de `cooling`. */
+  seeds: number[];
+  seedCount: number;
   /** `cooling` ya entró a `hit3`: su disolución está en curso (o terminó). */
   coolingWarmed: boolean;
 }
@@ -306,6 +319,8 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     wasPrologue: false,
     fromPrologue: false,
     cooling: false,
+    seeds: new Array<number>(COOLING_SEEDS * 2).fill(0),
+    seedCount: 0,
     coolingWarmed: false,
   };
 }
@@ -438,6 +453,24 @@ function stepDetonation(r: CosmosRenderer, input: SceneInput): void {
   }
 }
 
+/** Guarda dónde estaban los actores y las estrellas del universo viejo: de ahí nacen los núcleos. */
+function captureSeeds(r: CosmosRenderer, actors: Actor[]): void {
+  'worklet';
+  let n = 0;
+  const step = Math.max(1, Math.floor(actors.length / (COOLING_SEEDS - 4)));
+  for (let i = 0; i < actors.length && n < COOLING_SEEDS - 4; i += step) {
+    r.seeds[n * 2] = r.zx + actors[i].x * r.zw;
+    r.seeds[n * 2 + 1] = r.zy + actors[i].y * r.zh;
+    n++;
+  }
+  for (let i = 0; i < r.stars.length && n < COOLING_SEEDS; i += 3) {
+    r.seeds[n * 2] = r.stars[i].x * r.wCells;
+    r.seeds[n * 2 + 1] = r.stars[i].y * r.hCells;
+    n++;
+  }
+  r.seedCount = n;
+}
+
 /**
  * Empieza `cooling`. El evento llega antes que el estado nuevo: lo dibujado en el frame anterior es el
  * universo viejo, que se congela hasta `hit3` (o hasta el fin de la secuencia si se saltea). Con
@@ -456,6 +489,7 @@ function beginCooling(r: CosmosRenderer, input: SceneInput, now: number): void {
   } else if (r.lastInput !== null) {
     r.frozen = { input: r.lastInput, actors: r.lastActors, until: Infinity };
   }
+  captureSeeds(r, r.frozen !== null ? r.frozen.actors : r.lastActors);
 }
 
 /**
@@ -630,13 +664,28 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
   }
 }
 
-function renderBackground(r: CosmosRenderer, scene: SceneInput): void {
+function renderBackground(r: CosmosRenderer, scene: SceneInput, coolingMs: number): void {
   'worklet';
   const c = r.clock;
   const u = r.uniforms;
+  // El fondo vive la secuencia: calor, oscuridad y pulsos de `cooling` (todo en 0 = la escena de siempre).
+  let shakeX = 0;
+  let shakeY = 0;
+  if (coolingMs >= 0) {
+    coolingBackdrop(u, FX_UNIFORM_AT, coolingMs, r.cx, r.cy);
+    const phase = coolingPhaseAt(coolingMs);
+    const pu = phaseProgress('cooling', phase, coolingMs);
+    shakeX = coolingShakeX(phase, pu, c.time);
+    shakeY = coolingShakeY(phase, pu, c.time);
+    // El impacto sigue al temblor: la onda nace donde chocan los núcleos.
+    u[FX_UNIFORM_AT + 5] += shakeX;
+    u[FX_UNIFORM_AT + 6] += shakeY;
+  } else {
+    for (let i = 0; i < COOLING_BACKDROP_FLOATS; i++) u[FX_UNIFORM_AT + i] = 0;
+  }
   u[0] = r.wCells;
-  u[1] = r.cx;
-  u[2] = r.cy;
+  u[1] = r.cx + shakeX;
+  u[2] = r.cy + shakeY;
   u[3] = c.phase;
   u[4] = c.heat;
   u[5] = r.k;
@@ -956,13 +1005,6 @@ function coolingElapsed(r: CosmosRenderer, rm: boolean): number {
   return seq.t * 1000;
 }
 
-/** Capas de oscuridad sobre el fondo de `cooling` (0 fuera de `cut`, `hit1` y `hit2`). */
-function coolingDim(ms: number): number {
-  'worklet';
-  if (ms < COOLING_CUT_MS || ms >= COOLING_WARM_MS) return 0;
-  return coolingPhaseAt(ms) === 'cut' ? 2 : 1;
-}
-
 function updateShake(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   const s = input.shake ? r.clock.shake : 0;
@@ -1046,7 +1088,7 @@ export function renderCosmos(
 
   if (isDue(r.lastBackground, now, config.bgFps, displayMs)) {
     r.lastBackground = now;
-    renderBackground(r, scene);
+    renderBackground(r, scene, coolingMs);
   }
   stepDetonation(r, input);
   const det = detonationMs(r);
@@ -1066,10 +1108,6 @@ export function renderCosmos(
   if (input.dimmed) {
     canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
   }
-  // `cut` deja el cosmos casi negro (dos capas) y `hit1`/`hit2` lo mantienen oscuro (una).
-  for (let i = 0; i < coolingDim(coolingMs); i++) {
-    canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
-  }
   // Pares, ondas y supernova avanzan siempre; con la escena atenuada solo se descarta su dibujo.
   drawPairs(r, scene.era, vdt, r.clock.fog, !rm && !input.dimmed && !proMode && coolingMs < 0);
   drawRings(r, vdt);
@@ -1081,16 +1119,18 @@ export function renderCosmos(
     drawParticles(r, t);
     drawPrologueDot(r, t, rm, r.proProgress, r.clock.punch, holding, collapse);
   } else {
-    // Del corte al último golpe todo se apaga: el contraste es parte de la secuencia.
-    const quiet = coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_WARM_MS;
-    if (!quiet) drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
+    // Del corte al último golpe el universo contiene el aliento: el fondo se apaga (shader) y quedan
+    // solo las estrellas más tenues, titilando muy lento.
+    const quiet = coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_HIT3_MS;
+    if (quiet) drawStars(r, COOLING_QUIET_STAR_ALPHA, t * COOLING_QUIET_STAR_SPEED);
+    else drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
     if (!input.dimmed && !quiet) {
       drawActors(r, cast, t, coolingMs >= 0 ? coolingActorKeep(coolingMs) : 1);
       drawParticles(r, t);
     }
     drawPlanet(r, scene, t);
-    // Durante el caos y los choques el centro es de la secuencia.
-    if (coolingMs < 0 || coolingMs >= COOLING_WARM_MS) drawCore(r, scene.era, t, rm);
+    // Entre el corte y el último golpe no hay núcleo viejo: los núcleos que chocan son el centro.
+    if (coolingMs < COOLING_CUT_MS || coolingMs >= COOLING_WARM_MS) drawCore(r, scene.era, t, rm);
   }
   drawSequence(r, input);
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) r.seq = null;

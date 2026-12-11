@@ -1,0 +1,26 @@
+import { COSMOS_SKSL, FX_UNIFORM_AT, UNIFORM_COUNT, UNIFORM_ORDER } from './scene-shader';
+
+const FLOATS: Record<string, number> = { float: 1, float2: 2, float3: 3, float4: 4 };
+
+/** Los `uniform` del SkSL, en el orden en que se declaran, con su tamaño en floats. */
+function declared(): { name: string; floats: number }[] {
+  const list: { name: string; floats: number }[] = [];
+  for (const m of COSMOS_SKSL.matchAll(/^uniform (float[234]?) (\w+)(?:\[(\d+)\])?;/gm)) {
+    list.push({ name: m[2], floats: FLOATS[m[1]] * (m[3] ? Number(m[3]) : 1) });
+  }
+  return list;
+}
+
+describe('cosmos shader uniforms', () => {
+  it('are declared in the order the renderer fills them', () => {
+    expect(declared().map((u) => u.name)).toEqual([...UNIFORM_ORDER]);
+  });
+
+  it('add up to UNIFORM_COUNT and the cooling block comes last', () => {
+    const list = declared();
+    expect(list.reduce((n, u) => n + u.floats, 0)).toBe(UNIFORM_COUNT);
+    const at = list.findIndex((u) => u.name === 'fxA');
+    expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(FX_UNIFORM_AT);
+    expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4]);
+  });
+});
