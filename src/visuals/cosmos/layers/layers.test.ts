@@ -7,7 +7,7 @@ import type { Actor } from '../../actors';
 import { SCENE_LAYERS } from '../../scene-layers';
 import { sceneActorsFor } from '../../scene-input';
 import { createBatches } from '../points';
-import { LAYER_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
+import { LAYER_TIME_PERIOD, LAYER_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
 import type { SceneInput } from '../types';
 import {
   SCRATCH_SIZE,
@@ -96,7 +96,7 @@ describe('layer drawing', () => {
         draw(b, era, layersOf(era), 3.37);
         expect(snapshot(a)).toEqual(snapshot(b));
         const c = target();
-        fillLayerUniforms(new Array(LAYER_UNIFORM_FLOATS).fill(0), 0, c, sceneFor(era), false);
+        fillLayerUniforms(new Array(LAYER_UNIFORM_FLOATS).fill(0), 0, c, sceneFor(era), false, 1);
       }
     } finally {
       spy.mockRestore();
@@ -209,7 +209,7 @@ describe('every layer shows up somewhere', () => {
       recordEcho(r, 40, 80);
       r.clock.time = 3.4;
       const u = new Array<number>(LAYER_UNIFORM_FLOATS).fill(0);
-      fillLayerUniforms(u, 0, r, sceneFor(era, [id]), false);
+      fillLayerUniforms(u, 0, r, sceneFor(era, [id]), false, 1);
       expect(u.slice(0, 4).concat(u.slice(5))).not.toEqual(
         new Array(LAYER_UNIFORM_FLOATS - 1).fill(0),
       );
@@ -221,7 +221,7 @@ describe('fillLayerUniforms', () => {
   it('is all zeros but an unmatched scene when there are no layers', () => {
     for (const era of ERA_IDS) {
       const u = new Array<number>(LAYER_UNIFORM_FLOATS).fill(7);
-      fillLayerUniforms(u, 0, target(), sceneFor(era, []), false);
+      fillLayerUniforms(u, 0, target(), sceneFor(era, []), false, 1);
       expect(u.map((v, i) => (i === 4 ? 0 : v))).toEqual(new Array(LAYER_UNIFORM_FLOATS).fill(0));
       expect(u[4]).toBeLessThan(0);
     }
@@ -230,7 +230,7 @@ describe('fillLayerUniforms', () => {
   it('writes only its own block and tags it with the scene of the layers', () => {
     for (const era of ERA_IDS) {
       const u = new Array<number>(LAYER_UNIFORM_FLOATS + 6).fill(-1);
-      fillLayerUniforms(u, 3, target(), sceneFor(era), false);
+      fillLayerUniforms(u, 3, target(), sceneFor(era), false, 1);
       expect(u.slice(0, 3)).toEqual([-1, -1, -1]);
       expect(u.slice(3 + LAYER_UNIFORM_FLOATS)).toEqual([-1, -1, -1]);
       expect(u[3 + 4]).toBe(SCENE_IDS[era]);
@@ -243,10 +243,10 @@ describe('fillLayerUniforms', () => {
     r.clock.time = 10;
     r.layerAt[foam] = 10 - 0.6;
     const u = new Array<number>(LAYER_UNIFORM_FLOATS).fill(0);
-    fillLayerUniforms(u, 0, r, sceneFor('quantum', [foam]), false);
+    fillLayerUniforms(u, 0, r, sceneFor('quantum', [foam]), false, 1);
     expect(u[0]).toBeCloseTo(0.5, 5);
     r.layerAt[foam] = 10 + 1;
-    fillLayerUniforms(u, 0, r, sceneFor('quantum', [foam]), false);
+    fillLayerUniforms(u, 0, r, sceneFor('quantum', [foam]), false, 1);
     expect(u[0]).toBe(0);
   });
 
@@ -259,7 +259,7 @@ describe('fillLayerUniforms', () => {
     recordEcho(r, 30, 40);
     const u = new Array<number>(LAYER_UNIFORM_FLOATS).fill(0);
     r.clock.time = 2.8;
-    fillLayerUniforms(u, 0, r, sceneFor('quantum', [echoId]), false);
+    fillLayerUniforms(u, 0, r, sceneFor('quantum', [echoId]), false, 1);
     expect([u[8], u[9]]).toEqual([10, 20]);
     expect([u[12], u[13]]).toEqual([30, 40]);
     expect(u[11]).toBeGreaterThan(0);
@@ -267,11 +267,62 @@ describe('fillLayerUniforms', () => {
     // Un tercer toque pisa el más viejo.
     r.clock.time = 3;
     recordEcho(r, 50, 60);
-    fillLayerUniforms(u, 0, r, sceneFor('quantum', [echoId]), false);
+    fillLayerUniforms(u, 0, r, sceneFor('quantum', [echoId]), false, 1);
     expect([u[8], u[9]]).toEqual([50, 60]);
     r.clock.time = 2.5 + ECHO_SECONDS + 5;
-    fillLayerUniforms(u, 0, r, sceneFor('quantum', [echoId]), false);
+    fillLayerUniforms(u, 0, r, sceneFor('quantum', [echoId]), false, 1);
     expect(u.slice(8)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('fillLayerUniforms in transitions and long sessions', () => {
+  const ids = (kind: string) => UPGRADE_IDS.find((id) => SCENE_LAYERS[id].kind === kind)!;
+
+  it('fades every background layer with `keep` and switches them off at 0', () => {
+    for (const era of ERA_IDS) {
+      const r = target();
+      r.clock.time = 3;
+      r.clock.time = 3;
+      const full = new Array<number>(LAYER_UNIFORM_FLOATS).fill(0);
+      const off = new Array<number>(LAYER_UNIFORM_FLOATS).fill(0);
+      fillLayerUniforms(full, 0, r, sceneFor(era), false, 1);
+      fillLayerUniforms(off, 0, r, sceneFor(era), false, 0);
+      expect(off.filter((v, i) => i !== 4 && i !== 5)).toEqual(
+        new Array(LAYER_UNIFORM_FLOATS - 2).fill(0),
+      );
+    }
+    const r = target();
+    const cool = ids('coolPalette');
+    const half = new Array<number>(LAYER_UNIFORM_FLOATS).fill(0);
+    fillLayerUniforms(half, 0, r, sceneFor('nucleosynthesis', [cool]), false, 0.5);
+    expect(half[1]).toBeCloseTo(0.5, 5);
+  });
+
+  it('keeps the clock bounded', () => {
+    const r = target();
+    r.clock.time = LAYER_TIME_PERIOD * 40 + 12.5;
+    const u = new Array<number>(LAYER_UNIFORM_FLOATS).fill(0);
+    fillLayerUniforms(u, 0, r, sceneFor('quantum'), false, 1);
+    expect(u[5]).toBeCloseTo(12.5, 5);
+    expect(u[5]).toBeLessThan(LAYER_TIME_PERIOD);
+  });
+
+  it('draws no echo rings with reduced motion', () => {
+    const r = target();
+    r.clock.time = 2;
+    recordEcho(r, 10, 20);
+    r.clock.time = 2.2;
+    const u = new Array<number>(LAYER_UNIFORM_FLOATS).fill(0);
+    fillLayerUniforms(u, 0, r, sceneFor('quantum', [ids('echoRings')]), true, 1);
+    expect(u.slice(8)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('anchored layers follow the actors clock even with reduced motion', () => {
+    const a = target();
+    const b = target();
+    draw(a, 'planet', [ids('goldDust')], 7, 1, false);
+    draw(b, 'planet', [ids('goldDust')], 7, 1, true);
+    expect(snapshot(b)).toEqual(snapshot(a));
   });
 });
 

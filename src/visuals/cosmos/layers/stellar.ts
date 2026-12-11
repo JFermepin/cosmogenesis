@@ -132,8 +132,8 @@ export function drawStellarLayers(
     const def = SCENE_LAYERS[layers[i] as keyof typeof SCENE_LAYERS];
     if (def === undefined || def.era !== 'stellar') continue;
     const fade = layerFade(r, layers[i], rm) * keep;
-    if (def.kind === 'protostarDisks') drawProtostars(r, actors, tt, zoom, def.cap, fade);
-    else if (def.kind === 'redGiants') drawGiants(r, actors, tt, zoom, def.cap, fade);
+    if (def.kind === 'protostarDisks') drawProtostars(r, actors, t, zoom, def.cap, fade);
+    else if (def.kind === 'redGiants') drawGiants(r, actors, t, zoom, def.cap, fade);
     else if (def.kind === 'galaxyBand') drawBand(r, tt, def.cap, fade);
   }
 }

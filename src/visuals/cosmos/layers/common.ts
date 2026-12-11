@@ -36,7 +36,10 @@ export interface LayerTarget extends FlatTarget {
   echo: number[];
 }
 
-/** Tiempo de las capas: con movimiento reducido corre a una cuarta parte. */
+/**
+ * Tiempo de las capas que no siguen a un actor (fondo, banda, destellos): con movimiento reducido
+ * corre a una cuarta parte. Las que nacen de actores usan el tiempo de los actores, para seguirlos.
+ */
 export function layerTime(t: number, rm: boolean): number {
   'worklet';
   return rm ? t * REDUCED_TIME : t;

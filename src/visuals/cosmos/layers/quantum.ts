@@ -12,7 +12,6 @@ import {
   SCRATCH_SPARKS_AT,
   WHITE,
   layerFade,
-  layerTime,
   nthOfKind,
   shown,
   sparkAt,
@@ -136,12 +135,11 @@ export function drawQuantumLayers(
   rm: boolean,
 ): void {
   'worklet';
-  const tt = layerTime(t, rm);
   for (let i = 0; i < layers.length; i++) {
     const def = SCENE_LAYERS[layers[i] as keyof typeof SCENE_LAYERS];
     if (def === undefined || def.era !== 'quantum') continue;
     const fade = layerFade(r, layers[i], rm) * keep;
-    if (def.kind === 'quarkTrios') drawTrios(r, actors, tt, def.cap, fade);
-    else if (def.kind === 'gluonThreads') drawGluons(r, actors, tt, def.cap, fade);
+    if (def.kind === 'quarkTrios') drawTrios(r, actors, t, def.cap, fade);
+    else if (def.kind === 'gluonThreads') drawGluons(r, actors, t, def.cap, fade);
   }
 }

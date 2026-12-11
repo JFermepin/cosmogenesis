@@ -296,6 +296,8 @@ export interface CosmosRenderer {
   /** Capas por mejora: cuándo nació cada una (id -> `clock.time`; sin entrada = completa), ecos de toques y memoria de trabajo. */
   layerAt: Record<string, number>;
   echo: number[];
+  /** Hay capas esperando a que se descongele el universo (ver `layerAt = Infinity`). */
+  layerWaiting: boolean;
   scratch: number[];
   /** Cuánto de `greyDrift` y `starColors` ya apareció (0..1): cambian cómo se dibujan los actores. */
   grey: number;
@@ -401,6 +403,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     skyCount: 0,
     layerAt: {},
     echo: createEchoes(),
+    layerWaiting: false,
     scratch: new Array<number>(SCRATCH_SIZE).fill(0),
     grey: 0,
     starHue: 0,
@@ -820,6 +823,10 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
         delete r.layerAt[event.upgrade];
         return;
       }
+      // Solo si la capa todavía espera (escondida al comprar): un `layerBorn` tardío (pasó el
+      // respaldo de 1,5 s) o de antes de un crunch no la hace parpadear ni dispara el estallido.
+      const waiting = r.layerAt[event.upgrade];
+      if (waiting === undefined || waiting <= r.clock.time) return;
       r.layerAt[event.upgrade] = r.clock.time;
       burst(
         r.pool,
@@ -835,6 +842,27 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
   }
 }
 
+/** Cuánto de lo que sale de los actores (y de las capas) se ve en una transición: 1 si no hay. */
+function actorKeep(coolingMs: number, darkMs: number, diskMs: number): number {
+  'worklet';
+  return coolingMs >= 0
+    ? coolingActorKeep(coolingMs)
+    : darkMs >= 0
+      ? darkAgesActorKeep(darkMs)
+      : diskMs >= 0
+        ? diskActorKeep(diskMs)
+        : 1;
+}
+
+/** Los tramos en que no hay actores ni capas: el universo contiene el aliento. */
+function isQuiet(coolingMs: number, darkMs: number): boolean {
+  'worklet';
+  return (
+    (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_HIT3_MS) ||
+    (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS)
+  );
+}
+
 function renderBackground(
   r: CosmosRenderer,
   scene: SceneInput,
@@ -845,6 +873,8 @@ function renderBackground(
   'worklet';
   const c = r.clock;
   const u = r.uniforms;
+  // Las capas del fondo se apagan y vuelven con los actores (y se van del todo en el apagón).
+  const layerKeep = isQuiet(coolingMs, darkMs) ? 0 : actorKeep(coolingMs, darkMs, diskMs);
   // El fondo vive la secuencia: calor, oscuridad y pulsos de `cooling`; apagón, telaraña y luz de
   // `darkAges`; zoom, anillo de polvo, fusiones y brasa de `disk`.
   let shakeX = 0;
@@ -883,7 +913,7 @@ function renderBackground(
     u[12 + i] = palette[i];
     u[30 + i] = from[i];
   }
-  fillLayerUniforms(u, LAYER_UNIFORM_AT, r, scene, scene.reduceMotion);
+  fillLayerUniforms(u, LAYER_UNIFORM_AT, r, scene, scene.reduceMotion, layerKeep);
   const shader = r.effect.makeShader(u);
   r.shaderPaint.setShader(shader);
   r.surfaceCanvas!.drawPaint(r.shaderPaint);
@@ -1278,6 +1308,20 @@ export function renderCosmos(
   if (r.born.length > 0) r.born = r.born.filter((b) => r.clock.time - b.at < BORN_SECONDS + 0.5);
 
   const scene = r.frozen ? r.frozen.input : input;
+  // Una mejora comprada con el universo congelado (supernova) no se ve todavía: su fundido
+  // arranca al descongelar, no antes.
+  if (r.frozen !== null) {
+    for (let i = 0; i < input.layers.length; i++) {
+      const id = input.layers[i];
+      if (r.frozen.input.layers.indexOf(id) < 0 && r.layerAt[id] !== undefined) {
+        r.layerAt[id] = Infinity;
+        r.layerWaiting = true;
+      }
+    }
+  } else if (r.layerWaiting) {
+    r.layerWaiting = false;
+    for (const id in r.layerAt) if (r.layerAt[id] === Infinity) r.layerAt[id] = r.clock.time;
+  }
   const cast = r.frozen ? r.frozen.actors : actors;
   if (r.drawnEra !== scene.era) {
     if (r.drawnEra !== null && now < r.dissolveUntil) {
@@ -1366,21 +1410,12 @@ export function renderCosmos(
   } else {
     // Del corte al último golpe el universo contiene el aliento: el fondo se apaga (shader) y quedan
     // solo las estrellas más tenues, titilando muy lento.
-    const quiet =
-      (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_HIT3_MS) ||
-      (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS);
+    const quiet = isQuiet(coolingMs, darkMs);
     // En `disk` el cielo lo dibuja la propia secuencia (se acerca con la cámara).
     if (quiet) drawStars(r, QUIET_STAR_ALPHA, t * QUIET_STAR_SPEED);
     else if (diskMs < 0) drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
     if (!input.dimmed && !quiet) {
-      const keep =
-        coolingMs >= 0
-          ? coolingActorKeep(coolingMs)
-          : darkMs >= 0
-            ? darkAgesActorKeep(darkMs)
-            : diskMs >= 0
-              ? diskActorKeep(diskMs)
-              : 1;
+      const keep = actorKeep(coolingMs, darkMs, diskMs);
       const zoom = diskMs >= 0 ? diskActorScale(diskMs) : 1;
       r.grey = kindFade(r, scene.layers, 'greyDrift', rm);
       r.starHue = kindFade(r, scene.layers, 'starColors', rm);

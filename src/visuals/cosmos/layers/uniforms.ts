@@ -4,7 +4,7 @@
  * `COSMOS_SKSL` para el significado de cada float.
  */
 import { SCENE_LAYERS } from '../../scene-layers';
-import { LAYER_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
+import { LAYER_TIME_PERIOD, LAYER_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
 import type { SceneInput } from '../types';
 import { ECHO_SECONDS, ECHO_SLOTS, layerFade, layerTime, shown, type LayerTarget } from './common';
 import { kilonovaFlash } from './planet';
@@ -19,6 +19,7 @@ export function fillLayerUniforms(
   r: LayerTarget,
   scene: SceneInput,
   rm: boolean,
+  keep: number,
 ): void {
   'worklet';
   for (let i = 0; i < LAYER_UNIFORM_FLOATS; i++) u[at + i] = 0;
@@ -28,12 +29,14 @@ export function fillLayerUniforms(
   if (layers.length === 0 || scene.prologue) return;
   u[at + 4] = SCENE_IDS[scene.era];
   const t = layerTime(r.clock.time, rm);
-  u[at + 5] = t;
+  // El reloj da la vuelta (ver `LAYER_TIME_PERIOD`): el tiempo sin límite pierde precisión en la GPU.
+  u[at + 5] = t % LAYER_TIME_PERIOD;
   const pulse = r.scratch;
   for (let i = 0; i < layers.length; i++) {
     const def = SCENE_LAYERS[layers[i] as keyof typeof SCENE_LAYERS];
     if (def === undefined || def.era !== scene.era) continue;
-    const fade = layerFade(r, layers[i], rm);
+    // `keep` apaga las capas del fondo con los actores en una transición (y en el apagón de darkAges).
+    const fade = layerFade(r, layers[i], rm) * keep;
     if (fade <= 0) continue;
     switch (def.kind) {
       case 'foam':
@@ -56,6 +59,8 @@ export function fillLayerUniforms(
         u[at + 7] = fade;
         break;
       case 'echoRings':
+        // Sin movimiento no se anima ningún anillo (tampoco se guardan ecos).
+        if (rm) break;
         for (let s = 0; s < ECHO_SLOTS; s++) {
           const age = (r.clock.time - r.echo[s * 3 + 2]) / ECHO_SECONDS;
           if (age < 0 || age >= 1) continue;

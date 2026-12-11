@@ -7,15 +7,7 @@ import type { Actor } from '../../actors';
 import { SCENE_LAYERS } from '../../scene-layers';
 import { addPoint } from '../points';
 import { hash01 } from '../sequences/cooling';
-import {
-  atomAt,
-  layerFade,
-  layerTime,
-  nthOfKind,
-  shown,
-  zoneSpot,
-  type LayerTarget,
-} from './common';
+import { atomAt, layerFade, nthOfKind, shown, zoneSpot, type LayerTarget } from './common';
 
 const TWO_PI = Math.PI * 2;
 /** Radio de la órbita de un par (deuterio), en celdas, y a cuánto del átomo flota. */
@@ -65,12 +57,11 @@ export function drawNucleosynthesisLayers(
   rm: boolean,
 ): void {
   'worklet';
-  const tt = layerTime(t, rm);
   for (let i = 0; i < layers.length; i++) {
     const def = SCENE_LAYERS[layers[i] as keyof typeof SCENE_LAYERS];
     if (def === undefined || def.era !== 'nucleosynthesis') continue;
     if (def.kind === 'orbitPairs') {
-      drawPairsOrbit(r, actors, tt, def.cap, layerFade(r, layers[i], rm) * keep);
+      drawPairsOrbit(r, actors, t, def.cap, layerFade(r, layers[i], rm) * keep);
     }
   }
 }

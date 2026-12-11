@@ -3,6 +3,7 @@ import {
   DISK_UNIFORM_AT,
   DISK_UNIFORM_FLOATS,
   FX_UNIFORM_AT,
+  LAYER_TIME_PERIOD,
   LAYER_UNIFORM_AT,
   LAYER_UNIFORM_FLOATS,
   UNIFORM_COUNT,
@@ -23,6 +24,18 @@ function declared(): { name: string; floats: number }[] {
 describe('cosmos shader layers', () => {
   it('has no placeholder left from the band constants', () => {
     expect(COSMOS_SKSL).not.toMatch(/BAND_D|\$\{/);
+  });
+
+  it('keeps every sine of the layer clock periodic in the clock period', () => {
+    // Los senos del reloj de las capas dan un número entero de vueltas por período (no hay salto).
+    for (const m of COSMOS_SKSL.matchAll(
+      /layerB\.y \* ([\d.]+) \+ h \* 3\.0|[+-] layerB\.y \* ([\d.]+)|\(layerB\.y \* ([\d.]+) \+ fi/g,
+    )) {
+      const f = m[2] ?? m[3];
+      if (f === undefined) continue;
+      const turns = (Number(f) * LAYER_TIME_PERIOD) / (2 * Math.PI);
+      expect(Math.abs(turns - Math.round(turns))).toBeLessThan(0.01);
+    }
   });
 
   it('uses only constant loop bounds and no integer/float mixing in the layer functions', () => {

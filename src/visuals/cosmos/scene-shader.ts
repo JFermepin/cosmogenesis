@@ -26,6 +26,16 @@ export const UNIFORM_COUNT =
   2 +
   DISK_UNIFORM_FLOATS;
 
+/**
+ * Las capas usan un reloj que da la vuelta cada `LAYER_TIME_PERIOD` segundos (el tiempo sin límite
+ * hace perder precisión a `sin(dot())` en las GPU móviles). Las frecuencias de los senos son
+ * múltiplos exactos de 2π / período, así que la vuelta no se nota; las de `fract`/`floor` (espuma y
+ * rayos) dividen al período.
+ */
+export const LAYER_TIME_PERIOD = 1200;
+/** Frecuencia (rad/s) de `m` ciclos por período, como texto para el SkSL. */
+const cycles = (m: number): string => ((2 * Math.PI * m) / LAYER_TIME_PERIOD).toFixed(5);
+
 /** Dirección de la banda de galaxias (estelar): la comparten el shader y los puntos de la capa. */
 export const BAND_ANGLE = -0.6;
 export const BAND_DX = Math.cos(BAND_ANGLE);
@@ -263,11 +273,11 @@ float gasLight(float2 p) {
     float fi = float(i);
     float amp = clamp(layerA.z - fi, 0.0, 1.0);
     if (amp > 0.0) {
-      float2 c = center + float2(sin(layerB.y * 0.05 + fi * 1.7) * 0.35 + (fi - 1.5) * 0.1,
-                                 cos(layerB.y * 0.04 + fi * 2.3) * 0.3) * width;
+      float2 c = center + float2(sin(layerB.y * ${cycles(10)} + fi * 1.7) * 0.35 + (fi - 1.5) * 0.1,
+                                 cos(layerB.y * ${cycles(8)} + fi * 2.3) * 0.3) * width;
       float2 d = p - c;
       float r = 0.2 * width;
-      g += amp * 0.2 * exp(-dot(d, d) / (r * r)) * (0.75 + 0.25 * sin(layerB.y * 0.3 + fi));
+      g += amp * 0.2 * exp(-dot(d, d) / (r * r)) * (0.75 + 0.25 * sin(layerB.y * ${cycles(57)} + fi));
     }
   }
   return g;
@@ -280,7 +290,7 @@ float bandLight(float2 p) {
   float perp = dot(d, float2(${(-BAND_DY).toFixed(4)}, ${BAND_DX.toFixed(4)}));
   float w = 0.07 * width;
   float body = max(0.0, 1.0 - abs(along) / (0.7 * width));
-  return layerA.w * 0.2 * exp(-perp * perp / (w * w)) * body * (0.65 + 0.35 * sin(along * 0.11 + layerB.y * 0.05));
+  return layerA.w * 0.2 * exp(-perp * perp / (w * w)) * body * (0.65 + 0.35 * sin(along * 0.11 + layerB.y * ${cycles(10)}));
 }
 
 // Capa kilonovaFlashes (planeta): un destello lejano, un halo y un anillo que se apagan.
@@ -295,7 +305,7 @@ float kiloLight(float2 p, float4 e) {
 float goldLight(float2 p) {
   float2 d = p - center;
   float x = (length(float2(d.x, d.y / 0.27)) - 18.0) / 8.0;
-  float swirl = 0.7 + 0.3 * sin(atan(d.y, d.x + 0.0001) * 3.0 - layerB.y * 0.6);
+  float swirl = 0.7 + 0.3 * sin(atan(d.y, d.x + 0.0001) * 3.0 - layerB.y * ${cycles(115)});
   return layerB.w * 0.1 * exp(-x * x) * swirl;
 }
 
@@ -339,7 +349,7 @@ float sceneValue(float id, float f, float2 cell) {
   float hot = id < 1.5 ? 1.0 : 0.6;
   v = v * (1.0 - crunch * 0.6) + heat * 0.2 * hot + glow;
   // Capas de las mejoras: iluminan el propio fondo de su escena (antes de las transiciones, que las oscurecen).
-  if (abs(id - layerB.x) < 0.5) v += layerLight(id, cell + 0.5);
+  if (abs(id - layerB.x) < 0.5) v += layerLight(id, cell + 0.5) * (1.0 - crunch);
   // cooling: más contraste con el calor, el universo que se apaga, el pulso, la onda y el sol.
   if (fxB.x > 0.0) v = mix(v, clamp((v - 0.4) * (1.0 + fxB.x * 1.6) + 0.4, 0.0, 1.0), fxB.x);
   float sun = fxB.w > 0.0 ? fxB.w * max(0.0, 0.5 - length(cell + 0.5 - fxB.yz) / width * 1.7) : 0.0;

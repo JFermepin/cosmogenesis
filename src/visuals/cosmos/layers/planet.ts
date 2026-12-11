@@ -86,7 +86,7 @@ export function drawPlanetLayers(
     const def = SCENE_LAYERS[layers[i] as keyof typeof SCENE_LAYERS];
     if (def === undefined || def.era !== 'planet') continue;
     const fade = layerFade(r, layers[i], rm) * keep;
-    if (def.kind === 'goldDust') drawGold(r, actors, tt, def.cap, fade);
+    if (def.kind === 'goldDust') drawGold(r, actors, t, def.cap, fade);
     else if (def.kind === 'kilonovaFlashes') drawKilonovae(r, tt, def.cap, fade);
   }
 }
