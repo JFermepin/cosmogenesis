@@ -1,6 +1,7 @@
 import {
   CONSTANTS,
   CONSTANT_IDS,
+  ERA_IDS,
   GENERATOR_IDS,
   PERMANENT_UPGRADES,
   PERMANENT_UPGRADE_IDS,
@@ -9,7 +10,7 @@ import {
   UPGRADE_IDS,
   type ConstantId,
 } from '../content';
-import { buyGenerator, buyProject, buyUpgrade, tap } from '../actions';
+import { buyEra, buyGenerator, buyProject, buyUpgrade, igniteBigBang, tap } from '../actions';
 import { D, type Decimal } from '../decimal';
 import { resourceRatePerSecond, tapValue } from '../formulas';
 import {
@@ -49,6 +50,7 @@ export function buyEverything(state: GameState): GameState {
   let s = state;
   for (let pass = 0; pass < MAX_BUY_PASSES; pass++) {
     const before = s;
+    for (const id of ERA_IDS) s = buyEra(s, id);
     for (const id of UPGRADE_IDS) s = buyUpgrade(s, id);
     for (const id of PROJECT_IDS) s = buyProject(s, id);
     for (const id of BUY_ORDER) s = buyGenerator(s, id);
@@ -76,6 +78,8 @@ export function playStep(state: GameState, dtSeconds: number): GameState {
     throw new Error(`playStep: dt=${dtSeconds} does not give a whole number of taps`);
   }
   let s = state;
+  // El jugador simulado detona el Big Bang en cuanto empieza el universo.
+  if (!s.bigBangDone) s = igniteBigBang(s);
   if (shouldTap(s)) {
     for (let i = 0; i < taps; i++) s = tap(s);
   }

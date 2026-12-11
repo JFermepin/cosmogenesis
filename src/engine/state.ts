@@ -68,6 +68,8 @@ export interface GameState {
     starsProduced: Decimal;
   };
   prestige: PrestigeState;
+  /** false hasta detonar el Big Bang (prólogo); el Big Crunch lo vuelve a false. */
+  bigBangDone: boolean;
 }
 
 function zeroRecord<K extends string>(ids: readonly K[]): Record<K, Decimal> {
@@ -106,5 +108,6 @@ export function createInitialState(): GameState {
     unlocked: { eras: [], generators: [], upgrades: [], projects: [] },
     stats: { playTimeSeconds: 0, starsProduced: D(0) },
     prestige: createInitialPrestige(),
+    bigBangDone: false,
   });
 }

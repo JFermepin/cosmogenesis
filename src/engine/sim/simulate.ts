@@ -1,5 +1,6 @@
 import type { ConstantId, EraId, MilestoneId, ProjectId } from '../content';
 import { simulateOffline } from '../offline';
+import { igniteBigBang } from '../actions';
 import { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from '../prestige';
 import { progressEvents } from '../progress';
 import { constantLevels, createInitialState, type GameState } from '../state';
@@ -186,7 +187,8 @@ export function simulate(options: SimOptions = {}): SimReport {
   const maxSeconds = (options.maxHours ?? 24) * 3600;
   const sampleEvery = options.sampleEverySeconds ?? 60;
 
-  let s = createInitialState();
+  // El jugador simulado detona el Big Bang sin demora: el universo arranca en la era cuántica.
+  let s = igniteBigBang(createInitialState());
   let t = 0;
   let peak = 0;
   let current = newUniverse(0, s);
@@ -245,7 +247,7 @@ export function simulate(options: SimOptions = {}): SimReport {
         const crunched = bigCrunch(ready);
         // spendPrestige solo toca `prestige`, que no decide canBigCrunch: tiene que crunchear.
         if (crunched === ready) throw new Error(`simulate: bigCrunch did not run at t=${t}`);
-        const next = spendPrestige(crunched, profile);
+        const next = igniteBigBang(spendPrestige(crunched, profile));
         const { changed, nextStartsChanged } = crunchChanges({
           before: s,
           ready,

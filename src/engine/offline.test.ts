@@ -1,5 +1,4 @@
 import { D } from './decimal';
-import { ERAS } from './content';
 import { offlineEfficiency, productionPerSecond } from './formulas';
 import { OFFLINE_CAP_SECONDS, simulateOffline } from './offline';
 import { constantLevels, createInitialState } from './state';
@@ -72,20 +71,29 @@ describe('simulateOffline', () => {
   });
 
   it('counts stars produced offline for the Big Crunch', () => {
-    const s = makeState({ resources: eraResources('stellar'), generators: { stellarCollapse: 5 } });
+    const s = makeState({
+      era: 'stellar',
+      resources: eraResources('stellar'),
+      generators: { stellarCollapse: 5 },
+    });
     const { state, summary } = simulateOffline(s, 600);
     expect(state.stats.starsProduced.gt(0)).toBe(true);
     expect(state.stats.starsProduced.toNumber()).toBeCloseTo(summary.gains.star!.toNumber(), 6);
   });
 
-  it('reports eras and milestones reached while away', () => {
-    const unlock = ERAS.nucleosynthesis.unlock;
-    if (unlock.type !== 'resourceAtLeast') throw new Error('unexpected unlock type');
+  it('does not open eras while away: they are bought', () => {
     const s = makeState({ generators: { confinement: 1e9 } });
-    const { summary } = simulateOffline(s, 3600);
-    expect(summary.gains[unlock.resource]!.gte(unlock.amount)).toBe(true);
-    expect(summary.eras).toContain('nucleosynthesis');
-    expect(summary.milestones).toContain('firstThreeMinutes');
+    const { state, summary } = simulateOffline(s, 3600);
+    expect(summary.eras).toEqual([]);
+    expect(state.unlocked.eras).toEqual(['quantum']);
+    expect(summary.milestones).toContain('firstHadron');
+  });
+
+  it('credits nothing before the Big Bang', () => {
+    const s = makeState({ bigBangDone: false, generators: { fluctuation: 10 } });
+    const { state, summary } = simulateOffline(s, 3600);
+    expect(state).toBe(s);
+    expect(summary.seconds).toBe(0);
   });
 
   it('lists only resources that went up', () => {

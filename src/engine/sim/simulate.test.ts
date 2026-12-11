@@ -20,12 +20,17 @@ describe('considersCrunch', () => {
   const stars = { starsProduced: D(1e6) };
 
   it('considers crunching once the crunch is available', () => {
-    expect(considersCrunch(makeState({ resources: eraResources('planet'), ...stars }))).toBe(true);
-    expect(considersCrunch(makeState({ resources: eraResources('planet') }))).toBe(false);
+    expect(
+      considersCrunch(makeState({ era: 'planet', resources: eraResources('planet'), ...stars })),
+    ).toBe(true);
+    expect(considersCrunch(makeState({ era: 'planet', resources: eraResources('planet') }))).toBe(
+      false,
+    );
   });
 
   it('keeps playing the universe once the rocky planet is unlocked', () => {
     const s = makeState({
+      era: 'planet',
       resources: eraResources('planet'),
       ...stars,
       prestige: { permanentUpgrades: ['protoplanetaryDisk'] },

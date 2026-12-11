@@ -44,12 +44,17 @@ export {
 export { isStateValid } from './validate';
 export { tick, type TickResult } from './tick';
 export {
+  buyEra,
   buyGenerator,
   buyProject,
   buyUpgrade,
+  canBuyEra,
   canBuyGenerator,
   canBuyProject,
   canBuyUpgrade,
+  igniteBigBang,
+  nextEra,
+  prologueTaps,
   tap,
 } from './actions';
 export {

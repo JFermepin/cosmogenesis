@@ -41,6 +41,7 @@ export type LoadedSave = SaveData & SaveMeta;
 type Levels = Record<ConstantId, number>;
 
 export interface SerializedState {
+  bigBangDone: boolean;
   resources: Record<string, string>;
   generators: Record<string, string>;
   upgrades: string[];
@@ -80,6 +81,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
     sequence: meta.sequence,
     savedAt: meta.savedAt,
     state: {
+      bigBangDone: state.bigBangDone,
       resources: strRecord(state.resources),
       generators: strRecord(state.generators),
       upgrades: [...state.upgrades],
@@ -142,6 +144,13 @@ function decimalOr(value: unknown, fallback: Decimal): Decimal {
   const d = parseDecimal(value);
   if (d === null) throw new Corrupt();
   return d;
+}
+
+/** Booleano opcional: si falta, el default; si no es booleano, el slot está corrupto. */
+function bool(value: unknown, fallback: boolean): boolean {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'boolean') throw new Corrupt();
+  return value;
 }
 
 function seconds(value: unknown): number {
@@ -217,6 +226,8 @@ function decodeState(raw: unknown): GameState {
   const stats = raw.stats === undefined ? {} : raw.stats;
   if (!isRecord(stats)) throw new Corrupt();
   return {
+    // Si falta, se repara como hecho: nunca mostrar el prólogo en medio de una partida.
+    bigBangDone: bool(raw.bigBangDone, true),
     resources: decimalRecord(raw.resources, RESOURCE_IDS),
     generators: decimalRecord(raw.generators, GENERATOR_IDS),
     upgrades: idList(raw.upgrades, UPGRADE_IDS),

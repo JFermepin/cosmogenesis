@@ -29,7 +29,11 @@ export type MilestoneCondition = Condition | { type: 'eraUnlocked'; era: EraId }
 export interface EraDef {
   id: EraId;
   order: number;
-  unlock: Condition;
+  /**
+   * Costo de comprarla (Fase 6: las eras se compran). `null` solo en la primera: la abre el
+   * Big Bang.
+   */
+  cost: { resource: ResourceId; amount: DecimalSource } | null;
 }
 
 export interface ResourceDef {

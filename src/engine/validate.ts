@@ -26,6 +26,7 @@ function knownUniqueIds(ids: readonly string[], known: readonly string[]): boole
 export function isStateValid(state: GameState): boolean {
   const { prestige } = state;
   return (
+    typeof state.bigBangDone === 'boolean' &&
     allValidAndNonNegative(Object.values(state.resources)) &&
     allValidAndNonNegative(Object.values(state.generators)) &&
     allValidAndNonNegative([

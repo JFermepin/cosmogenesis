@@ -1,8 +1,12 @@
 import {
+  ERAS,
+  ERA_IDS,
   GENERATORS,
   PROJECTS,
+  PROLOGUE_TAPS,
   TAP_RESOURCE,
   UPGRADES,
+  type EraId,
   type GeneratorId,
   type ProjectId,
   type UpgradeId,
@@ -24,6 +28,7 @@ function withEntry<K extends string>(
 }
 
 export function tap(state: GameState): GameState {
+  if (!state.bigBangDone) return state;
   return updateProgress({
     ...state,
     resources: withEntry(
@@ -84,5 +89,48 @@ export function buyProject(state: GameState, id: ProjectId): GameState {
     ...state,
     resources: withEntry(state.resources, resource, spend(state.resources[resource], amount)),
     projects: [...state.projects, id],
+  });
+}
+
+/** Detona el Big Bang: abre la primera era. Misma referencia si ya estaba hecho. */
+export function igniteBigBang(state: GameState): GameState {
+  if (state.bigBangDone) return state;
+  return updateProgress({ ...state, bigBangDone: true });
+}
+
+/** Toques del prólogo que pide este universo. */
+export function prologueTaps(state: GameState): number {
+  return state.prestige.crunches === 0 ? PROLOGUE_TAPS.first : PROLOGUE_TAPS.afterCrunch;
+}
+
+/** La era que se puede comprar ahora (la que sigue a la última abierta), o null. */
+export function nextEra(state: GameState): EraId | null {
+  if (!state.bigBangDone) return null;
+  for (let i = 1; i < ERA_IDS.length; i++) {
+    const id = ERA_IDS[i];
+    if (!state.unlocked.eras.includes(id)) {
+      return state.unlocked.eras.includes(ERA_IDS[i - 1]) ? id : null;
+    }
+  }
+  return null;
+}
+
+export function canBuyEra(state: GameState, id: EraId): boolean {
+  const cost = ERAS[id].cost;
+  if (cost === null || nextEra(state) !== id) return false;
+  return canAfford(state.resources[cost.resource], cost.amount);
+}
+
+export function buyEra(state: GameState, id: EraId): GameState {
+  if (!canBuyEra(state, id)) return state;
+  const cost = ERAS[id].cost!;
+  return updateProgress({
+    ...state,
+    resources: withEntry(
+      state.resources,
+      cost.resource,
+      spend(state.resources[cost.resource], cost.amount),
+    ),
+    unlocked: { ...state.unlocked, eras: [...state.unlocked.eras, id] },
   });
 }

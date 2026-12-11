@@ -1,5 +1,4 @@
 import {
-  ERAS,
   ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
@@ -46,19 +45,14 @@ function addMet<T extends string>(
 }
 
 /**
- * Eras en secuencia: ERA_IDS está en orden (lo verifica content.test.ts) y una era solo se
- * agrega si la anterior ya está desbloqueada, en esta pasada o antes.
+ * Fase 6: solo la primera era se abre sola, y recién después del Big Bang. Las demás se
+ * compran con `buyEra`, así que acá nunca se agregan.
  */
 function nextEras(state: GameState): readonly EraId[] {
   const current = state.unlocked.eras;
-  const added: EraId[] = [];
-  ERA_IDS.forEach((id, i) => {
-    if (current.includes(id)) return;
-    const previousOpen =
-      i === 0 || current.includes(ERA_IDS[i - 1]) || added.includes(ERA_IDS[i - 1]);
-    if (previousOpen && isConditionMet(state, ERAS[id].unlock)) added.push(id);
-  });
-  return added.length === 0 ? current : [...current, ...added];
+  const first = ERA_IDS[0];
+  if (!state.bigBangDone || current.includes(first)) return current;
+  return [...current, first];
 }
 
 /**

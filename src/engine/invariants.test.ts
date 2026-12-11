@@ -10,12 +10,14 @@ import {
   UPGRADES,
   UPGRADE_IDS,
   bigCrunch,
+  buyEra,
   buyGenerator,
   buyPermanentUpgrade,
   buyProject,
   buyUpgrade,
-  createInitialState,
+  igniteBigBang,
   isStateValid,
+  nextEra,
   setPendingConstant,
   tap,
   tick,
@@ -60,12 +62,18 @@ function randomStep(
     const id = UPGRADE_IDS[Math.floor(random() * UPGRADE_IDS.length)];
     return { state: buyUpgrade(state, id), discarded: false };
   }
-  if (roll < 0.7) {
+  if (roll < 0.68) {
     const id = PROJECT_IDS[Math.floor(random() * PROJECT_IDS.length)];
     return { state: buyProject(state, id), discarded: false };
   }
+  if (roll < 0.7) {
+    const id = nextEra(state);
+    return { state: id === null ? state : buyEra(state, id), discarded: false };
+  }
   if (!prestigeActions) return tick(state, random() * maxDt);
-  if (roll < 0.72) return { state: bigCrunch(state), discarded: false };
+  if (roll < 0.72)
+    // Después del crunch el universo espera el Big Bang: el jugador lo detona.
+    return { state: igniteBigBang(bigCrunch(state)), discarded: false };
   if (roll < 0.74) {
     const id = CONSTANT_IDS[Math.floor(random() * CONSTANT_IDS.length)];
     return { state: unlockConstant(state, id), discarded: false };
@@ -173,7 +181,7 @@ describe('engine invariants', () => {
   // Las compras de prestige las cubre el test de números grandes (arranca con 1e300
   // Singularidades) y las eras posteriores, la corrida larga sin acciones de prestige.
   it.each([1, 2, 3, 42, 1337])('random play with seed %i keeps the state valid', (seed) => {
-    const state = run(createInitialState(), seed, 3000, 5);
+    const state = run(makeState(), seed, 3000, 5);
     const quantumGenerators = GENERATOR_IDS.filter((id) => GENERATORS[id].era === 'quantum');
     for (const id of quantumGenerators) expect(state.generators[id].gt(0)).toBe(true);
     expect(state.upgrades.some((id) => UPGRADES[id].era === 'quantum')).toBe(true);
@@ -183,7 +191,7 @@ describe('engine invariants', () => {
     // maxDt 20 (ticks de 10 s en promedio, ~4 h de juego en 5000 pasos): con el contenido
     // actual el jugador al azar no llega a la era Planeta con ticks de 5 s; con 12 ya llega,
     // así que 20 deja margen sin sumar pasos (el test sigue en pocos segundos).
-    const state = run(createInitialState(), 2, 5000, 20, false);
+    const state = run(makeState(), 2, 5000, 20, false);
     expect(state.unlocked.eras).toEqual([...ERA_IDS]);
   });
 

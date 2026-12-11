@@ -1,5 +1,4 @@
 import { D } from './decimal';
-import { createInitialState } from './state';
 import { makeState } from './testing';
 import { tick } from './tick';
 
@@ -27,12 +26,12 @@ describe('tick', () => {
   });
 
   it('accumulates play time', () => {
-    const { state } = tick(createInitialState(), 0.5);
+    const { state } = tick(makeState(), 0.5);
     expect(state.stats.playTimeSeconds).toBeCloseTo(0.5);
   });
 
   it('accumulates lifetime seconds', () => {
-    const { state } = tick(createInitialState(), 0.5);
+    const { state } = tick(makeState(), 0.5);
     expect(state.prestige.lifetimeSeconds).toBeCloseTo(0.5);
   });
 
@@ -43,7 +42,7 @@ describe('tick', () => {
   });
 
   it.each([0, -1, NaN, Infinity])('ignores invalid dt %p', (dt) => {
-    const input = createInitialState();
+    const input = makeState();
     const result = tick(input, dt);
     expect(result.state).toBe(input);
     expect(result.discarded).toBe(false);
@@ -91,4 +90,10 @@ describe('tick', () => {
     const { state } = tick(s, 2);
     expect(state.stats.starsProduced.toNumber()).toBeCloseTo(5 + state.resources.star.toNumber());
   });
+});
+
+it('produces nothing before the Big Bang', () => {
+  const s = makeState({ bigBangDone: false, generators: { fluctuation: 10 } });
+  const { state } = tick(s, 10);
+  expect(state).toBe(s);
 });

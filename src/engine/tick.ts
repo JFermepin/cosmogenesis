@@ -11,6 +11,7 @@ export interface TickResult {
 }
 
 export function tick(state: GameState, dtSeconds: number): TickResult {
+  if (!state.bigBangDone) return { state, discarded: false };
   if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {
     return { state, discarded: false };
   }

@@ -47,6 +47,14 @@ describe('migrate', () => {
   });
 });
 
+/** Campos que la v2 agrega a un guardado v1; no estaban en el fixture. */
+function stripV2Fields(envelope: Record<string, any>): void {
+  expect(envelope.saveVersion).toBe(CURRENT_SAVE_VERSION);
+  envelope.saveVersion = 1;
+  expect(envelope.state.bigBangDone).toBe(true);
+  delete envelope.state.bigBangDone;
+}
+
 describe('save v1 fixture', () => {
   it('still loads with the current code', () => {
     const migrated = migrate(JSON.parse(JSON.stringify(fixtureV1)));
@@ -59,6 +67,12 @@ describe('save v1 fixture', () => {
     expect(loaded.state.prestige.singularities.eq(3)).toBe(true);
     expect(loaded.state.prestige.constants.pending.fineStructure).toBe(-1);
     expect(loaded.state.prestige.permanentUpgrades).toEqual(['quantumFoam', 'eternalInflation']);
+    expect(loaded.state.unlocked.eras).toContain('nucleosynthesis');
+  });
+
+  it('migrates v1 to v2 with the Big Bang already done', () => {
+    const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixtureV1))))!;
+    expect(loaded.state.bigBangDone).toBe(true);
     expect(loaded.state.unlocked.eras).toContain('nucleosynthesis');
   });
 
@@ -75,6 +89,7 @@ describe('save v1 fixture', () => {
     expect(loadedUnlocked).toEqual(fixtureUnlocked);
     delete fixture.state.unlocked;
     delete reEncoded.state.unlocked;
+    stripV2Fields(reEncoded);
     expect(reEncoded).toEqual(fixture);
   });
 });

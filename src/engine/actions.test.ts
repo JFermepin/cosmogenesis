@@ -1,12 +1,17 @@
 import { D, type Decimal } from './decimal';
-import { PROJECTS } from './content';
+import { ERAS, PROJECTS, PROLOGUE_TAPS } from './content';
 import {
   buyGenerator,
   buyProject,
+  buyEra,
   buyUpgrade,
+  canBuyEra,
   canBuyGenerator,
   canBuyProject,
   canBuyUpgrade,
+  igniteBigBang,
+  nextEra,
+  prologueTaps,
   tap,
 } from './actions';
 import { createInitialState } from './state';
@@ -15,7 +20,7 @@ import { isStateValid } from './validate';
 
 describe('tap', () => {
   it('adds tapValue energy', () => {
-    expect(tap(createInitialState()).resources.energy.toNumber()).toBe(1);
+    expect(tap(makeState()).resources.energy.toNumber()).toBe(1);
     expect(tap(makeState({ upgrades: ['vacuumResonance'] })).resources.energy.toNumber()).toBe(3);
   });
 
@@ -39,7 +44,7 @@ describe('buyGenerator', () => {
   });
 
   it('returns the same state when the generator is locked', () => {
-    const base = createInitialState();
+    const base = makeState();
     const rich = { ...base, resources: { ...base.resources, energy: D(1000) } };
     expect(rich.unlocked.generators).not.toContain('quarkField');
     expect(buyGenerator(rich, 'quarkField')).toBe(rich);
@@ -138,6 +143,7 @@ describe('buyProject', () => {
   const cost = D(PROJECTS.rockyPlanet.cost.amount);
   const withHeavy = (amount: Decimal) =>
     makeState({
+      era: 'planet',
       resources: { ...eraResources('planet'), heavyElement: amount },
       prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
     });
@@ -163,7 +169,7 @@ describe('buyProject', () => {
   });
 
   it('returns the same state when the project is not unlocked yet', () => {
-    const base = createInitialState();
+    const base = makeState();
     const rich = { ...base, resources: { ...base.resources, heavyElement: cost.mul(10) } };
     expect(rich.unlocked.projects).toEqual([]);
     expect(buyProject(rich, 'rockyPlanet')).toBe(rich);
@@ -172,5 +178,75 @@ describe('buyProject', () => {
   it('tolerates floating-point noise', () => {
     const s = withHeavy(cost.mul(1 - 1e-12));
     expect(buyProject(s, 'rockyPlanet').projects).toEqual(['rockyPlanet']);
+  });
+});
+
+describe('Big Bang', () => {
+  it('a new universe starts before the Big Bang, with no era open', () => {
+    const s = createInitialState();
+    expect(s.bigBangDone).toBe(false);
+    expect(s.unlocked.eras).toEqual([]);
+  });
+
+  it('igniteBigBang opens the first era', () => {
+    const s = igniteBigBang(createInitialState());
+    expect(s.bigBangDone).toBe(true);
+    expect(s.unlocked.eras).toEqual(['quantum']);
+  });
+
+  it('igniteBigBang twice returns the same state', () => {
+    const s = igniteBigBang(createInitialState());
+    expect(igniteBigBang(s)).toBe(s);
+  });
+
+  it('a tap before the Big Bang does nothing', () => {
+    const s = createInitialState();
+    expect(tap(s)).toBe(s);
+  });
+
+  it('asks for more taps in the first universe than after a crunch', () => {
+    const first = createInitialState();
+    const later = makeState({ prestige: { crunches: 1 } });
+    expect(prologueTaps(first)).toBe(PROLOGUE_TAPS.first);
+    expect(prologueTaps(later)).toBe(PROLOGUE_TAPS.afterCrunch);
+  });
+});
+
+describe('buyEra', () => {
+  it('eras no longer open by reaching their cost', () => {
+    const s = makeState({ resources: eraResources('nucleosynthesis') });
+    expect(s.unlocked.eras).toEqual(['quantum']);
+  });
+
+  it('the next era is the one after the newest open era', () => {
+    expect(nextEra(makeState())).toBe('nucleosynthesis');
+    expect(nextEra(makeState({ era: 'stellar' }))).toBe('planet');
+    expect(nextEra(makeState({ era: 'planet' }))).toBeNull();
+    expect(nextEra(createInitialState())).toBeNull();
+  });
+
+  it('buys the next era and spends its cost', () => {
+    const cost = ERAS.nucleosynthesis.cost!;
+    const s = makeState({ resources: { [cost.resource]: D(cost.amount).mul(3) } });
+    expect(canBuyEra(s, 'nucleosynthesis')).toBe(true);
+    const next = buyEra(s, 'nucleosynthesis');
+    expect(next.unlocked.eras).toEqual(['quantum', 'nucleosynthesis']);
+    expect(next.resources[cost.resource].eq(D(cost.amount).mul(2))).toBe(true);
+  });
+
+  it('cannot buy an era it cannot afford, out of order, twice or the first one', () => {
+    const poor = makeState();
+    expect(buyEra(poor, 'nucleosynthesis')).toBe(poor);
+    const rich = makeState({ resources: eraResources('planet') });
+    expect(canBuyEra(rich, 'stellar')).toBe(false);
+    expect(canBuyEra(rich, 'quantum')).toBe(false);
+    const bought = buyEra(rich, 'nucleosynthesis');
+    expect(canBuyEra(bought, 'nucleosynthesis')).toBe(false);
+  });
+
+  it('buying an era unlocks its generators', () => {
+    const cost = ERAS.nucleosynthesis.cost!;
+    const s = buyEra(makeState({ resources: { [cost.resource]: cost.amount } }), 'nucleosynthesis');
+    expect(s.unlocked.generators).toContain('protonCapture');
   });
 });

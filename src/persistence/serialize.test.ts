@@ -282,3 +282,18 @@ describe('encodeSave / decodeSave', () => {
     expect(decodeSave(raw)!.pendingEvents).toEqual(['lastScattering']);
   });
 });
+
+describe('bigBangDone', () => {
+  it('round-trips bigBangDone', () => {
+    const loaded = decodeSave(rawSave(createInitialState()))!;
+    expect(loaded.state.bigBangDone).toBe(false);
+  });
+
+  it('repairs a missing bigBangDone as done, and rejects a non-boolean', () => {
+    const env = rawSave(makeState());
+    delete env.state.bigBangDone;
+    expect(decodeSave(env)!.state.bigBangDone).toBe(true);
+    env.state.bigBangDone = 'yes';
+    expect(decodeSave(env)).toBeNull();
+  });
+});

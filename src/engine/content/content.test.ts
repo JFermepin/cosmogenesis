@@ -82,6 +82,15 @@ describe('content integrity', () => {
     expect(events.sort()).toEqual(['mvpComplete', 'recombination']);
   });
 
+  it('only the first era opens by itself; the rest have a positive cost', () => {
+    expect(ERAS[ERA_IDS[0]].cost).toBeNull();
+    for (const id of ERA_IDS.slice(1)) {
+      const cost = ERAS[id].cost;
+      expect(cost).not.toBeNull();
+      expect(D(cost!.amount).gt(0)).toBe(true);
+    }
+  });
+
   it('era order values are unique', () => {
     const orders = ERA_IDS.map((id) => ERAS[id].order);
     expect(new Set(orders).size).toBe(orders.length);

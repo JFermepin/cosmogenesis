@@ -18,6 +18,10 @@ export interface StateOverrides {
   projects?: ProjectId[];
   starsProduced?: DecimalSource;
   prestige?: Partial<PrestigeState>;
+  /** Abre las eras hasta esta inclusive (como si se hubieran comprado). */
+  era?: EraId;
+  /** Default true: los tests arrancan después del Big Bang. */
+  bigBangDone?: boolean;
 }
 
 /** Copia los arrays y registros de prestige para que el estado no comparta referencias. */
@@ -55,20 +59,26 @@ export function makeState(overrides: StateOverrides = {}): GameState {
       starsProduced: D(overrides.starsProduced ?? base.stats.starsProduced),
     },
     prestige: copyPrestige({ ...base.prestige, ...overrides.prestige }),
+    bigBangDone: overrides.bigBangDone ?? true,
+    unlocked: {
+      ...base.unlocked,
+      eras:
+        overrides.era === undefined || overrides.bigBangDone === false
+          ? []
+          : ERA_IDS.slice(0, ERA_IDS.indexOf(overrides.era) + 1),
+    },
   });
 }
 
 /**
- * Recursos mínimos para que estén desbloqueadas todas las eras hasta `era` inclusive, leídos
- * del contenido: los tests no dependen de los umbrales de balance.
+ * Lo que cuestan las eras hasta `era` inclusive, leído del contenido: alcanza para comprarlas
+ * en orden. No las abre (para eso, la opción `era` de makeState).
  */
 export function eraResources(era: EraId): Partial<Record<ResourceId, DecimalSource>> {
   const resources: Partial<Record<ResourceId, DecimalSource>> = {};
   for (const id of ERA_IDS.slice(0, ERA_IDS.indexOf(era) + 1)) {
-    const unlock = ERAS[id].unlock;
-    if (unlock.type === 'resourceAtLeast') resources[unlock.resource] = unlock.amount;
-    else if (unlock.type !== 'always')
-      throw new Error(`eraResources: unsupported unlock for ${id}`);
+    const cost = ERAS[id].cost;
+    if (cost) resources[cost.resource] = cost.amount;
   }
   return resources;
 }
