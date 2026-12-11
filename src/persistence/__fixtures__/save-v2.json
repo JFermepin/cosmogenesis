@@ -89,6 +89,7 @@
       "discoveredArchetypes": [
         "fiery"
       ],
+      "activeArchetype": "fiery",
       "tieredLevels": {
         "stellarForge": 2
       }

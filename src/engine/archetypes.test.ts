@@ -6,7 +6,8 @@ import {
 } from './archetypes';
 import { CONSTANT_IDS, type ConstantId } from './content';
 import { offlineEfficiency, productionPerSecond, projectCost, tapValue } from './formulas';
-import { bigCrunch } from './prestige';
+import { bigCrunch, unlockConstant } from './prestige';
+import { updateProgress } from './progress';
 import { constantLevels } from './state';
 import { makeState } from './testing';
 import { D } from './decimal';
@@ -123,5 +124,49 @@ describe('archetype effects', () => {
     const frozen = withActive(lv(-3, 0, 3));
     expect(offlineEfficiency(frozen).lte(1)).toBe(true);
     expect(offlineEfficiency(frozen).eq(1)).toBe(true);
+  });
+});
+
+describe('the archetype is fixed for the universe', () => {
+  it('unlocking a constant mid-universe does not lose extreme', () => {
+    const s = makeState({
+      prestige: {
+        singularities: D(1e9),
+        unlockedConstants: ['gravity'],
+        constants: { active: lv(3), pending: lv(3) },
+      },
+    });
+    expect(activeArchetype(s)).toBe('extreme');
+    const next = unlockConstant(s, 'fineStructure');
+    expect(next.prestige.unlockedConstants).toContain('fineStructure');
+    expect(activeArchetype(next)).toBe('extreme');
+  });
+
+  it('unlocking a constant mid-universe does not win fine-tuned nor discover it', () => {
+    const s = makeState({
+      prestige: {
+        singularities: D(1e9),
+        unlockedConstants: ['gravity', 'fineStructure'],
+        constants: { active: lv(0, 1), pending: lv(0, 1) },
+      },
+    });
+    expect(activeArchetype(s)).toBeNull();
+    const next = updateProgress(unlockConstant(s, 'darkEnergy'));
+    expect(next.prestige.unlockedConstants).toContain('darkEnergy');
+    expect(activeArchetype(next)).toBeNull();
+    expect(next.prestige.discoveredArchetypes).toEqual([]);
+  });
+
+  it('the Big Crunch fixes the archetype with the constants unlocked at that moment', () => {
+    const s = makeState({
+      starsProduced: 1e6,
+      prestige: {
+        unlockedConstants: ALL,
+        constants: { active: lv(), pending: lv(0, 1) },
+      },
+    });
+    const next = bigCrunch(s);
+    expect(activeArchetype(next)).toBe('fineTuned');
+    expect(next.prestige.discoveredArchetypes).toEqual(['fineTuned']);
   });
 });

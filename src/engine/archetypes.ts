@@ -34,9 +34,9 @@ export function archetypeFor(levels: Levels, unlocked: readonly ConstantId[]): A
   return ARCHETYPE_IDS.find((id) => matches(ARCHETYPES[id].condition, levels, unlocked)) ?? null;
 }
 
-/** El arquetipo del universo actual (constantes activas). */
+/** El arquetipo del universo actual: el que quedó fijado al empezarlo. */
 export function activeArchetype(state: GameState): ArchetypeId | null {
-  return archetypeFor(state.prestige.constants.active, state.prestige.unlockedConstants);
+  return state.prestige.activeArchetype;
 }
 
 /** El que formarían las constantes elegidas para el próximo universo (vista previa de la UI). */

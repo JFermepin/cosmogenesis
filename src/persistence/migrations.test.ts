@@ -56,6 +56,8 @@ function stripV2Fields(envelope: Record<string, any>): void {
   delete envelope.state.bigBangDone;
   expect(envelope.state.prestige.discoveredArchetypes).toEqual([]);
   delete envelope.state.prestige.discoveredArchetypes;
+  expect(envelope.state.prestige.activeArchetype).toBeNull();
+  delete envelope.state.prestige.activeArchetype;
   expect(envelope.state.prestige.tieredLevels).toEqual({ stellarForge: 0 });
   delete envelope.state.prestige.tieredLevels;
   expect(envelope.state.stats.lastBurstAt).toBeNull();
@@ -109,6 +111,7 @@ describe('save v2 fixture', () => {
     expect(loaded.state.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar']);
     expect(loaded.state.prestige.tieredLevels.stellarForge).toBe(2);
     expect(loaded.state.prestige.discoveredArchetypes).toEqual(['fiery']);
+    expect(loaded.state.prestige.activeArchetype).toBe('fiery');
     expect(loaded.state.stats.lastBurstAt).not.toBeNull();
   });
 

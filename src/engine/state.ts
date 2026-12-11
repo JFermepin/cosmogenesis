@@ -42,6 +42,11 @@ export interface PrestigeState {
   permanentUpgrades: readonly PermanentUpgradeId[];
   /** Arquetipos que el jugador ya formó alguna vez (sobreviven al Big Crunch). */
   discoveredArchetypes: readonly ArchetypeId[];
+  /**
+   * Arquetipo del universo en curso: se fija al empezarlo (Big Crunch) y no cambia hasta el
+   * próximo, aunque a mitad de universo se desbloquee una constante.
+   */
+  activeArchetype: ArchetypeId | null;
   /** Nivel de cada mejora por niveles (0 = sin comprar). */
   tieredLevels: Readonly<Record<TieredUpgradeId, number>>;
 }
@@ -115,6 +120,7 @@ export function createInitialPrestige(): PrestigeState {
     unlockedConstants: [],
     permanentUpgrades: [],
     discoveredArchetypes: [],
+    activeArchetype: null,
     tieredLevels: tieredLevels(),
   };
 }

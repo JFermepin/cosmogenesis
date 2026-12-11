@@ -1,3 +1,4 @@
+import { archetypeFor } from './archetypes';
 import { canAfford, spend } from './afford';
 import {
   CONSTANTS,
@@ -54,6 +55,8 @@ export function bigCrunch(state: GameState): GameState {
     totalSingularities: prestige.totalSingularities.add(gain),
     crunches: prestige.crunches + 1,
     constants: { active: { ...prestige.constants.pending }, pending: prestige.constants.pending },
+    // La foto del arquetipo: se evalúa con las constantes desbloqueadas ahora, al empezar.
+    activeArchetype: archetypeFor(prestige.constants.pending, prestige.unlockedConstants),
   };
   const fresh = createInitialState();
   const generators = { ...fresh.generators };

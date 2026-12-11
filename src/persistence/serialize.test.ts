@@ -6,6 +6,7 @@ import {
   createInitialState,
   type Decimal,
   redHotBurst,
+  TIERED_UPGRADES,
   type GameState,
 } from '@/engine';
 import { makeState } from '@/engine/testing';
@@ -314,8 +315,16 @@ describe('tieredLevels', () => {
     const s = makeState({ prestige: { tieredLevels: { stellarForge: 3 } } });
     const env = rawSave(s);
     expect(decodeSave(env)!.state.prestige.tieredLevels.stellarForge).toBe(3);
+    // Un nivel de más (el contenido se recalibró) se recorta al último; lo inválido descarta.
     env.state.prestige.tieredLevels.stellarForge = 99;
+    expect(decodeSave(env)!.state.prestige.tieredLevels.stellarForge).toBe(
+      TIERED_UPGRADES.stellarForge.tiers.length,
+    );
+    env.state.prestige.tieredLevels.stellarForge = -1;
     expect(decodeSave(env)).toBeNull();
+    env.state.prestige.tieredLevels.stellarForge = 1.5;
+    expect(decodeSave(env)).toBeNull();
+    env.state.prestige.tieredLevels.stellarForge = 3;
     delete env.state.prestige.tieredLevels;
     expect(decodeSave(env)!.state.prestige.tieredLevels.stellarForge).toBe(0);
   });
@@ -330,5 +339,29 @@ describe('lastBurstAt', () => {
     expect(decodeSave(env)!.state.stats.lastBurstAt).toBeNull();
     env.state.stats.lastBurstAt = 'x';
     expect(decodeSave(env)).toBeNull();
+  });
+});
+
+describe('activeArchetype', () => {
+  it('round-trips the fixed archetype, even if the constants no longer form it', () => {
+    const s = makeState({ prestige: { activeArchetype: 'extreme' } });
+    expect(decodeSave(rawSave(s))!.state.prestige.activeArchetype).toBe('extreme');
+  });
+
+  it('repairs a missing or unknown one from the active constants', () => {
+    const s = makeState({
+      prestige: {
+        unlockedConstants: ['gravity', 'fineStructure'],
+        constants: {
+          active: constantLevels({ gravity: 2, fineStructure: 2 }),
+          pending: constantLevels(),
+        },
+      },
+    });
+    const env = rawSave(s);
+    delete env.state.prestige.activeArchetype;
+    expect(decodeSave(env)!.state.prestige.activeArchetype).toBe('fiery');
+    env.state.prestige.activeArchetype = 'nope';
+    expect(decodeSave(env)!.state.prestige.activeArchetype).toBe('fiery');
   });
 });

@@ -13,6 +13,7 @@ import {
   TIERED_UPGRADES,
   TIERED_UPGRADE_IDS,
   UPGRADE_IDS,
+  archetypeFor,
   createInitialPrestige,
   createInitialState,
   isStateValid,
@@ -62,6 +63,7 @@ export interface SerializedState {
     unlockedConstants: string[];
     permanentUpgrades: string[];
     discoveredArchetypes: string[];
+    activeArchetype: string | null;
     tieredLevels: Record<string, number>;
   };
 }
@@ -116,6 +118,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         unlockedConstants: [...prestige.unlockedConstants],
         permanentUpgrades: [...prestige.permanentUpgrades],
         discoveredArchetypes: [...prestige.discoveredArchetypes],
+        activeArchetype: prestige.activeArchetype,
         tieredLevels: { ...prestige.tieredLevels },
       },
     },
@@ -190,15 +193,11 @@ function tiered(raw: unknown): Record<TieredUpgradeId, number> {
     TIERED_UPGRADE_IDS.map((id) => {
       const l = source[id];
       if (l === undefined) return [id, 0];
-      if (
-        typeof l !== 'number' ||
-        !Number.isInteger(l) ||
-        l < 0 ||
-        l > TIERED_UPGRADES[id].tiers.length
-      ) {
+      if (typeof l !== 'number' || !Number.isInteger(l) || l < 0) {
         throw new Corrupt();
       }
-      return [id, l];
+      // El tope sale de contenido que se recalibra: un nivel de más se recorta, no descarta.
+      return [id, Math.min(l, TIERED_UPGRADES[id].tiers.length)];
     }),
   ) as Record<TieredUpgradeId, number>;
 }
@@ -237,15 +236,23 @@ function decodePrestige(raw: unknown): GameState['prestige'] {
     ) as Levels;
   const singularities = decimalOr(raw.singularities, initial.singularities);
   const total = decimalOr(raw.totalSingularities, initial.totalSingularities);
+  const constantsActive = lock(levels(constants.active));
+  // Sin foto guardada (guardado viejo o dato inválido): la que forman las constantes activas.
+  const savedArchetype = ARCHETYPE_IDS.find((id) => id === raw.activeArchetype);
+  const activeArchetype =
+    raw.activeArchetype === null
+      ? null
+      : (savedArchetype ?? archetypeFor(constantsActive, unlockedConstants));
   return {
     singularities,
     totalSingularities: total.lt(singularities) ? singularities : total,
     crunches: crunches as number,
     lifetimeSeconds: seconds(raw.lifetimeSeconds),
-    constants: { active: lock(levels(constants.active)), pending: lock(levels(constants.pending)) },
+    constants: { active: constantsActive, pending: lock(levels(constants.pending)) },
     unlockedConstants,
     permanentUpgrades: idList(raw.permanentUpgrades, PERMANENT_UPGRADE_IDS),
     discoveredArchetypes: idList(raw.discoveredArchetypes, ARCHETYPE_IDS),
+    activeArchetype,
     tieredLevels: tiered(raw.tieredLevels),
   };
 }

@@ -65,6 +65,7 @@ export function isStateValid(state: GameState): boolean {
     knownUniqueIds(prestige.unlockedConstants, CONSTANT_IDS) &&
     knownUniqueIds(prestige.permanentUpgrades, PERMANENT_UPGRADE_IDS) &&
     knownUniqueIds(prestige.discoveredArchetypes, ARCHETYPE_IDS) &&
+    (prestige.activeArchetype === null || ARCHETYPE_IDS.includes(prestige.activeArchetype)) &&
     tieredLevelsValid(prestige.tieredLevels) &&
     prestige.totalSingularities.gte(prestige.singularities)
   );

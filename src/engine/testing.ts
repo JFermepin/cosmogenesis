@@ -8,6 +8,7 @@ import {
   type ResourceId,
   type UpgradeId,
 } from './content';
+import { archetypeFor } from './archetypes';
 import { updateProgress } from './progress';
 import { createInitialState, tieredLevels, type GameState, type PrestigeState } from './state';
 
@@ -22,6 +23,15 @@ export interface StateOverrides {
   era?: EraId;
   /** Default true: los tests arrancan después del Big Bang. */
   bigBangDone?: boolean;
+}
+
+/** Si el test no fija el arquetipo activo, sale de las constantes activas que pide. */
+function withArchetype(prestige: PrestigeState, overrides: StateOverrides): PrestigeState {
+  if (overrides.prestige?.activeArchetype !== undefined) return prestige;
+  return {
+    ...prestige,
+    activeArchetype: archetypeFor(prestige.constants.active, prestige.unlockedConstants),
+  };
 }
 
 /** Copia los arrays y registros de prestige para que el estado no comparta referencias. */
@@ -60,7 +70,7 @@ export function makeState(overrides: StateOverrides = {}): GameState {
       ...base.stats,
       starsProduced: D(overrides.starsProduced ?? base.stats.starsProduced),
     },
-    prestige: copyPrestige({ ...base.prestige, ...overrides.prestige }),
+    prestige: copyPrestige(withArchetype({ ...base.prestige, ...overrides.prestige }, overrides)),
     bigBangDone: overrides.bigBangDone ?? true,
     unlocked: {
       ...base.unlocked,
