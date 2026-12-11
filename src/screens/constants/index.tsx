@@ -2,8 +2,11 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { CONSTANT_IDS, PERMANENT_UPGRADE_IDS } from '@/engine';
 import { spacing, type } from '@/theme';
+import { ArchetypeList } from './archetype-list';
+import { ArchetypePreview } from './archetype-preview';
 import { ConstantRow } from './constant-row';
 import { CrunchCard } from './crunch-card';
+import { ForgeRow } from './forge-row';
 import { PermanentRow } from './permanent-row';
 
 export function ConstantsScreen() {
@@ -18,11 +21,14 @@ export function ConstantsScreen() {
       {CONSTANT_IDS.map((id, i) => (
         <ConstantRow key={id} id={id} index={i} />
       ))}
+      <ArchetypePreview index={CONSTANT_IDS.length} />
+      <ArchetypeList index={CONSTANT_IDS.length + 1} />
       <Text style={[type.heading, styles.section]} accessibilityRole="header">
         {t('constants.sectionPermanents')}
       </Text>
+      <ForgeRow />
       {PERMANENT_UPGRADE_IDS.map((id, i) => (
-        <PermanentRow key={id} id={id} index={i} />
+        <PermanentRow key={id} id={id} index={i + 1} />
       ))}
     </ScrollView>
   );

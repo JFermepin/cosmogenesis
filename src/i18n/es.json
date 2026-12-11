@@ -241,6 +241,56 @@
       "description": "Alrededor de las estrellas jóvenes gira un disco de gas y polvo donde se forman los planetas. Habilita el planeta rocoso."
     }
   },
+  "tiered": {
+    "stellarForge": {
+      "name": "Forja estelar",
+      "description": "Tocar rápido calienta el cosmos y cada toque rinde más. La Forja sube el techo de ese multiplicador."
+    }
+  },
+  "archetype": {
+    "preview": "Esta combinación forma: {{name}}",
+    "none": "Ningún arquetipo",
+    "new": "nuevo",
+    "hidden": "???",
+    "remaining": "{{value}} por descubrir",
+    "current": "Universo actual: {{name}}",
+    "currentNone": "Universo actual: sin arquetipo",
+    "currentHint": "Se fija con cada Big Crunch: cambiar las constantes no lo modifica hasta el próximo universo.",
+    "section": "Arquetipos",
+    "sectionHint": "Cada combinación de constantes forma un tipo de universo con su propio bono.",
+    "lockedA11y": "Arquetipo sin descubrir",
+    "lockedHint": "Probá otras combinaciones de constantes para descubrirlo.",
+    "fineTuned": {
+      "name": "Universo afinado",
+      "bonus": "Planeta rocoso: cuesta {{value}} % menos",
+      "fact": "Un cambio de unos pocos por ciento en la fuerza electromagnética impediría que las estrellas fabriquen carbono u oxígeno en cantidad. Esa coincidencia se llama ajuste fino y inspira el principio antrópico."
+    },
+    "extreme": {
+      "name": "Universo extremo",
+      "bonus": "Todos los generadores: producción ×{{value}}",
+      "fact": "La teoría de cuerdas admite un enorme paisaje de universos posibles, cada uno con constantes distintas. Se suele citar la cifra de 10^500 configuraciones, aunque es solo una estimación."
+    },
+    "greatCollapse": {
+      "name": "Gran colapso",
+      "bonus": "Formación estelar: producción ×{{value}}",
+      "fact": "Con la energía oscura adecuada, la expansión podría frenarse y revertirse hasta un Big Crunch. Las observaciones actuales indican que nuestro universo, en cambio, se expande cada vez más rápido."
+    },
+    "fiery": {
+      "name": "Universo ardiente",
+      "bonus": "Supernovas: producción ×{{value}}",
+      "fact": "Las estrellas de más de unas 8 masas solares terminan su vida como supernovas, y fabrican gran parte de los elementos pesados. En el juego, una gravedad fuerte y una fusión eficiente las multiplican."
+    },
+    "bigFreeze": {
+      "name": "Gran congelación",
+      "bonus": "Progreso sin conexión: +{{value}} %",
+      "fact": "En 1998, observar supernovas lejanas reveló que la expansión del universo se acelera por la energía oscura. Si sigue así, las galaxias lejanas saldrán de nuestro horizonte y el universo se enfriará hacia una muerte térmica."
+    },
+    "luminous": {
+      "name": "Universo luminoso",
+      "bonus": "Cada toque: ×{{value}}",
+      "fact": "La constante de estructura fina, α ≈ 1/137, mide la intensidad de la fuerza electromagnética, es decir, cuánto interactúan la luz y la materia con carga. Es un número puro, sin unidades."
+    }
+  },
   "fx": {
     "gain": "+{{value}}",
     "spend": "-{{value}}",
@@ -280,7 +330,8 @@
     "locked": "???",
     "lockedA11y": "Entrada bloqueada",
     "lockedHint": "Seguí avanzando para descubrir esta entrada.",
-    "expandHint": "Tocá para leer la entrada completa."
+    "expandHint": "Tocá para leer la entrada completa.",
+    "archetypes": "Arquetipos descubiertos"
   },
   "projects": {
     "buy": "Completar · {{cost}} {{resource}}",
@@ -357,7 +408,15 @@
     "permanentBuy": "Comprar · {{value}} ✦",
     "permanentBuyA11y": "Comprar {{name}} por {{value}} Singularidades",
     "permanentOwned": "Comprada",
-    "lockedA11y": "Bloqueada"
+    "lockedA11y": "Bloqueada",
+    "forge": {
+      "level": "Nivel {{value}} de {{total}}",
+      "ceiling": "Techo actual: ×{{value}} con calor al máximo",
+      "nextCeiling": "Próximo nivel: ×{{value}}",
+      "buy": "Mejorar · {{value}} ✦",
+      "buyA11y": "Mejorar {{name}} por {{value}} Singularidades",
+      "max": "Nivel máximo"
+    }
   },
   "crunch": {
     "explain": "Colapsá el universo: perdés recursos, generadores y mejoras, y ganás Singularidades según las estrellas que se formaron.",

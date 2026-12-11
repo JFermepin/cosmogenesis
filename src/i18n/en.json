@@ -241,6 +241,56 @@
       "description": "Young stars are surrounded by a disk of gas and dust where planets form. Unlocks the rocky planet."
     }
   },
+  "tiered": {
+    "stellarForge": {
+      "name": "Stellar Forge",
+      "description": "Tapping fast heats the cosmos and every tap pays more. The Forge raises the ceiling of that multiplier."
+    }
+  },
+  "archetype": {
+    "preview": "This combination forms: {{name}}",
+    "none": "No archetype",
+    "new": "new",
+    "hidden": "???",
+    "remaining": "{{value}} left to discover",
+    "current": "Current universe: {{name}}",
+    "currentNone": "Current universe: no archetype",
+    "currentHint": "It is set at every Big Crunch: changing the constants does not affect it until the next universe.",
+    "section": "Archetypes",
+    "sectionHint": "Each combination of constants forms a type of universe with its own bonus.",
+    "lockedA11y": "Undiscovered archetype",
+    "lockedHint": "Try other combinations of constants to discover it.",
+    "fineTuned": {
+      "name": "Fine-tuned Universe",
+      "bonus": "Rocky planet: costs {{value}}% less",
+      "fact": "A change of just a few percent in the electromagnetic force would keep stars from making much carbon or oxygen. This coincidence is called fine-tuning and inspires the anthropic principle."
+    },
+    "extreme": {
+      "name": "Extreme Universe",
+      "bonus": "All generators: production ×{{value}}",
+      "fact": "String theory allows a vast landscape of possible universes, each with different constants. The figure of 10^500 configurations is often quoted, although it is only an estimate."
+    },
+    "greatCollapse": {
+      "name": "Great Collapse",
+      "bonus": "Star formation: production ×{{value}}",
+      "fact": "With the right dark energy, expansion could slow and reverse into a Big Crunch. Current observations show that our universe, on the contrary, expands faster and faster."
+    },
+    "fiery": {
+      "name": "Fiery Universe",
+      "bonus": "Supernovae: production ×{{value}}",
+      "fact": "Stars of more than about 8 solar masses end their lives as supernovae, and make much of the heavy elements. In the game, strong gravity and efficient fusion multiply them."
+    },
+    "bigFreeze": {
+      "name": "Big Freeze",
+      "bonus": "Offline progress: +{{value}}%",
+      "fact": "In 1998, observing distant supernovae revealed that the expansion of the universe is accelerating because of dark energy. If it continues, distant galaxies will leave our horizon and the universe will cool toward a heat death."
+    },
+    "luminous": {
+      "name": "Luminous Universe",
+      "bonus": "Every tap: ×{{value}}",
+      "fact": "The fine-structure constant, α ≈ 1/137, measures the strength of the electromagnetic force, that is, how strongly light and charged matter interact. It is a pure number, with no units."
+    }
+  },
   "fx": {
     "gain": "+{{value}}",
     "spend": "-{{value}}",
@@ -280,7 +330,8 @@
     "locked": "???",
     "lockedA11y": "Locked entry",
     "lockedHint": "Keep going to discover this entry.",
-    "expandHint": "Tap to read the full entry."
+    "expandHint": "Tap to read the full entry.",
+    "archetypes": "Discovered archetypes"
   },
   "projects": {
     "buy": "Complete · {{cost}} {{resource}}",
@@ -357,7 +408,15 @@
     "permanentBuy": "Buy · {{value}} ✦",
     "permanentBuyA11y": "Buy {{name}} for {{value}} Singularities",
     "permanentOwned": "Owned",
-    "lockedA11y": "Locked"
+    "lockedA11y": "Locked",
+    "forge": {
+      "level": "Level {{value}} of {{total}}",
+      "ceiling": "Current ceiling: ×{{value}} at maximum heat",
+      "nextCeiling": "Next level: ×{{value}}",
+      "buy": "Upgrade · {{value}} ✦",
+      "buyA11y": "Upgrade {{name}} for {{value}} Singularities",
+      "max": "Maximum level"
+    }
   },
   "crunch": {
     "explain": "Collapse the universe: you lose resources, generators and upgrades, and earn Singularities based on the stars that formed.",
