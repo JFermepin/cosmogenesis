@@ -115,7 +115,7 @@ float webGlow(float2 p) {
       float t = clamp(dot(p - e.xy, ab) / len2, 0.0, 1.0);
       float near = 1.0 - 2.0 * min(t, 1.0 - t);
       float reach = clamp(webA.x * 1.5 - fract(float(i) * 0.37) * 0.5, 0.0, 1.0);
-      if (1.0 - near <= reach) {
+      if (reach > 0.0 && 1.0 - near <= reach) {
         float side = mod(float(i), 2.0) * 2.0 - 1.0;
         float2 n = float2(-ab.y, ab.x) / len;
         float2 c = e.xy + ab * t + n * (side * 0.12 * len * sin(3.14159 * t));
@@ -168,7 +168,7 @@ float sceneValue(float id, float f, float2 cell) {
   float sun = fxB.w > 0.0 ? fxB.w * max(0.0, 0.5 - length(cell + 0.5 - fxB.yz) / width * 1.7) : 0.0;
   v = v * (1.0 - fxA.w) + fxA.x + ring + sun;
   // darkAges: los filamentos y las estrellas iluminan el propio fondo.
-  if (webA.y > 0.0) v += webA.y * (0.8 * webGlow(cell + 0.5)) + starLight(cell + 0.5);
+  if (webA.y > 0.0) v += webA.y * (0.8 * webGlow(cell + 0.5) + starLight(cell + 0.5));
   return clamp(v, 0.0, 0.999);
 }
 

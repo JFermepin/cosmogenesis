@@ -310,6 +310,7 @@ describe('liveEffects', () => {
       expect(cues).toHaveLength(1);
       expect(cues[0].atMs).toBe(500);
       expect(cues[0].title?.key).toBe('fx.newEra');
+      expect(buy(true).steps[0].sequence!.labels).toEqual(['stellar']);
     });
 
     it('the sequence waits for the supernova when stardust comes with the era', () => {

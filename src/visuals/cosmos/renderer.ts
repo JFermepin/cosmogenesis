@@ -118,8 +118,8 @@ const FIRED_WARM = 8;
 /** Disolución corta al saltear `cooling` antes de `hit3`. */
 const SKIP_DISSOLVE_SECONDS = 0.25;
 /** Las estrellas del corte: tenues y casi quietas. */
-const COOLING_QUIET_STAR_ALPHA = 0.22;
-const COOLING_QUIET_STAR_SPEED = 0.12;
+const QUIET_STAR_ALPHA = 0.22;
+const QUIET_STAR_SPEED = 0.12;
 /** `darkAges`: las estrellas viejas quedan tenues hasta el destello, y este suelta el universo viejo. */
 const DARK_AGES_FADE_MS = SEQUENCES.darkAges[0].ms;
 const DARK_AGES_LIGHT_MS = phaseStart('darkAges', 'light');
@@ -1197,7 +1197,7 @@ export function renderCosmos(
     const quiet =
       (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_HIT3_MS) ||
       (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS);
-    if (quiet) drawStars(r, COOLING_QUIET_STAR_ALPHA, t * COOLING_QUIET_STAR_SPEED);
+    if (quiet) drawStars(r, QUIET_STAR_ALPHA, t * QUIET_STAR_SPEED);
     else drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
     if (!input.dimmed && !quiet) {
       const keep =

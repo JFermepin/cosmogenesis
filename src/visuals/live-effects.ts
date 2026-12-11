@@ -125,8 +125,9 @@ export function darkAgesSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
     sound: { kind: 'newEra', era },
     rollLabel: true,
   };
+  // Con movimiento reducido no hay recorrido: el rótulo es directamente el de la era nueva.
+  if (reduceMotion) return { kind: 'darkAges', era, labels: [era], cues: [title] };
   const labels: TimeLabel[] = ['nucleosynthesis', 'recombination', era];
-  if (reduceMotion) return { kind: 'darkAges', era, labels, cues: [title] };
   const ignites: SequenceCue[] = [];
   for (let k = 0; k < DARK_AGES_SOUND_STARS; k++) {
     ignites.push({
