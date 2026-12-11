@@ -334,13 +334,24 @@ const hot = (random: Random) => [
   noise(random, 0.5, 0.12, 0, 8000, 1500),
 ];
 
-/** Barrido descendente con ruido que crece y, a los 1,4 s, la fanfarria del Big Bang. */
+/** Barrido descendente con ruido que crece: la caída hacia la singularidad. */
 const crunch = (random: Random) => [
   tone('square', 1400, 50, 1.3, 0.06),
   noise(random, 1.3, 0.15, 0, 300, 6000, true),
-  ...arpeggio('square', [523, 659, 784, 1046, 1318, 1568, 2093], 0.12, 0.05, 0.05, 1.4),
-  tone('triangle', 65, 65, 1.2, 0.25, 1.4),
-  noise(random, 0.8, 0.3, 1.4, 9000, 300),
+];
+
+/** Toque del prólogo: un pulso suave y grave, como un latido pequeño. */
+const prologueTap = () => [
+  tone('triangle', 330, 440, 0.1, 0.12),
+  tone('square', 880, 880, 0.04, 0.02, 0.01),
+];
+
+/** La detonación: estallido de ruido, bajo que cae y la fanfarria del universo naciendo. */
+const bigBang = (random: Random) => [
+  noise(random, 0.9, 0.3, 0, 9000, 300),
+  tone('triangle', 65, 40, 1.4, 0.28),
+  tone('square', 1400, 200, 0.25, 0.05),
+  ...arpeggio('square', [523, 659, 784, 1046, 1318, 1568, 2093], 0.12, 0.05, 0.05, 0.25),
 ];
 
 const midi = (note: number) => 440 * Math.pow(2, (note - 69) / 12);
@@ -371,6 +382,9 @@ export function musicLoop(era: EraId): { voices: Voice[]; length: number; stepSa
 
 function effectVoices(id: SoundId): Voice[] {
   const random = seededRandom(id);
+  // Ids con guion propio: no entran en el esquema `tipo-era-extra`.
+  if (id === 'prologue-tap') return prologueTap();
+  if (id === 'big-bang') return bigBang(random);
   const [kind, era, extra] = id.split('-') as [string, EraId, string?];
   switch (kind) {
     case 'tap':

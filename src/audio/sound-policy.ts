@@ -38,7 +38,9 @@ export type SoundEvent =
   | { type: 'newEra' }
   | { type: 'milestone'; supernova: boolean }
   | { type: 'threshold'; threshold: Threshold }
-  | { type: 'crunch' };
+  | { type: 'crunch' }
+  | { type: 'prologueTap' }
+  | { type: 'bigBang' };
 
 export type SfxId =
   | `tap-${EraId}-${number}`
@@ -50,7 +52,9 @@ export type SfxId =
   | 'nope'
   | 'hot'
   | 'supernova'
-  | 'crunch';
+  | 'crunch'
+  | 'prologue-tap'
+  | 'big-bang';
 export type MusicId = `music-${EraId}`;
 export type SoundId = SfxId | MusicId;
 
@@ -84,6 +88,10 @@ export function soundFor(event: SoundEvent, era: EraId, settings: SoundSettings)
     case 'hot':
     case 'crunch':
       return event.type;
+    case 'prologueTap':
+      return 'prologue-tap';
+    case 'bigBang':
+      return 'big-bang';
   }
 }
 
@@ -101,6 +109,8 @@ const HAPTICS: Readonly<Record<SoundEvent['type'], HapticKind>> = {
   milestone: 'heavy',
   threshold: 'heavy',
   crunch: 'heavy',
+  prologueTap: 'light',
+  bigBang: 'heavy',
 };
 
 export function hapticFor(event: SoundEvent, settings: SoundSettings): HapticKind | null {
@@ -127,4 +137,6 @@ export const ALL_SOUND_IDS: readonly SoundId[] = [
   'hot',
   'supernova',
   'crunch',
+  'prologue-tap',
+  'big-bang',
 ];

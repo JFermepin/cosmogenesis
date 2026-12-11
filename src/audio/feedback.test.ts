@@ -37,6 +37,8 @@ describe('feedback effects', () => {
     feedback.milestone('firstHadron');
     feedback.threshold(25);
     feedback.bigCrunch();
+    feedback.prologueTap();
+    feedback.bigBang();
     expect(effects).toEqual([
       'tap-quantum-0',
       'buy-quantum',
@@ -46,6 +48,8 @@ describe('feedback effects', () => {
       'milestone-quantum',
       'threshold-quantum-25',
       'crunch',
+      'prologue-tap',
+      'big-bang',
     ]);
     expect(haptics).toEqual([
       'light',
@@ -55,6 +59,8 @@ describe('feedback effects', () => {
       'heavy',
       'heavy',
       'heavy',
+      'heavy',
+      'light',
       'heavy',
     ]);
   });

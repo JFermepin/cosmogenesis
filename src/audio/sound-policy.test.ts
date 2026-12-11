@@ -43,6 +43,12 @@ describe('sound policy', () => {
     expect(soundFor({ type: 'crunch' }, 'planet', ON)).toBe('crunch');
   });
 
+  it('gives the prologue and the detonation their own sounds', () => {
+    expect(soundFor({ type: 'prologueTap' }, 'quantum', ON)).toBe('prologue-tap');
+    expect(soundFor({ type: 'bigBang' }, 'quantum', ON)).toBe('big-bang');
+    expect(ALL_SOUND_IDS).toEqual(expect.arrayContaining(['prologue-tap', 'big-bang']));
+  });
+
   it('gives the supernova its own sound whatever the current era is', () => {
     expect(soundFor({ type: 'milestone', supernova: false }, 'stellar', ON)).toBe(
       'milestone-stellar',
@@ -64,6 +70,8 @@ describe('sound policy', () => {
     expect(hapticFor({ type: 'buy' }, ON)).toBe('medium');
     expect(hapticFor({ type: 'nope' }, ON)).toBe('reject');
     expect(hapticFor({ type: 'crunch' }, ON)).toBe('heavy');
+    expect(hapticFor({ type: 'prologueTap' }, ON)).toBe('light');
+    expect(hapticFor({ type: 'bigBang' }, ON)).toBe('heavy');
     expect(hapticFor({ type: 'buy' }, { ...ON, haptics: false })).toBeNull();
   });
 
@@ -79,7 +87,7 @@ describe('sound policy', () => {
 
   it('lists every sound once', () => {
     expect(new Set(ALL_SOUND_IDS).size).toBe(ALL_SOUND_IDS.length);
-    // 28 toques + 4×(compra, impacto, era, hito, música) + 16 umbrales + 4 compartidos.
-    expect(ALL_SOUND_IDS).toHaveLength(68);
+    // 28 toques + 4×(compra, impacto, era, hito, música) + 16 umbrales + 6 compartidos.
+    expect(ALL_SOUND_IDS).toHaveLength(70);
   });
 });

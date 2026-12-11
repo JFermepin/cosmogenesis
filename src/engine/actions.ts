@@ -5,6 +5,7 @@ import {
   PROJECTS,
   PROLOGUE_TAPS,
   RED_HOT_BURST,
+  RESOURCE_IDS,
   TAP_RESOURCE,
   UPGRADES,
   type EraId,
@@ -147,6 +148,8 @@ export function canRedHotBurst(state: GameState): boolean {
 export function redHotBurst(state: GameState): GameState {
   if (!canRedHotBurst(state)) return state;
   const produced = addProduction(state, RED_HOT_BURST.seconds);
+  // Sin producción no hay ráfaga: no gastar el enfriamiento.
+  if (RESOURCE_IDS.every((id) => !produced.resources[id].gt(state.resources[id]))) return state;
   const next = updateProgress({
     ...produced,
     stats: { ...produced.stats, lastBurstAt: state.stats.playTimeSeconds },

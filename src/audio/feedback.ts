@@ -37,6 +37,10 @@ export interface Feedback {
   milestone(id: MilestoneId): void;
   threshold(threshold: Threshold): void;
   bigCrunch(): void;
+  /** Un toque del prólogo (suave). */
+  prologueTap(): void;
+  /** La detonación del Big Bang (fuerte). */
+  bigBang(): void;
 
   /** La música suena solo entre `startMusic` y `stopMusic`, y con el ajuste encendido. */
   startMusic(): void;
@@ -126,6 +130,8 @@ export function createFeedback({
     milestone: (id) => emit({ type: 'milestone', supernova: id === 'stardust' }),
     threshold: (threshold) => emit({ type: 'threshold', threshold }),
     bigCrunch: () => emit({ type: 'crunch' }),
+    prologueTap: () => emit({ type: 'prologueTap' }),
+    bigBang: () => emit({ type: 'bigBang' }),
 
     startMusic() {
       musicStarted = true;

@@ -17,7 +17,7 @@ import { resetUiStore, useUiStore } from './ui-store';
 jest.mock('./report', () => ({ reportError: jest.fn() }));
 
 beforeEach(() => {
-  resetGameStore();
+  resetGameStore(makeState());
   resetUiStore();
   jest.mocked(reportError).mockClear();
 });
@@ -122,10 +122,23 @@ describe('prestige', () => {
     useGameStore.getState().bigCrunch();
     const { game, notices } = useGameStore.getState();
     expect(game.prestige.crunches).toBe(1);
-    expect(game.unlocked.eras).toEqual(['quantum']);
+    expect(game.bigBangDone).toBe(false);
+    expect(game.unlocked.eras).toEqual([]);
     expect(notices).toEqual([{ kind: 'crunch', gain, crunch: 1 }]);
     expect(gain.eq(game.prestige.singularities)).toBe(true);
     expect(useUiStore.getState().selectedEra).toBeNull();
+  });
+
+  it('bigCrunch leaves the universe waiting for the Big Bang; igniteBigBang starts it', () => {
+    resetGameStore(makeState({ era: 'stellar', starsProduced: 10_000 }));
+    useGameStore.getState().bigCrunch();
+    expect(useGameStore.getState().game.bigBangDone).toBe(false);
+    useGameStore.getState().igniteBigBang();
+    expect(useGameStore.getState().game.bigBangDone).toBe(true);
+    expect(useGameStore.getState().game.unlocked.eras).toEqual(['quantum']);
+    const before = useGameStore.getState().game;
+    useGameStore.getState().igniteBigBang();
+    expect(useGameStore.getState().game).toBe(before);
   });
 
   it('bigCrunch without stars does not notify subscribers', () => {

@@ -94,6 +94,7 @@ describe('simulateOffline', () => {
     const { state, summary } = simulateOffline(s, 3600);
     expect(state).toBe(s);
     expect(summary.seconds).toBe(0);
+    expect(summary.absentSeconds).toBe(0);
   });
 
   it('lists only resources that went up', () => {

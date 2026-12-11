@@ -312,6 +312,13 @@ describe('red-hot burst', () => {
     expect(redHotBurst(s)).toBe(s);
   });
 
+  it('returns the same state when nothing is produced', () => {
+    const s = makeState();
+    const next = redHotBurst(s);
+    expect(next).toBe(s);
+    expect(next.stats.lastBurstAt).toBeNull();
+  });
+
   it('a Big Crunch resets the cooldown', () => {
     const s = redHotBurst(makeState({ starsProduced: 1e6, generators: { fluctuation: 5 } }));
     expect(bigCrunch(s).stats.lastBurstAt).toBeNull();

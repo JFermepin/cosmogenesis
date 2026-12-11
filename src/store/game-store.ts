@@ -8,7 +8,7 @@ import {
   buyTier,
   buyUpgrade,
   createInitialState,
-  igniteBigBang,
+  igniteBigBang as igniteBigBangState,
   progressEvents,
   redHotBurst,
   setPendingConstant,
@@ -51,6 +51,8 @@ interface GameStore {
   buyUpgrade: (id: UpgradeId) => void;
   buyProject: (id: ProjectId) => void;
   bigCrunch: () => void;
+  /** Termina el prólogo: el universo empieza (Big Bang). */
+  igniteBigBang: () => void;
   buyEra: (id: EraId) => void;
   unlockConstant: (id: ConstantId) => void;
   setPendingConstant: (id: ConstantId, level: number) => void;
@@ -90,8 +92,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
   };
 
   return {
-    // TEMPORAL (Fase 6, chat 1): lo reemplaza el prólogo (tarea 3.1).
-    game: igniteBigBang(createInitialState()),
+    game: createInitialState(),
     notices: [],
     tap: (heat) => apply((game) => tap(game, heat ?? 0)),
     buyTier: (id) => apply((game) => buyTier(game, id)),
@@ -100,10 +101,10 @@ export const useGameStore = create<GameStore>()((set, get) => {
     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
     buyProject: (id) => apply((game) => buyProject(game, id)),
     buyEra: (id) => apply((game) => buyEra(game, id)),
+    igniteBigBang: () => apply(igniteBigBangState),
     bigCrunch: () => {
       const prev = get().game;
-      // TEMPORAL (Fase 6, chat 1): lo reemplaza el prólogo (tarea 3.1).
-      const next = igniteBigBang(bigCrunch(prev));
+      const next = bigCrunch(prev);
       if (next === prev) return;
       const events = progressEvents(prev, next);
       callLiveHandler({ prev, next, events, crunch: true });
@@ -163,11 +164,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
 /** Reemplaza la partida y la cola de avisos (carga de guardado y tests). */
 export function resetGameStore(
-  // TEMPORAL (Fase 6, chat 1): lo reemplaza el prólogo (tarea 3.1).
-  game: GameState = igniteBigBang(createInitialState()),
+  game: GameState = createInitialState(),
   notices: readonly Notice[] = [],
 ): void {
   lastTickDiscarded = false;
-  // TEMPORAL (Fase 6, chat 1): lo reemplaza el prólogo (tarea 3.1).
-  useGameStore.setState({ game: igniteBigBang(game), notices });
+  useGameStore.setState({ game, notices });
 }
