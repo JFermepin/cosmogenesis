@@ -265,12 +265,12 @@ describe('a cooling transition', () => {
     }
   });
 
-  it('the title, sound and label roll arrive as a cue, 900 ms before the end', () => {
+  it('the title, sound and label roll arrive as a cue, at the flash peak of the last hit', () => {
     jest.useFakeTimers();
     try {
       const { d, director } = setup();
       createLiveHandler(d)(buy);
-      jest.advanceTimersByTime(3499);
+      jest.advanceTimersByTime(3619);
       expect(d.title).not.toHaveBeenCalled();
       jest.advanceTimersByTime(1);
       expect(d.title).toHaveBeenCalledWith({

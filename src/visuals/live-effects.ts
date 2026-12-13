@@ -5,6 +5,7 @@ import type { FlashKind } from './flash-limiter';
 import { TITLE_MS } from './fx/title-timing';
 import {
   COOLING_IMPACT_AT,
+  COOLING_SWAP_AFTER_MS,
   CRUNCH_PULSES,
   DARK_AGES_IGNITE_STEP_MS,
   DARK_AGES_SOUND_STARS,
@@ -88,8 +89,13 @@ export function eraTransition(era: EraId): SequenceKind | null {
   }
 }
 
-/** Cuánto antes del final de `cooling` entra el título: cuando empieza el último golpe. */
+/** Cuánto antes del final de `cooling` empieza el último golpe. */
 const LAST_HIT_MS = SEQUENCES.cooling[SEQUENCES.cooling.length - 1].ms;
+/**
+ * El título y el sonido de la era entran en el pico del destello, no al empezar el golpe: el pico llega
+ * `COOLING_SWAP_AFTER_MS` después y el renderer arranca su reloj un par de cuadros después del director.
+ */
+const COOLING_TITLE_AT_HIT3_MS = COOLING_SWAP_AFTER_MS + 60;
 
 /** Cuándo suena el choque de `hit1` o `hit2`: al impacto, no al empezar la fase. */
 const hitAt = (name: 'hit1' | 'hit2'): number =>
@@ -111,7 +117,7 @@ export function coolingSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
             { atMs: hitAt('hit2'), sound: { kind: 'fusionHit', level: 2 }, skippable: true },
           ] as SequenceCue[])),
       {
-        atMs: reduceMotion ? total : total - LAST_HIT_MS,
+        atMs: reduceMotion ? total : total - LAST_HIT_MS + COOLING_TITLE_AT_HIT3_MS,
         title: { key: 'fx.newEra', era, subtitleEra: era },
         sound: { kind: 'newEra', era },
         rollLabel: true,

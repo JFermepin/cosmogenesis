@@ -8,6 +8,8 @@ export interface Phase {
 
 /** En `cooling`, en qué punto (0..1) de `hit1` y `hit2` ocurre el choque; `hit3` choca al empezar. */
 export const COOLING_IMPACT_AT = 0.55;
+/** Retraso del cambio de paleta (el pico del destello) tras empezar `hit3`, en `cooling`. */
+export const COOLING_SWAP_AFTER_MS = 60;
 
 /** En `darkAges`, cada cuántos ms se enciende la estrella siguiente (9 nudos: 1350 de los 1500 ms). */
 export const DARK_AGES_IGNITE_STEP_MS = 150;

@@ -10,6 +10,7 @@
  */
 import {
   COOLING_IMPACT_AT,
+  COOLING_SWAP_AFTER_MS,
   SEQUENCES,
   ease,
   phaseProgress,
@@ -22,7 +23,7 @@ export const COOLING_CHAOS_POINTS = 260;
 /** Cuántos puntos de partida (actores y estrellas del universo viejo) guarda el renderer. */
 export const COOLING_SEEDS = 16;
 /** Retraso del cambio de paleta tras empezar `hit3`: el pico del destello. */
-export const COOLING_SWAP_AFTER_MS = 60;
+export { COOLING_SWAP_AFTER_MS };
 /** Cuántos puntos pide, como mucho, un frame de la secuencia (el test lo verifica). */
 export const COOLING_MAX_POINTS = 420;
 

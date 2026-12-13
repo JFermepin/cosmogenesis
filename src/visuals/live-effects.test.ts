@@ -212,7 +212,7 @@ describe('liveEffects', () => {
           { atMs: 2295, sound: { kind: 'fusionHit', level: 1 }, skippable: true },
           { atMs: 3140, sound: { kind: 'fusionHit', level: 2 }, skippable: true },
           {
-            atMs: 3500,
+            atMs: 3620,
             title: { key: 'fx.newEra', era: 'nucleosynthesis', subtitleEra: 'nucleosynthesis' },
             sound: { kind: 'newEra', era: 'nucleosynthesis' },
             rollLabel: true,
@@ -236,7 +236,7 @@ describe('liveEffects', () => {
     });
 
     it('delays a milestone title that would overlap the era title cue', () => {
-      const cueAt = totalMs('cooling', false) - 900;
+      const cueAt = totalMs('cooling', false) - 900 + 120;
       const { steps } = buy(false, ['firstThreeMinutes']);
       const titles = steps.filter((s) => s.title);
       expect(titles).toHaveLength(1);
