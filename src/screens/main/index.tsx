@@ -136,6 +136,11 @@ export function MainScreen() {
       if (useGameStore.getState().game.bigBangDone) detonate(true);
       return;
     }
+    if (kind === 'crunch') {
+      // Solo visual: sin crunch en la partida (no pasa al prólogo). En el prólogo no hay universo que contraer.
+      if (!useGameStore.getState().game.bigBangDone) return;
+      feedback.bigCrunch();
+    }
     const spec = kind && previewSpec(kind, reduceMotionRef.current);
     if (spec && director && deps) playSequence(director, spec, deps);
   }, [devPreview, pathname]);
@@ -170,9 +175,11 @@ export function MainScreen() {
   const onLowHeight = useCallback((height: number) => setLowHeight(height), []);
 
   // Antes del Big Bang no hay HUD ni hoja ni zona de toque: solo el prólogo. Tras un Big Crunch el
-  // canvas primero muestra la caída (con la interfaz a la vista) y recién después aparece el prólogo.
+  // canvas primero muestra la secuencia (el director baja la hoja y oculta la interfaz, como en las
+  // transiciones de era) y recién después aparece el prólogo.
   const bigBangDone = useGameStore((s) => s.game.bigBangDone);
-  const falling = useCrunchFall(bigBangDone, reduceMotion);
+  const sequence = useUiStore((s) => s.sequence);
+  const falling = useCrunchFall(bigBangDone, reduceMotion, sequence);
   const prologue = !bigBangDone && !falling;
 
   // La "zona del cosmos" es lo que queda a la vista con la hoja baja: ahí se centra el cosmos.
@@ -197,7 +204,6 @@ export function MainScreen() {
   }, [size, hudBottom, lowHeight, prologue]);
 
   // Durante una secuencia el HUD y la hoja se desvanecen y no reciben toques.
-  const sequence = useUiStore((s) => s.sequence);
   const chrome = useSharedValue(1);
   useEffect(() => {
     const target = sequence === null ? 1 : 0;
@@ -236,7 +242,7 @@ export function MainScreen() {
           </>
         ) : (
           <>
-            {/* Durante la caída del crunch la interfaz se ve pero no responde. */}
+            {/* Durante la secuencia del crunch (`falling`) la zona del cosmos no responde a toques. */}
             <View
               style={StyleSheet.absoluteFill}
               pointerEvents={falling ? 'none' : 'box-none'}

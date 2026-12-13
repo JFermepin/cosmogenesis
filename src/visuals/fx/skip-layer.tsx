@@ -13,11 +13,19 @@ import type { SequenceKind } from '../visual-events';
 export const SKIP_GRACE_MS = 800;
 
 /**
+ * El Big Crunch lo confirma un toque en un modal de Constantes que se cierra y navega al Universo: el
+ * margen cubre ese cierre, la navegación y un doble toque, más que el de las demás secuencias.
+ */
+export const CRUNCH_SKIP_GRACE_MS = 1300;
+
+/**
  * Margen de toques ignorados de la secuencia `kind`. La detonación sigue al prólogo, donde el jugador
  * toca rápido: el salteo recién se habilita al empezar `blast` (el golpe); después sí se puede saltear.
+ * El crunch sigue a un toque de confirmación: ver `CRUNCH_SKIP_GRACE_MS`.
  */
 export function skipGraceMs(kind: SequenceKind | null, reduceMotion: boolean): number {
   if (kind === 'detonation' && !reduceMotion) return phaseStart('detonation', 'blast');
+  if (kind === 'crunch' && !reduceMotion) return CRUNCH_SKIP_GRACE_MS;
   return SKIP_GRACE_MS;
 }
 

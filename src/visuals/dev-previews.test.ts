@@ -1,9 +1,9 @@
 import { DEV_PREVIEWS, previewSpec } from './dev-previews';
 
 describe('dev previews', () => {
-  it('lists the Big Bang, cooling, the dark ages and the disk', () => {
+  it('lists the Big Bang, cooling, the dark ages, the disk and the Big Crunch', () => {
     expect(DEV_PREVIEWS.map((p) => p.kind)).toEqual(
-      expect.arrayContaining(['detonation', 'cooling', 'darkAges', 'disk']),
+      expect.arrayContaining(['detonation', 'cooling', 'darkAges', 'disk', 'crunch']),
     );
   });
 
@@ -12,6 +12,11 @@ describe('dev previews', () => {
       expect(previewSpec(p.kind, false)?.kind).toBe(p.kind);
       expect(previewSpec(p.kind, true)?.kind).toBe(p.kind);
     }
+  });
+
+  it('the Big Crunch preview announces no era and rumbles like the real one', () => {
+    expect(previewSpec('crunch', false)?.era).toBeUndefined();
+    expect(previewSpec('crunch', false)?.cues.length).toBeGreaterThan(0);
   });
 
   it('the Big Bang has no era spec: it plays through its own cues', () => {

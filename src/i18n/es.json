@@ -461,7 +461,7 @@
     "devSpeedHint": "Multiplica el tiempo de juego para probar más rápido.",
     "devPreviews": "Ver animaciones (solo desarrollo)",
     "devPreviewsHint": "Reproduce la transición real sin cambiar la partida.",
-    "devPreview": { "cooling": "Enfriamiento", "darkAges": "Edades oscuras", "disk": "Disco protoplanetario", "detonation": "Big Bang" },
+    "devPreview": { "cooling": "Enfriamiento", "darkAges": "Edades oscuras", "disk": "Disco protoplanetario", "detonation": "Big Bang", "crunch": "Big Crunch" },
     "devReset": "Reiniciar progreso (solo desarrollo)",
     "devResetConfirm": "Se borra la partida y vuelve el prólogo. No se puede deshacer.",
     "devResetCancel": "Cancelar",

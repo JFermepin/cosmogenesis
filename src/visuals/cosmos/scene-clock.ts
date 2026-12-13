@@ -9,8 +9,6 @@ export const FOG_SECONDS = 1;
 export const REDUCED_FOG_SECONDS = 0.1;
 /** Cuánto dura la ventana en que la niebla se anima en vez de cortar. */
 export const FOG_WINDOW_SECONDS = 5;
-export const CRUNCH_SECONDS = 1.4;
-export const REDUCED_CRUNCH_SECONDS = 0.15;
 export const HITSTOP_SECONDS = 0.04;
 export const PLANET_GROW_SECONDS = 2;
 const REDUCED_SPEED = 0.15;
@@ -22,7 +20,7 @@ export interface ClockInput {
   reduceMotion: boolean;
   /** 1 = niebla (etapa plasma), 0 = cielo despejado. */
   fogTarget: number;
-  /** Multiplica la velocidad del fondo (la transición `cooling` lo frena); 1 si falta. */
+  /** Multiplica la velocidad del fondo (`cooling` lo frena, el Big Crunch lo acelera); 1 si falta. */
   phaseScale?: number;
 }
 
@@ -49,7 +47,7 @@ export interface SceneClock {
   dissolveSeconds: number;
   fromEra: EraId;
   fromFog: number;
-  /** Segundos desde que empezó el Big Crunch; -1 = no hay. */
+  /** Segundos desde que empezó el Big Crunch real (la secuencia `crunch` lo dibuja y termina); -1 = no hay. */
   crunch: number;
   /** Segundos que le quedan a la pausa de impacto. */
   hitstop: number;
@@ -77,19 +75,6 @@ export function createClock(era: EraId, fog: number): SceneClock {
     hitstop: 0,
     planetBorn: -Infinity,
   };
-}
-
-/** 0..1: cuánto cayó todo hacia el centro. Con reducir movimiento no se mueve nada. */
-export function crunchK(clock: SceneClock, reduceMotion: boolean): number {
-  'worklet';
-  if (clock.crunch < 0 || reduceMotion) return 0;
-  const u = Math.min(1, clock.crunch / CRUNCH_SECONDS);
-  return u * u;
-}
-
-export function crunchDone(clock: SceneClock, reduceMotion: boolean): boolean {
-  'worklet';
-  return clock.crunch >= (reduceMotion ? REDUCED_CRUNCH_SECONDS : CRUNCH_SECONDS);
 }
 
 export function startDissolve(clock: SceneClock, fromEra: EraId, fromFog: number): void {
@@ -135,7 +120,6 @@ export function stepClock(clock: SceneClock, rawDt: number, input: ClockInput): 
     (rm ? REDUCED_SPEED : 1) *
     (input.dimmed ? DIMMED_SPEED : 1) *
     (input.phaseScale ?? 1) *
-    (1 + clock.heat * 1.5) *
-    (1 + crunchK(clock, rm) * 10);
+    (1 + clock.heat * 1.5);
   clock.phase += dt * speed;
 }

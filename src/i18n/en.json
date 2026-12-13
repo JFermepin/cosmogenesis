@@ -461,7 +461,7 @@
     "devSpeedHint": "Multiplies game time to test faster.",
     "devPreviews": "Watch animations (development only)",
     "devPreviewsHint": "Plays the real transition without changing the game.",
-    "devPreview": { "cooling": "Cooling", "darkAges": "Dark ages", "disk": "Protoplanetary disk", "detonation": "Big Bang" },
+    "devPreview": { "cooling": "Cooling", "darkAges": "Dark ages", "disk": "Protoplanetary disk", "detonation": "Big Bang", "crunch": "Big Crunch" },
     "devReset": "Reset progress (development only)",
     "devResetConfirm": "The save is erased and the prologue returns. This cannot be undone.",
     "devResetCancel": "Cancel",

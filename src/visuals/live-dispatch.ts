@@ -121,8 +121,11 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
           if (isLive(change.crunch)) run(step, scheduledIn);
           else {
             // Ya estaba marcado como manejado: sin esto no se avisaría en ningún lado.
+            const era = step.sequence?.era;
             const notice = step.sequence
-              ? ({ kind: 'era', id: step.sequence.era } as const)
+              ? era
+                ? ({ kind: 'era', id: era } as const)
+                : null
               : step.title && noticeOf(step.title, handled);
             if (notice) deps.fallback(notice);
           }

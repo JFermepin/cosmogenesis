@@ -15,6 +15,8 @@ export const WEB_LIGHTS = 9;
 export const DISK_UNIFORM_FLOATS = 4;
 /** Floats de `bangA` y `bangB`, el último bloque (el vacío agrietado, el destello y el temblor del Big Bang). */
 export const BANG_UNIFORM_FLOATS = 6;
+/** Floats de `crunchA`, el último bloque (el remolino, el rojo y la luz del Big Crunch). */
+export const CRUNCH_UNIFORM_FLOATS = 4;
 /** Floats del bloque de capas por mejora (`layerA`, `layerB`, `pulseA`, `pulseB`: 4 float4). */
 export const LAYER_UNIFORM_FLOATS = 16;
 export const UNIFORM_COUNT =
@@ -27,7 +29,8 @@ export const UNIFORM_COUNT =
   WEB_LIGHTS * 3 +
   2 +
   DISK_UNIFORM_FLOATS +
-  BANG_UNIFORM_FLOATS;
+  BANG_UNIFORM_FLOATS +
+  CRUNCH_UNIFORM_FLOATS;
 
 /**
  * Las capas usan un reloj que da la vuelta cada `LAYER_TIME_PERIOD` segundos (el tiempo sin límite
@@ -71,16 +74,20 @@ export const UNIFORM_ORDER = [
   'diskA',
   'bangA',
   'bangB',
+  'crunchA',
 ] as const;
 
 /** Índice del primer float de `layerA`: las capas van antes de las transiciones, que se limpian en cada frame. */
 export const LAYER_UNIFORM_AT = 12 + 18 + 18;
 /** Índice del primer float de `fxA` en el arreglo de uniformes. */
 export const FX_UNIFORM_AT = LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS;
-/** Índice del primer float de `diskA` (los últimos `DISK_UNIFORM_FLOATS`). */
-export const DISK_UNIFORM_AT = UNIFORM_COUNT - DISK_UNIFORM_FLOATS - BANG_UNIFORM_FLOATS;
-/** Índice del primer float de `bangA` (los últimos `BANG_UNIFORM_FLOATS`). */
-export const BANG_UNIFORM_AT = UNIFORM_COUNT - BANG_UNIFORM_FLOATS;
+/** Índice del primer float de `diskA`. */
+export const DISK_UNIFORM_AT =
+  UNIFORM_COUNT - DISK_UNIFORM_FLOATS - BANG_UNIFORM_FLOATS - CRUNCH_UNIFORM_FLOATS;
+/** Índice del primer float de `bangA`. */
+export const BANG_UNIFORM_AT = UNIFORM_COUNT - BANG_UNIFORM_FLOATS - CRUNCH_UNIFORM_FLOATS;
+/** Índice del primer float de `crunchA` (los últimos `CRUNCH_UNIFORM_FLOATS`). */
+export const CRUNCH_UNIFORM_AT = UNIFORM_COUNT - CRUNCH_UNIFORM_FLOATS;
 
 /**
  * Las cuatro escenas del prototipo en SkSL, con tramado Bayer 4×4 sobre 6 niveles de la paleta
@@ -90,7 +97,7 @@ export const BANG_UNIFORM_AT = UNIFORM_COUNT - BANG_UNIFORM_FLOATS;
  *
  * La escena -1 es el vacío del prólogo (antes del Big Bang). Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
  * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), layerA, layerB, pulseA, pulseB,
- * fxA, fxB, webEdges, webLit, webA, diskA, bangA, bangB.
+ * fxA, fxB, webEdges, webLit, webA, diskA, bangA, bangB, crunchA.
  *
  * `layerA`, `layerB`, `pulseA` y `pulseB` son las capas por mejora (todo en 0, nada): las capas
  * modulan el propio fondo. layerA = (espuma, enfriamiento, nubes de gas, banda de galaxias) y
@@ -120,6 +127,12 @@ export const BANG_UNIFORM_AT = UNIFORM_COUNT - BANG_UNIFORM_FLOATS;
  * puede estar debajo. `bangB` (dx, dy) es el temblor: desplaza todo el contenido de la escena en celdas
  * enteras (el tramado queda fijo a la pantalla). La onda y el pulso del vacío usan `fxA` y `fxB` (como los golpes de `cooling`), y
  * la caída del colapso usa `crunch` (el vacío se contrae hacia el punto).
+ *
+ * `crunchA` es el fondo del Big Crunch (todo en 0, nada): (giro, estiramiento, rojo, luz). El giro y el
+ * estiramiento muestrean el fondo girado y más lejos del centro (más giro cerca del centro), así toda
+ * la escena se contrae en remolino hacia el punto; el rojo tiñe la paleta de la era; la luz es un
+ * punto cada vez más chico y brillante en el centro. Las ondas que convergen y el oscurecimiento
+ * (hasta el negro del silencio) usan `fxA` y `fxB` (como los golpes de `cooling`).
  */
 export const COSMOS_SKSL = `
 uniform float width;
@@ -147,6 +160,7 @@ uniform float2 webA;
 uniform float4 diskA;
 uniform float4 bangA;
 uniform float2 bangB;
+uniform float4 crunchA;
 
 float bayer2(float2 p) {
   p = floor(p);
@@ -374,9 +388,30 @@ float layerLight(float id, float2 p) {
   return g;
 }
 
-float sceneValue(float id, float f, float2 cell) {
+// Big Crunch: el punto de la escena que se ve en la celda p es uno girado y más lejano al centro (más giro
+// cerca del centro), así todo parece caer en espiral hacia él.
+float2 crunchWarp(float2 p) {
+  float2 d = p + 0.5 - center;
+  float rr = length(d) / width;
+  float ang = crunchA.x * (1.0 + 1.5 * max(0.0, 1.0 - rr));
+  float cs = cos(ang);
+  float sn = sin(ang);
+  float2 q = float2(d.x * cs + d.y * sn, d.y * cs - d.x * sn);
+  return center + q * (1.0 + crunchA.y) - 0.5;
+}
+
+// Big Crunch: la luz que se concentra en el centro; cuanto más avanza, más chica y más brillante.
+float crunchCore(float2 p) {
+  float2 d = p - center;
+  float s = width * (0.3 - 0.26 * crunchA.w);
+  return crunchA.w * 1.1 * exp(-dot(d, d) / (s * s));
+}
+
+float sceneValue(float id, float f, float2 cell0) {
   float v;
-  float ring = fxA.z > 0.0 ? coolingRing(cell) : 0.0;
+  float2 cell = cell0;
+  if (crunchA.x > 0.0 || crunchA.y > 0.0) cell = crunchWarp(cell0);
+  float ring = fxA.z > 0.0 ? coolingRing(cell0) : 0.0;
   if (id < -0.5) {
     // El vacío del prólogo: casi negro, con un velo tramado que se enciende cerca del punto de luz, las
     // grietas que crecen con los toques (el colapso las contrae hacia el punto) y la onda de cada toque.
@@ -406,6 +441,8 @@ float sceneValue(float id, float f, float2 cell) {
   if (fxB.x > 0.0) v = mix(v, clamp((v - 0.4) * (1.0 + fxB.x * 1.6) + 0.4, 0.0, 1.0), fxB.x);
   float sun = fxB.w > 0.0 ? fxB.w * max(0.0, 0.5 - length(cell + 0.5 - fxB.yz) / width * 1.7) : 0.0;
   v = v * (1.0 - fxA.w) + fxA.x + ring + sun;
+  // Big Crunch: el punto de luz va encima del oscurecimiento (en el silencio ya no hay).
+  if (crunchA.w > 0.0) v += crunchCore(cell0 + 0.5);
   // darkAges: los filamentos y las estrellas iluminan el propio fondo.
   if (webA.y > 0.0) v += webA.y * (0.8 * webGlow(cell + 0.5) + starLight(cell + 0.5));
   // disk: la cámara se acerca (viñeteo), el anillo de polvo gira y la brasa se enfría.
@@ -436,6 +473,10 @@ half4 main(float2 coord) {
   // Capa coolPalette (nucleosíntesis): la paleta se enfría hacia tonos fríos.
   if (layerA.y > 0.0 && abs((old ? fromScene : scene) - layerB.x) < 0.5) {
     color = mix(color, float3(0.45, 0.72, 0.95) * (0.3 + 0.7 * level / 5.0), layerA.y * 0.25);
+  }
+  // Big Crunch: la paleta de la era se enrojece.
+  if (crunchA.z > 0.0) {
+    color = mix(color, float3(1.0, 0.28, 0.14) * (0.2 + 0.8 * level / 5.0), crunchA.z * 0.45);
   }
   // El destello del Big Bang: el blanco inunda la pantalla tramado, celda a celda.
   if (bangA.z > threshold) color = float3(1.0, 1.0, 1.0);

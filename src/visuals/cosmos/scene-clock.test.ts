@@ -1,9 +1,6 @@
 import {
-  CRUNCH_SECONDS,
   HITSTOP_SECONDS,
   createClock,
-  crunchDone,
-  crunchK,
   startDissolve,
   stepClock,
   type ClockInput,
@@ -107,25 +104,6 @@ describe('stepClock', () => {
     expect(slow.fog).toBeLessThan(0.45);
     run(slow, 2, input({ fogTarget: 0 }));
     expect(slow.fog).toBeLessThan(0.06);
-  });
-
-  it('falls into the crunch quadratically', () => {
-    const clock = createClock('stellar', 0);
-    clock.crunch = 0;
-    run(clock, CRUNCH_SECONDS / 2);
-    expect(crunchK(clock, false)).toBeCloseTo(0.25, 1);
-    expect(crunchDone(clock, false)).toBe(false);
-    run(clock, CRUNCH_SECONDS / 2 + STEP);
-    expect(crunchK(clock, false)).toBe(1);
-    expect(crunchDone(clock, false)).toBe(true);
-  });
-
-  it('does not move anything into the crunch with reduce motion', () => {
-    const clock = createClock('stellar', 0);
-    clock.crunch = 0;
-    run(clock, 0.2, input({ reduceMotion: true }));
-    expect(crunchK(clock, true)).toBe(0);
-    expect(crunchDone(clock, true)).toBe(true);
   });
 
   it('spins actors faster with heat', () => {

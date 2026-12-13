@@ -17,6 +17,7 @@ const feedback = {
   bigCrunch: jest.fn(),
   fusionHit: jest.fn(),
   ignite: jest.fn(),
+  rumble: jest.fn(),
 };
 let scheduler = createScheduler(jest.fn());
 

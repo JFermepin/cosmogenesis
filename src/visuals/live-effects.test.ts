@@ -2,12 +2,13 @@ import { D, createInitialState, type GameState } from '@/engine';
 import { TITLE_MS } from './fx/title-timing';
 import {
   SUPERNOVA_LEAD_MS,
+  crunchSpec,
   darkAgesSpec,
   diskSpec,
   eraTransition,
   liveEffects,
 } from './live-effects';
-import { DISK_MERGE_MS, phaseStart, totalMs } from './sequence/timeline';
+import { CRUNCH_PULSES, DISK_MERGE_MS, phaseStart, totalMs } from './sequence/timeline';
 
 const base = createInitialState();
 const none = { eras: [], milestones: [] };
@@ -29,7 +30,7 @@ describe('liveEffects', () => {
     });
   });
 
-  it('a crunch only falls: the title and flash come with the detonation', () => {
+  it('a crunch is a sequence plus the sound: the title and flash come with the detonation', () => {
     for (const reduce of [false, true]) {
       const { steps, handled } = liveEffects(
         { prev: base, next: base, events: none, crunch: true },
@@ -38,6 +39,7 @@ describe('liveEffects', () => {
       expect(steps).toHaveLength(1);
       expect(steps[0]).toMatchObject({
         delayMs: 0,
+        sequence: { kind: 'crunch' },
         visuals: [{ type: 'crunch' }],
         sound: { kind: 'crunch' },
         title: null,
@@ -415,5 +417,36 @@ describe('liveEffects', () => {
       expect(TITLE_MS.milestone * 2).toBeGreaterThan(cueAt);
       expect(two.map((s) => s.delayMs).sort((a, b) => a - b)).toEqual([0, cueAt + TITLE_MS.era]);
     });
+  });
+});
+
+describe('crunchSpec', () => {
+  it('has no title, no label and no era: the prologue that follows is the screen', () => {
+    for (const reduce of [false, true]) {
+      const spec = crunchSpec(reduce);
+      expect(spec.kind).toBe('crunch');
+      expect(spec.era).toBeUndefined();
+      expect(spec.labels).toEqual([]);
+      for (const cue of spec.cues) expect(cue.title).toBeUndefined();
+    }
+  });
+
+  it('rumbles with every wave that reaches the center, ever stronger, all skippable', () => {
+    const { cues } = crunchSpec(false);
+    expect(cues).toHaveLength(CRUNCH_PULSES);
+    const levels = cues.map((cue) => (cue.sound?.kind === 'rumble' ? cue.sound.level : 0));
+    expect(levels.every((level) => level >= 1)).toBe(true);
+    expect([...levels].sort()).toEqual(levels);
+    expect(levels[0]).toBe(1);
+    expect(levels[levels.length - 1]).toBe(3);
+    for (const cue of cues) expect(cue.skippable).toBe(true);
+    // El golpe final es justo al empezar el silencio; nada vibra dentro de él.
+    expect(cues[cues.length - 1].atMs).toBeCloseTo(phaseStart('crunch', 'silence'), 5);
+    for (let i = 1; i < cues.length; i++) expect(cues[i].atMs).toBeGreaterThan(cues[i - 1].atMs);
+  });
+
+  it('is a plain fade with reduced motion: no rumble', () => {
+    expect(crunchSpec(true).cues).toEqual([]);
+    expect(totalMs('crunch', true)).toBe(500);
   });
 });

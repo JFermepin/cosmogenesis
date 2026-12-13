@@ -27,11 +27,26 @@ export const DISK_SWAP_AFTER_MS = 80;
 /** En `detonation`, cuánto después de entrar a `blast` llega el pico del destello (y arranca la disolución). */
 export const DETONATION_PEAK_AFTER_MS = 90;
 
+/** En `crunch`, cuántos pulsos de onda llegan al centro antes del silencio (cada uno antes que el anterior). */
+export const CRUNCH_PULSES = 10;
+
+/** Cuántos pulsos (como fracción de `CRUNCH_PULSES`) ya empezaron cuando va `q` (0..1) de la caída: acelera. */
+export function crunchPulseCurve(q: number): number {
+  'worklet';
+  return 0.35 * q + 0.65 * q * q;
+}
+
+/** Cuándo (ms desde el inicio de `crunch`) llega al centro el pulso `p` (1..CRUNCH_PULSES); el último, al empezar el silencio. */
+export function crunchPulseArrivalMs(p: number): number {
+  const q = (-0.35 + Math.sqrt(0.1225 + 2.6 * (p / CRUNCH_PULSES))) / 1.3;
+  return Math.min(1, q) * phaseStart('crunch', 'silence');
+}
+
 /** Con movimiento reducido toda secuencia es un fundido de esta duración. */
 const REDUCED_MS = 500;
 
 /**
- * Fases de cada secuencia. Las duraciones totales son las del plan (4500, 4400, 5000, 5000); las
+ * Fases de cada secuencia. Las duraciones totales son las del plan (4500, 4400, 5000, 5000; el crunch, 3100); las
  * tareas 3.1 a 3.4 refinan el contenido de cada fase sin cambiar los totales.
  */
 export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
@@ -63,6 +78,13 @@ export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
     { name: 'debris', ms: 1100 },
     { name: 'clump', ms: 1500 },
     { name: 'ember', ms: 1300 },
+  ],
+  // "El universo se contrae": la tensión crece (pull), todo cae en espiral a un punto de luz (fall) y
+  // el silencio negro antes del prólogo (silence). Es el Big Bang al revés.
+  crunch: [
+    { name: 'pull', ms: 1500 },
+    { name: 'fall', ms: 1200 },
+    { name: 'silence', ms: 400 },
   ],
 };
 

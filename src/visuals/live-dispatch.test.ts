@@ -573,3 +573,131 @@ describe('a disk transition', () => {
     }
   });
 });
+
+describe('a Big Crunch as a sequence', () => {
+  const crunch = {
+    prev: base,
+    next: base,
+    events: { eras: [], milestones: [] },
+    crunch: true,
+  };
+
+  /** Director real con timers falsos; registra el orden de lo que emite y de `setSequence`. */
+  function setup(opts: { reduce?: boolean; active?: boolean } = {}) {
+    const scheduler = createScheduler(jest.fn());
+    const log: string[] = [];
+    const setSequence = jest.fn((kind: string | null) => void log.push(`ui:${kind}`));
+    const lowerSheet = jest.fn(() => void log.push('lower'));
+    const director = createDirector({
+      schedule: scheduler.schedule,
+      clear: scheduler.clear,
+      emit: (e) => log.push(e.type),
+      setSequence,
+      lowerSheet,
+      reduceMotion: () => opts.reduce ?? false,
+    });
+    const d = deps(true);
+    d.isActive.mockReturnValue(opts.active ?? true);
+    d.reduceMotion.mockReturnValue(opts.reduce ?? false);
+    d.director = () => director;
+    d.timeLabels = { show: jest.fn(), roll: jest.fn() };
+    d.skipSequence = () => director.skip();
+    d.emit.mockImplementation((e) => void log.push(e.type));
+    return { d, director, log, setSequence, lowerSheet };
+  }
+
+  it('hides the HUD and lowers the sheet right when the crunch starts, and keeps them hidden', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director, log, setSequence, lowerSheet } = setup();
+      createLiveHandler(d)(crunch);
+      expect(director.active()).toBe('crunch');
+      expect(setSequence).toHaveBeenCalledWith('crunch');
+      expect(lowerSheet).toHaveBeenCalledTimes(1);
+      // El canvas recibe la secuencia y el aviso del crunch en el mismo paso.
+      expect(log).toEqual(expect.arrayContaining(['sequence', 'crunch']));
+      expect(d.sound).toHaveBeenCalledWith({ kind: 'crunch' });
+      // Hasta el final no se vuelve a mostrar nada; al terminar, la interfaz queda libre y la hoja baja.
+      jest.advanceTimersByTime(3099);
+      expect(director.active()).toBe('crunch');
+      expect(setSequence).not.toHaveBeenCalledWith(null);
+      jest.advanceTimersByTime(1);
+      expect(director.active()).toBeNull();
+      expect(setSequence).toHaveBeenLastCalledWith(null);
+      expect(log).toContain('sequenceEnd');
+      expect(lowerSheet).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('rumbles with each wave and stops at the silence; skipping drops the pending rumbles', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(crunch);
+      jest.advanceTimersByTime(1500);
+      const heard = d.sound.mock.calls.filter(([c]) => c.kind === 'rumble').length;
+      expect(heard).toBeGreaterThan(0);
+      director.skip();
+      jest.advanceTimersByTime(5000);
+      expect(d.sound.mock.calls.filter(([c]) => c.kind === 'rumble')).toHaveLength(heard);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('with reduced motion it is a 500 ms fade with no rumble and no title', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup({ reduce: true });
+      createLiveHandler(d)(crunch);
+      expect(director.active()).toBe('crunch');
+      jest.advanceTimersByTime(500);
+      expect(director.active()).toBeNull();
+      expect(d.sound.mock.calls.filter(([c]) => c.kind === 'rumble')).toHaveLength(0);
+      expect(d.title).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a second crunch order closes the running one first (generation and sequence stay in order)', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director, log } = setup();
+      const handler = createLiveHandler(d);
+      handler(crunch);
+      jest.advanceTimersByTime(1000);
+      handler(crunch);
+      expect(director.active()).toBe('crunch');
+      // Primero cierra la anterior (sequenceEnd) y recién después arranca la nueva (sequence).
+      const ends = log.indexOf('sequenceEnd');
+      expect(ends).toBeGreaterThan(-1);
+      expect(log.indexOf('sequence', ends)).toBeGreaterThan(ends);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a crunch over a cooling sequence ends the cooling before the universe is reset', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director, log } = setup();
+      director.start('cooling', [], () => {});
+      log.length = 0;
+      createLiveHandler(d)(crunch);
+      expect(log.indexOf('sequenceEnd')).toBeLessThan(log.indexOf('crunch'));
+      expect(director.active()).toBe('crunch');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('without a director nothing animates except the crunch event, and no rumble is scheduled', () => {
+    const d = deps(true);
+    createLiveHandler(d)(crunch);
+    expect(d.emit).toHaveBeenCalledWith({ type: 'crunch' });
+    expect(d.schedule).not.toHaveBeenCalled();
+  });
+});

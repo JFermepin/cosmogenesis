@@ -14,7 +14,10 @@ export interface AppLiveEnv {
   /** Si la app está en primer plano. */
   isAppActive: () => boolean;
   emitVisual: (event: VisualEvent) => void;
-  feedback: Pick<Feedback, 'newEra' | 'milestone' | 'bigCrunch' | 'fusionHit' | 'ignite'>;
+  feedback: Pick<
+    Feedback,
+    'newEra' | 'milestone' | 'bigCrunch' | 'fusionHit' | 'ignite' | 'rumble'
+  >;
   schedule: (run: () => void, ms: number) => void;
   skipSequence?: () => void;
 }
@@ -53,6 +56,7 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
       else if (cue.kind === 'milestone') env.feedback.milestone(cue.id);
       else if (cue.kind === 'fusionHit') env.feedback.fusionHit(cue.level);
       else if (cue.kind === 'ignite') env.feedback.ignite();
+      else if (cue.kind === 'rumble') env.feedback.rumble(cue.level);
       else env.feedback.bigCrunch();
     },
     schedule: env.schedule,

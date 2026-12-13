@@ -12,6 +12,7 @@ import { createBatches } from '../points';
 import { hash01 } from './cooling';
 import {
   BANG_UNIFORM_FLOATS,
+  CRUNCH_UNIFORM_FLOATS,
   DISK_UNIFORM_AT,
   DISK_UNIFORM_FLOATS,
   FX_UNIFORM_AT,
@@ -354,8 +355,10 @@ describe('disk backdrop (shader uniforms)', () => {
 
   it('covers the disk uniforms and nothing else', () => {
     expect(DISK_BACKDROP_FLOATS).toBe(8 + DISK_UNIFORM_FLOATS);
-    // Después del disco solo queda el bloque de la detonación (`bangA`).
-    expect(DISK_UNIFORM_AT + DISK_UNIFORM_FLOATS + BANG_UNIFORM_FLOATS).toBe(UNIFORM_COUNT);
+    // Después del disco solo quedan los bloques de la detonación (`bangA`) y del crunch (`crunchA`).
+    expect(
+      DISK_UNIFORM_AT + DISK_UNIFORM_FLOATS + BANG_UNIFORM_FLOATS + CRUNCH_UNIFORM_FLOATS,
+    ).toBe(UNIFORM_COUNT);
     const o = at(EMBER).all;
     expect(o.slice(0, FX_UNIFORM_AT)).toEqual(new Array(FX_UNIFORM_AT).fill(-1));
     // Entre fxB y la telaraña y los uniformes de la telaraña no se toca nada.
@@ -363,7 +366,7 @@ describe('disk backdrop (shader uniforms)', () => {
       new Array(DISK_UNIFORM_AT - FX_UNIFORM_AT - 8).fill(-1),
     );
     expect(o.slice(DISK_UNIFORM_AT + DISK_UNIFORM_FLOATS)).toEqual(
-      new Array(BANG_UNIFORM_FLOATS + 4).fill(-1),
+      new Array(BANG_UNIFORM_FLOATS + CRUNCH_UNIFORM_FLOATS + 4).fill(-1),
     );
   });
 

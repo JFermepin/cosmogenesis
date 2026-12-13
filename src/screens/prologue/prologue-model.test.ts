@@ -1,6 +1,5 @@
 import { PROLOGUE_TAPS } from '@/engine';
-import { DETONATION_PEAK_AFTER_MS, phaseStart } from '@/visuals/sequence/timeline';
-import { CRUNCH_SECONDS, REDUCED_CRUNCH_SECONDS } from '@/visuals/cosmos/scene-clock';
+import { DETONATION_PEAK_AFTER_MS, phaseStart, totalMs } from '@/visuals/sequence/timeline';
 import {
   RUMBLE_STOP_BEFORE_SILENCE_MS,
   createPrologue,
@@ -113,9 +112,9 @@ describe('detonationCues', () => {
 });
 
 describe('crunchFallMs', () => {
-  it('waits for the fall of the canvas, a little longer', () => {
-    expect(crunchFallMs(false)).toBeGreaterThan(CRUNCH_SECONDS * 1000);
-    expect(crunchFallMs(true)).toBeGreaterThan(REDUCED_CRUNCH_SECONDS * 1000);
+  it('waits for the crunch sequence, a little longer', () => {
+    expect(crunchFallMs(false)).toBeGreaterThan(totalMs('crunch', false));
+    expect(crunchFallMs(true)).toBeGreaterThan(totalMs('crunch', true));
     expect(crunchFallMs(true)).toBeLessThan(crunchFallMs(false));
   });
 });

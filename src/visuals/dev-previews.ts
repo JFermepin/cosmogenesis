@@ -1,5 +1,5 @@
 import type { EraId } from '@/engine';
-import { coolingSpec, darkAgesSpec, diskSpec, type SequenceSpec } from './live-effects';
+import { coolingSpec, crunchSpec, darkAgesSpec, diskSpec, type SequenceSpec } from './live-effects';
 import type { SequenceKind } from './visual-events';
 
 /** Una animación que Ajustes puede reproducir sin tocar la partida (solo desarrollo). */
@@ -11,12 +11,14 @@ export interface DevPreview {
   spec: ((era: EraId, reduceMotion: boolean) => SequenceSpec) | null;
 }
 
-/** Una línea por secuencia con vista previa: las tres transiciones de era y el Big Bang. */
+/** Una línea por secuencia con vista previa: las tres transiciones de era, el Big Bang y el Big Crunch. */
 export const DEV_PREVIEWS: readonly DevPreview[] = [
   { kind: 'detonation', era: 'quantum', spec: null },
   { kind: 'cooling', era: 'nucleosynthesis', spec: coolingSpec },
   { kind: 'darkAges', era: 'stellar', spec: darkAgesSpec },
   { kind: 'disk', era: 'planet', spec: diskSpec },
+  // Solo visual: no hay crunch en la partida, el universo vuelve a la vista al terminar.
+  { kind: 'crunch', era: 'quantum', spec: (_era, reduceMotion) => crunchSpec(reduceMotion) },
 ];
 
 /** La spec real de la transición `kind`, o `null` si no tiene (o si no es una transición de era). */

@@ -2,6 +2,8 @@ import {
   BANG_UNIFORM_AT,
   BANG_UNIFORM_FLOATS,
   COSMOS_SKSL,
+  CRUNCH_UNIFORM_AT,
+  CRUNCH_UNIFORM_FLOATS,
   DISK_UNIFORM_AT,
   DISK_UNIFORM_FLOATS,
   FX_UNIFORM_AT,
@@ -79,18 +81,22 @@ describe('cosmos shader uniforms', () => {
     expect(list.reduce((n, u) => n + u.floats, 0)).toBe(UNIFORM_COUNT);
     const at = list.findIndex((u) => u.name === 'fxA');
     expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(FX_UNIFORM_AT);
-    // fxA, fxB, webEdges (12 x 4), webLit (9 x 3), webA, diskA, bangA (4), bangB (2).
-    expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4, 48, 27, 2, 4, 4, 2]);
-    expect(UNIFORM_COUNT).toBe(FX_UNIFORM_AT + 4 + 4 + 48 + 27 + 2 + 4 + 4 + 2);
-    // diskA, bangA y bangB son lo último: los floats del final del arreglo.
+    // fxA, fxB, webEdges (12 x 4), webLit (9 x 3), webA, diskA, bangA (4), bangB (2), crunchA (4).
+    expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4, 48, 27, 2, 4, 4, 2, 4]);
+    expect(UNIFORM_COUNT).toBe(FX_UNIFORM_AT + 4 + 4 + 48 + 27 + 2 + 4 + 4 + 2 + 4);
+    // diskA, bangA, bangB y crunchA son lo último: los floats del final del arreglo.
     const disk = list.findIndex((u) => u.name === 'diskA');
-    expect(disk).toBe(list.length - 3);
+    expect(disk).toBe(list.length - 4);
     expect(list.slice(0, disk).reduce((n, u) => n + u.floats, 0)).toBe(DISK_UNIFORM_AT);
     expect(list[disk].floats).toBe(DISK_UNIFORM_FLOATS);
     const bang = list.findIndex((u) => u.name === 'bangA');
-    expect(bang).toBe(list.length - 2);
+    expect(bang).toBe(list.length - 3);
     expect(list.slice(0, bang).reduce((n, u) => n + u.floats, 0)).toBe(BANG_UNIFORM_AT);
-    expect(list.slice(bang).reduce((n, u) => n + u.floats, 0)).toBe(BANG_UNIFORM_FLOATS);
+    expect(list.slice(bang, bang + 2).reduce((n, u) => n + u.floats, 0)).toBe(BANG_UNIFORM_FLOATS);
+    const crunch = list.findIndex((u) => u.name === 'crunchA');
+    expect(crunch).toBe(list.length - 1);
+    expect(list.slice(0, crunch).reduce((n, u) => n + u.floats, 0)).toBe(CRUNCH_UNIFORM_AT);
+    expect(list[crunch].floats).toBe(CRUNCH_UNIFORM_FLOATS);
   });
 });
 
@@ -111,5 +117,32 @@ describe('cosmos shader Big Bang void', () => {
     expect(COSMOS_SKSL).toMatch(/bangA\.x > 0\.0 && bangA\.w < 1\.0\) \? crackLight/);
     expect(COSMOS_SKSL).toMatch(/\* \(1\.0 - bangA\.w\)/);
     expect(COSMOS_SKSL).toMatch(/if \(bangA\.z > threshold\) color = float3\(1\.0, 1\.0, 1\.0\);/);
+  });
+});
+
+describe('cosmos shader Big Crunch', () => {
+  const crunch = COSMOS_SKSL.slice(
+    COSMOS_SKSL.indexOf('float2 crunchWarp'),
+    COSMOS_SKSL.indexOf('float sceneValue'),
+  );
+
+  it('uses no loops and no integers in the warp and the core light', () => {
+    expect(crunch).not.toMatch(/for \(|\bint\b/);
+    expect(crunch).not.toMatch(/[^.\w]\d+\s*[*/+-]\s*float|float\([^)]*\)\s*[*/+-]\s*\d+[^.\d]/);
+  });
+
+  it('keeps the scene identical when crunchA is 0 (no warp, no light, no red)', () => {
+    expect(COSMOS_SKSL).toMatch(
+      /if \(crunchA\.x > 0\.0 \|\| crunchA\.y > 0\.0\) cell = crunchWarp\(cell0\);/,
+    );
+    expect(COSMOS_SKSL).toMatch(/if \(crunchA\.w > 0\.0\) v \+= crunchCore\(cell0 \+ 0\.5\);/);
+    expect(COSMOS_SKSL).toMatch(/if \(crunchA\.z > 0\.0\) \{/);
+    // Sin warp la celda es la misma: la onda de fxA usa la celda original.
+    expect(COSMOS_SKSL).toMatch(/float2 cell = cell0;/);
+    expect(COSMOS_SKSL).toMatch(/coolingRing\(cell0\)/);
+  });
+
+  it('never divides by something that can reach zero (core size stays above 4 % of the width)', () => {
+    expect(COSMOS_SKSL).toMatch(/float s = width \* \(0\.3 - 0\.26 \* crunchA\.w\);/);
   });
 });

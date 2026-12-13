@@ -59,6 +59,24 @@ describe('sound synthesis', () => {
     expect(renderWav('ignite').equals(renderWav('ignite'))).toBe(true);
   });
 
+  it('the crunch fits its sequence: a sweep until the silence and a dry thud right then', () => {
+    const samples = samplesOf('crunch');
+    const seconds = samples.length / SAMPLE_RATE;
+    // La secuencia dura 3,1 s: el sonido no la pasa por mucho.
+    expect(seconds).toBeGreaterThan(3);
+    expect(seconds).toBeLessThan(3.4);
+    const rms = (from: number, to: number) => {
+      let sum = 0;
+      for (let i = Math.round(from * SAMPLE_RATE); i < Math.round(to * SAMPLE_RATE); i++) {
+        sum += samples[i] * samples[i];
+      }
+      return Math.sqrt(sum / ((to - from) * SAMPLE_RATE));
+    };
+    // Crece hacia el final del barrido y el golpe seco (al empezar el silencio) es lo más fuerte.
+    expect(rms(2.0, 2.5)).toBeGreaterThan(rms(0.2, 0.7));
+    expect(rms(2.7, 2.8)).toBeGreaterThan(rms(2.0, 2.5));
+  });
+
   it('renders every sound audible and without clipping', () => {
     for (const id of ALL_SOUND_IDS) {
       const level = peak(samplesOf(id));

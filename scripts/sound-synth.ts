@@ -8,6 +8,7 @@ import {
   type Threshold,
 } from '../src/audio/sound-policy';
 import type { EraId } from '../src/engine/content/ids';
+import { CRUNCH_PULSES, crunchPulseArrivalMs, phaseStart } from '../src/visuals/sequence/timeline';
 
 /**
  * Síntesis chiptune en Node. Las definiciones (`SE`, los efectos y `MUSIC`) salen del
@@ -334,11 +335,30 @@ const hot = (random: Random) => [
   noise(random, 0.5, 0.12, 0, 8000, 1500),
 ];
 
-/** Barrido descendente con ruido que crece: la caída hacia la singularidad. */
-const crunch = (random: Random) => [
-  tone('square', 1400, 50, 1.3, 0.06),
-  noise(random, 1.3, 0.15, 0, 300, 6000, true),
-];
+/**
+ * El Big Crunch, a la medida de su secuencia (3,1 s): un barrido que cae de agudo a grave y un ruido que
+ * se cierra y crece mientras todo se contrae; un latido grave por cada onda que llega al centro, cada
+ * vez más fuerte y más seguido (`crunchPulseArrivalMs`); y, justo al empezar el silencio negro, un golpe
+ * seco y grave. Después, nada.
+ */
+const crunch = (random: Random) => {
+  const silence = phaseStart('crunch', 'silence') / 1000;
+  const voices = [
+    tone('triangle', 1800, 55, silence, 0.05, 0, 0.3),
+    tone('square', 900, 50, silence, 0.015, 0.1, 0.4),
+    noise(random, silence, 0.22, 0, 5000, 250, true),
+  ];
+  // Cada latido llega con su onda (el último pulso es el golpe, que va aparte).
+  for (let p = 1; p < CRUNCH_PULSES; p++) {
+    const at = crunchPulseArrivalMs(p) / 1000;
+    voices.push(tone('triangle', 130, 60, 0.12, 0.04 + 0.2 * (p / CRUNCH_PULSES), at - 0.08));
+  }
+  voices.push(
+    noise(random, 0.22, 0.5, silence, 2000, 90),
+    tone('triangle', 85, 28, 0.4, 0.5, silence, 0.002),
+  );
+  return voices;
+};
 
 /** Toque del prólogo: un pulso suave y grave, como un latido pequeño. */
 const prologueTap = () => [

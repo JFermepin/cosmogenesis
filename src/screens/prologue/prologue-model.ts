@@ -1,6 +1,5 @@
-import { CRUNCH_SECONDS, REDUCED_CRUNCH_SECONDS } from '@/visuals/cosmos/scene-clock';
 import type { Cue } from '@/visuals/sequence/director';
-import { DETONATION_PEAK_AFTER_MS, phaseStart } from '@/visuals/sequence/timeline';
+import { DETONATION_PEAK_AFTER_MS, phaseStart, totalMs } from '@/visuals/sequence/timeline';
 
 /** El conteo vive en la pantalla y no se guarda: al cerrar la app a mitad, empieza de nuevo. */
 export interface PrologueState {
@@ -82,9 +81,12 @@ export function detonationCues(actions: DetonationActions, reduceMotion = false)
   ];
 }
 
-/** Un poco más que la caída del crunch en el canvas: el prólogo aparece cuando ya terminó. */
+/** Un poco más que la secuencia `crunch`: el prólogo aparece cuando ya terminó. */
 const CRUNCH_FALL_SLACK_MS = 150;
 
-/** Cuánto espera la pantalla del prólogo tras un Big Crunch, mientras todo cae a la singularidad. */
+/**
+ * Cuánto espera, como máximo, la pantalla del prólogo tras un Big Crunch. Lo normal es que termine antes,
+ * cuando el director cierra la secuencia (`useCrunchFall`); esto es el respaldo si nunca llegó.
+ */
 export const crunchFallMs = (reduceMotion: boolean): number =>
-  (reduceMotion ? REDUCED_CRUNCH_SECONDS : CRUNCH_SECONDS) * 1000 + CRUNCH_FALL_SLACK_MS;
+  totalMs('crunch', reduceMotion) + CRUNCH_FALL_SLACK_MS;

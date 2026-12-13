@@ -5,10 +5,12 @@ import type { FlashKind } from './flash-limiter';
 import { TITLE_MS } from './fx/title-timing';
 import {
   COOLING_IMPACT_AT,
+  CRUNCH_PULSES,
   DARK_AGES_IGNITE_STEP_MS,
   DARK_AGES_SOUND_STARS,
   DISK_MERGE_MS,
   SEQUENCES,
+  crunchPulseArrivalMs,
   phaseStart,
   totalMs,
 } from './sequence/timeline';
@@ -23,7 +25,9 @@ export type SoundCue =
   | { kind: 'milestone'; id: MilestoneId }
   | { kind: 'crunch' }
   | { kind: 'fusionHit'; level: 1 | 2 }
-  | { kind: 'ignite' };
+  | { kind: 'ignite' }
+  /** Un latido de vibración sin sonido (1 suave, 3 fuerte). */
+  | { kind: 'rumble'; level: 1 | 2 | 3 };
 
 /** `subtitleEra`: la era cuyo rótulo de tiempo (`era.<id>.time`) va debajo del título. */
 export type TitleCue = { subtitleEra?: EraId } & (
@@ -49,7 +53,8 @@ export type TimeLabel = EraId | 'recombination';
 /** Una transición de era a pantalla completa, con su director. */
 export interface SequenceSpec {
   kind: SequenceKind;
-  era: EraId;
+  /** La era que se anuncia; el Big Crunch no anuncia ninguna. */
+  era?: EraId;
   /** Rótulos de tiempo que ruedan arriba del cosmos durante la secuencia. */
   labels: readonly TimeLabel[];
   cues: SequenceCue[];
@@ -171,6 +176,29 @@ export function diskSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
   return { kind: 'disk', era, labels: ['stellar', era], cues: [...fusions, title] };
 }
 
+/**
+ * "El universo se contrae": todo cae en espiral a un punto y llega el silencio. No trae título: el
+ * prólogo que sigue es la pantalla. La vibración es un crescendo que sigue a las ondas que llegan al
+ * centro (cada una antes que la anterior); la última, al empezar el silencio, es el golpe seco. Son
+ * efectos de ambiente: al saltear no se ejecutan. El sonido del crunch lo dispara el paso (no es cue)
+ * y trae su propio barrido y su golpe final. Con movimiento reducido es un fundido de 500 ms, sin golpes.
+ */
+export function crunchSpec(reduceMotion: boolean): SequenceSpec {
+  if (reduceMotion) return { kind: 'crunch', labels: [], cues: [] };
+  const silenceAt = phaseStart('crunch', 'silence');
+  const cues: SequenceCue[] = [];
+  for (let p = 1; p <= CRUNCH_PULSES; p++) {
+    const atMs = crunchPulseArrivalMs(p);
+    const q = atMs / silenceAt;
+    cues.push({
+      atMs,
+      sound: { kind: 'rumble', level: q < 0.4 ? 1 : q < 0.75 ? 2 : 3 },
+      skippable: true,
+    });
+  }
+  return { kind: 'crunch', labels: [], cues };
+}
+
 const NONE: ProgressEvents = { eras: [], milestones: [] };
 
 const titleMs = (cue: TitleCue): number =>
@@ -255,7 +283,13 @@ export function liveEffects(
   if (crunch) {
     // El título y el destello del Big Bang salen en la detonación (secuencia `detonation`).
     return {
-      steps: [step({ visuals: [{ type: 'crunch' }], sound: { kind: 'crunch' } })],
+      steps: [
+        step({
+          sequence: crunchSpec(reduceMotion),
+          visuals: [{ type: 'crunch' }],
+          sound: { kind: 'crunch' },
+        }),
+      ],
       handled: NONE,
     };
   }

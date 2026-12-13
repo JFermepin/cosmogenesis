@@ -28,6 +28,7 @@ import type { Stage } from '../cosmos-stage';
 import { PALETTES } from '../palettes';
 import { isDue } from '../perf/frame-stats';
 import {
+  CRUNCH_PULSES,
   DARK_AGES_SWAP_AFTER_MS,
   DISK_SWAP_AFTER_MS,
   SEQUENCES,
@@ -67,7 +68,21 @@ import {
   coolingShakeX,
   coolingShakeY,
   drawCooling,
+  hash01,
 } from './sequences/cooling';
+import {
+  CRUNCH_SILENCE_AT,
+  CRUNCH_TWIST,
+  crunchBackdrop,
+  crunchBlackAt,
+  crunchFade,
+  crunchFall,
+  crunchPhaseScale,
+  crunchPulsesStarted,
+  crunchShakeX,
+  crunchShakeY,
+  drawCrunch,
+} from './sequences/crunch';
 import {
   DARK_AGES_NODES,
   darkAgesActorKeep,
@@ -111,6 +126,7 @@ import { atomAt, sparkAt } from './layers/common';
 import {
   BANG_UNIFORM_AT,
   COSMOS_SKSL,
+  CRUNCH_UNIFORM_AT,
   DISK_UNIFORM_AT,
   FX_UNIFORM_AT,
   LAYER_UNIFORM_AT,
@@ -122,8 +138,6 @@ import {
   HITSTOP_SECONDS,
   PLANET_GROW_SECONDS,
   createClock,
-  crunchDone,
-  crunchK,
   startDissolve,
   stepClock,
   type SceneClock,
@@ -155,6 +169,13 @@ const FIRED_BLAST = 2;
 const FIRED_WARM = 8;
 /** `disk`: un bit por cada una de las 4 primeras fusiones (16, 32, 64 y 128); el pico (la quinta) lo dispara `FIRED_WARM`. */
 const FIRED_FUSION = 16;
+/** `crunch`: un bit por pulso de onda (`1 << p`) y uno más para el silencio, en `seq.fired`. */
+const FIRED_CRUNCH_SILENCE = 1 << 12;
+/** `crunch`: partículas que cada pulso lanza desde dos actores o estrellas reales, y cuánto tardan en caer. */
+const CRUNCH_SPIRAL_COUNT = 4;
+const CRUNCH_SPIRAL_LIFE = 0.9;
+/** Una vista previa del crunch vuelve del negro a la escena real en este tiempo. */
+const CRUNCH_RETURN_SECONDS = 0.6;
 /** Disolución corta al saltear `cooling` antes de `hit3`. */
 const SKIP_DISSOLVE_SECONDS = 0.25;
 /** Las estrellas del corte: tenues y casi quietas. */
@@ -285,6 +306,10 @@ export interface CosmosRenderer {
   cy: number;
   /** Caída al centro del crunch, 0..1. */
   k: number;
+  /** Giro (rad) de la caída del crunch: 0 fuera de él (ver `addPoint`). */
+  twist: number;
+  /** Se salteó el crunch antes del negro: el prólogo se disuelve desde el universo viejo en vez de salir del silencio. */
+  crunchSkipped: boolean;
   shake: UiShake;
   seq: ActiveSequence | null;
   /** Prólogo: avance del punto (toques / meta), 0..1. */
@@ -408,6 +433,8 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     cx: 0,
     cy: 0,
     k: 0,
+    twist: 0,
+    crunchSkipped: false,
     shake: { x: 0, y: 0, r: 0 },
     seq: null,
     proProgress: 0,
@@ -506,10 +533,15 @@ function clearParticles(r: CosmosRenderer): void {
   for (let i = 0; i < r.pool.items.length; i++) r.pool.items[i].life = 0;
 }
 
-/** Tras el crunch no hay universo: se vuelve al vacío del prólogo, disolviendo desde la era vieja. */
+/**
+ * Tras el crunch no hay universo: se vuelve al vacío del prólogo. Si la secuencia llegó al silencio,
+ * sale del negro sin disolver; si se salteó antes, se disuelve rápido desde la era vieja.
+ */
 function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   const from = r.frozen !== null ? r.frozen.input.era : input.era;
+  const fromBlack = !r.crunchSkipped;
+  r.crunchSkipped = false;
   r.frozen = null;
   r.transition = false;
   r.transitionWarmed = false;
@@ -526,7 +558,27 @@ function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
   r.bangFired = false;
   r.wasPrologue = true;
   r.fromPrologue = false;
-  startDissolve(r.clock, from, r.clock.fog);
+  if (fromBlack) {
+    r.clock.dissolve = 1;
+  } else {
+    startDissolve(r.clock, from, r.clock.fog);
+    r.clock.dissolveSeconds = SKIP_DISSOLVE_SECONDS;
+  }
+}
+
+/** La vista previa del crunch (sin crunch en la partida) terminó: del negro vuelve la escena real, sin tocar nada más. */
+function leaveCrunchPreview(r: CosmosRenderer, input: SceneInput): void {
+  'worklet';
+  startDissolve(r.clock, input.era, r.clock.fog);
+  r.clock.dissolveSeconds = CRUNCH_RETURN_SECONDS;
+  r.fromPrologue = true;
+}
+
+/** ¿Terminó la secuencia `crunch` que dibuja el renderer (fin natural, salteo, reemplazo o nunca llegó)? */
+function crunchOver(r: CosmosRenderer): boolean {
+  'worklet';
+  const seq = r.seq;
+  return seq === null || seq.kind !== 'crunch' || seq.done || seq.t * 1000 >= seq.durationMs;
 }
 
 /**
@@ -556,6 +608,70 @@ function stepDetonation(r: CosmosRenderer, input: SceneInput): void {
     // El temblor del golpe sale todo del fondo (`bangB`) y del desplazamiento de los puntos: sin `kick`.
     r.clock.punch = 1;
     burst(r.pool, r.cx, r.cy, BLAST_PARTICLES, BLAST_SPEED, BLAST_COLORS, 1.8);
+  }
+}
+
+/** Milisegundos del crunch en curso con dibujo completo, o -1 (con movimiento reducido solo hay fundido). */
+function crunchElapsed(r: CosmosRenderer, rm: boolean): number {
+  'worklet';
+  const seq = r.seq;
+  if (seq === null || seq.kind !== 'crunch' || seq.done || rm || crunchOver(r)) return -1;
+  return seq.t * 1000;
+}
+
+/** Avance 0..1 del fundido a negro del crunch con movimiento reducido, o -1. */
+function crunchFadeU(r: CosmosRenderer, rm: boolean): number {
+  'worklet';
+  const seq = r.seq;
+  if (seq === null || seq.kind !== 'crunch' || seq.done || !rm || crunchOver(r)) return -1;
+  return (seq.t * 1000) / seq.durationMs;
+}
+
+/**
+ * Los hitos de dibujo del crunch: cada pulso de onda que llega lanza partículas que caen en espiral
+ * desde dos actores o estrellas reales y late el núcleo; el silencio lo apaga todo (partículas
+ * incluidas). Una sola vez cada hito; con movimiento reducido, ninguno.
+ */
+function stepCrunch(r: CosmosRenderer, input: SceneInput, ms: number): void {
+  'worklet';
+  const seq = r.seq;
+  if (seq === null || ms < 0 || input.reduceMotion) return;
+  if (ms >= CRUNCH_SILENCE_AT) {
+    if ((seq.fired & FIRED_CRUNCH_SILENCE) === 0) {
+      seq.fired |= FIRED_CRUNCH_SILENCE;
+      clearParticles(r);
+      r.clock.punch = 0;
+    }
+    return;
+  }
+  const started = crunchPulsesStarted(ms);
+  for (let p = 0; p < CRUNCH_PULSES; p++) {
+    const bit = 1 << p;
+    if ((seq.fired & bit) !== 0 || started <= p) continue;
+    seq.fired |= bit;
+    r.clock.punch = Math.max(r.clock.punch, 0.8);
+    if (r.seedCount === 0) continue;
+    // Siempre los mismos actores para el mismo pulso: nada de azar.
+    let n = p * 7 + 1;
+    const random = () => {
+      'worklet';
+      n++;
+      return hash01(n, 51);
+    };
+    for (let j = 0; j < 2; j++) {
+      const seed = (p * 5 + j * 7) % r.seedCount;
+      spiralBurst(
+        r.pool,
+        r.seeds[seed * 2],
+        r.seeds[seed * 2 + 1],
+        r.cx,
+        r.cy,
+        CRUNCH_SPIRAL_COUNT,
+        BURST_COLORS,
+        CRUNCH_SPIRAL_LIFE,
+        random,
+      );
+    }
   }
 }
 
@@ -805,10 +921,16 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       if (r.lastInput !== null) {
         r.frozen = { input: r.lastInput, actors: r.lastActors, until: Infinity };
       }
-      kick(r, input, 1.4);
+      r.crunchSkipped = false;
       return;
     case 'sequence':
       r.seq = { kind: event.kind, t: 0, durationMs: event.durationMs, done: false, fired: 0 };
+      if (event.kind === 'crunch') {
+        // De los actores y estrellas que ya están en pantalla salen las estelas y las partículas del remolino.
+        captureSeeds(r, r.lastActors);
+        r.crunchSkipped = false;
+        return;
+      }
       if (event.kind === 'cooling' || event.kind === 'darkAges' || event.kind === 'disk') {
         beginTransition(r, input, now, event.kind);
       }
@@ -817,6 +939,10 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       if (r.seq !== null) {
         // Un salteo antes del pico: el estado ya está encendido aunque React todavía no lo propagó.
         if (r.seq.kind === 'detonation') r.bangFired = true;
+        // Un salteo antes del negro: el prólogo se disuelve desde el universo viejo, no sale del silencio.
+        if (r.seq.kind === 'crunch' && r.seq.t * 1000 < crunchBlackAt(r.seq.durationMs, rm)) {
+          r.crunchSkipped = true;
+        }
         r.seq.done = true;
         r.seq.t = r.seq.durationMs / 1000;
       }
@@ -898,6 +1024,8 @@ function renderBackground(
   proMode: boolean,
   detMs: number,
   proProgress: number,
+  crunchMs: number,
+  crunchFadeAt: number,
 ): void {
   'worklet';
   const c = r.clock;
@@ -910,7 +1038,16 @@ function renderBackground(
   let shakeY = 0;
   // Todo en 0 es la escena de siempre: se limpia el bloque de transiciones y se escribe el que corre.
   for (let i = FX_UNIFORM_AT; i < UNIFORM_COUNT; i++) u[i] = 0;
-  if (detMs >= 0) {
+  if (crunchMs >= 0) {
+    crunchBackdrop(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, crunchMs, r.cx, r.cy);
+    // El temblor de cámara es del fondo (bangB) y de los puntos a la vez; sin el ajuste de sacudidas, quieto.
+    if (scene.shake) {
+      u[BANG_UNIFORM_AT + 4] = crunchShakeX(crunchMs);
+      u[BANG_UNIFORM_AT + 5] = crunchShakeY(crunchMs);
+    }
+  } else if (crunchFadeAt >= 0) {
+    crunchFade(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, crunchFadeAt, r.cx, r.cy);
+  } else if (detMs >= 0) {
     detonationBackdrop(u, FX_UNIFORM_AT, BANG_UNIFORM_AT, detMs, r.cx, r.cy, proProgress);
   } else if (proMode) {
     // Sin movimiento reducido cada toque lanza una onda por las grietas; con él, las grietas crecen quietas.
@@ -1250,6 +1387,12 @@ function drawSequence(r: CosmosRenderer, input: SceneInput, starsAlpha: number):
       }
       break;
     }
+    case 'crunch': {
+      // Las estelas y la chispa; el remolino, el rojo, las ondas y el negro son del fondo (shader).
+      const ms = crunchElapsed(r, input.reduceMotion);
+      if (ms >= 0) drawCrunch(r, ms);
+      break;
+    }
     case 'cooling': {
       if (seq.done || input.reduceMotion) break;
       const ms = seq.t * 1000;
@@ -1334,11 +1477,17 @@ export function renderCosmos(
     r.lastEventId = events[i].id;
     applyEvent(r, events[i].event, input, now);
   }
-  if (r.clock.crunch >= 0 && crunchDone(r.clock, rm)) {
-    // Con prólogo, el universo nuevo espera su Big Bang: lo dispara el jugador, no el crunch.
-    if (input.prologue) enterPrologue(r, input);
-    else bigBang(r, input);
-  } else if (r.frozen !== null && r.clock.crunch < 0 && now > r.frozen.until) r.frozen = null;
+  if (r.clock.crunch >= 0) {
+    // El crunch termina con su secuencia (fin natural, salteo o reemplazo).
+    if (crunchOver(r)) {
+      // Con prólogo, el universo nuevo espera su Big Bang: lo dispara el jugador, no el crunch.
+      if (input.prologue) enterPrologue(r, input);
+      else bigBang(r, input);
+    }
+  } else if (r.seq !== null && r.seq.kind === 'crunch' && crunchOver(r)) {
+    // La vista previa (sin crunch en la partida) terminó: la escena real vuelve del negro.
+    leaveCrunchPreview(r, input);
+  } else if (r.frozen !== null && now > r.frozen.until) r.frozen = null;
   stepTransition(r, input);
   if (r.hidden.length > 0) r.hidden = r.hidden.filter((h) => h.until > now);
   if (r.born.length > 0) r.born = r.born.filter((b) => r.clock.time - b.at < BORN_SECONDS + 0.5);
@@ -1390,21 +1539,27 @@ export function renderCosmos(
   const coolingMs = coolingElapsed(r, rm);
   const darkMs = darkAgesElapsed(r, rm);
   const diskMs = diskElapsed(r, rm);
+  const crunchMs = crunchElapsed(r, rm);
+  const crunchFadeAt = crunchFadeU(r, rm);
   stepClock(r.clock, dt, {
     era: scene.era,
     dimmed: input.dimmed,
     reduceMotion: rm,
     fogTarget: scene.stage === 'plasma' ? 1 : 0,
     phaseScale:
-      coolingMs >= 0
-        ? coolingPhaseScale(coolingMs)
-        : darkMs >= 0
-          ? darkAgesPhaseScale(darkMs)
-          : diskMs >= 0
-            ? diskPhaseScale(diskMs)
-            : 1,
+      crunchMs >= 0
+        ? crunchPhaseScale(crunchMs)
+        : coolingMs >= 0
+          ? coolingPhaseScale(coolingMs)
+          : darkMs >= 0
+            ? darkAgesPhaseScale(darkMs)
+            : diskMs >= 0
+              ? diskPhaseScale(diskMs)
+              : 1,
   });
-  r.k = crunchK(r.clock, rm);
+  // La caída del crunch (con su giro) la marca la secuencia; fuera de ella no cae nada.
+  r.k = crunchMs >= 0 ? crunchFall(crunchMs) : 0;
+  r.twist = crunchMs >= 0 ? CRUNCH_TWIST * r.k : 0;
   if (r.seq !== null && !r.seq.done) r.seq.t += dt;
   const det = rm ? -1 : detonationMs(r);
   // Todo el universo cae hacia el punto (estrellas y partículas incluidas) y vuelve con el golpe.
@@ -1419,14 +1574,28 @@ export function renderCosmos(
     coolingMs >= 0 ||
     darkMs >= 0 ||
     diskMs >= 0 ||
+    crunchMs >= 0 ||
+    crunchFadeAt >= 0 ||
     det >= 0 ||
     (proMode && !rm && (proProgress > 0 || r.clock.time - r.proTapAt < PROLOGUE_WAVE_SECONDS)) ||
     isDue(r.lastBackground, now, config.bgFps, displayMs)
   ) {
     r.lastBackground = now;
-    renderBackground(r, scene, coolingMs, darkMs, diskMs, proMode, det, proProgress);
+    renderBackground(
+      r,
+      scene,
+      coolingMs,
+      darkMs,
+      diskMs,
+      proMode,
+      det,
+      proProgress,
+      crunchMs,
+      crunchFadeAt,
+    );
   }
   stepDetonation(r, input);
+  stepCrunch(r, input, crunchMs);
   stepDisk(r, input);
   // La pausa antes de colapsar: las partículas del prólogo dejan de caer.
   const holding = det >= 0 && det < DETONATION_COLLAPSE_MS && !rm;
@@ -1493,13 +1662,16 @@ export function renderCosmos(
   }
   drawSequence(r, input, starAlpha(scene.stage, r.clock.fog));
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) r.seq = null;
+  // El silencio del crunch es negro total: ni un punto.
+  if (crunchMs >= CRUNCH_SILENCE_AT) discardBatches(r);
   // Con el blanco pleno no se ve nada de la escena: los puntos (reales o del vacío) no se dibujan encima.
   if (det >= DETONATION_BLAST_AT && detonationWhite(det - DETONATION_BLAST_AT) >= 1) {
     discardBatches(r);
   }
   // El temblor de la detonación es uno solo (el de `bangB`): los puntos se desplazan igual que el fondo.
-  const shakeX = det >= 0 ? detonationShakeX(det) : 0;
-  const shakeY = det >= 0 ? detonationShakeY(det) : 0;
+  const crunchShaking = crunchMs >= 0 && scene.shake;
+  const shakeX = det >= 0 ? detonationShakeX(det) : crunchShaking ? crunchShakeX(crunchMs) : 0;
+  const shakeY = det >= 0 ? detonationShakeY(det) : crunchShaking ? crunchShakeY(crunchMs) : 0;
   canvas.save();
   canvas.translate(shakeX * r.cell, shakeY * r.cell);
   flushBatches(r, canvas, r.colors[proMode ? 'quantum' : scene.era]);

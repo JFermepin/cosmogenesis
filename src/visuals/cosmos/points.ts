@@ -24,6 +24,8 @@ export interface DrawTarget {
   cx: number;
   cy: number;
   k: number;
+  /** Giro (rad) con que la caída del Big Crunch arrastra todo en espiral; falta o 0 = caída recta. */
+  twist?: number;
 }
 
 export function createBatches(): Batch[] {
@@ -33,10 +35,15 @@ export function createBatches(): Batch[] {
   return batches;
 }
 
-export function addPoint(r: DrawTarget, color: number, x: number, y: number, big: boolean): void {
+/** Un punto en (X, Y) tal cual (celdas), sin la caída del crunch: ya viene calculado. */
+export function addPlainPoint(
+  r: DrawTarget,
+  color: number,
+  X: number,
+  Y: number,
+  big: boolean,
+): void {
   'worklet';
-  const X = x + (r.cx - x) * r.k;
-  const Y = y + (r.cy - y) * r.k;
   const batch = r.batches[color + (big ? BIG : 0)];
   let point = batch.pool[batch.used];
   if (point === undefined) {
@@ -48,6 +55,21 @@ export function addPoint(r: DrawTarget, color: number, x: number, y: number, big
   point.x = (Math.round(X) + offset) * r.cell;
   point.y = (Math.round(Y) + offset) * r.cell;
   batch.used++;
+}
+
+export function addPoint(r: DrawTarget, color: number, x: number, y: number, big: boolean): void {
+  'worklet';
+  const twist = r.twist;
+  if (twist === undefined || twist === 0) {
+    addPlainPoint(r, color, x + (r.cx - x) * r.k, y + (r.cy - y) * r.k, big);
+    return;
+  }
+  // La caída con giro: el punto se acerca al centro (1 - k) y gira `twist` radianes alrededor de él.
+  const dx = (x - r.cx) * (1 - r.k);
+  const dy = (y - r.cy) * (1 - r.k);
+  const c = Math.cos(twist);
+  const s = Math.sin(twist);
+  addPlainPoint(r, color, r.cx + dx * c - dy * s, r.cy + dx * s + dy * c, big);
 }
 
 export function addCross(r: DrawTarget, color: number, x: number, y: number, arm: number): void {

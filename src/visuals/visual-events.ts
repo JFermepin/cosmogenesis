@@ -15,7 +15,9 @@ export type SequenceKind =
   /** Nucleosíntesis → estelar. */
   | 'darkAges'
   /** Estelar → planeta. */
-  | 'disk';
+  | 'disk'
+  /** Big Crunch: el universo cae en espiral a un punto y queda el silencio. */
+  | 'crunch';
 
 /**
  * Lo que el canvas tiene que animar. Las coordenadas van en dp del canvas. Las cantidades de
@@ -41,7 +43,7 @@ export type VisualEvent =
   | { type: 'planet' }
   /** Supernova en una estrella; `holdMs` > 0 congela la escena hasta la próxima disolución. */
   | { type: 'supernova'; holdMs: number }
-  /** Big Crunch: todo cae al centro y renace con el Big Bang. */
+  /** Big Crunch: el universo viejo se congela (lo anima la secuencia `crunch`) y al terminar vuelve el prólogo. */
   | { type: 'crunch' }
   /** Empieza una secuencia a pantalla completa. `durationMs` ya incluye reducir movimiento. */
   | { type: 'sequence'; kind: SequenceKind; durationMs: number }
