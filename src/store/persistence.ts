@@ -5,6 +5,7 @@ import { bootstrap } from './bootstrap';
 import { resetGameStore, useGameStore } from './game-store';
 import { pendingEventsOf } from './notices';
 import { reportError } from './report';
+import { TUTORIAL_DONE, isLegacyProgress, shouldAutoComplete } from '@/tutorial/progress';
 import { useTutorialStore } from '@/tutorial/tutorial-store';
 import { useSettingsStore } from './settings-store';
 
@@ -56,6 +57,16 @@ export function startGame(now = Date.now()): void {
     for (const error of boot.errors) reportError('Save slot read error', { error: String(error) });
     if (boot.offlineDiscarded) reportError('Discarded offline progress', { phase: 'boot' });
     resetGameStore(boot.game, boot.notices);
+    // Una sola vez al cargar: una partida que ya pasó por el tutorial (mejora comprada, Big Crunch o
+    // generadores de antes del tutorial) no lo repite. Después manda solo el avance de los pasos.
+    const savedStep = tutorialStep ?? 0;
+    if (
+      savedStep < TUTORIAL_DONE &&
+      (shouldAutoComplete(boot.game) || isLegacyProgress(savedStep, boot.game))
+    ) {
+      useTutorialStore.getState().setStep(TUTORIAL_DONE, now);
+      persistTutorialStep(TUTORIAL_DONE);
+    }
     // El porqué del bloqueo está en bootstrap; el jugador lo ve en el aviso 'saveBlocked'.
     canSave = !boot.savingBlocked;
     if (boot.savingBlocked) {

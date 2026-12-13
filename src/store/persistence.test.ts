@@ -278,6 +278,41 @@ describe('startGame', () => {
     expect(useSettingsStore.getState()).toEqual(DEFAULT_TOGGLES);
   });
 
+  it('marks the tutorial done for a save with an upgrade or a crunch, and persists it', () => {
+    saveGame(
+      mockStorage,
+      { state: makeState({ upgrades: ['strongerFluctuations'] }), pendingEvents: [] },
+      0,
+    );
+    const { startGame, useTutorialStore } = load();
+    startGame(10);
+    expect(useTutorialStore.getState().step).toBe(6);
+    expect(loadSettings(mockStorage).tutorialStep).toBe(6);
+  });
+
+  it('marks it done for an old save with generators and no saved step', () => {
+    saveGame(mockStorage, { state: producing(), pendingEvents: [] }, 0);
+    const { startGame, useTutorialStore } = load();
+    startGame(10);
+    expect(useTutorialStore.getState().step).toBe(6);
+  });
+
+  it('respects the saved step when the save has no progress to skip, and in a new game', () => {
+    saveGame(mockStorage, { state: makeState(), pendingEvents: [] }, 0);
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ tutorialStep: 1 }));
+    const first = load();
+    first.startGame(10);
+    expect(first.useTutorialStore.getState().step).toBe(1);
+  });
+
+  it('keeps a mid-tutorial step (2+) even with generators', () => {
+    saveGame(mockStorage, { state: producing(), pendingEvents: [] }, 0);
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ tutorialStep: 3 }));
+    const { startGame, useTutorialStore } = load();
+    startGame(10);
+    expect(useTutorialStore.getState().step).toBe(3);
+  });
+
   it('starts the tutorial at step 0 when nothing was saved', () => {
     const { startGame, useTutorialStore } = load();
     startGame(1);

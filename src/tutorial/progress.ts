@@ -17,6 +17,11 @@ export function shouldAutoComplete(game: GameState): boolean {
   return game.upgrades.length > 0 || game.prestige.crunches > 0;
 }
 
+/** Un paso temprano con generadores ya comprados: partida anterior al tutorial. */
+export function isLegacyProgress(step: number, game: GameState): boolean {
+  return step < 2 && Object.values(game.generators).some((count) => count.gt(0));
+}
+
 /** El tutorial corre solo con el universo ya detonado y sin secuencia a pantalla completa. */
 export function tutorialActive(step: number, bigBangDone: boolean, sequence: unknown): boolean {
   return step < TUTORIAL_DONE && bigBangDone && sequence === null;

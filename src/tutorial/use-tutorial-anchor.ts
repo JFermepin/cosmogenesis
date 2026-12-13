@@ -27,13 +27,16 @@ export function useTutorialAnchor(
 ): { onLayout: () => void } {
   const owner = useRef({}).current;
   const live = useTutorialStore((s) => s.step < TUTORIAL_DONE);
-  const sheet = useUiStore((s) => s.sheet);
   const enabled = anchor !== null && live;
+  // Solo las filas con ancla siguen a la hoja.
+  const sheet = useUiStore((s) => (anchor === null ? null : s.sheet));
+  const mounted = useRef(true);
   const measureRef = useRef<() => void>(() => {});
   measureRef.current = () => {
     if (!enabled) return;
     measureInWindowOnce(ref.current, (rect: WindowRect | null) => {
-      if (rect) setAnchor(tutorialAnchorKey(anchor), rect, owner);
+      // Una medida en vuelo no debe registrar el ancla después de desmontar.
+      if (rect && mounted.current) setAnchor(tutorialAnchorKey(anchor), rect, owner);
     });
   };
 
@@ -46,8 +49,12 @@ export function useTutorialAnchor(
 
   useEffect(() => {
     if (!enabled) return;
+    mounted.current = true;
     const key = tutorialAnchorKey(anchor);
-    return () => clearAnchor(key, owner);
+    return () => {
+      mounted.current = false;
+      clearAnchor(key, owner);
+    };
   }, [enabled, anchor, owner]);
 
   return { onLayout: () => measureRef.current() };

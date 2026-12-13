@@ -65,8 +65,9 @@ describe('TUTORIAL_STEPS', () => {
     );
   });
 
-  it('openGenerate: completes when the sheet leaves the low height', () => {
+  it('openGenerate: needs the generate section with the sheet open', () => {
     expect(step('openGenerate').isComplete(ctx({ sheet: sheet('low', 'generate') }))).toBe(false);
+    expect(step('openGenerate').isComplete(ctx({ sheet: sheet('mid', 'upgrades') }))).toBe(false);
     expect(step('openGenerate').isComplete(ctx({ sheet: sheet('mid', 'generate') }))).toBe(true);
   });
 

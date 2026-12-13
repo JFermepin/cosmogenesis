@@ -49,7 +49,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     id: 'openGenerate',
     textKey: 'tutorial.openGenerate',
     anchor: 'section:generate',
-    isComplete: ({ sheet }) => sheet.height !== 'low',
+    isComplete: ({ sheet }) => sheet.section === 'generate' && sheet.height !== 'low',
   },
   {
     id: 'buyFluctuation',

@@ -1,6 +1,12 @@
 import { makeState } from '@/engine/testing';
 import { INITIAL_SHEET } from '@/components/sheet/sheet-model';
-import { TUTORIAL_DONE, advance, shouldAutoComplete, tutorialActive } from './progress';
+import {
+  TUTORIAL_DONE,
+  advance,
+  isLegacyProgress,
+  shouldAutoComplete,
+  tutorialActive,
+} from './progress';
 import type { TutorialContext } from './steps';
 
 const ctx = (overrides: Partial<TutorialContext> = {}): TutorialContext => ({
@@ -50,5 +56,15 @@ describe('tutorialActive', () => {
     expect(tutorialActive(0, false, null)).toBe(false);
     expect(tutorialActive(0, true, 'cooling')).toBe(false);
     expect(tutorialActive(TUTORIAL_DONE, true, null)).toBe(false);
+  });
+});
+
+describe('isLegacyProgress', () => {
+  it('flags an early step with a generator already bought (an old save), only then', () => {
+    const owned = makeState({ generators: { fluctuation: 3 } });
+    expect(isLegacyProgress(0, owned)).toBe(true);
+    expect(isLegacyProgress(1, owned)).toBe(true);
+    expect(isLegacyProgress(2, owned)).toBe(false);
+    expect(isLegacyProgress(0, makeState())).toBe(false);
   });
 });

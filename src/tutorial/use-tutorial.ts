@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { useGameStore } from '@/store/game-store';
 import { persistTutorialStep } from '@/store/persistence';
 import { getLastInteractionAt, useUiStore } from '@/store/ui-store';
-import { TUTORIAL_DONE, advance, shouldAutoComplete, tutorialActive } from './progress';
+import { TUTORIAL_DONE, advance, tutorialActive } from './progress';
 import { useTutorialStore } from './tutorial-store';
 
 /** Cada cuánto se evalúa el paso (como el modo contemplar, por intervalo). */
@@ -36,16 +36,7 @@ export function useTutorial(): { skip: () => void } {
       const tutorial = useTutorialStore.getState();
       const { game } = useGameStore.getState();
       const ui = useUiStore.getState();
-      let { step } = tutorial;
-      // Una partida que ya pasó por acá no repite el tutorial. En el último paso la compra de la
-      // mejora es justo lo que lo completa: ahí manda `advance`, que sí muestra el "¡Listo!".
-      // Con un Big Crunch encima ya no hay nada que enseñar, también en el último paso.
-      const finished = step < TUTORIAL_DONE - 1 || game.prestige.crunches > 0;
-      if (finished && shouldAutoComplete(game)) {
-        tutorial.setStep(TUTORIAL_DONE, now);
-        persistTutorialStep(TUTORIAL_DONE);
-        step = TUTORIAL_DONE;
-      }
+      const { step } = tutorial;
       const active = tutorialActive(step, game.bigBangDone, ui.sequence);
       ui.setContemplateBlocked(active);
       if (!active) return;
@@ -69,6 +60,7 @@ export function useTutorial(): { skip: () => void } {
       clearInterval(timer);
       if (doneTimer !== undefined) clearTimeout(doneTimer);
       useUiStore.getState().setContemplateBlocked(false);
+      useTutorialStore.getState().setCelebrating(false);
     };
   }, []);
 
