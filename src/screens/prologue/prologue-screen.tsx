@@ -95,14 +95,15 @@ export function PrologueScreen() {
   const hintIn = useSharedValue(hintDelayMs(intro, Date.now()) > 0 ? 0 : 1);
   useEffect(() => {
     const delay = hintDelayMs(intro, Date.now());
-    if (reduceMotion) {
-      hintIn.set(delay > 0 ? withDelay(delay, withTiming(1, { duration: 0 })) : 1);
-      return;
-    }
+    // Arranca de 0: si no, el retraso se aplicaría sobre un valor que ya es 1 y el "Tocá" se vería desde el principio.
+    if (delay > 0) hintIn.set(0);
+    const duration = reduceMotion ? 0 : HINT_IN_MS;
     hintIn.set(
       delay > 0
-        ? withDelay(delay, withTiming(1, { duration: HINT_IN_MS }))
-        : withTiming(1, { duration: HINT_IN_MS }),
+        ? withDelay(delay, withTiming(1, { duration }))
+        : reduceMotion
+          ? 1
+          : withTiming(1, { duration }),
     );
     return () => cancelAnimation(hintIn);
   }, [intro, reduceMotion, hintIn]);

@@ -1,5 +1,5 @@
 /** Duración total del logo (ms), con encendido, mantenido y apagado. */
-export const LOGO_MS = 2200;
+export const LOGO_MS = 3000;
 /** Con movimiento reducido: texto fijo y fundido corto. */
 export const LOGO_REDUCED_MS = 900;
 /** Instante (0..1) en que el logo empieza a apagarse. */
@@ -24,6 +24,10 @@ export interface LogoLook {
   lineHeight: number;
   /** Opacidad del texto 0..1 (con parpadeo de fósforo). */
   text: number;
+  /** Cuánto subió el líquido del vaso, 0..1. */
+  liquid: number;
+  /** Segundos-lógicos (0..) desde que el líquido empezó a burbujear; 0 antes. */
+  bubbles: number;
   /** Opacidad de todo el conjunto 0..1 (fundido de salida). */
   out: number;
 }
@@ -47,7 +51,10 @@ export function logoLook(u: number): LogoLook {
   const flicker = c < 0.45 ? 0.75 + 0.25 * Math.sin(c * 140) : 1;
   const text = lineHeight * flicker;
   const out = logoFade(c, LOGO_OUT_AT);
-  return { lineWidth, lineHeight, text, out };
+  const fill = Math.min(1, Math.max(0, (c - 0.45) / 0.25));
+  const liquid = 1 - (1 - fill) * (1 - fill);
+  const bubbles = Math.max(0, c - 0.55);
+  return { lineWidth, lineHeight, text, liquid, bubbles, out };
 }
 
 /**
@@ -57,4 +64,12 @@ export function logoLook(u: number): LogoLook {
 export function logoAnimU(u: number, outAt: number): number {
   'worklet';
   return Math.min(1, (u / outAt) * LOGO_OUT_AT);
+}
+
+/** Cuánto del velo (0..1) cubre la escena viva al retomar: negro al empezar y, enseguida, la era se asoma. */
+export const RESUME_VEIL = 0.72;
+export function resumeVeil(u: number): number {
+  'worklet';
+  const k = Math.min(1, Math.max(0, u / 0.2));
+  return 1 - (1 - RESUME_VEIL) * k;
 }

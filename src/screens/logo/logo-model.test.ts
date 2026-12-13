@@ -5,6 +5,8 @@ import {
   logoAnimU,
   logoFade,
   logoLook,
+  resumeVeil,
+  RESUME_VEIL,
   markLogoShown,
   resetLogoGate,
   shouldShowLogo,
@@ -82,5 +84,21 @@ describe('logoFade y logoAnimU', () => {
     expect(logoAnimU(0.4, LOGO_OUT_AT)).toBeCloseTo(0.4, 10);
     expect(logoAnimU(0.65, 0.65)).toBeCloseTo(LOGO_OUT_AT, 10);
     expect(logoAnimU(1, 0.65)).toBe(1);
+  });
+});
+
+describe('líquido, burbujas y velo', () => {
+  it('el líquido sube después de abrirse el texto y llega al tope', () => {
+    expect(logoLook(0.45).liquid).toBe(0);
+    expect(logoLook(0.7).liquid).toBe(1);
+    expect(logoLook(0.9).liquid).toBe(1);
+    expect(logoLook(0.5).bubbles).toBe(0);
+    expect(logoLook(0.8).bubbles).toBeGreaterThan(0);
+  });
+
+  it('el velo arranca negro y deja asomar la escena de la era', () => {
+    expect(resumeVeil(0)).toBe(1);
+    expect(resumeVeil(0.2)).toBeCloseTo(RESUME_VEIL, 10);
+    expect(resumeVeil(1)).toBeCloseTo(RESUME_VEIL, 10);
   });
 });
