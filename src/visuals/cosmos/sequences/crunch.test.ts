@@ -15,6 +15,7 @@ import {
   REDUCED_REBIRTH_SECONDS,
   rebirthDim,
   rebirthDotVisible,
+  REBIRTH_RUSH,
   rebirthProgress,
   rebirthPulse,
   rebirthStars,
@@ -336,6 +337,21 @@ describe('crunch rebirth (the void emerges from the black)', () => {
     expect(CRUNCH_REBIRTH_SECONDS).toBeGreaterThan(1);
     expect(CRUNCH_REBIRTH_SECONDS).toBeLessThanOrEqual(2);
     expect(REDUCED_REBIRTH_SECONDS).toBeLessThan(0.5);
+  });
+
+  it('a tap rushes the rebirth: the same curve, REBIRTH_RUSH times faster, never a cut', () => {
+    expect(REBIRTH_RUSH).toBeGreaterThan(1);
+    // Con el tiempo acelerado el progreso sigue siendo continuo y termina antes.
+    const dt = 1 / 60;
+    let previous = 0;
+    let frames = 0;
+    for (let elapsed = 0; rebirthProgress(elapsed, false) < 1; elapsed += dt * REBIRTH_RUSH) {
+      const p = rebirthProgress(elapsed, false);
+      expect(p - previous).toBeLessThan(0.1);
+      previous = p;
+      frames += 1;
+    }
+    expect(frames * dt).toBeLessThan(CRUNCH_REBIRTH_SECONDS / 2);
   });
 
   it('progress goes 0..1 with the elapsed time and never leaves the range', () => {

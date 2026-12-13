@@ -81,6 +81,7 @@ import {
   rebirthDim,
   rebirthDotVisible,
   rebirthProgress,
+  REBIRTH_RUSH,
   rebirthPulse,
   rebirthStars,
   crunchFade,
@@ -325,6 +326,8 @@ export interface CosmosRenderer {
   rebirthAt: number;
   /** Avance 0..1 de esa reaparición (1 = no hay). */
   rebirth: number;
+  /** El jugador tocó durante la reaparición: termina más rápido, sin cortarse (ver `REBIRTH_RUSH`). */
+  rebirthRush: boolean;
   shake: UiShake;
   seq: ActiveSequence | null;
   /** Prólogo: avance del punto (toques / meta), 0..1. */
@@ -452,6 +455,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     crunchSkipped: false,
     rebirthAt: -1e9,
     rebirth: 1,
+    rebirthRush: false,
     shake: { x: 0, y: 0, r: 0 },
     seq: null,
     proProgress: 0,
@@ -579,6 +583,7 @@ function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
     r.clock.dissolve = 1;
     // El vacío no aparece de golpe: emerge del negro (fondo, latido y luz), ver `rebirth`.
     r.rebirthAt = r.clock.time;
+    r.rebirthRush = false;
   } else {
     startDissolve(r.clock, from, r.clock.fog);
     r.clock.dissolveSeconds = SKIP_DISSOLVE_SECONDS;
@@ -863,7 +868,8 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
           r.hidden.push({ id, until: now + HIDE_MS });
         }
       }
-      kick(r, input, 0.2);
+      // La capa de una mejora nace sin sacudir la escena: solo los generadores (que lanzan partículas) la sienten.
+      if (!event.hide.some((id) => id.startsWith('layer:'))) kick(r, input, 0.2);
       return;
     case 'land': {
       if (r.hidden.length > 0) r.hidden = r.hidden.filter((h) => !event.reveal.includes(h.id));
@@ -942,6 +948,7 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       }
       r.crunchSkipped = false;
       r.rebirthAt = -1e9;
+      r.rebirthRush = false;
       return;
     case 'sequence':
       r.seq = { kind: event.kind, t: 0, durationMs: event.durationMs, done: false, fired: 0 };
@@ -972,6 +979,8 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       if (!input.prologue) return;
       r.proProgress = event.progress;
       r.clock.punch = 1;
+      // Tocar durante el fundido del vacío lo acelera: el jugador quiere seguir, y no se corta de golpe.
+      if (r.rebirthAt > -1e8) r.rebirthRush = true;
       if (rm) return;
       r.proTapAt = r.clock.time;
       r.proTapX = event.x / r.cell;
@@ -1611,8 +1620,13 @@ export function renderCosmos(
   // La caída del crunch (con su giro) la marca la secuencia; fuera de ella no cae nada.
   r.k = crunchMs >= 0 ? crunchFall(crunchMs) : 0;
   r.twist = crunchMs >= 0 ? CRUNCH_TWIST * r.k : 0;
+  // Un toque acelera la reaparición (el tiempo corre REBIRTH_RUSH veces más rápido): nunca un corte seco.
+  if (r.rebirthRush && r.rebirthAt > -1e8) r.rebirthAt -= dt * (REBIRTH_RUSH - 1);
   r.rebirth = proMode && r.rebirthAt > -1e8 ? rebirthProgress(r.clock.time - r.rebirthAt, rm) : 1;
-  if (r.rebirth >= 1) r.rebirthAt = -1e9;
+  if (r.rebirth >= 1) {
+    r.rebirthAt = -1e9;
+    r.rebirthRush = false;
+  }
   if (r.seq !== null && !r.seq.done) r.seq.t += dt;
   const det = rm ? -1 : detonationMs(r);
   // Todo el universo cae hacia el punto (estrellas y partículas incluidas) y vuelve con el golpe.

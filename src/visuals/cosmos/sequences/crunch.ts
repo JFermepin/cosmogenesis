@@ -265,6 +265,8 @@ export function drawCrunch(r: CrunchTarget, ms: number): void {
 /** Tras el silencio, el vacío del prólogo emerge del negro en este tiempo (con movimiento reducido, uno corto). */
 export const CRUNCH_REBIRTH_SECONDS = 1.6;
 export const REDUCED_REBIRTH_SECONDS = 0.3;
+/** Cuántas veces más rápido corre la reaparición del vacío si el jugador toca durante ella. */
+export const REBIRTH_RUSH = 4;
 /** Desde qué avance (0..1) vuelve el punto de luz: antes solo hay fondo. */
 const REBIRTH_DOT_AT = 0.4;
 
