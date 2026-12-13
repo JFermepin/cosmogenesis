@@ -4,6 +4,7 @@ import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { persistTutorialStep } from '@/store/persistence';
 import { markInteraction, resetUiStore, useUiStore } from '@/store/ui-store';
+import { TUTORIAL_DONE } from './progress';
 import { resetTutorialStore, useTutorialStore } from './tutorial-store';
 import { restartTutorial, skipTutorial, useTutorial } from './use-tutorial';
 
@@ -98,6 +99,16 @@ describe('useTutorial', () => {
     await unmount();
     expect(blocked()).toBe(false);
     expect(useTutorialStore.getState().celebrating).toBe(false);
+  });
+
+  it('is over for good in the prologue that follows a Big Crunch (first universe only)', async () => {
+    resetGameStore(makeState({ bigBangDone: false, prestige: { crunches: 1 } }));
+    resetTutorialStore(2);
+    await renderHook(() => useTutorial());
+    await tick();
+    expect(step()).toBe(TUTORIAL_DONE);
+    expect(persistTutorialStep).toHaveBeenLastCalledWith(TUTORIAL_DONE);
+    expect(blocked()).toBe(false);
   });
 
   it('does not skip itself after restartTutorial, even on a game with upgrades', async () => {

@@ -157,6 +157,8 @@ export function MainScreen() {
   }, [pathname]);
   useEffect(() => {
     const timer = setInterval(() => {
+      // Con Ajustes u otra ruta encima los toques no llegan acá: no cuenta como estar sin tocar.
+      if (pathnameRef.current !== '/') return;
       const state = useUiStore.getState();
       const { sheet, setSheet } = state;
       if (

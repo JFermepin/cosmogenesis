@@ -37,6 +37,13 @@ export function useTutorial(): { skip: () => void } {
       const { game } = useGameStore.getState();
       const ui = useUiStore.getState();
       const { step } = tutorial;
+      // Solo el primer universo: el prólogo que sigue a un Big Crunch da el tutorial por terminado.
+      if (step < TUTORIAL_DONE && !game.bigBangDone && game.prestige.crunches > 0) {
+        tutorial.setStep(TUTORIAL_DONE, now);
+        persistTutorialStep(TUTORIAL_DONE);
+        ui.setContemplateBlocked(false);
+        return;
+      }
       const active = tutorialActive(step, game.bigBangDone, ui.sequence);
       ui.setContemplateBlocked(active);
       if (!active) return;
