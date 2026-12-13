@@ -26,6 +26,7 @@ import type { EraId } from '@/engine';
 import type { Actor } from '../actors';
 import type { Stage } from '../cosmos-stage';
 import { PALETTES } from '../palettes';
+import { easeZoneValue } from './layout';
 import { PAIR_LOOK } from './era-look';
 import { isDue } from '../perf/frame-stats';
 import {
@@ -499,15 +500,18 @@ function ensureSurface(r: CosmosRenderer, config: SceneConfig, layout: CosmosLay
   r.lastBackground = 0;
 }
 
-function measure(r: CosmosRenderer, layout: CosmosLayout): void {
+function measure(r: CosmosRenderer, layout: CosmosLayout, dt: number): void {
   'worklet';
   const c = r.cell;
+  // Si la pantalla o la celda cambian (rotación) o es el primer frame, se encaja de una; si solo se
+  // mueve la zona (el HUD aparece tras el Big Bang), se desliza: el núcleo no salta.
+  const snap = r.wCells !== layout.width / c || r.hCells !== layout.height / c || r.zw === 0;
   r.wCells = layout.width / c;
   r.hCells = layout.height / c;
-  r.zx = layout.zoneX / c;
-  r.zy = layout.zoneY / c;
-  r.zw = layout.zoneWidth / c;
-  r.zh = layout.zoneHeight / c;
+  r.zx = snap ? layout.zoneX / c : easeZoneValue(r.zx, layout.zoneX / c, dt);
+  r.zy = snap ? layout.zoneY / c : easeZoneValue(r.zy, layout.zoneY / c, dt);
+  r.zw = snap ? layout.zoneWidth / c : easeZoneValue(r.zw, layout.zoneWidth / c, dt);
+  r.zh = snap ? layout.zoneHeight / c : easeZoneValue(r.zh, layout.zoneHeight / c, dt);
   r.cx = r.zx + r.zw / 2;
   r.cy = r.zy + r.zh / 2;
 }
@@ -1524,7 +1528,7 @@ export function renderCosmos(
   r.lastScene = now;
   ensureSurface(r, config, layout);
   resizePool(r.pool, config.particles);
-  measure(r, layout);
+  measure(r, layout, dt);
   const rm = input.reduceMotion;
 
   const events = eventsAfter(queue, r.lastEventId);
