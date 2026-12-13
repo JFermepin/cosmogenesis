@@ -238,6 +238,23 @@ export function drawCooling(r: CoolingTarget, u: number, phase: CoolingPhase, t:
   else if (phase === 'hit3') drawHit3(r, u, ox, oy);
 }
 
+/** La mezcla de escenas arranca con el primer golpe y termina `COOLING_MORPH_END_AFTER_MS` tras empezar `hit3`. */
+export const COOLING_MORPH_END_AFTER_MS = 700;
+
+/**
+ * Cuánto se parece el fondo a la nucleosíntesis (0 = turbulencia cuántica, 1 = bruma ámbar): el
+ * shader mezcla los dos campos y las dos paletas con este valor, así el universo se frena y se enfría
+ * bajo los golpes, sin corte ni disolución. Vale 0 antes de `hit1` y 1 desde el final de la mezcla.
+ */
+export function coolingMorph(ms: number): number {
+  'worklet';
+  const start = phaseStart('cooling', 'hit1');
+  const end = phaseStart('cooling', 'hit3') + COOLING_MORPH_END_AFTER_MS;
+  if (ms <= start) return 0;
+  if (ms >= end) return 1;
+  return ease.inOut((ms - start) / (end - start));
+}
+
 /** Cuántos uniformes del shader escribe `coolingBackdrop` (`fxA` y `fxB`, 2 × float4). */
 export const COOLING_BACKDROP_FLOATS = 8;
 

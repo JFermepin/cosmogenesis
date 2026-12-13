@@ -19,6 +19,8 @@ export const BANG_UNIFORM_FLOATS = 6;
 export const CRUNCH_UNIFORM_FLOATS = 4;
 /** Floats del bloque de capas por mejora (`layerA`, `layerB`, `pulseA`, `pulseB`: 4 float4). */
 export const LAYER_UNIFORM_FLOATS = 16;
+/** Float de `morph`, el último uniforme (la mezcla cuántica a nucleosíntesis de `cooling`). */
+export const MORPH_UNIFORM_FLOATS = 1;
 export const UNIFORM_COUNT =
   12 +
   18 +
@@ -30,7 +32,8 @@ export const UNIFORM_COUNT =
   2 +
   DISK_UNIFORM_FLOATS +
   BANG_UNIFORM_FLOATS +
-  CRUNCH_UNIFORM_FLOATS;
+  CRUNCH_UNIFORM_FLOATS +
+  MORPH_UNIFORM_FLOATS;
 
 /**
  * Las capas usan un reloj que da la vuelta cada `LAYER_TIME_PERIOD` segundos (el tiempo sin límite
@@ -75,6 +78,7 @@ export const UNIFORM_ORDER = [
   'bangA',
   'bangB',
   'crunchA',
+  'morph',
 ] as const;
 
 /** Índice del primer float de `layerA`: las capas van antes de las transiciones, que se limpian en cada frame. */
@@ -83,11 +87,18 @@ export const LAYER_UNIFORM_AT = 12 + 18 + 18;
 export const FX_UNIFORM_AT = LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS;
 /** Índice del primer float de `diskA`. */
 export const DISK_UNIFORM_AT =
-  UNIFORM_COUNT - DISK_UNIFORM_FLOATS - BANG_UNIFORM_FLOATS - CRUNCH_UNIFORM_FLOATS;
+  UNIFORM_COUNT -
+  DISK_UNIFORM_FLOATS -
+  BANG_UNIFORM_FLOATS -
+  CRUNCH_UNIFORM_FLOATS -
+  MORPH_UNIFORM_FLOATS;
 /** Índice del primer float de `bangA`. */
-export const BANG_UNIFORM_AT = UNIFORM_COUNT - BANG_UNIFORM_FLOATS - CRUNCH_UNIFORM_FLOATS;
-/** Índice del primer float de `crunchA` (los últimos `CRUNCH_UNIFORM_FLOATS`). */
-export const CRUNCH_UNIFORM_AT = UNIFORM_COUNT - CRUNCH_UNIFORM_FLOATS;
+export const BANG_UNIFORM_AT =
+  UNIFORM_COUNT - BANG_UNIFORM_FLOATS - CRUNCH_UNIFORM_FLOATS - MORPH_UNIFORM_FLOATS;
+/** Índice del primer float de `crunchA`. */
+export const CRUNCH_UNIFORM_AT = UNIFORM_COUNT - CRUNCH_UNIFORM_FLOATS - MORPH_UNIFORM_FLOATS;
+/** Índice de `morph`, el último float. */
+export const MORPH_UNIFORM_AT = UNIFORM_COUNT - MORPH_UNIFORM_FLOATS;
 
 /**
  * Las cuatro escenas del prototipo en SkSL, con tramado Bayer 4×4 sobre 6 niveles de la paleta
@@ -133,6 +144,11 @@ export const CRUNCH_UNIFORM_AT = UNIFORM_COUNT - CRUNCH_UNIFORM_FLOATS;
  * la escena se contrae en remolino hacia el punto; el rojo tiñe la paleta de la era; la luz es un
  * punto cada vez más chico y brillante en el centro. Las ondas que convergen y el oscurecimiento
  * (hasta el negro del silencio) usan `fxA` y `fxB` (como los golpes de `cooling`).
+ *
+ * `morph` (0 = nada) es la mezcla de `cooling`: de 0 a 1 el fondo pasa de la turbulencia cuántica a la
+ * bruma de la nucleosíntesis, y la paleta de `palette` (cuántica) a `fromPalette` (nucleosíntesis), sin
+ * disolución: el renderer deja `scene` en 0 y `dissolve` en 1 mientras dura. Con `morph` en 0 la
+ * escena es la de siempre.
  */
 export const COSMOS_SKSL = `
 uniform float width;
@@ -161,6 +177,7 @@ uniform float4 diskA;
 uniform float4 bangA;
 uniform float2 bangB;
 uniform float4 crunchA;
+uniform float morph;
 
 float bayer2(float2 p) {
   p = floor(p);
@@ -418,7 +435,8 @@ float quantumField(float2 cell, float p) {
   float2 bc = floor(cell / 2.0);
   float flash = hash21(bc + tick * 1.7) > 0.982 ? 0.55 : 0.0;
   float spark = hash21(bc * 1.7 + tick * 0.9 + 3.1) > 0.9 ? 0.12 : 0.0;
-  return v + flash + spark;
+  // En la mezcla de cooling el crepitar se apaga primero.
+  return v + (flash + spark) * (1.0 - morph);
 }
 
 // Nucleosíntesis, el horno que se enfría: bruma ámbar de baja frecuencia, con grandes celdas de
@@ -489,9 +507,15 @@ half4 main(float2 coord) {
   bool old = dissolve < 1.0 && threshold >= dissolve;
   float2 shaken = cell - bangB;
   float eraId = old ? fromScene : scene;
-  float v = old ? sceneValue(fromScene, fromFog, shaken) : sceneValue(scene, fog, shaken);
+  float v;
+  if (morph > 0.0) {
+    // cooling: la turbulencia cuántica se frena y se enfría hasta la bruma ámbar (sin disolución).
+    v = mix(sceneValue(0.0, fog, shaken), sceneValue(1.0, fog, shaken), morph);
+  } else {
+    v = old ? sceneValue(fromScene, fromFog, shaken) : sceneValue(scene, fog, shaken);
+  }
   // La nucleosíntesis se tramado más grueso (bloques de 2 x 2); la cuántica, fino.
-  float2 dc = abs(eraId - 1.0) < 0.5 ? block : tc;
+  float2 dc = (abs(eraId - 1.0) < 0.5 || morph > 0.5) ? block : tc;
   float dither = bayer2(0.5 * dc) * 0.25 + bayer2(dc) + 0.03125;
   float scaled = v * 5.99;
   float level = floor(scaled);
@@ -501,8 +525,17 @@ half4 main(float2 coord) {
   for (int i = 1; i < 6; ++i) {
     if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
   }
+  // En la mezcla de cooling la paleta pasa nivel a nivel de la cuántica (palette) a la de la
+  // nucleosíntesis (fromPalette): el blanco se enfría a ámbar.
+  if (morph > 0.0) {
+    float3 warm = fromPalette[0];
+    for (int i = 1; i < 6; ++i) {
+      if (float(i) <= level) warm = fromPalette[i];
+    }
+    color = mix(color, warm, morph);
+  }
   // El tope de la cuántica es blanco incandescente (el resto de sus niveles, azul eléctrico).
-  if (abs(eraId) < 0.5 && level > 4.5) color = mix(color, float3(1.0, 1.0, 1.0), 0.6);
+  if (abs(eraId) < 0.5 && level > 4.5) color = mix(color, float3(1.0, 1.0, 1.0), 0.6 * (1.0 - morph));
   if (fxB.x > 0.0) color = mix(color, float3(1.0, 0.82, 0.9), fxB.x * 0.55 * level / 5.0);
   // Capa coolPalette (nucleosíntesis): la paleta se enfría hacia tonos fríos.
   if (layerA.y > 0.0 && abs((old ? fromScene : scene) - layerB.x) < 0.5) {

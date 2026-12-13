@@ -10,6 +10,8 @@ import {
   LAYER_TIME_PERIOD,
   LAYER_UNIFORM_AT,
   LAYER_UNIFORM_FLOATS,
+  MORPH_UNIFORM_AT,
+  MORPH_UNIFORM_FLOATS,
   UNIFORM_COUNT,
   UNIFORM_ORDER,
 } from './scene-shader';
@@ -82,21 +84,26 @@ describe('cosmos shader uniforms', () => {
     const at = list.findIndex((u) => u.name === 'fxA');
     expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(FX_UNIFORM_AT);
     // fxA, fxB, webEdges (12 x 4), webLit (9 x 3), webA, diskA, bangA (4), bangB (2), crunchA (4).
-    expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4, 48, 27, 2, 4, 4, 2, 4]);
-    expect(UNIFORM_COUNT).toBe(FX_UNIFORM_AT + 4 + 4 + 48 + 27 + 2 + 4 + 4 + 2 + 4);
-    // diskA, bangA, bangB y crunchA son lo último: los floats del final del arreglo.
+    expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4, 48, 27, 2, 4, 4, 2, 4, 1]);
+    expect(UNIFORM_COUNT).toBe(FX_UNIFORM_AT + 4 + 4 + 48 + 27 + 2 + 4 + 4 + 2 + 4 + 1);
+    // diskA, bangA, bangB, crunchA y morph son lo último: los floats del final del arreglo.
     const disk = list.findIndex((u) => u.name === 'diskA');
-    expect(disk).toBe(list.length - 4);
+    expect(disk).toBe(list.length - 5);
     expect(list.slice(0, disk).reduce((n, u) => n + u.floats, 0)).toBe(DISK_UNIFORM_AT);
     expect(list[disk].floats).toBe(DISK_UNIFORM_FLOATS);
     const bang = list.findIndex((u) => u.name === 'bangA');
-    expect(bang).toBe(list.length - 3);
+    expect(bang).toBe(list.length - 4);
     expect(list.slice(0, bang).reduce((n, u) => n + u.floats, 0)).toBe(BANG_UNIFORM_AT);
     expect(list.slice(bang, bang + 2).reduce((n, u) => n + u.floats, 0)).toBe(BANG_UNIFORM_FLOATS);
     const crunch = list.findIndex((u) => u.name === 'crunchA');
-    expect(crunch).toBe(list.length - 1);
+    expect(crunch).toBe(list.length - 2);
     expect(list.slice(0, crunch).reduce((n, u) => n + u.floats, 0)).toBe(CRUNCH_UNIFORM_AT);
     expect(list[crunch].floats).toBe(CRUNCH_UNIFORM_FLOATS);
+    const morph = list.findIndex((u) => u.name === 'morph');
+    expect(morph).toBe(list.length - 1);
+    expect(list.slice(0, morph).reduce((n, u) => n + u.floats, 0)).toBe(MORPH_UNIFORM_AT);
+    expect(list[morph].floats).toBe(MORPH_UNIFORM_FLOATS);
+    expect(MORPH_UNIFORM_AT).toBe(UNIFORM_COUNT - 1);
   });
 });
 
@@ -165,7 +172,25 @@ describe('cosmos shader quantum and nucleosynthesis looks', () => {
   });
 
   it('dithers nucleosynthesis with 2 x 2 blocks and leaves the dissolve pattern fine', () => {
-    expect(COSMOS_SKSL).toMatch(/abs\(eraId - 1\.0\) < 0\.5 \? block : tc/);
+    expect(COSMOS_SKSL).toMatch(/abs\(eraId - 1\.0\) < 0\.5 \|\| morph > 0\.5\) \? block : tc/);
     expect(COSMOS_SKSL).toMatch(/bool old = dissolve < 1\.0 && threshold >= dissolve;/);
+  });
+});
+
+describe('cosmos shader cooling morph', () => {
+  it('keeps the scene identical when morph is 0 and mixes fields and palettes otherwise', () => {
+    expect(COSMOS_SKSL).toMatch(/if \(morph > 0\.0\) \{\n\s+\/\/ cooling/);
+    expect(COSMOS_SKSL).toMatch(
+      /v = mix\(sceneValue\(0\.0, fog, shaken\), sceneValue\(1\.0, fog, shaken\), morph\);/,
+    );
+    expect(COSMOS_SKSL).toMatch(/color = mix\(color, warm, morph\);/);
+    expect(COSMOS_SKSL).toMatch(/return v \+ \(flash \+ spark\) \* \(1\.0 - morph\);/);
+  });
+
+  it('uses constant loop bounds in main', () => {
+    const main = COSMOS_SKSL.slice(COSMOS_SKSL.indexOf('half4 main'));
+    for (const m of main.matchAll(/for \(([^)]*)\)/g)) {
+      expect(m[1]).toMatch(/^int i = 1; i < 6; \+\+i$/);
+    }
   });
 });

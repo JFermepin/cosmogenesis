@@ -8,7 +8,9 @@ import {
   COOLING_MAX_POINTS,
   COOLING_BACKDROP_FLOATS,
   COOLING_SWAP_AFTER_MS,
+  COOLING_MORPH_END_AFTER_MS,
   coolingBackdrop,
+  coolingMorph,
   coolingShakeX,
   coolingShakeY,
   coolingActorKeep,
@@ -210,5 +212,33 @@ describe('cooling drawing', () => {
     expect(coolingActorKeep(1500)).toBe(0);
     expect(coolingActorKeep(3400)).toBe(0);
     expect(coolingActorKeep(4400)).toBe(1);
+  });
+});
+
+describe('coolingMorph (quantum turbulence to nucleosynthesis haze)', () => {
+  const start = phaseStart('cooling', 'hit1');
+  const end = phaseStart('cooling', 'hit3') + COOLING_MORPH_END_AFTER_MS;
+
+  it('is 0 until the first hit and 1 before the sequence ends', () => {
+    expect(coolingMorph(0)).toBe(0);
+    expect(coolingMorph(start)).toBe(0);
+    expect(coolingMorph(end)).toBe(1);
+    expect(coolingMorph(end)).toBe(coolingMorph(totalMs('cooling', false)));
+    expect(end).toBeLessThan(totalMs('cooling', false));
+  });
+
+  it('rises monotonically and smoothly in between', () => {
+    let last = 0;
+    for (let ms = start; ms <= end; ms += 25) {
+      const m = coolingMorph(ms);
+      expect(m).toBeGreaterThanOrEqual(last);
+      expect(m - last).toBeLessThan(0.1);
+      last = m;
+    }
+  });
+
+  it('takes between 1.5 and 2.5 seconds', () => {
+    expect(end - start).toBeGreaterThanOrEqual(1500);
+    expect(end - start).toBeLessThanOrEqual(2500);
   });
 });
