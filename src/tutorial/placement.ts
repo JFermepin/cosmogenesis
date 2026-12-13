@@ -1,3 +1,4 @@
+import type { TutorialAnchor } from './steps';
 import type { Rect } from '@/visuals/cosmos/types';
 
 interface Size {
@@ -75,4 +76,18 @@ export function placeBubble({
     arrowX: centerX,
     arrowY: bottom,
   };
+}
+
+/**
+ * Las anclas dentro de la hoja (secciones, botones de compra) se mueven con ella: mientras se arrastra
+ * o se asienta no se las puede seguir sin saltos, así que la burbuja se oculta. Las demás (cosmos, HUD)
+ * no se mueven y nunca se ocultan.
+ */
+export function holdWhileSheetMoves(
+  anchor: TutorialAnchor,
+  dragging: boolean,
+  settling: boolean,
+): boolean {
+  const inSheet = anchor.startsWith('section:') || anchor.startsWith('buy:');
+  return inSheet && (dragging || settling);
 }

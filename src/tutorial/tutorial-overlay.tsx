@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Animated, {
@@ -16,14 +16,18 @@ import { useUiStore } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
 import type { Rect } from '@/visuals/cosmos/types';
 import { anchorRect, cosmosZoneWindow, windowToCanvas } from '@/visuals/layout-registry';
-import { placeBubble } from './placement';
+import { holdWhileSheetMoves, placeBubble } from './placement';
 import { TUTORIAL_DONE, tutorialActive } from './progress';
 import { TUTORIAL_STEPS, type TutorialAnchor, type TutorialTextKey } from './steps';
 import { useTutorialStore } from './tutorial-store';
 import { tutorialAnchorKey } from './use-tutorial-anchor';
 
-const BUBBLE_WIDTH = 260;
-const BUBBLE_HEIGHT = 96;
+/** Ancho máximo de la burbuja: se ajusta al texto y no pasa de acá. */
+const BUBBLE_MAX_WIDTH = 240;
+/** Tamaño inicial hasta medirla (una línea de texto). */
+const BUBBLE_HEIGHT = 40;
+/** Lo que tarda la hoja en asentarse (resorte + remedida del ancla + relectura): hasta entonces no se sigue. */
+const SHEET_SETTLE_MS = 700;
 const ARROW_SIZE = 28;
 const MARGIN = spacing.sm;
 const FADE_IN_MS = 250;
@@ -149,12 +153,33 @@ export function TutorialOverlay({
     return () => clearInterval(timer);
   }, [shownDef]);
 
-  const [bubbleHeight, setBubbleHeight] = useState(BUBBLE_HEIGHT);
+  // Mientras la hoja se arrastra o se asienta, el ancla se mueve más rápido de lo que se la puede
+  // medir: seguirla se ve a saltos. Se oculta con un fundido y reaparece ya en su lugar, sin deslizar.
+  const sheet = useUiStore((s) => s.sheet);
+  const dragging = useUiStore((s) => s.sheetDragging);
+  const [settling, setSettling] = useState(true);
+  useEffect(() => {
+    setSettling(true);
+    const timer = setTimeout(() => setSettling(false), SHEET_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [sheet.height, sheet.section]);
+  const hold = shownDef !== undefined && holdWhileSheetMoves(shownDef.anchor, dragging, settling);
+  const holdRef = useRef(hold);
+  holdRef.current = hold;
+  const holdOpacity = useSharedValue(hold ? 0 : 1);
+  useEffect(() => {
+    const to = hold ? 0 : 1;
+    holdOpacity.set(
+      reduceMotion ? to : withTiming(to, { duration: hold ? FADE_OUT_MS : FADE_IN_MS }),
+    );
+  }, [hold, reduceMotion, holdOpacity]);
+
+  const [bubbleSize, setBubbleSize] = useState({ width: BUBBLE_MAX_WIDTH, height: BUBBLE_HEIGHT });
   const zoneTop = cosmosZoneWindow()?.y ?? 0;
   const place = placeBubble({
     anchor: shownDef ? view.rect : null,
     screen: { width, height },
-    bubble: { width: BUBBLE_WIDTH, height: bubbleHeight },
+    bubble: bubbleSize,
     fallbackTop: Math.max(MARGIN, windowToCanvas(0, zoneTop).y + spacing.xl),
     margin: MARGIN,
     arrow: ARROW_SIZE,
@@ -166,8 +191,9 @@ export function TutorialOverlay({
   const arrowX = useSharedValue(place.arrowX);
   const arrowY = useSharedValue(place.arrowY);
   useEffect(() => {
+    // Oculta (hoja en movimiento) o con movimiento reducido: directo, sin deslizar.
     const move = (value: number) =>
-      reduceMotion ? value : withTiming(value, { duration: MOVE_MS });
+      reduceMotion || holdRef.current ? value : withTiming(value, { duration: MOVE_MS });
     left.set(move(place.left));
     top.set(move(place.top));
     arrowX.set(move(place.arrowX));
@@ -199,13 +225,18 @@ export function TutorialOverlay({
     );
   }, [reduceMotion, pulse]);
 
-  const containerStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }));
-  const bubbleStyle = useAnimatedStyle(() => ({ left: left.get(), top: top.get() }));
+  const containerStyle = useAnimatedStyle(() => ({ opacity: opacity.get() * holdOpacity.get() }));
+  // Solo `transform`: mover `left`/`top` obliga a recalcular el layout en cada cuadro.
+  const bubbleStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: left.get() }, { translateY: top.get() }],
+  }));
   const arrowStyle = useAnimatedStyle(() => ({
-    left: arrowX.get() - ARROW_SIZE / 2,
-    top: arrowY.get(),
     opacity: arrowOpacity.get(),
-    transform: [{ scale: pulse.get() }],
+    transform: [
+      { translateX: arrowX.get() - ARROW_SIZE / 2 },
+      { translateY: arrowY.get() },
+      { scale: pulse.get() },
+    ],
   }));
 
   if (shown === null) return null;
@@ -224,12 +255,17 @@ export function TutorialOverlay({
         />
       </Animated.View>
       <Animated.View
-        style={[styles.bubble, { width: place.width }, bubbleStyle]}
+        style={[styles.bubble, bubbleStyle]}
         pointerEvents="box-none"
-        onLayout={({ nativeEvent }) => setBubbleHeight(nativeEvent.layout.height)}
+        onLayout={({ nativeEvent }) => {
+          const { width: w, height: h } = nativeEvent.layout;
+          setBubbleSize((prev) =>
+            prev.width === w && prev.height === h ? prev : { width: w, height: h },
+          );
+        }}
       >
         <Text
-          style={type.body}
+          style={[type.body, styles.text]}
           accessibilityRole="text"
           accessibilityLiveRegion="polite"
           testID="tutorial-text"
@@ -253,16 +289,24 @@ export function TutorialOverlay({
 }
 
 const styles = StyleSheet.create({
-  arrow: { position: 'absolute', width: ARROW_SIZE, height: ARROW_SIZE },
+  arrow: { position: 'absolute', left: 0, top: 0, width: ARROW_SIZE, height: ARROW_SIZE },
+  // Una fila compacta: el texto y, a su lado, el "Saltar" chico. Se ajusta al texto (hasta el máximo).
   bubble: {
     position: 'absolute',
+    left: 0,
+    top: 0,
+    maxWidth: BUBBLE_MAX_WIDTH,
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: colors.surfaceSolid,
     borderColor: colors.accent,
     borderWidth: 2,
     borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    gap: spacing.md,
   },
-  skip: { alignSelf: 'flex-end', minHeight: 32, justifyContent: 'center' },
-  skipText: { textDecorationLine: 'underline' },
+  text: { flexShrink: 1 },
+  skip: { minHeight: 24, justifyContent: 'center' },
+  skipText: { textDecorationLine: 'underline', fontSize: 14 },
 });

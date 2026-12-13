@@ -1,4 +1,4 @@
-import { placeBubble } from './placement';
+import { holdWhileSheetMoves, placeBubble } from './placement';
 
 const screen = { width: 400, height: 800 };
 const bubble = { width: 260, height: 90 };
@@ -39,5 +39,26 @@ describe('placeBubble', () => {
     expect(p.arrow).toBeNull();
     expect(p.left).toBe(70);
     expect(p.top).toBe(120);
+  });
+});
+
+describe('holdWhileSheetMoves', () => {
+  it('hides the anchors inside the sheet while it is dragged or settling', () => {
+    for (const anchor of [
+      'section:generate',
+      'section:upgrades',
+      'buy:fluctuation',
+      'buy:strongerFluctuations',
+    ] as const) {
+      expect(holdWhileSheetMoves(anchor, true, false)).toBe(true);
+      expect(holdWhileSheetMoves(anchor, false, true)).toBe(true);
+      expect(holdWhileSheetMoves(anchor, false, false)).toBe(false);
+    }
+  });
+
+  it('never hides the anchors that do not move with the sheet', () => {
+    for (const anchor of ['cosmos', 'hud:rate'] as const) {
+      expect(holdWhileSheetMoves(anchor, true, true)).toBe(false);
+    }
   });
 });
