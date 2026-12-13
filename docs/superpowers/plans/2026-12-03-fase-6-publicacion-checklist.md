@@ -14,6 +14,8 @@
 - [ ] Firma: dejar que EAS genere y guarde el keystore; activar **Play App Signing**.
 - [ ] Verificar que el target API level cumpla el mínimo vigente de Google Play.
 - [ ] EAS Update: canal `production` configurado (skill `expo:eas-update`) para ajustes de balance OTA.
+- [ ] `runtimeVersion` que refleje `CURRENT_SAVE_VERSION` (hoy 2): un cambio de formato de guardado no debe llegar por OTA a binarios viejos.
+- [ ] `npx expo install --check` (8 paquetes con parches de SDK al 2026-12-13).
 - [ ] Sentry: release y source maps subidos en el build de producción.
 - [ ] `eas build --profile production --platform android` y prueba del AAB vía test interno.
 

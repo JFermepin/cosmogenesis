@@ -200,6 +200,25 @@ Resueltos: todos los pendientes de la revisión de Fase 3 que iban en la tarea 1
 
 ---
 
+### Estado al cerrar la Fase 6 (2026-12-13)
+- **Hecho (4 chats):** engine (prólogo, eras comprables, bonos por umbral, arquetipos, calor con recompensa, guardado v2), layout de pantalla única con hoja inferior, visuales del cosmos (prólogo, Big Bang, tres transiciones de era, Big Crunch, capas por mejora), logo "JFG Labs" y tutorial de 6 pasos hasta la primera mejora. Plan del chat 4: `2026-12-13-fase-6-chat4-expandido.md`.
+- **Revisión de cierre:** Opus sobre `main..fase-6`, sin hallazgos importantes. Arreglados: tutorial solo en el primer universo y modo contemplar sin contar con otra ruta encima.
+- **Ícono:** se queda el agujero negro pixel; el adaptive icon entra en la zona segura.
+
+### Pendientes para la Fase 7 (Rendimiento) y siguientes
+- **Medir en Android medio:** costo del shader en cuántica y en el horno de fusión; el fondo del prólogo se redibuja en cada frame desde el primer toque (opción: volver a `bgFps` sin onda activa).
+- **Visual sin reproducir:** "las capas viejas desaparecen de golpe en el pico del destello" no se encontró en el código (el `keep` de actores y capas ya baja a ~0 antes del pico). Si se ve en el celular, anotar transición y elemento.
+- **Anillo viejo de `cooling`** junto al frente de onda: bajarlo solo si se ve recargado.
+- **Director de secuencias** (`director.ts`): si un cue no salteable arranca otra secuencia, el cierre cancela la nueva. Latente hoy; arreglar llamando a `clear()` antes de correr los cues.
+- **Rótulo de tiempo** (`time-label.tsx`): un `key` por `showTimeLabels` evita el índice viejo cuando una secuencia reemplaza a otra (cosmético).
+- **Balance:** la ráfaga al rojo vivo suma a `starsProduced` y el simulador no la modela.
+- **Sin tests del renderer** (depende de Skia): solo se testean las funciones puras.
+- **Dependencias:** `npx expo-doctor` marca 8 paquetes con parches de SDK (p. ej. `react-native` 0.88.2); correr `npx expo install --check` antes de publicar.
+- **Fase 8 (publicación):** al configurar EAS Update, `runtimeVersion` debe reflejar `CURRENT_SAVE_VERSION` (hoy 2).
+- Si el SkSL no compila, el cosmos queda en blanco y no hay respaldo (de la Fase 5): considerar un fallback.
+
+---
+
 ## Fases siguientes (hoja de ruta del spec, sección 8, actualizada el 2026-12-08)
 - **Fase 6, Ajustes y mecánicas.** Va **antes** de publicar, por decisión del autor. Mejoras y cambios del autor sobre el juego ya construido, diseñados en un chat aparte con Opus (brainstorming → plan). Reabre engine y balance.
   - Candidatas anotadas antes: sinergias ligadas a las 3 constantes, bonificaciones por umbral de generadores y una racha de calor que sí recompense. Sin referencias directas a Balatro.
