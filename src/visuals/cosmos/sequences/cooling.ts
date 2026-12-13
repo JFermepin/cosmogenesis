@@ -277,6 +277,17 @@ export function coolingFront(ms: number): number {
 export const COOLING_BACKDROP_FLOATS = 8;
 
 /**
+ * Brillo de las estrellas del cielo durante `cooling`: el normal hasta el corte, baja hasta el brillo
+ * del silencio (`quiet`) a lo largo del corte, y queda ahí. Antes pasaban de uno a otro de golpe.
+ */
+export function coolingStarAlpha(ms: number, base: number, quiet: number): number {
+  'worklet';
+  const cutAt = phaseStart('cooling', 'cut');
+  const u = clamp01((ms - cutAt) / SEQUENCES.cooling[1].ms);
+  return base + (quiet - base) * ease.inOut(u);
+}
+
+/**
  * El fondo (shader) de la secuencia, en `out[at..at+7]`: `fxA` = (pulso de brillo, radio de la onda,
  * fuerza de la onda, oscurecimiento) y `fxB` = (calor, x y del impacto, brillo del sol). Todo en 0
  * es la escena de siempre. `ms` desde el inicio de la secuencia; el impacto es el centro.
@@ -300,8 +311,10 @@ export function coolingBackdrop(
   if (phase === 'chaos') {
     hot = ease.in2(u);
   } else if (phase === 'cut') {
-    // El silencio apenas baja la luz: el fondo siempre se ve (nada desaparece de golpe).
+    // El silencio apenas baja la luz: el fondo siempre se ve (nada desaparece de golpe). El calor del
+    // caos (1 al terminar) se enfría durante el corte: sin este tramo el fondo saltaba del caliente al normal.
     dim = COOLING_CUT_DIM * ease.inOut(u);
+    hot = 1 - ease.inOut(u);
   } else if (phase === 'hit1' || phase === 'hit2') {
     const first = phase === 'hit1';
     dim = first ? COOLING_CUT_DIM * (1 - 0.5 * u) : COOLING_CUT_DIM * 0.5 * (1 - u);

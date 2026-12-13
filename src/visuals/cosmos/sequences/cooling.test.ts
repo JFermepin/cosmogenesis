@@ -17,6 +17,7 @@ import {
   COOLING_FRONT_REACH,
   coolingBackdrop,
   coolingFront,
+  coolingStarAlpha,
   coolingShakeX,
   coolingShakeY,
   coolingActorKeep,
@@ -151,7 +152,13 @@ describe('cooling drawing', () => {
     const cut = at(1500);
     expect(cut[3]).toBeGreaterThan(0);
     expect(cut[0]).toBe(0);
-    expect(cut[4]).toBe(0);
+    // El calor no se corta de golpe: sigue donde terminó el caos y se enfría durante el silencio.
+    const cutStart = at(1400)[4];
+    expect(cutStart).toBeGreaterThan(0.95);
+    expect(cut[4]).toBeLessThan(cutStart);
+    expect(cut[4]).toBeGreaterThan(0);
+    expect(at(1799)[4]).toBeLessThan(0.02);
+    expect(at(1800 + 100)[4]).toBe(0);
     // Un golpe: sin pulso antes del impacto, con pulso y onda después, y decae.
     expect(at(1800 + 100)[0]).toBe(0);
     const hit1 = at(2300);
@@ -162,6 +169,31 @@ describe('cooling drawing', () => {
     const hit2 = at(3150);
     expect(hit2[0]).toBeGreaterThan(hit1[0]);
     expect([hit1[5], hit1[6]]).toEqual([45, 60]);
+  });
+
+  it('the heat never jumps between consecutive frames from chaos through the cut', () => {
+    const out = new Array<number>(8).fill(0);
+    let previous = 0;
+    for (let ms = 0; ms <= 1850; ms += 1000 / 60) {
+      coolingBackdrop(out, 0, ms, 45, 60);
+      expect(Math.abs(out[4] - previous)).toBeLessThan(0.15);
+      previous = out[4];
+    }
+  });
+
+  it('the stars dim into the silence instead of snapping to it', () => {
+    const cutAt = phaseStart('cooling', 'cut');
+    const cutMs = SEQUENCES.cooling[1].ms;
+    expect(coolingStarAlpha(0, 0.6, 0.22)).toBe(0.6);
+    expect(coolingStarAlpha(cutAt, 0.6, 0.22)).toBeCloseTo(0.6);
+    expect(coolingStarAlpha(cutAt + cutMs, 0.6, 0.22)).toBeCloseTo(0.22);
+    expect(coolingStarAlpha(cutAt + cutMs + 500, 0.6, 0.22)).toBeCloseTo(0.22);
+    let previous = 0.6;
+    for (let ms = cutAt; ms <= cutAt + cutMs; ms += 10) {
+      const a = coolingStarAlpha(ms, 0.6, 0.22);
+      expect(a).toBeLessThanOrEqual(previous + 1e-9);
+      previous = a;
+    }
   });
 
   it('the last hit peaks exactly when the palette swaps, then becomes a small sun', () => {

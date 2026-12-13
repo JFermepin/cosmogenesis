@@ -72,6 +72,7 @@ import {
   coolingShakeY,
   drawCooling,
   hash01,
+  coolingStarAlpha,
 } from './sequences/cooling';
 import {
   CRUNCH_SILENCE_AT,
@@ -1714,7 +1715,15 @@ export function renderCosmos(
     // solo las estrellas más tenues, titilando muy lento.
     const quiet = isQuiet(coolingMs, darkMs);
     // En `disk` el cielo lo dibuja la propia secuencia (se acerca con la cámara).
-    if (quiet) drawStars(r, QUIET_STAR_ALPHA, t * QUIET_STAR_SPEED);
+    if (quiet && coolingMs >= 0) {
+      // El titilar se frena desde el corte (sin saltar de fase) y el brillo baja con el corte.
+      const cutAt = t - (coolingMs - COOLING_CUT_MS) / 1000;
+      drawStars(
+        r,
+        coolingStarAlpha(coolingMs, starAlpha(scene.stage, r.clock.fog), QUIET_STAR_ALPHA),
+        cutAt + (t - cutAt) * QUIET_STAR_SPEED,
+      );
+    } else if (quiet) drawStars(r, QUIET_STAR_ALPHA, t * QUIET_STAR_SPEED);
     // En la detonación las estrellas del cielo son las despedidas (`drawFlungStars`): no se dibujan dos veces.
     else if (diskMs < 0 && det < 0) drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
     if (!input.dimmed && !quiet) {
