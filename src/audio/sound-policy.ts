@@ -143,7 +143,8 @@ export function hapticFor(event: SoundEvent, settings: SoundSettings): HapticKin
 /** Los efectos de una era que suenan seguido: conviene tenerlos cargados de antemano. */
 export function frequentSounds(era: EraId): SfxId[] {
   const taps = Array.from({ length: TAP_PITCH_STEPS }, (_, step): SfxId => `tap-${era}-${step}`);
-  return [...taps, `buy-${era}`, `land-${era}`, 'nope'];
+  // Incluye los golpes de las secuencias: un impacto tardío rompe el momento.
+  return [...taps, `buy-${era}`, `land-${era}`, 'nope', 'prologue-tap', 'big-bang', 'fusion-hit'];
 }
 
 export const ALL_SOUND_IDS: readonly SoundId[] = [

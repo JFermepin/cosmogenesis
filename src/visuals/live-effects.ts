@@ -28,8 +28,8 @@ export type SoundCue =
   | { kind: 'ignite' }
   /** Un latido de vibración sin sonido (1 suave, 3 fuerte). */
   | { kind: 'rumble'; level: 1 | 2 | 3 }
-  /** Corta los efectos que suenan (el barrido del crunch al saltearlo). */
-  | { kind: 'stopEffects' };
+  /** Corta el barrido del crunch (al saltearlo). */
+  | { kind: 'stopCrunch' };
 
 /** `subtitleEra`: la era cuyo rótulo de tiempo (`era.<id>.time`) va debajo del título. */
 export type TitleCue = { subtitleEra?: EraId } & (
@@ -201,7 +201,7 @@ export function crunchSpec(reduceMotion: boolean): SequenceSpec {
     });
   }
   // El barrido del crunch dura toda la secuencia: al saltearla se corta para no sonar sobre el prólogo.
-  return { kind: 'crunch', labels: [], cues, endSound: { kind: 'stopEffects' } };
+  return { kind: 'crunch', labels: [], cues, endSound: { kind: 'stopCrunch' } };
 }
 
 const NONE: ProgressEvents = { eras: [], milestones: [] };

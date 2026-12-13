@@ -446,7 +446,7 @@ describe('crunchSpec', () => {
   });
 
   it('cuts the sweep when the sequence closes (skip included), but only with the full version', () => {
-    expect(crunchSpec(false).endSound).toEqual({ kind: 'stopEffects' });
+    expect(crunchSpec(false).endSound).toEqual({ kind: 'stopCrunch' });
   });
 
   it('is a plain fade with reduced motion: no rumble', () => {

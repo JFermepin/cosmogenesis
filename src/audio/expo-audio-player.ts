@@ -140,6 +140,11 @@ export function createExpoAudioPlayer(onError: (error: unknown) => void): ExpoAu
       // marca para retomarlos, y `pause()` es lo que borra esa marca.
       for (const native of effects.values()) safely(() => native.pause());
     },
+    stopEffect(id) {
+      // Solo ese efecto, y aunque el sistema ya lo haya pausado (misma razón que en stopEffects).
+      const native = effects.get(id);
+      if (native) safely(() => native.pause());
+    },
     release() {
       released = true;
       releaseMusic();

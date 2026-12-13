@@ -18,6 +18,7 @@ function setup(settings: SoundSettings = ALL_ON) {
     resumeMusic: () => void calls.push('resume'),
     stopMusic: () => void calls.push('stop'),
     stopEffects: () => void stopped.push(true),
+    stopEffect: (id) => void calls.push(`stopEffect ${id}`),
   };
   const hapticsPlayer: HapticsPlayer = { play: (kind) => void haptics.push(kind) };
   const clock = { now: 1000 };
@@ -135,6 +136,10 @@ describe('feedback effects', () => {
     feedback.setEra('stellar');
     expect(preloaded.at(-1)).toContain('tap-stellar-6');
     expect(preloaded.at(-1)).toContain('buy-stellar');
+    // Los golpes de las secuencias también, para que el primer impacto no llegue tarde.
+    expect(preloaded.at(-1)).toEqual(
+      expect.arrayContaining(['prologue-tap', 'big-bang', 'fusion-hit']),
+    );
     expect(setup({ ...ALL_ON, sfx: false }).preloaded).toEqual([]);
   });
 
@@ -143,6 +148,13 @@ describe('feedback effects', () => {
     feedback.bigCrunch();
     feedback.pause();
     expect(stopped).toHaveLength(1);
+  });
+
+  it('stopCrunch cuts only the crunch sweep', () => {
+    const { feedback, calls, stopped } = setup();
+    feedback.stopCrunch();
+    expect(calls).toContain('stopEffect crunch');
+    expect(stopped).toHaveLength(0);
   });
 
   it('drops effects and haptics while paused', () => {
@@ -226,6 +238,7 @@ describe('feedback failures', () => {
         resumeMusic: boom,
         stopMusic: boom,
         stopEffects: boom,
+        stopEffect: boom,
       },
       haptics: { play: boom },
       onError,

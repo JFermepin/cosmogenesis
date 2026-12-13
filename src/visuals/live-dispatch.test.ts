@@ -653,9 +653,9 @@ describe('a Big Crunch as a sequence', () => {
       const { d, director } = setup();
       createLiveHandler(d)(crunch);
       jest.advanceTimersByTime(1500);
-      expect(d.sound).not.toHaveBeenCalledWith({ kind: 'stopEffects' });
+      expect(d.sound).not.toHaveBeenCalledWith({ kind: 'stopCrunch' });
       director.skip();
-      expect(d.sound).toHaveBeenCalledWith({ kind: 'stopEffects' });
+      expect(d.sound).toHaveBeenCalledWith({ kind: 'stopCrunch' });
     } finally {
       jest.useRealTimers();
     }

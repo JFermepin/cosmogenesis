@@ -116,6 +116,16 @@ describe('expo audio player', () => {
     expect(created[1].pause).toHaveBeenCalled();
   });
 
+  it('stops only the requested effect', async () => {
+    const player = await ready();
+    player.playEffect('crunch');
+    player.playEffect('nope');
+    player.stopEffect('crunch');
+    expect(created[0].pause).toHaveBeenCalled();
+    expect(created[1].pause).not.toHaveBeenCalled();
+    expect(() => player.stopEffect('hot')).not.toThrow();
+  });
+
   it('releases everything and stays inert', async () => {
     const player = createExpoAudioPlayer(jest.fn());
     player.playMusic('music-quantum');

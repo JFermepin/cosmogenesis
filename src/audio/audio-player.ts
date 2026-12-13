@@ -12,6 +12,8 @@ export interface AudioPlayer {
   stopMusic(): void;
   /** Corta los efectos que estén sonando, para que el sistema no los retome después. */
   stopEffects(): void;
+  /** Corta solo un efecto (p. ej. el barrido del crunch al saltearlo), sin tocar los demás. */
+  stopEffect(id: SfxId): void;
 }
 
 export interface HapticsPlayer {
