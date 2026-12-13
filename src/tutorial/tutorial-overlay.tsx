@@ -11,6 +11,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { PixelIcon } from '@/components/pixel-icon';
+import { D } from '@/engine';
+import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
@@ -85,6 +87,7 @@ export function TutorialOverlay({
   onSkip: () => void;
 }) {
   const { t } = useTranslation();
+  const fmt = useFormat();
   const reduceMotion = useReducedMotion();
   const step = useTutorialStore((s) => s.step);
   const celebrating = useTutorialStore((s) => s.celebrating);
@@ -240,6 +243,10 @@ export function TutorialOverlay({
   }));
 
   if (shown === null) return null;
+  // Los números del texto (costos, cantidades) salen del contenido y se formatean como en el resto del juego.
+  const textParams = Object.fromEntries(
+    Object.entries(shownDef?.textParams ?? {}).map(([key, value]) => [key, fmt(D(value))]),
+  );
   const isDone = shown.key === 'done';
   return (
     <Animated.View style={[StyleSheet.absoluteFill, containerStyle]} pointerEvents="box-none">
@@ -270,7 +277,7 @@ export function TutorialOverlay({
           accessibilityLiveRegion="polite"
           testID="tutorial-text"
         >
-          {t(shown.textKey)}
+          {t(shown.textKey, { ...textParams, defaultValue: shown.textKey })}
         </Text>
         {!isDone && step < TUTORIAL_DONE && (
           <Pressable

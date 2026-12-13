@@ -40,10 +40,10 @@ describe('useTutorial', () => {
     expect(step()).toBe(2);
   });
 
-  it('completes "producing" after 3 s, or earlier with a touch', async () => {
+  it('completes "producing" after 4 s, or earlier with a touch', async () => {
     resetTutorialStore(3);
     await renderHook(() => useTutorial());
-    await tick(2500);
+    await tick(3500);
     expect(step()).toBe(3);
     await tick(750);
     expect(step()).toBe(4);
@@ -54,7 +54,7 @@ describe('useTutorial', () => {
     expect(step()).toBe(4);
   });
 
-  it('shows the done message for 2 s after the last step and unblocks contemplate mode', async () => {
+  it('shows the done message for 5 s after the last step and unblocks contemplate mode', async () => {
     resetTutorialStore(5);
     resetGameStore(makeState({ resources: { energy: 1000 }, generators: { fluctuation: 5 } }));
     await renderHook(() => useTutorial());
@@ -72,7 +72,7 @@ describe('useTutorial', () => {
     expect(step()).toBe(6);
     expect(useTutorialStore.getState().celebrating).toBe(true);
     expect(blocked()).toBe(false);
-    await tick(1900);
+    await tick(4900);
     expect(useTutorialStore.getState().celebrating).toBe(true);
     await tick(200);
     expect(useTutorialStore.getState().celebrating).toBe(false);

@@ -34,6 +34,12 @@ describe('placeBubble', () => {
     expect(p.left).toBe(8);
   });
 
+  it('treats an anchor below the screen (sheet lowered) as no anchor', () => {
+    const p = placeBubble({ ...base, anchor: { x: 150, y: 795, width: 100, height: 40 } });
+    expect(p.arrow).toBeNull();
+    expect(p.top).toBe(120);
+  });
+
   it('with no anchor sits centered at the fallback height and has no arrow', () => {
     const p = placeBubble({ ...base, anchor: null });
     expect(p.arrow).toBeNull();

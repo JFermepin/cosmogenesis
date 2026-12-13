@@ -1,4 +1,4 @@
-import { GENERATORS, canBuyUpgrade, type GameState } from '@/engine';
+import { GENERATORS, UPGRADES, canBuyUpgrade, type DecimalSource, type GameState } from '@/engine';
 import type { SheetState } from '@/components/sheet/sheet-model';
 
 export type TutorialAnchor =
@@ -28,8 +28,17 @@ export type TutorialTextKey =
   | 'tutorial.openUpgrades'
   | 'tutorial.buyUpgrade';
 
+/** Números del texto ({{count}}, {{cost}}): salen del contenido del juego, no se repiten a mano. */
+const FIRST_UPGRADE = UPGRADES.strongerFluctuations;
+const FIRST_UPGRADE_PARAMS: Readonly<Record<string, DecimalSource>> = {
+  owned: FIRST_UPGRADE.unlock.type === 'generatorAtLeast' ? FIRST_UPGRADE.unlock.count : 0,
+  cost: FIRST_UPGRADE.cost.amount,
+};
+
 export interface TutorialStepDef {
   id: string;
+  /** Números que se formatean y entran en el texto. */
+  textParams?: Readonly<Record<string, DecimalSource>>;
   /** Clave i18n: `tutorial.<id>`. */
   textKey: TutorialTextKey;
   anchor: TutorialAnchor;
@@ -61,11 +70,12 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     id: 'producing',
     textKey: 'tutorial.producing',
     anchor: 'hud:rate',
-    isComplete: ({ elapsedMs, interacted }) => elapsedMs >= 3000 || interacted,
+    isComplete: ({ elapsedMs, interacted }) => elapsedMs >= 4000 || interacted,
   },
   {
     id: 'openUpgrades',
     textKey: 'tutorial.openUpgrades',
+    textParams: FIRST_UPGRADE_PARAMS,
     anchor: 'section:upgrades',
     showArrow: ({ game }) => canBuyUpgrade(game, 'strongerFluctuations'),
     isComplete: ({ sheet }) => sheet.section === 'upgrades' && sheet.height !== 'low',

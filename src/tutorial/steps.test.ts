@@ -76,9 +76,9 @@ describe('TUTORIAL_STEPS', () => {
     expect(step('buyFluctuation').isComplete(ctx({ game: withFluctuations(1, 0) }))).toBe(true);
   });
 
-  it('producing: after 3 s or on any touch', () => {
-    expect(step('producing').isComplete(ctx({ elapsedMs: 2999 }))).toBe(false);
-    expect(step('producing').isComplete(ctx({ elapsedMs: 3000 }))).toBe(true);
+  it('producing: after 4 s or on any touch', () => {
+    expect(step('producing').isComplete(ctx({ elapsedMs: 3999 }))).toBe(false);
+    expect(step('producing').isComplete(ctx({ elapsedMs: 4000 }))).toBe(true);
     expect(step('producing').isComplete(ctx({ elapsedMs: 0, interacted: true }))).toBe(true);
   });
 
@@ -96,6 +96,13 @@ describe('TUTORIAL_STEPS', () => {
     expect(arrow?.(ctx({ game: withFluctuations(5, 0) }))).toBe(false);
     expect(arrow?.(ctx({ game: withFluctuations(4, 1000) }))).toBe(false);
     expect(arrow?.(ctx({ game: withFluctuations(5, 1000) }))).toBe(true);
+  });
+
+  it('openUpgrades: the text carries the unlock count and the cost from the content', () => {
+    expect(step('openUpgrades').textParams).toEqual({ owned: 5, cost: 400 });
+    expect(es.tutorial.openUpgrades).toContain('{{owned}}');
+    expect(es.tutorial.openUpgrades).toContain('{{cost}}');
+    expect(en.tutorial.openUpgrades).toContain('{{cost}}');
   });
 
   it('buyUpgrade: completes once the upgrade is bought', () => {

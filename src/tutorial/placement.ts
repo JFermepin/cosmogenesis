@@ -35,13 +35,15 @@ export interface Placement {
  * pantalla. La flecha apunta al ancla; sin ancla no hay flecha y la burbuja va centrada.
  */
 export function placeBubble({
-  anchor,
+  anchor: rawAnchor,
   screen,
   bubble,
   fallbackTop,
   margin,
   arrow,
 }: PlacementInput): Placement {
+  // Ancla fuera de pantalla (la hoja está baja y su botón quedó debajo): como si no hubiera.
+  const anchor = rawAnchor !== null && rawAnchor.y < screen.height - margin ? rawAnchor : null;
   const width = Math.min(bubble.width, screen.width - 2 * margin);
   const clampLeft = (centerX: number) =>
     Math.max(margin, Math.min(screen.width - width - margin, centerX - width / 2));

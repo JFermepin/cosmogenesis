@@ -464,7 +464,13 @@
     "devSpeedHint": "Multiplies game time to test faster.",
     "devPreviews": "Watch animations (development only)",
     "devPreviewsHint": "Plays the real transition without changing the game.",
-    "devPreview": { "cooling": "Cooling", "darkAges": "Dark ages", "disk": "Protoplanetary disk", "detonation": "Big Bang", "crunch": "Big Crunch" },
+    "devPreview": {
+      "cooling": "Cooling",
+      "darkAges": "Dark ages",
+      "disk": "Protoplanetary disk",
+      "detonation": "Big Bang",
+      "crunch": "Big Crunch"
+    },
     "devLogo": "Studio logo",
     "devTutorial": "Restart tutorial",
     "devReset": "Reset progress (development only)",
@@ -478,12 +484,12 @@
   },
   "tutorial": {
     "tap": "Tap the universe to generate energy",
-    "openGenerate": "Open Generate",
-    "buyFluctuation": "Buy a Quantum fluctuation",
-    "producing": "Now it produces on its own",
-    "openUpgrades": "Gather energy and open Upgrades",
-    "buyUpgrade": "Buy Amplified fluctuations",
-    "done": "Done!",
+    "openGenerate": "You have energy. Open Generate to buy your first generator",
+    "buyFluctuation": "Buy a Quantum fluctuation: it makes energy without you tapping",
+    "producing": "It now produces on its own! The more you buy, the faster your universe grows",
+    "openUpgrades": "With {{owned}} Fluctuations and {{cost}} energy, open Upgrades to boost them",
+    "buyUpgrade": "Buy Amplified fluctuations in Upgrades",
+    "done": "Done! Keep buying upgrades and advance through the eras: watch the universe come to be",
     "skip": "Skip",
     "skipA11y": "Skip the tutorial"
   },

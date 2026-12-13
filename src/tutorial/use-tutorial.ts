@@ -8,7 +8,7 @@ import { useTutorialStore } from './tutorial-store';
 /** Cada cuánto se evalúa el paso (como el modo contemplar, por intervalo). */
 const TICK_MS = 250;
 /** Cuánto se muestra el "¡Listo!" final. */
-const DONE_MS = 2000;
+const DONE_MS = 5000;
 
 /** Salta el tutorial y lo guarda. */
 export function skipTutorial(): void {
