@@ -64,12 +64,12 @@ export function createDirector(deps: DirectorDeps): Director {
    * La única ruta de cierre: fin natural, salteo y reemplazo. Con `replacing` no se pasa por
    * `setSequence(null)`: la secuencia nueva la fija enseguida y el HUD no parpadea.
    */
-  const finish = (running: Running, replacing = false) => {
+  const finish = (running: Running, replacing = false, skipped = replacing) => {
     if (current !== running || running.closing) return;
     running.closing = true;
     // Al saltear, los hitos de ambiente (golpes, vibración) no se amontonan: solo corren los demás.
     for (const cue of running.cues) if (!cue.skippable) runCue(cue);
-    deps.emit({ type: 'sequenceEnd' });
+    deps.emit(skipped ? { type: 'sequenceEnd', skipped: true } : { type: 'sequenceEnd' });
     deps.clear();
     if (current === running) current = null;
     if (!replacing) deps.setSequence(null);
@@ -109,7 +109,7 @@ export function createDirector(deps: DirectorDeps): Director {
       deps.schedule(() => finish(running), durationMs);
     },
     skip() {
-      if (current !== null) finish(current);
+      if (current !== null) finish(current, false, true);
     },
     active: () => current?.kind ?? null,
     reduced: () => deps.reduceMotion(),

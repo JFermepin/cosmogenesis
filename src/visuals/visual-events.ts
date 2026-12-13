@@ -48,7 +48,8 @@ export type VisualEvent =
   /** Empieza una secuencia a pantalla completa. `durationMs` ya incluye reducir movimiento. */
   | { type: 'sequence'; kind: SequenceKind; durationMs: number }
   /** El director terminó (o el jugador salteó): el renderer salta al final de la secuencia. */
-  | { type: 'sequenceEnd' }
+  /** `skipped`: lo cortó un salteo o un reemplazo y no el fin natural (el renderer decide cómo salir). */
+  | { type: 'sequenceEnd'; skipped?: boolean }
   /** Un toque del prólogo; `progress` 0..1 = toques / meta. */
   | { type: 'prologueTap'; x: number; y: number; progress: number }
   /** La capa de una mejora recién comprada nace en (x, y) dp del canvas. */

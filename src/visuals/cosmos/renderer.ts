@@ -74,7 +74,8 @@ import {
   CRUNCH_SILENCE_AT,
   CRUNCH_TWIST,
   crunchBackdrop,
-  crunchBlackAt,
+  crunchExitsFromBlack,
+  crunchSequenceOver,
   crunchFade,
   crunchFall,
   crunchPhaseScale,
@@ -171,6 +172,8 @@ const FIRED_WARM = 8;
 const FIRED_FUSION = 16;
 /** `crunch`: un bit por pulso de onda (`1 << p`) y uno más para el silencio, en `seq.fired`. */
 const FIRED_CRUNCH_SILENCE = 1 << 12;
+/** `crunch` (vista previa): ya empezó la vuelta del negro a la escena real. */
+const FIRED_CRUNCH_LEFT = 1 << 13;
 /** `crunch`: partículas que cada pulso lanza desde dos actores o estrellas reales, y cuánto tardan en caer. */
 const CRUNCH_SPIRAL_COUNT = 4;
 const CRUNCH_SPIRAL_LIFE = 0.9;
@@ -540,7 +543,7 @@ function clearParticles(r: CosmosRenderer): void {
 function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   const from = r.frozen !== null ? r.frozen.input.era : input.era;
-  const fromBlack = !r.crunchSkipped;
+  const fromBlack = crunchExitsFromBlack(r.crunchSkipped);
   r.crunchSkipped = false;
   r.frozen = null;
   r.transition = false;
@@ -569,6 +572,7 @@ function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
 /** La vista previa del crunch (sin crunch en la partida) terminó: del negro vuelve la escena real, sin tocar nada más. */
 function leaveCrunchPreview(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
+  if (r.seq !== null) r.seq.fired |= FIRED_CRUNCH_LEFT;
   startDissolve(r.clock, input.era, r.clock.fog);
   r.clock.dissolveSeconds = CRUNCH_RETURN_SECONDS;
   r.fromPrologue = true;
@@ -577,8 +581,7 @@ function leaveCrunchPreview(r: CosmosRenderer, input: SceneInput): void {
 /** ¿Terminó la secuencia `crunch` que dibuja el renderer (fin natural, salteo, reemplazo o nunca llegó)? */
 function crunchOver(r: CosmosRenderer): boolean {
   'worklet';
-  const seq = r.seq;
-  return seq === null || seq.kind !== 'crunch' || seq.done || seq.t * 1000 >= seq.durationMs;
+  return crunchSequenceOver(r.seq);
 }
 
 /**
@@ -647,7 +650,7 @@ function stepCrunch(r: CosmosRenderer, input: SceneInput, ms: number): void {
   const started = crunchPulsesStarted(ms);
   for (let p = 0; p < CRUNCH_PULSES; p++) {
     const bit = 1 << p;
-    if ((seq.fired & bit) !== 0 || started <= p) continue;
+    if ((seq.fired & bit) !== 0 || started < p) continue;
     seq.fired |= bit;
     r.clock.punch = Math.max(r.clock.punch, 0.8);
     if (r.seedCount === 0) continue;
@@ -939,10 +942,9 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       if (r.seq !== null) {
         // Un salteo antes del pico: el estado ya está encendido aunque React todavía no lo propagó.
         if (r.seq.kind === 'detonation') r.bangFired = true;
-        // Un salteo antes del negro: el prólogo se disuelve desde el universo viejo, no sale del silencio.
-        if (r.seq.kind === 'crunch' && r.seq.t * 1000 < crunchBlackAt(r.seq.durationMs, rm)) {
-          r.crunchSkipped = true;
-        }
+        // Un salteo o reemplazo (lo dice el director, no el reloj del renderer): el prólogo se disuelve
+        // desde el universo viejo y no sale del silencio.
+        if (r.seq.kind === 'crunch' && event.skipped === true) r.crunchSkipped = true;
         r.seq.done = true;
         r.seq.t = r.seq.durationMs / 1000;
       }
@@ -1484,7 +1486,12 @@ export function renderCosmos(
       if (input.prologue) enterPrologue(r, input);
       else bigBang(r, input);
     }
-  } else if (r.seq !== null && r.seq.kind === 'crunch' && crunchOver(r)) {
+  } else if (
+    r.seq !== null &&
+    r.seq.kind === 'crunch' &&
+    (r.seq.fired & FIRED_CRUNCH_LEFT) === 0 &&
+    crunchOver(r)
+  ) {
     // La vista previa (sin crunch en la partida) terminó: la escena real vuelve del negro.
     leaveCrunchPreview(r, input);
   } else if (r.frozen !== null && now > r.frozen.until) r.frozen = null;
@@ -1661,7 +1668,13 @@ export function renderCosmos(
     if (!coreOut && diskMs < 0) drawCore(r, scene.era, t, rm);
   }
   drawSequence(r, input, starAlpha(scene.stage, r.clock.fog));
-  if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) r.seq = null;
+  if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) {
+    // La vista previa del crunch que llegó al final antes que el director: igual vuelve del negro.
+    if (r.seq.kind === 'crunch' && r.clock.crunch < 0 && (r.seq.fired & FIRED_CRUNCH_LEFT) === 0) {
+      leaveCrunchPreview(r, input);
+    }
+    r.seq = null;
+  }
   // El silencio del crunch es negro total: ni un punto.
   if (crunchMs >= CRUNCH_SILENCE_AT) discardBatches(r);
   // Con el blanco pleno no se ve nada de la escena: los puntos (reales o del vacío) no se dibujan encima.

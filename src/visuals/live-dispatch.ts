@@ -65,7 +65,9 @@ export function playSequence(director: Director, spec: SequenceSpec, deps: CueDe
   director.start(
     spec.kind,
     spec.cues.map((cue) => ({ atMs: cue.atMs, run: runCue(cue), skippable: cue.skippable })),
-    () => {},
+    () => {
+      if (spec.endSound) deps.sound(spec.endSound);
+    },
   );
   deps.timeLabels?.show(spec.labels);
 }

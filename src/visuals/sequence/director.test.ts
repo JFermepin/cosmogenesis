@@ -94,7 +94,8 @@ describe('createDirector', () => {
       'mid',
       'late',
     ]);
-    expect(h.events[h.events.length - 1]).toEqual({ type: 'sequenceEnd' });
+    // Un salteo se avisa al renderer (`skipped`); el fin natural no.
+    expect(h.events[h.events.length - 1]).toEqual({ type: 'sequenceEnd', skipped: true });
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(h.director.active()).toBeNull();
     expect(h.sequences[h.sequences.length - 1]).toBeNull();

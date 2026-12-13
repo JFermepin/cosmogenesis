@@ -37,6 +37,8 @@ export interface Feedback {
   milestone(id: MilestoneId): void;
   threshold(threshold: Threshold): void;
   bigCrunch(): void;
+  /** Corta los efectos que estén sonando (p. ej. el barrido del crunch al saltearlo). */
+  stopEffects(): void;
   /** Un toque del prólogo (suave). */
   prologueTap(): void;
   /** El golpe del Big Bang: grave, un barrido que sube y una chispa (fuerte). */
@@ -136,6 +138,7 @@ export function createFeedback({
     milestone: (id) => emit({ type: 'milestone', supernova: id === 'stardust' }),
     threshold: (threshold) => emit({ type: 'threshold', threshold }),
     bigCrunch: () => emit({ type: 'crunch' }),
+    stopEffects: () => safely(() => player.stopEffects()),
     prologueTap: () => emit({ type: 'prologueTap' }),
     bigBang: () => emit({ type: 'bigBang' }),
     rumble: (level) => emit({ type: 'rumble', level }),

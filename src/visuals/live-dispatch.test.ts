@@ -647,6 +647,20 @@ describe('a Big Crunch as a sequence', () => {
     }
   });
 
+  it('skipping cuts the sound; the natural end also closes it', () => {
+    jest.useFakeTimers();
+    try {
+      const { d, director } = setup();
+      createLiveHandler(d)(crunch);
+      jest.advanceTimersByTime(1500);
+      expect(d.sound).not.toHaveBeenCalledWith({ kind: 'stopEffects' });
+      director.skip();
+      expect(d.sound).toHaveBeenCalledWith({ kind: 'stopEffects' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('with reduced motion it is a 500 ms fade with no rumble and no title', () => {
     jest.useFakeTimers();
     try {

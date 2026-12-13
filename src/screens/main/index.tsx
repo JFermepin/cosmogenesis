@@ -139,7 +139,7 @@ export function MainScreen() {
     if (kind === 'crunch') {
       // Solo visual: sin crunch en la partida (no pasa al prólogo). En el prólogo no hay universo que contraer.
       if (!useGameStore.getState().game.bigBangDone) return;
-      feedback.bigCrunch();
+      if (!reduceMotionRef.current) feedback.bigCrunch();
     }
     const spec = kind && previewSpec(kind, reduceMotionRef.current);
     if (spec && director && deps) playSequence(director, spec, deps);
@@ -256,7 +256,7 @@ export function MainScreen() {
               importantForAccessibility={
                 sequence === null && !falling ? 'auto' : 'no-hide-descendants'
               }
-              accessibilityElementsHidden={sequence !== null}
+              accessibilityElementsHidden={sequence !== null || falling}
             >
               <Hud />
               {hudBottom !== null && (

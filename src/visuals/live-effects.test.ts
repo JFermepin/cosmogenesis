@@ -41,7 +41,7 @@ describe('liveEffects', () => {
         delayMs: 0,
         sequence: { kind: 'crunch' },
         visuals: [{ type: 'crunch' }],
-        sound: { kind: 'crunch' },
+        sound: reduce ? null : { kind: 'crunch' },
         title: null,
         flash: null,
       });
@@ -443,6 +443,10 @@ describe('crunchSpec', () => {
     // El golpe final es justo al empezar el silencio; nada vibra dentro de él.
     expect(cues[cues.length - 1].atMs).toBeCloseTo(phaseStart('crunch', 'silence'), 5);
     for (let i = 1; i < cues.length; i++) expect(cues[i].atMs).toBeGreaterThan(cues[i - 1].atMs);
+  });
+
+  it('cuts the sweep when the sequence closes (skip included), but only with the full version', () => {
+    expect(crunchSpec(false).endSound).toEqual({ kind: 'stopEffects' });
   });
 
   it('is a plain fade with reduced motion: no rumble', () => {

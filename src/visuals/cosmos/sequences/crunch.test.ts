@@ -17,7 +17,8 @@ import {
   CRUNCH_TRAIL_LEN,
   CRUNCH_TWIST,
   crunchBackdrop,
-  crunchBlackAt,
+  crunchExitsFromBlack,
+  crunchSequenceOver,
   crunchFade,
   crunchFall,
   crunchPhaseAt,
@@ -76,10 +77,19 @@ describe('crunch timeline', () => {
     expect(crunchPhaseAt(TOTAL + 100)).toBe('silence');
   });
 
-  it('turns black earlier when skipped than at the end (reduced motion included)', () => {
-    expect(crunchBlackAt(TOTAL, false)).toBe(CRUNCH_SILENCE_AT);
-    expect(crunchBlackAt(500, true)).toBeLessThan(500);
-    expect(crunchBlackAt(500, true)).toBeGreaterThan(0);
+  it('knows when the renderer side is over: no sequence, another one, closed, or out of time', () => {
+    const seq = { kind: 'crunch', done: false, t: 1, durationMs: TOTAL };
+    expect(crunchSequenceOver(seq)).toBe(false);
+    expect(crunchSequenceOver(null)).toBe(true);
+    expect(crunchSequenceOver({ ...seq, kind: 'cooling' })).toBe(true);
+    expect(crunchSequenceOver({ ...seq, done: true })).toBe(true);
+    expect(crunchSequenceOver({ ...seq, t: TOTAL / 1000 })).toBe(true);
+    expect(crunchSequenceOver({ ...seq, t: TOTAL / 1000 - 0.001 })).toBe(false);
+  });
+
+  it('only a real skip dissolves from the old universe; a late natural end still exits from black', () => {
+    expect(crunchExitsFromBlack(false)).toBe(true);
+    expect(crunchExitsFromBlack(true)).toBe(false);
   });
 });
 

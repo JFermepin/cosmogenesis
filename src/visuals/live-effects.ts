@@ -27,7 +27,9 @@ export type SoundCue =
   | { kind: 'fusionHit'; level: 1 | 2 }
   | { kind: 'ignite' }
   /** Un latido de vibración sin sonido (1 suave, 3 fuerte). */
-  | { kind: 'rumble'; level: 1 | 2 | 3 };
+  | { kind: 'rumble'; level: 1 | 2 | 3 }
+  /** Corta los efectos que suenan (el barrido del crunch al saltearlo). */
+  | { kind: 'stopEffects' };
 
 /** `subtitleEra`: la era cuyo rótulo de tiempo (`era.<id>.time`) va debajo del título. */
 export type TitleCue = { subtitleEra?: EraId } & (
@@ -58,6 +60,8 @@ export interface SequenceSpec {
   /** Rótulos de tiempo que ruedan arriba del cosmos durante la secuencia. */
   labels: readonly TimeLabel[];
   cues: SequenceCue[];
+  /** Corre al cerrar la secuencia (fin natural, salteo o reemplazo). */
+  endSound?: SoundCue;
 }
 
 export interface LiveStep {
@@ -196,7 +200,8 @@ export function crunchSpec(reduceMotion: boolean): SequenceSpec {
       skippable: true,
     });
   }
-  return { kind: 'crunch', labels: [], cues };
+  // El barrido del crunch dura toda la secuencia: al saltearla se corta para no sonar sobre el prólogo.
+  return { kind: 'crunch', labels: [], cues, endSound: { kind: 'stopEffects' } };
 }
 
 const NONE: ProgressEvents = { eras: [], milestones: [] };
@@ -287,7 +292,8 @@ export function liveEffects(
         step({
           sequence: crunchSpec(reduceMotion),
           visuals: [{ type: 'crunch' }],
-          sound: { kind: 'crunch' },
+          // Con movimiento reducido (500 ms) el barrido de 3 s no cabe: sin sonido.
+          sound: reduceMotion ? null : { kind: 'crunch' },
         }),
       ],
       handled: NONE,

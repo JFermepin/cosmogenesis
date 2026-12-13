@@ -16,7 +16,7 @@ export interface AppLiveEnv {
   emitVisual: (event: VisualEvent) => void;
   feedback: Pick<
     Feedback,
-    'newEra' | 'milestone' | 'bigCrunch' | 'fusionHit' | 'ignite' | 'rumble'
+    'newEra' | 'milestone' | 'bigCrunch' | 'fusionHit' | 'ignite' | 'rumble' | 'stopEffects'
   >;
   schedule: (run: () => void, ms: number) => void;
   skipSequence?: () => void;
@@ -57,6 +57,7 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
       else if (cue.kind === 'fusionHit') env.feedback.fusionHit(cue.level);
       else if (cue.kind === 'ignite') env.feedback.ignite();
       else if (cue.kind === 'rumble') env.feedback.rumble(cue.level);
+      else if (cue.kind === 'stopEffects') env.feedback.stopEffects();
       else env.feedback.bigCrunch();
     },
     schedule: env.schedule,

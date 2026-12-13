@@ -56,13 +56,31 @@ export function crunchPhaseAt(ms: number): CrunchPhase {
   return 'silence';
 }
 
+/** Lo mínimo de la secuencia activa del renderer que hace falta para saber si el crunch terminó. */
+export interface CrunchSeqState {
+  kind: string;
+  done: boolean;
+  /** Segundos de dibujo. */
+  t: number;
+  durationMs: number;
+}
+
 /**
- * Desde cuántos ms la pantalla ya está en negro (si el renderer termina antes, fue un salteo y se
- * disuelve desde el universo viejo). Con movimiento reducido el fundido es toda la secuencia.
+ * ¿Terminó la secuencia `crunch` que dibuja el renderer? Sí si ya no hay (o es otra), si el director
+ * la cerró (`done`) o si el reloj del renderer llegó a su duración.
  */
-export function crunchBlackAt(durationMs: number, reduceMotion: boolean): number {
+export function crunchSequenceOver(seq: CrunchSeqState | null): boolean {
   'worklet';
-  return reduceMotion ? durationMs * 0.8 : CRUNCH_SILENCE_AT;
+  return seq === null || seq.kind !== 'crunch' || seq.done || seq.t * 1000 >= seq.durationMs;
+}
+
+/**
+ * Cómo sale el prólogo del crunch: del negro (sin disolver) si terminó solo; disolviendo desde el
+ * universo viejo si el director lo cortó con un salteo o un reemplazo (`skipped`).
+ */
+export function crunchExitsFromBlack(skipped: boolean): boolean {
+  'worklet';
+  return !skipped;
 }
 
 /** La caída (0..1) que usa el renderer como `k`: acelera hasta que todo es un punto. */
