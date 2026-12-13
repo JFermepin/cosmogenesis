@@ -95,9 +95,10 @@ import {
   detonationShakeX,
   detonationShakeY,
   detonationTremble,
+  detonationWhite,
   drawFlungStars,
 } from './sequences/detonation';
-import { drawPrologueDot, drawVoidStars, prologueBackdrop } from './sequences/prologue';
+import { STAR_COUNT, drawPrologueDot, drawVoidStars, prologueBackdrop } from './sequences/prologue';
 import {
   SCRATCH_SIZE,
   createEchoes,
@@ -133,7 +134,6 @@ const WHITE = 8;
 const SCENE_FPS = 60;
 const MAX_RINGS = 8;
 const MAX_PAIRS = 24;
-const STAR_COUNT = 46;
 const HIDE_MS = 1500;
 const BORN_SECONDS = 0.5;
 /** Tras un evento `dissolve`, cuánto se espera el cambio de era para disolverlo. */
@@ -187,6 +187,8 @@ const PROLOGUE_STAR_ALPHA = 0.4;
 const PROLOGUE_STAR_GAIN = 0.3;
 /** Una vista previa de la detonación (el universo ya existe) se disuelve al vacío en este tiempo. */
 const VOID_ENTER_SECONDS = 0.5;
+/** La onda de un toque del prólogo vive este tiempo: el fondo se redibuja a pleno hasta que se apaga. */
+const PROLOGUE_WAVE_SECONDS = 2;
 /** Una capa comprada que no llega a nacer (sin `layerBorn`) aparece sola pasado este tiempo. */
 const LAYER_HIDE_SECONDS = 1.5;
 /** El estallido chico con que nace la capa de una mejora. */
@@ -291,6 +293,8 @@ export interface CosmosRenderer {
   proTapAt: number;
   proTapX: number;
   proTapY: number;
+  /** El golpe de la detonación ya pasó el pico (o terminó): `scene.prologue` puede seguir en true unos cuadros, pero ya no es vacío. */
+  bangFired: boolean;
   /** El frame anterior dibujó el prólogo (para disolver al universo cuando termina). */
   wasPrologue: boolean;
   /** La disolución en curso parte del fondo vacío del prólogo y no de una era. */
@@ -410,6 +414,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     proTapAt: -1e9,
     proTapX: 0,
     proTapY: 0,
+    bangFired: false,
     wasPrologue: false,
     fromPrologue: false,
     transition: false,
@@ -518,6 +523,7 @@ function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
   clearParticles(r);
   r.proProgress = 0;
   r.proTapAt = -1e9;
+  r.bangFired = false;
   r.wasPrologue = true;
   r.fromPrologue = false;
   startDissolve(r.clock, from, r.clock.fog);
@@ -547,8 +553,8 @@ function stepDetonation(r: CosmosRenderer, input: SceneInput): void {
   }
   if ((seq.fired & FIRED_BLAST) === 0 && ms >= DETONATION_BLAST_AT) {
     seq.fired |= FIRED_BLAST;
+    // El temblor del golpe sale todo del fondo (`bangB`) y del desplazamiento de los puntos: sin `kick`.
     r.clock.punch = 1;
-    kick(r, input, 1);
     burst(r.pool, r.cx, r.cy, BLAST_PARTICLES, BLAST_SPEED, BLAST_COLORS, 1.8);
   }
 }
@@ -809,6 +815,8 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       return;
     case 'sequenceEnd':
       if (r.seq !== null) {
+        // Un salteo antes del pico: el estado ya está encendido aunque React todavía no lo propagó.
+        if (r.seq.kind === 'detonation') r.bangFired = true;
         r.seq.done = true;
         r.seq.t = r.seq.durationMs / 1000;
       }
@@ -934,8 +942,9 @@ function renderBackground(
   u[9] = c.fromFog;
   u[10] = c.dissolve;
   u[11] = scene.intensity * GLOW;
-  const palette = r.paletteUniforms[scene.era];
-  const from = r.paletteUniforms[c.fromEra];
+  // El vacío es de la paleta cuántica aunque la escena (una vista previa) sea de otra era.
+  const palette = r.paletteUniforms[proMode ? 'quantum' : scene.era];
+  const from = r.paletteUniforms[r.fromPrologue ? 'quantum' : c.fromEra];
   for (let i = 0; i < 18; i++) {
     u[12 + i] = palette[i];
     u[30 + i] = from[i];
@@ -1237,7 +1246,7 @@ function drawSequence(r: CosmosRenderer, input: SceneInput, starsAlpha: number):
       // El destello, la onda y el temblor son del fondo (shader): acá solo salen las estrellas despedidas.
       const ms = detonationMs(r);
       if (ms >= DETONATION_BLAST_AT && !input.reduceMotion) {
-        drawFlungStars(r, ms, detonationShakeX(ms), detonationShakeY(ms));
+        drawFlungStars(r, ms, 0, 0);
       }
       break;
     }
@@ -1361,7 +1370,9 @@ export function renderCosmos(
   // vista previa, aunque el universo ya exista): desde ahí la escena real aparece por disolución.
   const lastDet = rm ? -1 : detonationMs(r);
   const voidWindow = lastDet >= 0 && lastDet < DETONATION_PEAK_AT;
-  const proMode = scene.prologue || voidWindow;
+  if (!scene.prologue) r.bangFired = false;
+  else if (lastDet >= DETONATION_PEAK_AT) r.bangFired = true;
+  const proMode = (scene.prologue && !r.bangFired) || voidWindow;
   if (voidWindow && !r.wasPrologue && !scene.prologue) {
     startDissolve(r.clock, scene.era, r.clock.fog);
     r.clock.dissolveSeconds = VOID_ENTER_SECONDS;
@@ -1409,7 +1420,7 @@ export function renderCosmos(
     darkMs >= 0 ||
     diskMs >= 0 ||
     det >= 0 ||
-    (proMode && !rm) ||
+    (proMode && !rm && (proProgress > 0 || r.clock.time - r.proTapAt < PROLOGUE_WAVE_SECONDS)) ||
     isDue(r.lastBackground, now, config.bgFps, displayMs)
   ) {
     r.lastBackground = now;
@@ -1460,7 +1471,8 @@ export function renderCosmos(
     const quiet = isQuiet(coolingMs, darkMs);
     // En `disk` el cielo lo dibuja la propia secuencia (se acerca con la cámara).
     if (quiet) drawStars(r, QUIET_STAR_ALPHA, t * QUIET_STAR_SPEED);
-    else if (diskMs < 0) drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
+    // En la detonación las estrellas del cielo son las despedidas (`drawFlungStars`): no se dibujan dos veces.
+    else if (diskMs < 0 && det < 0) drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
     if (!input.dimmed && !quiet) {
       const keep = actorKeep(coolingMs, darkMs, diskMs);
       const zoom = diskMs >= 0 ? diskActorScale(diskMs) : 1;
@@ -1481,7 +1493,17 @@ export function renderCosmos(
   }
   drawSequence(r, input, starAlpha(scene.stage, r.clock.fog));
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) r.seq = null;
-  flushBatches(r, canvas, r.colors[scene.era]);
+  // Con el blanco pleno no se ve nada de la escena: los puntos (reales o del vacío) no se dibujan encima.
+  if (det >= DETONATION_BLAST_AT && detonationWhite(det - DETONATION_BLAST_AT) >= 1) {
+    discardBatches(r);
+  }
+  // El temblor de la detonación es uno solo (el de `bangB`): los puntos se desplazan igual que el fondo.
+  const shakeX = det >= 0 ? detonationShakeX(det) : 0;
+  const shakeY = det >= 0 ? detonationShakeY(det) : 0;
+  canvas.save();
+  canvas.translate(shakeX * r.cell, shakeY * r.cell);
+  flushBatches(r, canvas, r.colors[proMode ? 'quantum' : scene.era]);
+  canvas.restore();
   updateShake(r, input);
   r.lastInput = input;
   r.lastActors = actors;

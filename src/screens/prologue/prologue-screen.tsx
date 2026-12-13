@@ -59,7 +59,7 @@ export function PrologueScreen() {
     emitVisual({ type: 'prologueTap', x, y, progress: progress(after) });
     feedback.prologueTap();
     setTouched(true);
-    if (after.detonating) detonate(reduceMotion);
+    if (after.detonating) detonate();
   };
 
   // El "Tocá" titila; con movimiento reducido queda fijo.

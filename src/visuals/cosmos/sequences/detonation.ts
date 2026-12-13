@@ -46,9 +46,6 @@ const FLUNG_MS = 1400;
 const FLUNG_TRAIL = 3;
 /** Cuántos puntos pide, como mucho, un frame de la detonación (las estrellas despedidas). El test lo verifica. */
 export const DETONATION_MAX_POINTS = 200;
-/** Cuántos uniformes escribe `detonationBackdrop` (`fxA`, `fxB`, `bangA`, `bangB`). */
-export const DETONATION_BACKDROP_FLOATS = 8;
-export const DETONATION_BANG_FLOATS = 6;
 
 function clamp01(u: number): number {
   'worklet';

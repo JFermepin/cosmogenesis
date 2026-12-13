@@ -4,8 +4,6 @@ jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
 import { DETONATION_PEAK_AFTER_MS, SEQUENCES, phaseStart, totalMs } from '../../sequence/timeline';
 import { createBatches } from '../points';
 import {
-  DETONATION_BACKDROP_FLOATS,
-  DETONATION_BANG_FLOATS,
   DETONATION_BLAST_AT,
   DETONATION_MAX_POINTS,
   DETONATION_PEAK_AT,
@@ -20,7 +18,7 @@ import {
   detonationWhite,
   drawFlungStars,
 } from './detonation';
-import type { StarTarget } from './prologue';
+import { BACKDROP_BANG_FLOATS, BACKDROP_FX_FLOATS, STAR_COUNT, type StarTarget } from './prologue';
 
 const TOTAL = totalMs('detonation', false);
 const SILENCE_AT = phaseStart('detonation', 'silence');
@@ -29,7 +27,7 @@ const COOL_AT = phaseStart('detonation', 'cool');
 
 function target(): StarTarget {
   const stars = [];
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < STAR_COUNT; i++) {
     stars.push({
       x: ((i * 37) % 100) / 100,
       y: ((i * 53) % 100) / 100,
@@ -151,8 +149,8 @@ describe('detonation white', () => {
 describe('detonation backdrop (shader uniforms)', () => {
   it('writes only its own floats', () => {
     const { all } = backdrop(DETONATION_BLAST_AT + 200);
-    expect(DETONATION_BACKDROP_FLOATS).toBe(8);
-    expect(DETONATION_BANG_FLOATS).toBe(6);
+    expect(BACKDROP_FX_FLOATS).toBe(8);
+    expect(BACKDROP_BANG_FLOATS).toBe(6);
     expect(all.slice(0, 2)).toEqual([-1, -1]);
     expect(all.slice(16)).toEqual([-1, -1, -1, -1]);
   });

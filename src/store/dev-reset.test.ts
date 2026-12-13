@@ -27,7 +27,7 @@ describe('resetProgress', () => {
 
   it('clears the visual state and skips the running sequence', () => {
     const skip = jest.fn();
-    setDirector({ start: jest.fn(), skip, active: () => null });
+    setDirector({ start: jest.fn(), skip, active: () => null, reduced: () => false });
     useUiStore.getState().setSequence('cooling');
     useUiStore.getState().selectEra('quantum');
     useUiStore.getState().requestDevPreview('cooling');

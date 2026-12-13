@@ -39,6 +39,8 @@ export interface Director {
   /** Adelanta: ejecuta ya los cues que faltan en orden, emite `sequenceEnd` y termina. */
   skip(): void;
   active(): SequenceKind | null;
+  /** Si el director corre con movimiento reducido: la única fuente para los cues de una secuencia. */
+  reduced(): boolean;
 }
 
 export function createDirector(deps: DirectorDeps): Director {
@@ -110,5 +112,6 @@ export function createDirector(deps: DirectorDeps): Director {
       if (current !== null) finish(current);
     },
     active: () => current?.kind ?? null,
+    reduced: () => deps.reduceMotion(),
   };
 }

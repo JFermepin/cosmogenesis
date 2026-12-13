@@ -45,6 +45,11 @@ function harness(reduce = false) {
 }
 
 describe('createDirector', () => {
+  it('reports its own reduced motion, the one cues should follow', () => {
+    expect(harness(true).director.reduced()).toBe(true);
+    expect(harness(false).director.reduced()).toBe(false);
+  });
+
   it('start emits the sequence, marks it active and lowers the sheet', () => {
     const h = harness();
     h.director.start('cooling', [], () => {});

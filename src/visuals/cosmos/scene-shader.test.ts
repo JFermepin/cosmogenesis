@@ -108,7 +108,7 @@ describe('cosmos shader Big Bang void', () => {
   });
 
   it('keeps the empty void identical when bangA is 0 (no cracks, no dimming, no flash)', () => {
-    expect(COSMOS_SKSL).toMatch(/bangA\.x > 0\.0 \? crackLight/);
+    expect(COSMOS_SKSL).toMatch(/bangA\.x > 0\.0 && bangA\.w < 1\.0\) \? crackLight/);
     expect(COSMOS_SKSL).toMatch(/\* \(1\.0 - bangA\.w\)/);
     expect(COSMOS_SKSL).toMatch(/if \(bangA\.z > threshold\) color = float3\(1\.0, 1\.0, 1\.0\);/);
   });

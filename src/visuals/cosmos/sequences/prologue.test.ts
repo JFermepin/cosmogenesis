@@ -4,6 +4,7 @@ jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
 import { createBatches } from '../points';
 import {
   PROLOGUE_MAX_POINTS,
+  STAR_COUNT,
   drawPrologueDot,
   drawVoidStars,
   prologueBackdrop,
@@ -12,7 +13,7 @@ import {
 
 function target(): StarTarget {
   const stars = [];
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < STAR_COUNT; i++) {
     stars.push({
       x: ((i * 37) % 100) / 100,
       y: ((i * 53) % 100) / 100,

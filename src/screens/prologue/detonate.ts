@@ -12,7 +12,7 @@ import { detonationCues } from './prologue-model';
  * Con `preview` (solo desarrollo, Ajustes > Ver animaciones) el universo ya existe: se reproduce todo
  * igual pero sin encender el Big Bang en el estado.
  */
-export function detonate(reduceMotion: boolean, preview = false): void {
+export function detonate(preview = false): void {
   const actions = {
     flash: () => useFxStore.getState().flashScreen('bigBang'),
     bang: () => feedback.bigBang(),
@@ -35,7 +35,7 @@ export function detonate(reduceMotion: boolean, preview = false): void {
     actions.ignite();
     return;
   }
-  director.start('detonation', detonationCues(actions, reduceMotion), () => {
+  director.start('detonation', detonationCues(actions, director.reduced()), () => {
     const { sheet, setSheet } = useUiStore.getState();
     setSheet(lower(sheet));
     markInteraction();

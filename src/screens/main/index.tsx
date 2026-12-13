@@ -32,7 +32,7 @@ import { CosmosCanvas } from '@/visuals/cosmos-canvas';
 import { CrtOverlay } from '@/visuals/crt-overlay';
 import { FxLayer } from '@/visuals/fx/fx-layer';
 import { useFxStore } from '@/visuals/fx/fx-store';
-import { SkipLayer } from '@/visuals/fx/skip-layer';
+import { SkipLayer, skipGraceMs } from '@/visuals/fx/skip-layer';
 import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
 import { createAppLiveDeps } from '@/visuals/app-live-deps';
 import { previewSpec } from '@/visuals/dev-previews';
@@ -133,7 +133,7 @@ export function MainScreen() {
     const deps = liveDepsRef.current;
     if (kind === 'detonation') {
       // Sin tocar la partida: en el prólogo de verdad no hace falta (y se descarta).
-      if (useGameStore.getState().game.bigBangDone) detonate(reduceMotionRef.current, true);
+      if (useGameStore.getState().game.bigBangDone) detonate(true);
       return;
     }
     const spec = kind && previewSpec(kind, reduceMotionRef.current);
@@ -264,7 +264,7 @@ export function MainScreen() {
           </>
         )}
       </Animated.View>
-      {sequence !== null && <SkipLayer />}
+      {sequence !== null && <SkipLayer graceMs={skipGraceMs(sequence, reduceMotion)} />}
       <FxLayer />
       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
     </View>

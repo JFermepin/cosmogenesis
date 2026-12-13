@@ -65,6 +65,9 @@ export interface StarTarget extends FlatTarget {
   stars: VoidStar[];
 }
 
+/** Cuántas estrellas tiene el cielo del vacío (las del renderer). */
+export const STAR_COUNT = 46;
+
 /** Cuántos puntos pide, como mucho, un frame del prólogo (estrellas + punto de luz). El test lo verifica. */
 export const PROLOGUE_MAX_POINTS = 600;
 /** Fracción del camino hacia el punto que recorren las estrellas con todos los toques. */
