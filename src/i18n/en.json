@@ -471,7 +471,10 @@
       "detonation": "Big Bang",
       "crunch": "Big Crunch"
     },
-    "devLogo": "Studio logo",
+    "devIntro": {
+      "prologue": "Intro: prologue (in a new universe)",
+      "resume": "Intro: resume game"
+    },
     "devTutorial": "Restart tutorial",
     "devReset": "Reset progress (development only)",
     "devResetConfirm": "The save is erased and the prologue returns. This cannot be undone.",

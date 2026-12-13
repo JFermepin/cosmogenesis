@@ -16,7 +16,9 @@ import { initSentry } from '@/services/sentry';
 import { reportError } from '@/store/report';
 import { startGame } from '@/store/persistence';
 import { markLogoShown, shouldShowLogo } from '@/screens/logo/logo-model';
+import { introProfile } from '@/screens/logo/intro-model';
 import { StudioLogo } from '@/screens/logo/studio-logo';
+import { useGameStore } from '@/store/game-store';
 import { colors, fonts } from '@/theme';
 
 // Antes de todo, para reportar también los errores del arranque.
@@ -46,6 +48,8 @@ function RootLayout() {
   const { t } = useTranslation();
   // Una vez por arranque en frío; la puerta se cierra al terminar, no al montar.
   const [logoDone, setLogoDone] = useState(() => !shouldShowLogo());
+  // La partida ya está cargada (`startGame` corre antes del primer render): el perfil se fija una vez.
+  const [introKind] = useState(() => introProfile(useGameStore.getState().game.bigBangDone));
   const [fontsLoaded, fontError] = useFonts({ Jersey10_400Regular });
   useEffect(() => {
     if (fontError) reportError('font failed', { error: String(fontError) });
@@ -78,6 +82,7 @@ function RootLayout() {
           <NoticeHost />
           {!logoDone && (
             <StudioLogo
+              profile={introKind}
               onDone={() => {
                 markLogoShown();
                 setLogoDone(true);

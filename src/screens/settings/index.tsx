@@ -125,16 +125,21 @@ function DevTools() {
         </Pressable>
       ))}
       <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          setLogoPreview(true);
-          router.back();
-        }}
-        style={styles.testButton}
-      >
-        <Text style={[type.body, styles.testButtonText]}>{t('settings.devLogo')}</Text>
-      </Pressable>
+      {(['prologue', 'resume'] as const).map((profile) => (
+        <Pressable
+          key={profile}
+          accessibilityRole="button"
+          onPress={() => {
+            setLogoPreview(profile);
+            router.back();
+          }}
+          style={styles.testButton}
+        >
+          <Text style={[type.body, styles.testButtonText]}>
+            {t(`settings.devIntro.${profile}`)}
+          </Text>
+        </Pressable>
+      ))}
       <Pressable
         accessibilityRole="button"
         onPress={() => {

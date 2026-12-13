@@ -284,8 +284,11 @@ export function MainScreen() {
       <FxLayer />
       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
       {/* Solo desarrollo: vista previa del logo (no toca la puerta del arranque en frío). */}
-      {__DEV__ && logoPreview && pathname === '/' && (
-        <StudioLogo onDone={() => useUiStore.getState().setLogoPreview(false)} />
+      {__DEV__ && logoPreview !== null && pathname === '/' && (
+        <StudioLogo
+          profile={logoPreview}
+          onDone={() => useUiStore.getState().setLogoPreview(null)}
+        />
       )}
     </View>
   );

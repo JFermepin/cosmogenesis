@@ -471,7 +471,10 @@
       "detonation": "Big Bang",
       "crunch": "Big Crunch"
     },
-    "devLogo": "Logo del estudio",
+    "devIntro": {
+      "prologue": "Intro: prólogo (en un universo nuevo)",
+      "resume": "Intro: retomar partida"
+    },
     "devTutorial": "Reiniciar tutorial",
     "devReset": "Reiniciar progreso (solo desarrollo)",
     "devResetConfirm": "Se borra la partida y vuelve el prólogo. No se puede deshacer.",

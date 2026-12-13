@@ -6,6 +6,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
   withSequence,
   withTiming,
@@ -13,7 +14,9 @@ import Animated, {
 import { feedback } from '@/audio';
 import { prologueTaps } from '@/engine';
 import { useGameStore } from '@/store/game-store';
-import { markInteraction } from '@/store/ui-store';
+import { hintDelayMs, introRunning } from '@/screens/logo/intro-model';
+import { skipIntro } from '@/screens/logo/intro';
+import { markInteraction, useUiStore } from '@/store/ui-store';
 import { cosmosCore } from '@/visuals/layout-registry';
 import { cosmosLayout, emitVisual } from '@/visuals/visual-bus';
 import { fonts, colors, hardShadow } from '@/theme';
@@ -23,6 +26,8 @@ import { createPrologue, pressDot, progress } from './prologue-model';
 /** Cuánto baja el "Tocá" respecto del centro del punto, en dp. */
 const HINT_OFFSET = 64;
 const HINT_BLINK_MS = 700;
+/** El "Tocá" de la intro aparece con un fundido. */
+const HINT_IN_MS = 500;
 /** Acción de accesibilidad y onPress del mismo doble toque no cuentan dos veces. */
 const ACTIVATE_DEDUP_MS = 150;
 
@@ -51,6 +56,11 @@ export function PrologueScreen() {
   };
 
   const press = (x: number, y: number) => {
+    // Durante el revelado de la intro, el primer toque solo lo termina rápido: no cuenta para el Big Bang.
+    if (introRunning(useUiStore.getState().intro, Date.now())) {
+      skipIntro();
+      return;
+    }
     const before = model.current;
     if (before.detonating) return;
     const after = pressDot(before);
@@ -80,10 +90,26 @@ export function PrologueScreen() {
     );
     return () => cancelAnimation(blink);
   }, [reduceMotion, blink]);
+  // En la intro el "Tocá" llega al final del revelado (o ya, si se saltea).
+  const intro = useUiStore((s) => s.intro);
+  const hintIn = useSharedValue(hintDelayMs(intro, Date.now()) > 0 ? 0 : 1);
+  useEffect(() => {
+    const delay = hintDelayMs(intro, Date.now());
+    if (reduceMotion) {
+      hintIn.set(delay > 0 ? withDelay(delay, withTiming(1, { duration: 0 })) : 1);
+      return;
+    }
+    hintIn.set(
+      delay > 0
+        ? withDelay(delay, withTiming(1, { duration: HINT_IN_MS }))
+        : withTiming(1, { duration: HINT_IN_MS }),
+    );
+    return () => cancelAnimation(hintIn);
+  }, [intro, reduceMotion, hintIn]);
   const hintStyle = useAnimatedStyle(() => {
     const layout = cosmosLayout.get();
     return {
-      opacity: blink.get(),
+      opacity: blink.get() * hintIn.get(),
       top: layout.zoneY + layout.zoneHeight / 2 + HINT_OFFSET,
     };
   });
