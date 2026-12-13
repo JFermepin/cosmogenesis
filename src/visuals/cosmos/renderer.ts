@@ -26,6 +26,7 @@ import type { EraId } from '@/engine';
 import type { Actor } from '../actors';
 import type { Stage } from '../cosmos-stage';
 import { PALETTES } from '../palettes';
+import { PAIR_LOOK } from './era-look';
 import { isDue } from '../perf/frame-stats';
 import {
   CRUNCH_PULSES,
@@ -1133,8 +1134,16 @@ function drawPairs(
 ): void {
   'worklet';
   // `foam` (Fluctuaciones amplificadas): más pares virtuales, a tono con las burbujas del fondo.
+  const look = PAIR_LOOK[era];
   const rate =
-    era === 'quantum' ? 10 + FOAM_PAIR_RATE * foam : era === 'nucleosynthesis' ? 4 * fog : 0;
+    era === 'quantum'
+      ? PAIR_LOOK.quantum!.rate + FOAM_PAIR_RATE * foam
+      : look
+        ? look.rate * fog
+        : 0;
+  const life = look ? look.life : 0.5;
+  const lifeSpan = look ? look.lifeSpan : 0.5;
+  const reach = look ? look.reach : 3;
   if (enabled) r.pairAcc += dt * rate;
   while (r.pairAcc > 1) {
     r.pairAcc--;
@@ -1145,7 +1154,7 @@ function drawPairs(
         y: p.y,
         a: Math.random() * Math.PI * 2,
         l: 0,
-        m: 0.5 + Math.random() * 0.5,
+        m: life + Math.random() * lifeSpan,
       });
     }
   }
@@ -1156,7 +1165,7 @@ function drawPairs(
       r.pairs.splice(i, 1);
       continue;
     }
-    const d = Math.sin(Math.min(1, p.l / p.m) * Math.PI) * 3;
+    const d = Math.sin(Math.min(1, p.l / p.m) * Math.PI) * reach;
     const dx = Math.cos(p.a) * d;
     const dy = Math.sin(p.a) * d;
     addPoint(r, 7, p.x + dx, p.y + dy, false);

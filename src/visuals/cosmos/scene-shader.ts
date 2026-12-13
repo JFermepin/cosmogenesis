@@ -167,14 +167,6 @@ float bayer2(float2 p) {
   return fract(p.x * 0.5 + p.y * p.y * 0.75);
 }
 
-float plasma(float2 cell, float p) {
-  float2 d = cell + 0.5 - center;
-  float r = length(d) / width * (1.0 + crunch * 2.5);
-  float a = atan(d.y, d.x + 0.0001);
-  float v = 0.5 + 0.5 * sin(r * 14.0 - p * 1.6 + sin(a * 3.0 + p * 0.7 + r * 6.0) * 1.8);
-  return v * max(0.25, 1.0 - r * 0.9);
-}
-
 float nebula(float2 cell, float p) {
   float n = sin(cell.x * 0.09 + p * 0.3)
     + sin(cell.y * 0.12 - p * 0.2 + sin(cell.x * 0.05) * 2.0)
@@ -407,6 +399,42 @@ float crunchCore(float2 p) {
   return crunchA.w * 1.1 * exp(-dot(d, d) / (s * s));
 }
 
+// Cuántica, la era más ardiente: plasma turbulento de alta frecuencia que hierve, con grano fino y
+// nervioso, un núcleo casi blanco y destellos cortos que crepitan (bloques de 2 x 2 que saltan unas
+// seis veces por segundo). Sin estructura: energía pura.
+float quantumField(float2 cell, float p) {
+  float2 d = cell + 0.5 - center;
+  float r = length(d) / width * (1.0 + crunch * 2.5);
+  float2 q = d * 0.17;
+  float n = sin(q.x * 1.7 + sin(q.y * 2.3 + p * 2.1) * 1.6 + p * 1.3);
+  n += sin(q.y * 2.1 - sin(q.x * 1.9 - p * 1.7) * 1.8 - p * 1.1);
+  n += 0.6 * sin((q.x + q.y) * 3.4 + sin(r * 9.0 - p * 3.0) * 2.0 + p * 2.6);
+  float grain = sin(cell.x * 1.3 + p * 9.0) * sin(cell.y * 1.1 - p * 8.0);
+  float v = 0.5 + n * 0.19 + grain * 0.07;
+  v = clamp((v - 0.5) * 1.5 + 0.5, 0.0, 1.0);
+  float core = max(0.0, 1.0 - r * 2.0);
+  v = v * max(0.35, 1.1 - r * 0.9) + core * core * 0.5;
+  float tick = mod(floor(p * 4.0), 89.0);
+  float2 bc = floor(cell / 2.0);
+  float flash = hash21(bc + tick * 1.7) > 0.982 ? 0.55 : 0.0;
+  float spark = hash21(bc * 1.7 + tick * 0.9 + 3.1) > 0.9 ? 0.12 : 0.0;
+  return v + flash + spark;
+}
+
+// Nucleosíntesis, el horno que se enfría: bruma ámbar de baja frecuencia, con grandes celdas de
+// convección y filamentos suaves que derivan, y un brillo de brasa que respira despacio.
+float hazeField(float2 cell, float p) {
+  float2 q = cell * 0.03;
+  float a = sin(q.x * 1.3 + p * 0.5 + sin(q.y * 1.1 - p * 0.35) * 1.4);
+  float b = sin(q.y * 1.6 - p * 0.4 + sin(q.x * 0.9 + p * 0.3) * 1.7);
+  float c = sin((q.x - q.y) * 0.8 + p * 0.25 + a * 0.9);
+  float body = (a + b + c) / 6.0 + 0.5;
+  float ridge = 1.0 - abs(c);
+  float ember = 0.5 + 0.5 * sin(p * 0.9 + body * 6.0);
+  float r = length(cell + 0.5 - center) / width;
+  return 0.18 + 0.42 * body + 0.14 * ridge * ridge + 0.07 * ember + 0.12 * max(0.0, 0.8 - r);
+}
+
 float sceneValue(float id, float f, float2 cell0) {
   float v;
   float2 cell = cell0;
@@ -423,10 +451,10 @@ float sceneValue(float id, float f, float2 cell0) {
     float voidV = (veil + cr * lit + fxA.x + ring * 0.35) * (1.0 - bangA.w);
     return clamp(voidV, 0.0, 0.999);
   } else if (id < 0.5) {
-    v = plasma(cell, phase * 1.2 + ring * 2.5);
+    v = quantumField(cell, phase * 2.0 + ring * 2.5);
   } else if (id < 1.5) {
     float mist = 0.1 + 0.05 * sin(cell.x * 0.4 + cell.y * 0.3 + phase * 0.3);
-    v = plasma(cell, phase * 0.7 + ring * 2.5) * f + mist * (1.0 - f);
+    v = hazeField(cell, phase * 0.6 + ring * 2.5) * f + mist * (1.0 - f);
   } else if (id < 2.5) {
     v = nebula(cell, phase) * 1.1;
   } else {
@@ -460,15 +488,21 @@ half4 main(float2 coord) {
   float threshold = bayer2(0.5 * tc) * 0.25 + bayer2(tc) + 0.03125;
   bool old = dissolve < 1.0 && threshold >= dissolve;
   float2 shaken = cell - bangB;
+  float eraId = old ? fromScene : scene;
   float v = old ? sceneValue(fromScene, fromFog, shaken) : sceneValue(scene, fog, shaken);
+  // La nucleosíntesis se tramado más grueso (bloques de 2 x 2); la cuántica, fino.
+  float2 dc = abs(eraId - 1.0) < 0.5 ? block : tc;
+  float dither = bayer2(0.5 * dc) * 0.25 + bayer2(dc) + 0.03125;
   float scaled = v * 5.99;
   float level = floor(scaled);
-  if (fract(scaled) > threshold) level += 1.0;
+  if (fract(scaled) > dither) level += 1.0;
   level = min(level, 5.0);
   float3 color = old ? fromPalette[0] : palette[0];
   for (int i = 1; i < 6; ++i) {
     if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
   }
+  // El tope de la cuántica es blanco incandescente (el resto de sus niveles, azul eléctrico).
+  if (abs(eraId) < 0.5 && level > 4.5) color = mix(color, float3(1.0, 1.0, 1.0), 0.6);
   if (fxB.x > 0.0) color = mix(color, float3(1.0, 0.82, 0.9), fxB.x * 0.55 * level / 5.0);
   // Capa coolPalette (nucleosíntesis): la paleta se enfría hacia tonos fríos.
   if (layerA.y > 0.0 && abs((old ? fromScene : scene) - layerB.x) < 0.5) {

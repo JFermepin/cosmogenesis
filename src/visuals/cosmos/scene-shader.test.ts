@@ -146,3 +146,26 @@ describe('cosmos shader Big Crunch', () => {
     expect(COSMOS_SKSL).toMatch(/float s = width \* \(0\.3 - 0\.26 \* crunchA\.w\);/);
   });
 });
+
+describe('cosmos shader quantum and nucleosynthesis looks', () => {
+  const fields = COSMOS_SKSL.slice(
+    COSMOS_SKSL.indexOf('float quantumField'),
+    COSMOS_SKSL.indexOf('float sceneValue'),
+  );
+
+  it('keeps both fields loop-free and float-only', () => {
+    expect(fields).not.toMatch(/for \(|\bint\b/);
+    expect(fields).not.toMatch(/[^.\w]\d+\s*[*/+-]\s*float|float\([^)]*\)\s*[*/+-]\s*\d+[^.\d]/);
+  });
+
+  it('uses a different field per era, with the flash clock wrapped to keep hashes precise', () => {
+    expect(COSMOS_SKSL).toMatch(/v = quantumField\(cell, phase \* 2\.0 \+ ring \* 2\.5\);/);
+    expect(COSMOS_SKSL).toMatch(/v = hazeField\(cell, phase \* 0\.6 \+ ring \* 2\.5\) \* f/);
+    expect(fields).toMatch(/mod\(floor\(p \* 4\.0\), 89\.0\)/);
+  });
+
+  it('dithers nucleosynthesis with 2 x 2 blocks and leaves the dissolve pattern fine', () => {
+    expect(COSMOS_SKSL).toMatch(/abs\(eraId - 1\.0\) < 0\.5 \? block : tc/);
+    expect(COSMOS_SKSL).toMatch(/bool old = dissolve < 1\.0 && threshold >= dissolve;/);
+  });
+});
