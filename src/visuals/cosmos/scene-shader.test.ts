@@ -10,8 +10,8 @@ import {
   LAYER_TIME_PERIOD,
   LAYER_UNIFORM_AT,
   LAYER_UNIFORM_FLOATS,
-  MORPH_UNIFORM_AT,
-  MORPH_UNIFORM_FLOATS,
+  FRONT_UNIFORM_AT,
+  FRONT_UNIFORM_FLOATS,
   UNIFORM_COUNT,
   UNIFORM_ORDER,
 } from './scene-shader';
@@ -86,7 +86,7 @@ describe('cosmos shader uniforms', () => {
     // fxA, fxB, webEdges (12 x 4), webLit (9 x 3), webA, diskA, bangA (4), bangB (2), crunchA (4).
     expect(list.slice(at).map((u) => u.floats)).toEqual([4, 4, 48, 27, 2, 4, 4, 2, 4, 1]);
     expect(UNIFORM_COUNT).toBe(FX_UNIFORM_AT + 4 + 4 + 48 + 27 + 2 + 4 + 4 + 2 + 4 + 1);
-    // diskA, bangA, bangB, crunchA y morph son lo último: los floats del final del arreglo.
+    // diskA, bangA, bangB, crunchA y front son lo último: los floats del final del arreglo.
     const disk = list.findIndex((u) => u.name === 'diskA');
     expect(disk).toBe(list.length - 5);
     expect(list.slice(0, disk).reduce((n, u) => n + u.floats, 0)).toBe(DISK_UNIFORM_AT);
@@ -99,11 +99,11 @@ describe('cosmos shader uniforms', () => {
     expect(crunch).toBe(list.length - 2);
     expect(list.slice(0, crunch).reduce((n, u) => n + u.floats, 0)).toBe(CRUNCH_UNIFORM_AT);
     expect(list[crunch].floats).toBe(CRUNCH_UNIFORM_FLOATS);
-    const morph = list.findIndex((u) => u.name === 'morph');
-    expect(morph).toBe(list.length - 1);
-    expect(list.slice(0, morph).reduce((n, u) => n + u.floats, 0)).toBe(MORPH_UNIFORM_AT);
-    expect(list[morph].floats).toBe(MORPH_UNIFORM_FLOATS);
-    expect(MORPH_UNIFORM_AT).toBe(UNIFORM_COUNT - 1);
+    const front = list.findIndex((u) => u.name === 'front');
+    expect(front).toBe(list.length - 1);
+    expect(list.slice(0, front).reduce((n, u) => n + u.floats, 0)).toBe(FRONT_UNIFORM_AT);
+    expect(list[front].floats).toBe(FRONT_UNIFORM_FLOATS);
+    expect(FRONT_UNIFORM_AT).toBe(UNIFORM_COUNT - 1);
   });
 });
 
@@ -167,24 +167,30 @@ describe('cosmos shader quantum and nucleosynthesis looks', () => {
 
   it('uses a different field per era, with the flash clock wrapped to keep hashes precise', () => {
     expect(COSMOS_SKSL).toMatch(/v = quantumField\(cell, phase \* 2\.0 \+ ring \* 2\.5\);/);
-    expect(COSMOS_SKSL).toMatch(/v = hazeField\(cell, phase \* 0\.6 \+ ring \* 2\.5\) \* f/);
+    expect(COSMOS_SKSL).toMatch(/v = furnaceField\(cell, phase \* 1\.0 \+ ring \* 2\.5\) \* f/);
     expect(fields).toMatch(/mod\(floor\(p \* 4\.0\), 89\.0\)/);
   });
 
-  it('dithers nucleosynthesis with 2 x 2 blocks and leaves the dissolve pattern fine', () => {
-    expect(COSMOS_SKSL).toMatch(/abs\(eraId - 1\.0\) < 0\.5 \|\| morph > 0\.5\) \? block : tc/);
+  it('dithers every era with the same fine pattern (no 2 x 2 blocks for nucleosynthesis)', () => {
+    expect(COSMOS_SKSL).not.toMatch(/morph|hazeField/);
     expect(COSMOS_SKSL).toMatch(/bool old = dissolve < 1\.0 && threshold >= dissolve;/);
+  });
+
+  it('builds the furnace from one grid cell, with no loops and float-only arithmetic', () => {
+    const furnace = COSMOS_SKSL.slice(
+      COSMOS_SKSL.indexOf('float furnaceField'),
+      COSMOS_SKSL.indexOf('float sceneValue'),
+    );
+    expect(furnace).toMatch(/mod\(floor\(k\), 37\.0\)/);
   });
 });
 
-describe('cosmos shader cooling morph', () => {
-  it('keeps the scene identical when morph is 0 and mixes fields and palettes otherwise', () => {
-    expect(COSMOS_SKSL).toMatch(/if \(morph > 0\.0\) \{\n\s+\/\/ cooling/);
-    expect(COSMOS_SKSL).toMatch(
-      /v = mix\(sceneValue\(0\.0, fog, shaken\), sceneValue\(1\.0, fog, shaken\), morph\);/,
-    );
-    expect(COSMOS_SKSL).toMatch(/color = mix\(color, warm, morph\);/);
-    expect(COSMOS_SKSL).toMatch(/return v \+ \(flash \+ spark\) \* \(1\.0 - morph\);/);
+describe('cosmos shader cooling front', () => {
+  it('keeps the scene identical when front is 0 and splits it by radius otherwise', () => {
+    expect(COSMOS_SKSL).toMatch(/if \(front > 0\.0\) \{\n\s+\/\/ cooling/);
+    expect(COSMOS_SKSL).toMatch(/nuc = edge \+ \(bayer2\(tc\) - 0\.5\) \* 0\.06 < 0\.0;/);
+    expect(COSMOS_SKSL).toMatch(/bool alt = old \|\| nuc;/);
+    expect(COSMOS_SKSL).toMatch(/v \+= 0\.8 \* exp\(-edge \* edge \/ 0\.0009\);/);
   });
 
   it('uses constant loop bounds in main', () => {

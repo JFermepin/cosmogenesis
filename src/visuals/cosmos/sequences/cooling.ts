@@ -44,6 +44,8 @@ const CHAOS_SECONDS = SEQUENCES.cooling[0].ms / 1000;
 const SHAKE_HIT1 = 2;
 const SHAKE_HIT2 = 4;
 const SHAKE_HIT3 = 6;
+/** Cuánto se oscurece el fondo, como mucho, en el silencio (0 = nada, 1 = negro). */
+const COOLING_CUT_DIM = 0.3;
 
 /** Número 0..1 fijo para (índice, sal): el mismo siempre. */
 export function hash01(i: number, salt: number): number {
@@ -238,21 +240,37 @@ export function drawCooling(r: CoolingTarget, u: number, phase: CoolingPhase, t:
   else if (phase === 'hit3') drawHit3(r, u, ox, oy);
 }
 
-/** La mezcla de escenas arranca con el primer golpe y termina `COOLING_MORPH_END_AFTER_MS` tras empezar `hit3`. */
-export const COOLING_MORPH_END_AFTER_MS = 700;
+/** Radio final del frente, en anchos: pasa de sobra las esquinas de la escena. */
+export const COOLING_FRONT_REACH = 2.4;
+/** Hasta dónde llega el frente con el primer y el segundo golpe. */
+const FRONT_HIT1 = 0.4;
+const FRONT_HIT2 = 0.9;
+const FRONT_HIT1_MS = 450;
+const FRONT_HIT2_MS = 360;
+const FRONT_HIT3_MS = 700;
 
 /**
- * Cuánto se parece el fondo a la nucleosíntesis (0 = turbulencia cuántica, 1 = bruma ámbar): el
- * shader mezcla los dos campos y las dos paletas con este valor, así el universo se frena y se enfría
- * bajo los golpes, sin corte ni disolución. Vale 0 antes de `hit1` y 1 desde el final de la mezcla.
+ * Radio del frente de onda (en anchos, desde el centro): detrás es la nucleosíntesis, por delante la
+ * cuántica. Cada golpe lo empuja desde su impacto (`hit1` y `hit2`, ya pasada la mitad) y el tercero lo
+ * lleva hasta cubrir toda la escena. 0 antes del primer impacto (la escena de siempre) y
+ * `COOLING_FRONT_REACH` desde que termina `hit3` + 700 ms.
  */
-export function coolingMorph(ms: number): number {
+export function coolingFront(ms: number): number {
   'worklet';
-  const start = phaseStart('cooling', 'hit1');
-  const end = phaseStart('cooling', 'hit3') + COOLING_MORPH_END_AFTER_MS;
-  if (ms <= start) return 0;
-  if (ms >= end) return 1;
-  return ease.inOut((ms - start) / (end - start));
+  const at1 = phaseStart('cooling', 'hit1') + COOLING_IMPACT_AT * SEQUENCES.cooling[2].ms;
+  const at2 = phaseStart('cooling', 'hit2') + COOLING_IMPACT_AT * SEQUENCES.cooling[3].ms;
+  const at3 = phaseStart('cooling', 'hit3');
+  if (ms <= at1) return 0;
+  if (ms < at1 + FRONT_HIT1_MS) return FRONT_HIT1 * ease.out3((ms - at1) / FRONT_HIT1_MS);
+  if (ms <= at2) return FRONT_HIT1;
+  if (ms < at2 + FRONT_HIT2_MS) {
+    return FRONT_HIT1 + (FRONT_HIT2 - FRONT_HIT1) * ease.out3((ms - at2) / FRONT_HIT2_MS);
+  }
+  if (ms <= at3) return FRONT_HIT2;
+  if (ms < at3 + FRONT_HIT3_MS) {
+    return FRONT_HIT2 + (COOLING_FRONT_REACH - FRONT_HIT2) * ease.out3((ms - at3) / FRONT_HIT3_MS);
+  }
+  return COOLING_FRONT_REACH;
 }
 
 /** Cuántos uniformes del shader escribe `coolingBackdrop` (`fxA` y `fxB`, 2 × float4). */
@@ -282,10 +300,11 @@ export function coolingBackdrop(
   if (phase === 'chaos') {
     hot = ease.in2(u);
   } else if (phase === 'cut') {
-    dim = 0.93;
+    // El silencio apenas baja la luz: el fondo siempre se ve (nada desaparece de golpe).
+    dim = COOLING_CUT_DIM * ease.inOut(u);
   } else if (phase === 'hit1' || phase === 'hit2') {
     const first = phase === 'hit1';
-    dim = first ? 0.93 - 0.33 * u : 0.6 - 0.3 * u;
+    dim = first ? COOLING_CUT_DIM * (1 - 0.5 * u) : COOLING_CUT_DIM * 0.5 * (1 - u);
     if (u >= COOLING_IMPACT_AT) {
       const s = ((u - COOLING_IMPACT_AT) * SEQUENCES.cooling[first ? 2 : 3].ms) / 1000;
       pulse = (first ? 0.35 : 0.6) * Math.exp(-s * (first ? 8 : 7));

@@ -19,8 +19,8 @@ export const BANG_UNIFORM_FLOATS = 6;
 export const CRUNCH_UNIFORM_FLOATS = 4;
 /** Floats del bloque de capas por mejora (`layerA`, `layerB`, `pulseA`, `pulseB`: 4 float4). */
 export const LAYER_UNIFORM_FLOATS = 16;
-/** Float de `morph`, el último uniforme (la mezcla cuántica a nucleosíntesis de `cooling`). */
-export const MORPH_UNIFORM_FLOATS = 1;
+/** Float de `front`, el último uniforme (el frente de onda cuántica a nucleosíntesis de `cooling`). */
+export const FRONT_UNIFORM_FLOATS = 1;
 export const UNIFORM_COUNT =
   12 +
   18 +
@@ -33,7 +33,7 @@ export const UNIFORM_COUNT =
   DISK_UNIFORM_FLOATS +
   BANG_UNIFORM_FLOATS +
   CRUNCH_UNIFORM_FLOATS +
-  MORPH_UNIFORM_FLOATS;
+  FRONT_UNIFORM_FLOATS;
 
 /**
  * Las capas usan un reloj que da la vuelta cada `LAYER_TIME_PERIOD` segundos (el tiempo sin límite
@@ -78,7 +78,7 @@ export const UNIFORM_ORDER = [
   'bangA',
   'bangB',
   'crunchA',
-  'morph',
+  'front',
 ] as const;
 
 /** Índice del primer float de `layerA`: las capas van antes de las transiciones, que se limpian en cada frame. */
@@ -91,14 +91,14 @@ export const DISK_UNIFORM_AT =
   DISK_UNIFORM_FLOATS -
   BANG_UNIFORM_FLOATS -
   CRUNCH_UNIFORM_FLOATS -
-  MORPH_UNIFORM_FLOATS;
+  FRONT_UNIFORM_FLOATS;
 /** Índice del primer float de `bangA`. */
 export const BANG_UNIFORM_AT =
-  UNIFORM_COUNT - BANG_UNIFORM_FLOATS - CRUNCH_UNIFORM_FLOATS - MORPH_UNIFORM_FLOATS;
+  UNIFORM_COUNT - BANG_UNIFORM_FLOATS - CRUNCH_UNIFORM_FLOATS - FRONT_UNIFORM_FLOATS;
 /** Índice del primer float de `crunchA`. */
-export const CRUNCH_UNIFORM_AT = UNIFORM_COUNT - CRUNCH_UNIFORM_FLOATS - MORPH_UNIFORM_FLOATS;
-/** Índice de `morph`, el último float. */
-export const MORPH_UNIFORM_AT = UNIFORM_COUNT - MORPH_UNIFORM_FLOATS;
+export const CRUNCH_UNIFORM_AT = UNIFORM_COUNT - CRUNCH_UNIFORM_FLOATS - FRONT_UNIFORM_FLOATS;
+/** Índice de `front`, el último float. */
+export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
 
 /**
  * Las cuatro escenas del prototipo en SkSL, con tramado Bayer 4×4 sobre 6 niveles de la paleta
@@ -145,10 +145,10 @@ export const MORPH_UNIFORM_AT = UNIFORM_COUNT - MORPH_UNIFORM_FLOATS;
  * punto cada vez más chico y brillante en el centro. Las ondas que convergen y el oscurecimiento
  * (hasta el negro del silencio) usan `fxA` y `fxB` (como los golpes de `cooling`).
  *
- * `morph` (0 = nada) es la mezcla de `cooling`: de 0 a 1 el fondo pasa de la turbulencia cuántica a la
- * bruma de la nucleosíntesis, y la paleta de `palette` (cuántica) a `fromPalette` (nucleosíntesis), sin
- * disolución: el renderer deja `scene` en 0 y `dissolve` en 1 mientras dura. Con `morph` en 0 la
- * escena es la de siempre.
+ * `front` (0 = nada) es el frente de onda de `cooling`: su radio, en anchos, desde el centro. Dentro
+ * del frente el fondo es la nucleosíntesis (con `fromPalette`); por delante sigue la cuántica (con
+ * `palette`); el borde es un anillo brillante tramado. El renderer deja `scene` en 0 y `dissolve` en 1
+ * mientras dura. Con `front` en 0 la escena es la de siempre.
  */
 export const COSMOS_SKSL = `
 uniform float width;
@@ -177,7 +177,7 @@ uniform float4 diskA;
 uniform float4 bangA;
 uniform float2 bangB;
 uniform float4 crunchA;
-uniform float morph;
+uniform float front;
 
 float bayer2(float2 p) {
   p = floor(p);
@@ -435,22 +435,36 @@ float quantumField(float2 cell, float p) {
   float2 bc = floor(cell / 2.0);
   float flash = hash21(bc + tick * 1.7) > 0.982 ? 0.55 : 0.0;
   float spark = hash21(bc * 1.7 + tick * 0.9 + 3.1) > 0.9 ? 0.12 : 0.0;
-  // En la mezcla de cooling el crepitar se apaga primero.
-  return v + (flash + spark) * (1.0 - morph);
+  return v + flash + spark;
 }
 
-// Nucleosíntesis, el horno que se enfría: bruma ámbar de baja frecuencia, con grandes celdas de
-// convección y filamentos suaves que derivan, y un brillo de brasa que respira despacio.
-float hazeField(float2 cell, float p) {
-  float2 q = cell * 0.03;
-  float a = sin(q.x * 1.3 + p * 0.5 + sin(q.y * 1.1 - p * 0.35) * 1.4);
-  float b = sin(q.y * 1.6 - p * 0.4 + sin(q.x * 0.9 + p * 0.3) * 1.7);
-  float c = sin((q.x - q.y) * 0.8 + p * 0.25 + a * 0.9);
-  float body = (a + b + c) / 6.0 + 0.5;
-  float ridge = 1.0 - abs(c);
-  float ember = 0.5 + 0.5 * sin(p * 0.9 + body * 6.0);
-  float r = length(cell + 0.5 - center) / width;
-  return 0.18 + 0.42 * body + 0.14 * ridge * ridge + 0.07 * ember + 0.12 * max(0.0, 0.8 - r);
+// Nucleosíntesis, el horno de fusión: un fondo rojo-naranja oscuro lleno de chispas chicas. Cada
+// celda de 7 x 7 tiene su propio ciclo (~1,3 s): dos chispas nacen lejos, se acercan una a la otra
+// y, al juntarse, destellan (dos núcleos que se funden). Tramado fino, ritmo medio.
+float furnaceField(float2 cell, float p) {
+  float2 pc = cell + 0.5;
+  float r = length(pc - center) / width;
+  float base = 0.17 + 0.07 * sin(pc.x * 0.05 + p * 0.3) * sin(pc.y * 0.06 - p * 0.25)
+    + 0.1 * max(0.0, 0.9 - r);
+  float2 g = floor(pc / 7.0);
+  float2 f = pc - g * 7.0;
+  float h = hash21(g);
+  float h2 = hash21(g + 11.3);
+  float k = p * 1.1 + h * 5.0;
+  float life = fract(k);
+  float on = hash21(g + mod(floor(k), 37.0) * 1.3) < 0.5 ? 1.0 : 0.0;
+  float ang = h2 * 6.2832 + floor(k);
+  float2 dir = float2(cos(ang), sin(ang));
+  float2 c = float2(3.0 + h, 3.0 + h2);
+  float sep = 0.4 + 2.2 * clamp(1.0 - life / 0.7, 0.0, 1.0);
+  float2 a = f - (c + dir * sep);
+  float2 b = f - (c - dir * sep);
+  float joining = life < 0.7 ? min(1.0, life * 8.0) : 0.0;
+  float pairs = (exp(-dot(a, a) / 0.55) + exp(-dot(b, b) / 0.55)) * joining;
+  float t = clamp((life - 0.7) / 0.3, 0.0, 1.0);
+  float2 d = f - c;
+  float burst = (life >= 0.7 ? 1.0 : 0.0) * (1.0 - t) * exp(-dot(d, d) / (1.5 + 5.0 * t));
+  return base + on * (0.5 * pairs + 0.95 * burst);
 }
 
 float sceneValue(float id, float f, float2 cell0) {
@@ -472,7 +486,7 @@ float sceneValue(float id, float f, float2 cell0) {
     v = quantumField(cell, phase * 2.0 + ring * 2.5);
   } else if (id < 1.5) {
     float mist = 0.1 + 0.05 * sin(cell.x * 0.4 + cell.y * 0.3 + phase * 0.3);
-    v = hazeField(cell, phase * 0.6 + ring * 2.5) * f + mist * (1.0 - f);
+    v = furnaceField(cell, phase * 1.0 + ring * 2.5) * f + mist * (1.0 - f);
   } else if (id < 2.5) {
     v = nebula(cell, phase) * 1.1;
   } else {
@@ -508,34 +522,32 @@ half4 main(float2 coord) {
   float2 shaken = cell - bangB;
   float eraId = old ? fromScene : scene;
   float v;
-  if (morph > 0.0) {
-    // cooling: la turbulencia cuántica se frena y se enfría hasta la bruma ámbar (sin disolución).
-    v = mix(sceneValue(0.0, fog, shaken), sceneValue(1.0, fog, shaken), morph);
+  bool nuc = false;
+  if (front > 0.0) {
+    // cooling, el frente de onda: dentro del radio es la nucleosíntesis, por delante la cuántica; el
+    // borde (tramado Bayer) es un anillo brillante.
+    float edge = length(shaken + 0.5 - center) / width - front;
+    nuc = edge + (bayer2(tc) - 0.5) * 0.06 < 0.0;
+    if (nuc) {
+      v = sceneValue(1.0, fog, shaken);
+    } else {
+      v = sceneValue(0.0, fog, shaken);
+    }
+    v += 0.8 * exp(-edge * edge / 0.0009);
   } else {
     v = old ? sceneValue(fromScene, fromFog, shaken) : sceneValue(scene, fog, shaken);
   }
-  // La nucleosíntesis se tramado más grueso (bloques de 2 x 2); la cuántica, fino.
-  float2 dc = (abs(eraId - 1.0) < 0.5 || morph > 0.5) ? block : tc;
-  float dither = bayer2(0.5 * dc) * 0.25 + bayer2(dc) + 0.03125;
   float scaled = v * 5.99;
   float level = floor(scaled);
-  if (fract(scaled) > dither) level += 1.0;
+  if (fract(scaled) > threshold) level += 1.0;
   level = min(level, 5.0);
-  float3 color = old ? fromPalette[0] : palette[0];
+  bool alt = old || nuc;
+  float3 color = alt ? fromPalette[0] : palette[0];
   for (int i = 1; i < 6; ++i) {
-    if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
-  }
-  // En la mezcla de cooling la paleta pasa nivel a nivel de la cuántica (palette) a la de la
-  // nucleosíntesis (fromPalette): el blanco se enfría a ámbar.
-  if (morph > 0.0) {
-    float3 warm = fromPalette[0];
-    for (int i = 1; i < 6; ++i) {
-      if (float(i) <= level) warm = fromPalette[i];
-    }
-    color = mix(color, warm, morph);
+    if (float(i) <= level) color = alt ? fromPalette[i] : palette[i];
   }
   // El tope de la cuántica es blanco incandescente (el resto de sus niveles, azul eléctrico).
-  if (abs(eraId) < 0.5 && level > 4.5) color = mix(color, float3(1.0, 1.0, 1.0), 0.6 * (1.0 - morph));
+  if (abs(eraId) < 0.5 && !nuc && level > 4.5) color = mix(color, float3(1.0, 1.0, 1.0), 0.6);
   if (fxB.x > 0.0) color = mix(color, float3(1.0, 0.82, 0.9), fxB.x * 0.55 * level / 5.0);
   // Capa coolPalette (nucleosíntesis): la paleta se enfría hacia tonos fríos.
   if (layerA.y > 0.0 && abs((old ? fromScene : scene) - layerB.x) < 0.5) {

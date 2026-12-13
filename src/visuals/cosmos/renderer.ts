@@ -64,7 +64,7 @@ import {
   COOLING_SWAP_AFTER_MS,
   coolingActorKeep,
   coolingBackdrop,
-  coolingMorph,
+  coolingFront,
   coolingPhaseAt,
   coolingPhaseScale,
   coolingShakeX,
@@ -135,7 +135,7 @@ import {
   BANG_UNIFORM_AT,
   COSMOS_SKSL,
   CRUNCH_UNIFORM_AT,
-  MORPH_UNIFORM_AT,
+  FRONT_UNIFORM_AT,
   DISK_UNIFORM_AT,
   FX_UNIFORM_AT,
   LAYER_UNIFORM_AT,
@@ -1110,10 +1110,10 @@ function renderBackground(
     u[12 + i] = palette[i];
     u[30 + i] = from[i];
   }
-  // cooling: el shader mezcla la turbulencia cuántica con la bruma de la nucleosíntesis y sus paletas;
-  // sin disolución (escena 0, `dissolve` en 1), la paleta nueva va en `fromPalette`.
-  const morph = coolingMs >= 0 ? coolingMorph(coolingMs) : 0;
-  if (morph > 0) {
+  // cooling, el frente de onda: el shader pinta la nucleosíntesis (paleta en `fromPalette`) dentro del
+  // radio y la cuántica (`palette`) por delante; sin disolución (escena 0, `dissolve` en 1).
+  const front = coolingMs >= 0 ? coolingFront(coolingMs) : 0;
+  if (front > 0) {
     const quantum = r.paletteUniforms.quantum;
     const nucleo = r.paletteUniforms.nucleosynthesis;
     for (let i = 0; i < 18; i++) {
@@ -1122,7 +1122,7 @@ function renderBackground(
     }
     u[6] = SCENE_IDS.quantum;
     u[10] = 1;
-    u[MORPH_UNIFORM_AT] = morph;
+    u[FRONT_UNIFORM_AT] = front;
   }
   fillLayerUniforms(u, LAYER_UNIFORM_AT, r, scene, scene.reduceMotion, layerKeep);
   const shader = r.effect.makeShader(u);

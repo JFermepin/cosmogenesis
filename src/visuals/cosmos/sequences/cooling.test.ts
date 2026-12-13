@@ -1,16 +1,22 @@
 // points.ts importa Skia (ESM); acá solo se usan los lotes de puntos.
 jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
 
-import { SEQUENCES, phaseProgress, phaseStart, totalMs } from '../../sequence/timeline';
+import {
+  COOLING_IMPACT_AT,
+  SEQUENCES,
+  phaseProgress,
+  phaseStart,
+  totalMs,
+} from '../../sequence/timeline';
 import { createBatches } from '../points';
 import {
   COOLING_CHAOS_POINTS,
   COOLING_MAX_POINTS,
   COOLING_BACKDROP_FLOATS,
   COOLING_SWAP_AFTER_MS,
-  COOLING_MORPH_END_AFTER_MS,
+  COOLING_FRONT_REACH,
   coolingBackdrop,
-  coolingMorph,
+  coolingFront,
   coolingShakeX,
   coolingShakeY,
   coolingActorKeep,
@@ -133,7 +139,7 @@ describe('cooling drawing', () => {
     expect(COOLING_BACKDROP_FLOATS).toBe(8);
   });
 
-  it('the backdrop heats up in chaos, darkens in the cut and pulses on every hit', () => {
+  it('the backdrop heats up in chaos, dims mildly in the cut and pulses on every hit', () => {
     const out = new Array<number>(8).fill(0);
     const at = (ms: number) => {
       coolingBackdrop(out, 0, ms, 45, 60);
@@ -143,7 +149,7 @@ describe('cooling drawing', () => {
     expect(at(0)[4]).toBe(0);
     expect(at(1399)[4]).toBeGreaterThan(0.95);
     const cut = at(1500);
-    expect(cut[3]).toBeGreaterThan(0.9);
+    expect(cut[3]).toBeGreaterThan(0);
     expect(cut[0]).toBe(0);
     expect(cut[4]).toBe(0);
     // Un golpe: sin pulso antes del impacto, con pulso y onda después, y decae.
@@ -215,30 +221,43 @@ describe('cooling drawing', () => {
   });
 });
 
-describe('coolingMorph (quantum turbulence to nucleosynthesis haze)', () => {
-  const start = phaseStart('cooling', 'hit1');
-  const end = phaseStart('cooling', 'hit3') + COOLING_MORPH_END_AFTER_MS;
+describe('coolingFront (the shock wave that turns quantum into nucleosynthesis)', () => {
+  const at1 = phaseStart('cooling', 'hit1') + COOLING_IMPACT_AT * SEQUENCES.cooling[2].ms;
+  const at2 = phaseStart('cooling', 'hit2') + COOLING_IMPACT_AT * SEQUENCES.cooling[3].ms;
+  const at3 = phaseStart('cooling', 'hit3');
 
-  it('is 0 until the first hit and 1 before the sequence ends', () => {
-    expect(coolingMorph(0)).toBe(0);
-    expect(coolingMorph(start)).toBe(0);
-    expect(coolingMorph(end)).toBe(1);
-    expect(coolingMorph(end)).toBe(coolingMorph(totalMs('cooling', false)));
-    expect(end).toBeLessThan(totalMs('cooling', false));
+  it('is 0 until the first impact and covers the scene before the sequence ends', () => {
+    expect(coolingFront(0)).toBe(0);
+    expect(coolingFront(at1)).toBe(0);
+    expect(coolingFront(at3 + 700)).toBe(COOLING_FRONT_REACH);
+    expect(coolingFront(totalMs('cooling', false))).toBe(COOLING_FRONT_REACH);
+    expect(at3 + 700).toBeLessThan(totalMs('cooling', false));
+    expect(COOLING_FRONT_REACH).toBeGreaterThan(1.5);
   });
 
-  it('rises monotonically and smoothly in between', () => {
+  it('each hit pushes it outward and it never goes back (nor jumps)', () => {
     let last = 0;
-    for (let ms = start; ms <= end; ms += 25) {
-      const m = coolingMorph(ms);
-      expect(m).toBeGreaterThanOrEqual(last);
-      expect(m - last).toBeLessThan(0.1);
-      last = m;
+    for (let ms = 0; ms <= totalMs('cooling', false); ms += 10) {
+      const f = coolingFront(ms);
+      expect(f).toBeGreaterThanOrEqual(last);
+      expect(f - last).toBeLessThan(0.25);
+      last = f;
     }
+    expect(coolingFront(at2)).toBeGreaterThan(0.3);
+    expect(coolingFront(at3)).toBeGreaterThan(coolingFront(at2));
+    expect(coolingFront(at3 + 100)).toBeGreaterThan(coolingFront(at3));
   });
+});
 
-  it('takes between 1.5 and 2.5 seconds', () => {
-    expect(end - start).toBeGreaterThanOrEqual(1500);
-    expect(end - start).toBeLessThanOrEqual(2500);
+describe('cooling dimming', () => {
+  it('never hides the background: the dim stays mild and ramps instead of jumping', () => {
+    const out = new Array<number>(8).fill(0);
+    let last = 0;
+    for (let ms = 0; ms < totalMs('cooling', false); ms += 10) {
+      coolingBackdrop(out, 0, ms, 45, 60);
+      expect(out[3]).toBeLessThanOrEqual(0.3);
+      expect(Math.abs(out[3] - last)).toBeLessThan(0.02);
+      last = out[3];
+    }
   });
 });
