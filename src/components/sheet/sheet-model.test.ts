@@ -1,6 +1,7 @@
 import {
   INITIAL_SHEET,
   back,
+  contentBottomInset,
   lower,
   selectSection,
   snapHeight,
@@ -59,5 +60,21 @@ describe('sheet model', () => {
     expect(snapHeight(offsets, 520, 0)).toBe('mid');
     expect(snapHeight(offsets, 520, 1500)).toBe('low');
     expect(snapHeight(offsets, 300, -1500)).toBe('high');
+  });
+});
+
+describe('contentBottomInset', () => {
+  it('reserves the hidden part only while the sheet rests at low or mid', () => {
+    expect(contentBottomInset('low', false, 400)).toBe(400);
+    expect(contentBottomInset('mid', false, 400)).toBe(400);
+    expect(contentBottomInset('high', false, 400)).toBe(0);
+  });
+
+  it('gives the content its full height while the sheet is being dragged', () => {
+    // Arrastrando desde media o baja hacia arriba, la hoja crece: el contenido no puede quedar
+    // recortado al tamaño de la altura de reposo (todavía no cambió `height`).
+    for (const height of ['low', 'mid', 'high'] as const) {
+      expect(contentBottomInset(height, true, 400)).toBe(0);
+    }
   });
 });

@@ -53,6 +53,16 @@ export function lower(state: SheetState): SheetState {
   return state.height === 'low' ? state : { ...state, height: 'low' };
 }
 
+/**
+ * Cuánto del contenido queda fuera de pantalla por debajo (margen inferior que se le reserva). En
+ * reposo, con la hoja baja o media, es lo que se esconde bajo el borde de la pantalla; con la alta, nada.
+ * Mientras se arrastra `height` todavía es la de reposo (cambia al soltar): sin esta excepción el
+ * contenido quedaba recortado al tamaño de la hoja media aunque la hoja ya estuviera arriba del todo.
+ */
+export function contentBottomInset(height: SheetHeight, dragging: boolean, midOffset: number): number {
+  return dragging || height === 'high' ? 0 : midOffset;
+}
+
 /** Segundos que se proyecta la velocidad al soltar el arrastre. */
 const VELOCITY_PROJECTION_S = 0.2;
 

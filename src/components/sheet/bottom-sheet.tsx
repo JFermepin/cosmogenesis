@@ -26,6 +26,7 @@ import { colors, radius, spacing } from '@/theme';
 import { SectionBar } from './section-bar';
 import {
   back,
+  contentBottomInset,
   selectSection,
   snapHeight,
   step,
@@ -81,6 +82,7 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const sheet = useUiStore((s) => s.sheet);
+  const dragging = useUiStore((s) => s.sheetDragging);
   const badge = useGameStore((s) => crunchUnlocksPurchase(s.game));
   const [topHeight, setTopHeight] = useState(0);
 
@@ -124,7 +126,12 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   }, [target, maxHeight, topHeight, reduceMotion, lastTarget, translateY]);
 
   const commitHeight = useCallback((height: SheetHeight) => {
+    // Soltar: la altura de reposo y el fin del arrastre van juntos (un solo render, sin un cuadro recortado).
+    useUiStore.getState().setSheetDragging(false);
     commit({ ...useUiStore.getState().sheet, height });
+  }, []);
+  const setDragging = useCallback((dragging: boolean) => {
+    useUiStore.getState().setSheetDragging(dragging);
   }, []);
 
   const pan = usePanGesture({
@@ -134,6 +141,15 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
     onBegin: () => {
       'worklet';
       startY.set(translateY.get());
+    },
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(setDragging, true);
+    },
+    // Si el gesto se cancela sin soltar bien, el arrastre igual termina.
+    onFinalize: () => {
+      'worklet';
+      scheduleOnRN(setDragging, false);
     },
     onUpdate: (event) => {
       'worklet';
@@ -174,8 +190,8 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   const showChips = !low && (sheet.section === 'generate' || sheet.section === 'upgrades');
   const SectionView = SECTION_VIEWS[sheet.section];
   // Con la hoja a media altura el borde de abajo de la ventana es el de la pantalla: el scroll
-  // termina ahí y no en el fondo de la hoja alta.
-  const hiddenBelow = sheet.height === 'high' ? 0 : offsets.mid;
+  // termina ahí y no en el fondo de la hoja alta. Arrastrando, el contenido ocupa todo el alto.
+  const hiddenBelow = contentBottomInset(sheet.height, dragging, offsets.mid);
 
   return (
     <Animated.View style={[styles.sheet, { height: maxHeight }, sheetStyle]}>

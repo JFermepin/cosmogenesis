@@ -31,6 +31,8 @@ interface UiStore {
   headerHeight: number | null;
   /** Altura y sección de la hoja inferior. */
   sheet: SheetState;
+  /** Se está arrastrando la hoja con el dedo (la altura de reposo cambia recién al soltar). */
+  sheetDragging: boolean;
   /** Tutorial, prólogo y transiciones lo encienden: el modo contemplar no baja la hoja. */
   contemplateBlocked: boolean;
   /** Secuencia a pantalla completa en curso (HUD, hoja y contemplar la respetan); la maneja el director. */
@@ -44,6 +46,7 @@ interface UiStore {
   setDevSpeed: (speed: DevSpeed) => void;
   setHeaderHeight: (height: number) => void;
   setSheet: (sheet: SheetState) => void;
+  setSheetDragging: (dragging: boolean) => void;
   setContemplateBlocked: (blocked: boolean) => void;
   setSequence: (sequence: SequenceKind | null) => void;
   requestDevPreview: (kind: SequenceKind) => void;
@@ -64,6 +67,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   devSpeed: 1,
   headerHeight: null,
   sheet: INITIAL_SHEET,
+  sheetDragging: false,
   contemplateBlocked: false,
   sequence: null,
   devPreview: null,
@@ -84,6 +88,9 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   setSheet: (sheet) => {
     const current = get().sheet;
     if (current.height !== sheet.height || current.section !== sheet.section) set({ sheet });
+  },
+  setSheetDragging: (sheetDragging) => {
+    if (get().sheetDragging !== sheetDragging) set({ sheetDragging });
   },
   setContemplateBlocked: (contemplateBlocked) => {
     if (get().contemplateBlocked !== contemplateBlocked) set({ contemplateBlocked });
@@ -110,6 +117,7 @@ export function resetUiStore(): void {
     devSpeed: 1,
     headerHeight: null,
     sheet: INITIAL_SHEET,
+    sheetDragging: false,
     contemplateBlocked: false,
     sequence: null,
     devPreview: null,

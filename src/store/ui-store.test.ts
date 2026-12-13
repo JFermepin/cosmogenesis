@@ -101,3 +101,13 @@ describe('dev preview request', () => {
     expect(useUiStore.getState().takeDevPreview()).toBeNull();
   });
 });
+
+describe('sheetDragging', () => {
+  it('starts false, toggles, and resets', () => {
+    expect(useUiStore.getState().sheetDragging).toBe(false);
+    useUiStore.getState().setSheetDragging(true);
+    expect(useUiStore.getState().sheetDragging).toBe(true);
+    resetUiStore();
+    expect(useUiStore.getState().sheetDragging).toBe(false);
+  });
+});
