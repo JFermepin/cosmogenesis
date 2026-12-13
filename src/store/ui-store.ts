@@ -37,6 +37,8 @@ interface UiStore {
   sequence: SequenceKind | null;
   /** Vista previa de una transición pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
   devPreview: SequenceKind | null;
+  /** Vista previa del logo del estudio pedida desde Ajustes (solo desarrollo); no toca la puerta del arranque. */
+  logoPreview: boolean;
   selectEra: (era: EraId) => void;
   followNewestEra: () => void;
   setDevSpeed: (speed: DevSpeed) => void;
@@ -47,6 +49,7 @@ interface UiStore {
   requestDevPreview: (kind: SequenceKind) => void;
   /** Devuelve la vista previa pedida y la borra: se consume una sola vez. */
   takeDevPreview: () => SequenceKind | null;
+  setLogoPreview: (show: boolean) => void;
 }
 
 /** El modo contemplar no baja la hoja si algo lo bloquea o corre una secuencia. */
@@ -64,6 +67,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   contemplateBlocked: false,
   sequence: null,
   devPreview: null,
+  logoPreview: false,
   // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
   selectEra: (era) => {
     if (get().selectedEra !== era) set({ selectedEra: era });
@@ -93,6 +97,9 @@ export const useUiStore = create<UiStore>()((set, get) => ({
     if (devPreview !== null) set({ devPreview: null });
     return devPreview;
   },
+  setLogoPreview: (logoPreview) => {
+    if (get().logoPreview !== logoPreview) set({ logoPreview });
+  },
 }));
 
 /** Vuelve al estado inicial (tests). */
@@ -106,5 +113,6 @@ export function resetUiStore(): void {
     contemplateBlocked: false,
     sequence: null,
     devPreview: null,
+    logoPreview: false,
   });
 }

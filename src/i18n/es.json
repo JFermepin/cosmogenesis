@@ -438,6 +438,9 @@
     "dot": "Punto de luz",
     "dotHint": "Tocalo para que crezca y estalle el Big Bang"
   },
+  "brand": {
+    "studio": "JFG Labs"
+  },
   "sequence": {
     "skip": "Saltear la animación"
   },
@@ -462,6 +465,7 @@
     "devPreviews": "Ver animaciones (solo desarrollo)",
     "devPreviewsHint": "Reproduce la transición real sin cambiar la partida.",
     "devPreview": { "cooling": "Enfriamiento", "darkAges": "Edades oscuras", "disk": "Disco protoplanetario", "detonation": "Big Bang", "crunch": "Big Crunch" },
+    "devLogo": "Logo del estudio",
     "devReset": "Reiniciar progreso (solo desarrollo)",
     "devResetConfirm": "Se borra la partida y vuelve el prólogo. No se puede deshacer.",
     "devResetCancel": "Cancelar",

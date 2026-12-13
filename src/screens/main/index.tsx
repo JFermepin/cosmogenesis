@@ -16,6 +16,7 @@ import { lower } from '@/components/sheet/sheet-model';
 import { SettingsButton } from '@/components/settings-button';
 import { useSelectedEra } from '@/hooks/use-selected-era';
 import { detonate } from '@/screens/prologue/detonate';
+import { StudioLogo } from '@/screens/logo/studio-logo';
 import { PrologueScreen } from '@/screens/prologue/prologue-screen';
 import { useCrunchFall } from '@/screens/prologue/use-crunch-fall';
 import { CosmosZone } from '@/screens/universe/cosmos-zone';
@@ -126,6 +127,7 @@ export function MainScreen() {
   // Solo desarrollo: Ajustes pide la vista previa de una transición; se reproduce al volver acá,
   // con la misma spec (cues, títulos, sonidos) que la compra real y sin tocar la partida.
   const devPreview = useUiStore((s) => s.devPreview);
+  const logoPreview = useUiStore((s) => s.logoPreview);
   useEffect(() => {
     if (!__DEV__ || devPreview === null || pathname !== '/') return;
     const kind = useUiStore.getState().takeDevPreview();
@@ -273,6 +275,10 @@ export function MainScreen() {
       {sequence !== null && <SkipLayer graceMs={skipGraceMs(sequence, reduceMotion)} />}
       <FxLayer />
       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
+      {/* Solo desarrollo: vista previa del logo (no toca la puerta del arranque en frío). */}
+      {__DEV__ && logoPreview && pathname === '/' && (
+        <StudioLogo onDone={() => useUiStore.getState().setLogoPreview(false)} />
+      )}
     </View>
   );
 }

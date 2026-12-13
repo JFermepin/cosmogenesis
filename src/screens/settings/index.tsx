@@ -94,6 +94,7 @@ function DevSpeedSetting() {
 function DevTools() {
   const { t } = useTranslation();
   const requestDevPreview = useUiStore((s) => s.requestDevPreview);
+  const setLogoPreview = useUiStore((s) => s.setLogoPreview);
   const confirmReset = () =>
     Alert.alert(t('settings.devReset'), t('settings.devResetConfirm'), [
       { text: t('settings.devResetCancel'), style: 'cancel' },
@@ -123,6 +124,16 @@ function DevTools() {
         </Pressable>
       ))}
       <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          setLogoPreview(true);
+          router.back();
+        }}
+        style={styles.testButton}
+      >
+        <Text style={[type.body, styles.testButtonText]}>{t('settings.devLogo')}</Text>
+      </Pressable>
       <Pressable accessibilityRole="button" onPress={confirmReset} style={styles.testButton}>
         <Text style={[type.body, styles.testButtonText]}>{t('settings.devReset')}</Text>
       </Pressable>

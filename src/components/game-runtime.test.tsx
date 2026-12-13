@@ -46,6 +46,7 @@ jest.mock('expo-router/react-navigation', () => ({
   ThemeProvider: ({ children }: { children: unknown }) => children,
 }));
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
+jest.mock('@/screens/logo/studio-logo', () => ({ StudioLogo: () => null }));
 jest.mock('@/components/notice-host', () => ({ NoticeHost: () => null }));
 jest.mock('@/services/sentry', () => ({ initSentry: jest.fn() }));
 jest.mock('@/store/persistence', () => ({ startGame: jest.fn(), saveNow: jest.fn() }));

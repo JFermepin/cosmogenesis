@@ -1,5 +1,5 @@
 import '@/i18n';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Jersey10_400Regular, useFonts } from '@expo-google-fonts/jersey-10';
 import * as SplashScreen from 'expo-splash-screen';
 import { Stack } from 'expo-router/stack';
@@ -15,6 +15,8 @@ import { NoticeHost } from '@/components/notice-host';
 import { initSentry } from '@/services/sentry';
 import { reportError } from '@/store/report';
 import { startGame } from '@/store/persistence';
+import { markLogoShown, shouldShowLogo } from '@/screens/logo/logo-model';
+import { StudioLogo } from '@/screens/logo/studio-logo';
 import { colors, fonts } from '@/theme';
 
 // Antes de todo, para reportar también los errores del arranque.
@@ -42,6 +44,8 @@ export const unstable_settings = { anchor: 'index' };
 
 function RootLayout() {
   const { t } = useTranslation();
+  // Una vez por arranque en frío; la puerta se cierra al terminar, no al montar.
+  const [logoDone, setLogoDone] = useState(() => !shouldShowLogo());
   const [fontsLoaded, fontError] = useFonts({ Jersey10_400Regular });
   useEffect(() => {
     if (fontError) reportError('font failed', { error: String(fontError) });
@@ -72,6 +76,14 @@ function RootLayout() {
             />
           </Stack>
           <NoticeHost />
+          {!logoDone && (
+            <StudioLogo
+              onDone={() => {
+                markLogoShown();
+                setLogoDone(true);
+              }}
+            />
+          )}
         </Sentry.ErrorBoundary>
       </GestureHandlerRootView>
     </ThemeProvider>
