@@ -1,5 +1,11 @@
 import { createMemoryStorage } from './storage';
-import { DEFAULT_TOGGLES, SETTINGS_KEY, loadSettings, saveSettings } from './settings';
+import {
+  DEFAULT_TOGGLES,
+  MAX_TUTORIAL_STEP,
+  SETTINGS_KEY,
+  loadSettings,
+  saveSettings,
+} from './settings';
 
 const stored = (raw: string) => createMemoryStorage({ [SETTINGS_KEY]: raw });
 
@@ -49,5 +55,20 @@ describe('settings', () => {
   it('replaces only the wrong-typed fields with their default', () => {
     const raw = '{"sfx":"false","music":1,"haptics":null,"shake":false}';
     expect(loadSettings(stored(raw))).toEqual({ ...DEFAULT_TOGGLES, shake: false });
+  });
+
+  it('round-trips the tutorial step and accepts the done value', () => {
+    const storage = createMemoryStorage();
+    saveSettings(storage, { ...DEFAULT_TOGGLES, tutorialStep: 3 });
+    expect(loadSettings(storage).tutorialStep).toBe(3);
+    saveSettings(storage, { ...DEFAULT_TOGGLES, tutorialStep: MAX_TUTORIAL_STEP });
+    expect(loadSettings(storage).tutorialStep).toBe(MAX_TUTORIAL_STEP);
+    saveSettings(storage, { ...DEFAULT_TOGGLES, tutorialStep: 0 });
+    expect(loadSettings(storage).tutorialStep).toBe(0);
+  });
+
+  it.each([-1, 99, 'x', 1.5, null])('drops an invalid tutorial step %p', (value) => {
+    const raw = JSON.stringify({ tutorialStep: value });
+    expect(loadSettings(stored(raw))).toEqual(DEFAULT_TOGGLES);
   });
 });

@@ -3,10 +3,11 @@ import { makeState } from '@/engine/testing';
 import { getDirector, setDirector } from '@/visuals/sequence/instance';
 import { resetProgress } from './dev-reset';
 import { resetGameStore, useGameStore } from './game-store';
-import { saveNow } from './persistence';
+import { persistTutorialStep, saveNow } from './persistence';
+import { resetTutorialStore, useTutorialStore } from '@/tutorial/tutorial-store';
 import { resetUiStore, useUiStore } from './ui-store';
 
-jest.mock('./persistence', () => ({ saveNow: jest.fn() }));
+jest.mock('./persistence', () => ({ saveNow: jest.fn(), persistTutorialStep: jest.fn() }));
 jest.mock('./report', () => ({ reportError: jest.fn() }));
 
 beforeEach(() => {
@@ -14,6 +15,7 @@ beforeEach(() => {
   resetUiStore();
   setDirector(null);
   jest.mocked(saveNow).mockClear();
+  jest.mocked(persistTutorialStep).mockClear();
 });
 
 describe('resetProgress', () => {
@@ -38,5 +40,12 @@ describe('resetProgress', () => {
     expect(ui.selectedEra).toBeNull();
     expect(ui.devPreview).toBeNull();
     expect(getDirector()).not.toBeNull();
+  });
+
+  it('restarts the tutorial and saves its step', () => {
+    resetTutorialStore(4);
+    resetProgress();
+    expect(useTutorialStore.getState().step).toBe(0);
+    expect(persistTutorialStep).toHaveBeenCalledWith(0);
   });
 });

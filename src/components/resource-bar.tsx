@@ -21,6 +21,7 @@ import {
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
+import { useTutorialAnchor } from '@/tutorial/use-tutorial-anchor';
 import { useFxStore } from '@/visuals/fx/fx-store';
 import { SPRINGS } from '@/visuals/fx/motion';
 import { measureInWindowOnce } from '@/visuals/fx/measure';
@@ -86,6 +87,8 @@ function ResourceItem({ id }: { id: ResourceId }) {
       };
     }, [id, owner, measure]),
   );
+  // El tutorial señala la tasa de producción; el contador de energía es la que produce al principio.
+  const tutorial = useTutorialAnchor(id === 'energy' ? 'hud:rate' : null, ref);
   const bumpStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }, { rotate: `${tilt.get()}deg` }],
   }));
@@ -93,7 +96,10 @@ function ResourceItem({ id }: { id: ResourceId }) {
     <Animated.View
       ref={ref}
       collapsable={false}
-      onLayout={measure}
+      onLayout={() => {
+        measure();
+        tutorial.onLayout();
+      }}
       style={[styles.item, bumpStyle]}
       accessible
       accessibilityLabel={t('resourceBar.a11y', { resource: name, amount, rate })}

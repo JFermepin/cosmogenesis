@@ -18,10 +18,21 @@ export type ToggleKey = keyof Toggles;
 
 export const DEFAULT_TOGGLES: Readonly<Toggles> = { ...DEFAULT_SOUND_SETTINGS, shake: true };
 
+/** Cantidad de pasos del tutorial (= `TUTORIAL_STEPS.length`, lo verifica un test): el valor "terminado". */
+export const MAX_TUTORIAL_STEP = 6;
+
 /** Preferencias del jugador, independientes de la partida. */
 export interface Settings extends Toggles {
   /** Sin elegir: manda el idioma del dispositivo. */
   language?: Language;
+  /** Progreso del tutorial (0..MAX_TUTORIAL_STEP); sin guardar: empieza en 0. */
+  tutorialStep?: number;
+}
+
+function isTutorialStep(value: unknown): value is number {
+  return (
+    Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_TUTORIAL_STEP
+  );
 }
 
 /** Nunca tira: cada campo faltante o inválido toma su valor por defecto. */
@@ -37,6 +48,7 @@ export function loadSettings(storage: KeyValueStorage): Settings {
     };
     return {
       ...(isLanguage(parsed.language) ? { language: parsed.language } : {}),
+      ...(isTutorialStep(parsed.tutorialStep) ? { tutorialStep: parsed.tutorialStep } : {}),
       sfx: toggle('sfx'),
       music: toggle('music'),
       haptics: toggle('haptics'),

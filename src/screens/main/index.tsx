@@ -34,6 +34,8 @@ import { CrtOverlay } from '@/visuals/crt-overlay';
 import { FxLayer } from '@/visuals/fx/fx-layer';
 import { useFxStore } from '@/visuals/fx/fx-store';
 import { SkipLayer, skipGraceMs } from '@/visuals/fx/skip-layer';
+import { TutorialOverlay } from '@/tutorial/tutorial-overlay';
+import { useTutorial } from '@/tutorial/use-tutorial';
 import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
 import { createAppLiveDeps } from '@/visuals/app-live-deps';
 import { previewSpec } from '@/visuals/dev-previews';
@@ -64,6 +66,7 @@ export function MainScreen() {
   // el cosmos, así que el canvas nunca se atenúa.
   const active = pathname === '/';
   useCosmosHost(false);
+  const { skip: skipTutorial } = useTutorial();
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
   const reduceMotion = useReducedMotion();
@@ -273,6 +276,9 @@ export function MainScreen() {
         )}
       </Animated.View>
       {sequence !== null && <SkipLayer graceMs={skipGraceMs(sequence, reduceMotion)} />}
+      {size.width > 0 && !prologue && (
+        <TutorialOverlay width={size.width} height={size.height} onSkip={skipTutorial} />
+      )}
       <FxLayer />
       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
       {/* Solo desarrollo: vista previa del logo (no toca la puerta del arranque en frío). */}

@@ -20,6 +20,7 @@ export {
 } from './save-slots';
 export {
   DEFAULT_TOGGLES,
+  MAX_TUTORIAL_STEP,
   SETTINGS_KEY,
   loadSettings,
   saveSettings,

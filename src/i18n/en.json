@@ -466,6 +466,7 @@
     "devPreviewsHint": "Plays the real transition without changing the game.",
     "devPreview": { "cooling": "Cooling", "darkAges": "Dark ages", "disk": "Protoplanetary disk", "detonation": "Big Bang", "crunch": "Big Crunch" },
     "devLogo": "Studio logo",
+    "devTutorial": "Restart tutorial",
     "devReset": "Reset progress (development only)",
     "devResetConfirm": "The save is erased and the prologue returns. This cannot be undone.",
     "devResetCancel": "Cancel",
@@ -474,6 +475,17 @@
     "sentryTestSent": "Test error sent.",
     "sentryDisabled": "Sentry is not configured (EXPO_PUBLIC_SENTRY_DSN is missing).",
     "perfTest": "Performance test"
+  },
+  "tutorial": {
+    "tap": "Tap the universe to generate energy",
+    "openGenerate": "Open Generate",
+    "buyFluctuation": "Buy a Quantum fluctuation",
+    "producing": "Now it produces on its own",
+    "openUpgrades": "Gather energy and open Upgrades",
+    "buyUpgrade": "Buy Amplified fluctuations",
+    "done": "Done!",
+    "skip": "Skip",
+    "skipA11y": "Skip the tutorial"
   },
   "eraSelector": { "a11y": "Era" },
   "perf": {

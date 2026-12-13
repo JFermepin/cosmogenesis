@@ -4,6 +4,11 @@ import es from '@/i18n/es.json';
 import { getLastInteractionAt, resetUiStore, useUiStore } from '@/store/ui-store';
 import { BottomSheet } from './bottom-sheet';
 
+// El ancla del tutorial arrastra el registro de layout (Reanimated/worklets nativos).
+jest.mock('@/tutorial/use-tutorial-anchor', () => ({
+  useTutorialAnchor: () => ({ onLayout: () => {} }),
+}));
+
 jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),

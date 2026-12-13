@@ -41,6 +41,7 @@ jest.mock('react-native-reanimated', () => {
       return value;
     }),
     withSpring: noop,
+    withRepeat: noop,
     withDelay: (_delay: number, value: unknown) => value,
     withSequence: (...values: unknown[]) => values[values.length - 1],
     interpolate: noop,

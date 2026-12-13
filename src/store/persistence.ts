@@ -5,6 +5,7 @@ import { bootstrap } from './bootstrap';
 import { resetGameStore, useGameStore } from './game-store';
 import { pendingEventsOf } from './notices';
 import { reportError } from './report';
+import { useTutorialStore } from '@/tutorial/tutorial-store';
 import { useSettingsStore } from './settings-store';
 
 const reported = new Set<string>();
@@ -46,8 +47,9 @@ export function saveNow(now = Date.now()): void {
 export function startGame(now = Date.now()): void {
   try {
     const storage = appStorage();
-    const { language, ...toggles } = loadSettings(storage);
+    const { language, tutorialStep, ...toggles } = loadSettings(storage);
     useSettingsStore.setState(toggles);
+    useTutorialStore.getState().setStep(tutorialStep ?? 0, now);
     if (language) void setLanguage(language);
     const boot = bootstrap(storage, now);
     for (const slot of boot.corruptSlots) reportError('Corrupt save slot', { slot });
@@ -86,4 +88,9 @@ export function persistLanguage(language: Language): void {
 export function persistToggle(key: ToggleKey, value: boolean): void {
   useSettingsStore.setState({ [key]: value });
   storeSettings({ [key]: value });
+}
+
+/** Guarda el progreso del tutorial (ajuste del dispositivo, no de la partida). */
+export function persistTutorialStep(step: number): void {
+  storeSettings({ tutorialStep: step });
 }

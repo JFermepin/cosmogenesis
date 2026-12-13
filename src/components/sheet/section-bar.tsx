@@ -1,8 +1,10 @@
+import { useRef, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { PixelIcon } from '@/components/pixel-icon';
 import { TAB_ICONS } from '@/components/tab-icons';
 import { colors, radius, spacing, type } from '@/theme';
+import { useTutorialAnchor } from '@/tutorial/use-tutorial-anchor';
 import { SHEET_SECTIONS, type SheetSection } from './sheet-model';
 
 const ICONS = {
@@ -31,35 +33,60 @@ export function SectionBar({ selected, onSelect, constantsBadge }: SectionBarPro
   const { t } = useTranslation();
   return (
     <View style={styles.bar} accessibilityRole="tablist" accessibilityLabel={t('sheet.sections')}>
-      {SHEET_SECTIONS.map((section) => {
-        const active = section === selected;
-        const badge = section === 'constants' && constantsBadge;
-        // El inactivo usa el gris claro (contraste ≥ 5:1 sobre la hoja), no el tabInactive.
-        const color = active ? colors.number : colors.textMuted;
-        return (
-          <Pressable
-            key={section}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={badge ? t('tabs.constantsReadyA11y') : t(LABELS[section])}
-            onPress={() => onSelect(section)}
-            style={({ pressed }) => [
-              styles.button,
-              active && styles.active,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View>
-              <PixelIcon grid={ICONS[section]} color={color} size={22} />
-              {badge && <View testID="crunch-dot" style={styles.dot} />}
-            </View>
-            <Text style={[type.muted, styles.label, { color }]} numberOfLines={1}>
-              {t(LABELS[section])}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {SHEET_SECTIONS.map((section) => (
+        <SectionButton
+          key={section}
+          section={section}
+          selected={section === selected}
+          onSelect={onSelect}
+          badge={section === 'constants' && constantsBadge}
+        />
+      ))}
     </View>
+  );
+}
+
+/** Pasos del tutorial que señalan una sección. */
+const TUTORIAL_ANCHORS = { generate: 'section:generate', upgrades: 'section:upgrades' } as const;
+
+function SectionButton({
+  section,
+  selected,
+  onSelect,
+  badge,
+}: {
+  section: SheetSection;
+  selected: boolean;
+  onSelect: (section: SheetSection) => void;
+  badge: boolean;
+}) {
+  const { t } = useTranslation();
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const { onLayout } = useTutorialAnchor(
+    section === 'generate' || section === 'upgrades' ? TUTORIAL_ANCHORS[section] : null,
+    ref,
+  );
+  // El inactivo usa el gris claro (contraste ≥ 5:1 sobre la hoja), no el tabInactive.
+  const color = selected ? colors.number : colors.textMuted;
+  return (
+    <Pressable
+      ref={ref}
+      collapsable={false}
+      onLayout={onLayout}
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      accessibilityLabel={badge ? t('tabs.constantsReadyA11y') : t(LABELS[section])}
+      onPress={() => onSelect(section)}
+      style={({ pressed }) => [styles.button, selected && styles.active, pressed && styles.pressed]}
+    >
+      <View>
+        <PixelIcon grid={ICONS[section]} color={color} size={22} />
+        {badge && <View testID="crunch-dot" style={styles.dot} />}
+      </View>
+      <Text style={[type.muted, styles.label, { color }]} numberOfLines={1}>
+        {t(LABELS[section])}
+      </Text>
+    </Pressable>
   );
 }
 

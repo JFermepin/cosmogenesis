@@ -3,6 +3,11 @@ import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { SectionBar } from './section-bar';
 
+// El ancla del tutorial arrastra el registro de layout (Reanimated/worklets nativos).
+jest.mock('@/tutorial/use-tutorial-anchor', () => ({
+  useTutorialAnchor: () => ({ onLayout: () => {} }),
+}));
+
 jest.setTimeout(30_000);
 
 beforeAll(() => setLanguage('es'));

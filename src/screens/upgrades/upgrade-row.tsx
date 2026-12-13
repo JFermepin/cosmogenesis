@@ -10,6 +10,7 @@ import { purchaseFx } from '@/visuals/fx/purchase-fx';
 import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
 import { effectText } from '@/screens/effect-text';
 import { type } from '@/theme';
+import { useTutorialAnchor } from '@/tutorial/use-tutorial-anchor';
 
 export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
   const { t } = useTranslation();
@@ -17,6 +18,10 @@ export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
   const def = UPGRADES[id];
   const affordable = useGameStore((s) => canBuyUpgrade(s.game, id));
   const buttonRef = useRef<ComponentRef<typeof View>>(null);
+  const { onLayout } = useTutorialAnchor(
+    id === 'strongerFluctuations' ? 'buy:strongerFluctuations' : null,
+    buttonRef,
+  );
   const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
   const cost = format(D(def.cost.amount), 'ceil');
   const resource = t(`resource.${def.cost.resource}`);
@@ -36,7 +41,7 @@ export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
       <Text style={type.muted}>
         {t(`upgrade.${id}.description`, effectText(def.effect, format))}
       </Text>
-      <View ref={buttonRef} collapsable={false}>
+      <View ref={buttonRef} collapsable={false} onLayout={onLayout}>
         <PixelButton
           ready={affordable}
           onPress={onBuy}

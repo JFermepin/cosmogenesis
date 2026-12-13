@@ -1,7 +1,8 @@
 import { useFxStore } from '@/visuals/fx/fx-store';
 import { getDirector } from '@/visuals/sequence/instance';
 import { resetGameStore } from './game-store';
-import { saveNow } from './persistence';
+import { persistTutorialStep, saveNow } from './persistence';
+import { resetTutorialStore } from '@/tutorial/tutorial-store';
 import { INITIAL_SHEET } from '@/components/sheet/sheet-model';
 import { useUiStore } from './ui-store';
 
@@ -23,5 +24,7 @@ export function resetProgress(): void {
     sequence: null,
     devPreview: null,
   });
+  resetTutorialStore(0);
+  persistTutorialStep(0);
   saveNow();
 }

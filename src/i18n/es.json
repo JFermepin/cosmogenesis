@@ -466,6 +466,7 @@
     "devPreviewsHint": "Reproduce la transición real sin cambiar la partida.",
     "devPreview": { "cooling": "Enfriamiento", "darkAges": "Edades oscuras", "disk": "Disco protoplanetario", "detonation": "Big Bang", "crunch": "Big Crunch" },
     "devLogo": "Logo del estudio",
+    "devTutorial": "Reiniciar tutorial",
     "devReset": "Reiniciar progreso (solo desarrollo)",
     "devResetConfirm": "Se borra la partida y vuelve el prólogo. No se puede deshacer.",
     "devResetCancel": "Cancelar",
@@ -474,6 +475,17 @@
     "sentryTestSent": "Error de prueba enviado.",
     "sentryDisabled": "Sentry no está configurado (falta EXPO_PUBLIC_SENTRY_DSN).",
     "perfTest": "Prueba de rendimiento"
+  },
+  "tutorial": {
+    "tap": "Tocá el universo para generar energía",
+    "openGenerate": "Abrí Generar",
+    "buyFluctuation": "Comprá una Fluctuación cuántica",
+    "producing": "Ahora produce sola",
+    "openUpgrades": "Juntá energía y abrí Mejoras",
+    "buyUpgrade": "Comprá Fluctuaciones amplificadas",
+    "done": "¡Listo!",
+    "skip": "Saltar",
+    "skipA11y": "Saltar el tutorial"
   },
   "eraSelector": { "a11y": "Era" },
   "perf": {

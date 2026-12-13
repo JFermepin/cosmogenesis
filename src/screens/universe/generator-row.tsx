@@ -21,6 +21,7 @@ import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { spacing, type } from '@/theme';
+import { useTutorialAnchor } from '@/tutorial/use-tutorial-anchor';
 import { SPRINGS } from '@/visuals/fx/motion';
 import { purchaseFx } from '@/visuals/fx/purchase-fx';
 import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
@@ -35,6 +36,10 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
   const cost = useGameStore((s) => format(generatorCost(s.game, id), 'ceil'));
   const affordable = useGameStore((s) => canBuyGenerator(s.game, id));
   const buttonRef = useRef<ComponentRef<typeof View>>(null);
+  const { onLayout } = useTutorialAnchor(
+    id === 'fluctuation' ? 'buy:fluctuation' : null,
+    buttonRef,
+  );
   const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
   const name = t(`generator.${id}.name`);
   const resource = t(`resource.${def.cost.resource}`);
@@ -59,7 +64,7 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
       </Text>
       <ThresholdProgress id={id} />
       {/* collapsable={false}: en Android hace falta para que measureInWindow mida la vista. */}
-      <View ref={buttonRef} collapsable={false}>
+      <View ref={buttonRef} collapsable={false} onLayout={onLayout}>
         <PixelButton
           ready={affordable}
           onPress={onBuy}

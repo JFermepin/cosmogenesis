@@ -34,12 +34,14 @@ function load() {
   let mod!: typeof import('./persistence');
   let store!: typeof import('./game-store');
   let settings!: typeof import('./settings-store');
+  let tutorial!: typeof import('@/tutorial/tutorial-store');
   jest.isolateModules(() => {
     mod = require('./persistence');
     store = require('./game-store');
     settings = require('./settings-store');
+    tutorial = require('@/tutorial/tutorial-store');
   });
-  return { ...mod, ...store, ...settings };
+  return { ...mod, ...store, ...settings, ...tutorial };
 }
 
 beforeEach(() => {
@@ -268,6 +270,20 @@ describe('startGame', () => {
     });
   });
 
+  it('loads the saved tutorial step into the tutorial store, not into the toggles', () => {
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ tutorialStep: 4 }));
+    const { startGame, useTutorialStore, useSettingsStore } = load();
+    startGame(1);
+    expect(useTutorialStore.getState().step).toBe(4);
+    expect(useSettingsStore.getState()).toEqual(DEFAULT_TOGGLES);
+  });
+
+  it('starts the tutorial at step 0 when nothing was saved', () => {
+    const { startGame, useTutorialStore } = load();
+    startGame(1);
+    expect(useTutorialStore.getState().step).toBe(0);
+  });
+
   it('reports a corrupt slot and still starts', () => {
     mockStorage.set(SLOT_KEYS.a, 'not json');
     const { startGame, useGameStore } = load();
@@ -290,6 +306,19 @@ describe('startGame', () => {
     mockBootstrapFails = true;
     expect(() => startGame(1)).not.toThrow();
     expect(mockReportError).toHaveBeenCalledWith('Startup failed', expect.anything());
+  });
+});
+
+describe('persistTutorialStep', () => {
+  it('stores the step keeping the other settings', () => {
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ language: 'en', music: true }));
+    const { persistTutorialStep } = load();
+    persistTutorialStep(2);
+    expect(loadSettings(mockStorage)).toMatchObject({
+      language: 'en',
+      music: true,
+      tutorialStep: 2,
+    });
   });
 });
 

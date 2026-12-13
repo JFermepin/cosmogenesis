@@ -1,4 +1,10 @@
-import { anchorCenter, clearAnchor, setAnchor, setCanvasFrame } from './layout-registry';
+import {
+  anchorCenter,
+  anchorRect,
+  clearAnchor,
+  setAnchor,
+  setCanvasFrame,
+} from './layout-registry';
 
 jest.mock('./visual-bus', () => ({ cosmosLayout: { set: jest.fn() } }));
 
@@ -21,5 +27,15 @@ describe('resource anchors', () => {
     expect(anchorCenter('resource:b')).toEqual({ x: 60, y: 60 });
     clearAnchor('resource:b', 'upgrades');
     expect(anchorCenter('resource:b')).toBeNull();
+  });
+});
+
+describe('anchorRect', () => {
+  it('returns the window rect as stored, or null when unknown', () => {
+    expect(anchorRect('tutorial:none')).toBeNull();
+    setAnchor('tutorial:x', rect(30), 'owner');
+    expect(anchorRect('tutorial:x')).toEqual(rect(30));
+    clearAnchor('tutorial:x', 'owner');
+    expect(anchorRect('tutorial:x')).toBeNull();
   });
 });

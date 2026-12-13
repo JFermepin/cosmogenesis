@@ -11,6 +11,7 @@ import { persistLanguage, persistToggle } from '@/store/persistence';
 import { useSettingsStore } from '@/store/settings-store';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
+import { restartTutorial } from '@/tutorial/use-tutorial';
 import { DEV_PREVIEWS } from '@/visuals/dev-previews';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
 
@@ -133,6 +134,16 @@ function DevTools() {
         style={styles.testButton}
       >
         <Text style={[type.body, styles.testButtonText]}>{t('settings.devLogo')}</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          restartTutorial();
+          router.back();
+        }}
+        style={styles.testButton}
+      >
+        <Text style={[type.body, styles.testButtonText]}>{t('settings.devTutorial')}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={confirmReset} style={styles.testButton}>
         <Text style={[type.body, styles.testButtonText]}>{t('settings.devReset')}</Text>

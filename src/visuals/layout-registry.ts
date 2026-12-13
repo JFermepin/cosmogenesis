@@ -69,3 +69,8 @@ export function anchorCenter(key: string): Point | null {
   const rect = anchors.get(key)?.rect;
   return rect ? windowToCanvas(rect.x + rect.width / 2, rect.y + rect.height / 2) : null;
 }
+
+/** Rectángulo de ventana de un ancla, tal cual lo registró `setAnchor` (null si no existe). */
+export function anchorRect(key: string): Rect | null {
+  return anchors.get(key)?.rect ?? null;
+}
