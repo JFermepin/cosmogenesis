@@ -261,3 +261,42 @@ export function drawCrunch(r: CrunchTarget, ms: number): void {
     addPlainPoint(r, 7, r.cx, r.cy + 1, false);
   }
 }
+
+/** Tras el silencio, el vacío del prólogo emerge del negro en este tiempo (con movimiento reducido, uno corto). */
+export const CRUNCH_REBIRTH_SECONDS = 1.6;
+export const REDUCED_REBIRTH_SECONDS = 0.3;
+/** Desde qué avance (0..1) vuelve el punto de luz: antes solo hay fondo. */
+const REBIRTH_DOT_AT = 0.4;
+
+/** Avance 0..1 de la reaparición del vacío, `elapsed` segundos después del silencio. */
+export function rebirthProgress(elapsed: number, reduceMotion: boolean): number {
+  'worklet';
+  const total = reduceMotion ? REDUCED_REBIRTH_SECONDS : CRUNCH_REBIRTH_SECONDS;
+  return clamp01(elapsed / total);
+}
+
+/** Cuánto sigue apagado el vacío (1 = negro, 0 = como siempre): sube despacio y se asienta (`bangA.w`). */
+export function rebirthDim(u: number): number {
+  'worklet';
+  return 1 - ease.inOut(clamp01(u));
+}
+
+/** Un único latido tenue del fondo (`fxA.x`) a mitad de la reaparición: el vacío "respira". */
+export function rebirthPulse(u: number): number {
+  'worklet';
+  if (u <= 0 || u >= 1) return 0;
+  const x = (u - 0.55) / 0.14;
+  return 0.06 * Math.exp(-x * x);
+}
+
+/** Cuánto se ven las estrellas del vacío (0..1): aparecen con la luz, tramadas por el propio dibujo. */
+export function rebirthStars(u: number): number {
+  'worklet';
+  return ease.in2(clamp01(u));
+}
+
+/** El punto de luz del prólogo vuelve cuando el fondo ya se ve. */
+export function rebirthDotVisible(u: number): boolean {
+  'worklet';
+  return u >= REBIRTH_DOT_AT;
+}

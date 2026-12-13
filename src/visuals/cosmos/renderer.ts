@@ -77,6 +77,11 @@ import {
   crunchBackdrop,
   crunchExitsFromBlack,
   crunchSequenceOver,
+  rebirthDim,
+  rebirthDotVisible,
+  rebirthProgress,
+  rebirthPulse,
+  rebirthStars,
   crunchFade,
   crunchFall,
   crunchPhaseScale,
@@ -314,6 +319,10 @@ export interface CosmosRenderer {
   twist: number;
   /** Se salteó el crunch antes del negro: el prólogo se disuelve desde el universo viejo en vez de salir del silencio. */
   crunchSkipped: boolean;
+  /** `clock.time` en que el vacío empezó a emerger del negro tras el crunch; muy atrás = no hay. */
+  rebirthAt: number;
+  /** Avance 0..1 de esa reaparición (1 = no hay). */
+  rebirth: number;
   shake: UiShake;
   seq: ActiveSequence | null;
   /** Prólogo: avance del punto (toques / meta), 0..1. */
@@ -439,6 +448,8 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     k: 0,
     twist: 0,
     crunchSkipped: false,
+    rebirthAt: -1e9,
+    rebirth: 1,
     shake: { x: 0, y: 0, r: 0 },
     seq: null,
     proProgress: 0,
@@ -564,6 +575,8 @@ function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
   r.fromPrologue = false;
   if (fromBlack) {
     r.clock.dissolve = 1;
+    // El vacío no aparece de golpe: emerge del negro (fondo, latido y luz), ver `rebirth`.
+    r.rebirthAt = r.clock.time;
   } else {
     startDissolve(r.clock, from, r.clock.fog);
     r.clock.dissolveSeconds = SKIP_DISSOLVE_SECONDS;
@@ -926,6 +939,7 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
         r.frozen = { input: r.lastInput, actors: r.lastActors, until: Infinity };
       }
       r.crunchSkipped = false;
+      r.rebirthAt = -1e9;
       return;
     case 'sequence':
       r.seq = { kind: event.kind, t: 0, durationMs: event.durationMs, done: false, fired: 0 };
@@ -1056,6 +1070,11 @@ function renderBackground(
     // Sin movimiento reducido cada toque lanza una onda por las grietas; con él, las grietas crecen quietas.
     const tapAge = scene.reduceMotion ? -1 : c.time - r.proTapAt;
     prologueBackdrop(u, FX_UNIFORM_AT, BANG_UNIFORM_AT, proProgress, tapAge, r.proTapX, r.proTapY);
+    // Tras el crunch el vacío emerge del negro: el apagón del propio fondo baja y late una vez.
+    if (r.rebirth < 1) {
+      u[BANG_UNIFORM_AT + 3] = rebirthDim(r.rebirth);
+      if (!scene.reduceMotion) u[FX_UNIFORM_AT] += rebirthPulse(r.rebirth);
+    }
   } else if (diskMs >= 0) {
     diskBackdrop(u, FX_UNIFORM_AT, DISK_UNIFORM_AT, diskMs, r.cx, r.cy, r.wCells);
   } else if (darkMs >= 0) {
@@ -1576,6 +1595,8 @@ export function renderCosmos(
   // La caída del crunch (con su giro) la marca la secuencia; fuera de ella no cae nada.
   r.k = crunchMs >= 0 ? crunchFall(crunchMs) : 0;
   r.twist = crunchMs >= 0 ? CRUNCH_TWIST * r.k : 0;
+  r.rebirth = proMode && r.rebirthAt > -1e8 ? rebirthProgress(r.clock.time - r.rebirthAt, rm) : 1;
+  if (r.rebirth >= 1) r.rebirthAt = -1e9;
   if (r.seq !== null && !r.seq.done) r.seq.t += dt;
   const det = rm ? -1 : detonationMs(r);
   // Todo el universo cae hacia el punto (estrellas y partículas incluidas) y vuelve con el golpe.
@@ -1592,6 +1613,7 @@ export function renderCosmos(
     diskMs >= 0 ||
     crunchMs >= 0 ||
     crunchFadeAt >= 0 ||
+    r.rebirth < 1 ||
     det >= 0 ||
     (proMode && !rm && (proProgress > 0 || r.clock.time - r.proTapAt < PROLOGUE_WAVE_SECONDS)) ||
     isDue(r.lastBackground, now, config.bgFps, displayMs)
@@ -1644,12 +1666,15 @@ export function renderCosmos(
   if (proMode) {
     // Silencio y golpe: solo el punto (las estrellas ya cayeron en él y salen despedidas más tarde).
     if (det < DETONATION_SILENCE_MS) {
-      const alpha = PROLOGUE_STAR_ALPHA + PROLOGUE_STAR_GAIN * proProgress;
+      const alpha =
+        (PROLOGUE_STAR_ALPHA + PROLOGUE_STAR_GAIN * proProgress) * rebirthStars(r.rebirth);
       drawVoidStars(r, t, alpha, proProgress, det >= 0 ? detonationTremble(det) : 0);
     }
     drawParticles(r, t);
     const collapse = det < 0 ? 0 : phaseProgress('detonation', 'collapse', det);
-    drawPrologueDot(r, t, rm, proProgress, r.clock.punch, holding, collapse);
+    if (rebirthDotVisible(r.rebirth)) {
+      drawPrologueDot(r, t, rm, proProgress, r.clock.punch, holding, collapse);
+    }
   } else {
     // Del corte al último golpe el universo contiene el aliento: el fondo se apaga (shader) y quedan
     // solo las estrellas más tenues, titilando muy lento.

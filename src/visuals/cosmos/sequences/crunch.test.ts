@@ -11,6 +11,13 @@ import {
 import { createBatches } from '../points';
 import {
   CRUNCH_BACKDROP_FLOATS,
+  CRUNCH_REBIRTH_SECONDS,
+  REDUCED_REBIRTH_SECONDS,
+  rebirthDim,
+  rebirthDotVisible,
+  rebirthProgress,
+  rebirthPulse,
+  rebirthStars,
   CRUNCH_MAX_POINTS,
   CRUNCH_SILENCE_AT,
   CRUNCH_TRAILS,
@@ -321,5 +328,51 @@ describe('crunch drawing', () => {
       .flatMap((b) => b.pool.slice(0, b.used))
       .filter((p) => Math.hypot(p.x / 4 - 45, p.y / 4 - 100) < 3);
     expect(centered.length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('crunch rebirth (the void emerges from the black)', () => {
+  it('lasts longer than a blink with full motion and is short with reduced motion', () => {
+    expect(CRUNCH_REBIRTH_SECONDS).toBeGreaterThan(1);
+    expect(CRUNCH_REBIRTH_SECONDS).toBeLessThanOrEqual(2);
+    expect(REDUCED_REBIRTH_SECONDS).toBeLessThan(0.5);
+  });
+
+  it('progress goes 0..1 with the elapsed time and never leaves the range', () => {
+    expect(rebirthProgress(-1, false)).toBe(0);
+    expect(rebirthProgress(0, false)).toBe(0);
+    expect(rebirthProgress(CRUNCH_REBIRTH_SECONDS / 2, false)).toBeCloseTo(0.5);
+    expect(rebirthProgress(CRUNCH_REBIRTH_SECONDS, false)).toBe(1);
+    expect(rebirthProgress(99, false)).toBe(1);
+    expect(rebirthProgress(REDUCED_REBIRTH_SECONDS, true)).toBe(1);
+  });
+
+  it('the void starts fully dark, brightens slowly and ends untouched', () => {
+    expect(rebirthDim(0)).toBe(1);
+    expect(rebirthDim(1)).toBe(0);
+    let last = 1;
+    for (let u = 0; u <= 1; u += 0.05) {
+      expect(rebirthDim(u)).toBeLessThanOrEqual(last + 1e-9);
+      last = rebirthDim(u);
+    }
+    // Sube lento al principio: a un cuarto del tiempo sigue más cerca del negro que de la luz.
+    expect(rebirthDim(0.25)).toBeGreaterThan(0.5);
+  });
+
+  it('has one faint heartbeat in the middle and none at the ends or when it is done', () => {
+    expect(rebirthPulse(0)).toBe(0);
+    expect(rebirthPulse(1)).toBe(0);
+    let max = 0;
+    for (let u = 0; u <= 1; u += 0.01) max = Math.max(max, rebirthPulse(u));
+    expect(max).toBeGreaterThan(0.03);
+    expect(max).toBeLessThanOrEqual(0.08);
+  });
+
+  it('the dot and the stars come in after the first light', () => {
+    expect(rebirthStars(0)).toBe(0);
+    expect(rebirthStars(1)).toBe(1);
+    expect(rebirthDotVisible(0.1)).toBe(false);
+    expect(rebirthDotVisible(0.6)).toBe(true);
+    expect(rebirthDotVisible(1)).toBe(true);
   });
 });
