@@ -1,6 +1,9 @@
 import {
   LOGO_MS,
+  LOGO_OUT_AT,
   LOGO_REDUCED_MS,
+  logoAnimU,
+  logoFade,
   logoLook,
   markLogoShown,
   resetLogoGate,
@@ -64,5 +67,20 @@ describe('logoLook', () => {
       expect(next.lineWidth).toBeGreaterThanOrEqual(prev.lineWidth);
       expect(next.out).toBeLessThanOrEqual(prev.out);
     }
+  });
+});
+
+describe('logoFade y logoAnimU', () => {
+  it('logoFade: pleno hasta outAt y 0 al final', () => {
+    expect(logoFade(0.5, 0.65)).toBe(1);
+    expect(logoFade(0.65, 0.65)).toBe(1);
+    expect(logoFade(1, 0.65)).toBeCloseTo(0, 10);
+    expect(logoFade(0.825, 0.65)).toBeCloseTo(0.5, 10);
+  });
+
+  it('logoAnimU: con el apagado normal no cambia nada; con uno largo conserva el ritmo del encendido', () => {
+    expect(logoAnimU(0.4, LOGO_OUT_AT)).toBeCloseTo(0.4, 10);
+    expect(logoAnimU(0.65, 0.65)).toBeCloseTo(LOGO_OUT_AT, 10);
+    expect(logoAnimU(1, 0.65)).toBe(1);
   });
 });
