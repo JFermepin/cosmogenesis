@@ -65,3 +65,15 @@ export interface UiShake {
   y: number;
   r: number;
 }
+
+/**
+ * La intro del arranque en frío (ver `screens/logo/intro-model`). `id` cambia en cada arranque (0 = ninguna);
+ * `holdMs`: cuánto espera el vacío en negro antes de reaparecer; `seconds`: lo que tarda en reaparecer.
+ */
+export interface IntroGate {
+  id: number;
+  holdMs: number;
+  seconds: number;
+}
+
+export const NO_INTRO: IntroGate = { id: 0, holdMs: 0, seconds: 0 };

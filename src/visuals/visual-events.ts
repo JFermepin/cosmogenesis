@@ -52,6 +52,8 @@ export type VisualEvent =
   | { type: 'sequenceEnd'; skipped?: boolean }
   /** Un toque del prólogo; `progress` 0..1 = toques / meta. */
   | { type: 'prologueTap'; x: number; y: number; progress: number }
+  /** El jugador tocó durante el revelado de la intro: el vacío termina de aparecer rápido (sin cortarse). */
+  | { type: 'introSkip' }
   /** La capa de una mejora recién comprada nace en (x, y) dp del canvas. */
   | { type: 'layerBorn'; upgrade: UpgradeId; x: number; y: number };
 

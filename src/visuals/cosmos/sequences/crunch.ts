@@ -271,10 +271,20 @@ export const REBIRTH_RUSH = 4;
 const REBIRTH_DOT_AT = 0.4;
 
 /** Avance 0..1 de la reaparición del vacío, `elapsed` segundos después del silencio. */
-export function rebirthProgress(elapsed: number, reduceMotion: boolean): number {
+export function rebirthProgress(
+  elapsed: number,
+  reduceMotion: boolean,
+  seconds: number = CRUNCH_REBIRTH_SECONDS,
+): number {
   'worklet';
-  const total = reduceMotion ? REDUCED_REBIRTH_SECONDS : CRUNCH_REBIRTH_SECONDS;
+  const total = reduceMotion ? REDUCED_REBIRTH_SECONDS : seconds;
   return clamp01(elapsed / total);
+}
+
+/** Cuánto ha crecido el punto de luz (0..1) en la intro: nace de una celda cuando el fondo ya se ve. */
+export function introDotGrow(u: number): number {
+  'worklet';
+  return ease.out3(clamp01((u - REBIRTH_DOT_AT) / 0.4));
 }
 
 /** Cuánto sigue apagado el vacío (1 = negro, 0 = como siempre): sube despacio y se asienta (`bangA.w`). */

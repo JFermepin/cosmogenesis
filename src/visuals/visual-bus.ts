@@ -4,7 +4,9 @@ import type { Actor } from './actors';
 import {
   EMPTY_LAYOUT,
   INITIAL_SCENE_INPUT,
+  NO_INTRO,
   type CosmosLayout,
+  type IntroGate,
   type SceneInput,
   type UiShake,
 } from './cosmos/types';
@@ -17,6 +19,8 @@ import { EMPTY_QUEUE, pushEvent, type EventQueue, type VisualEvent } from './vis
 export const sceneInput = makeMutable<SceneInput>(INITIAL_SCENE_INPUT);
 export const sceneActors = makeMutable<Actor[]>([]);
 export const cosmosLayout = makeMutable<CosmosLayout>(EMPTY_LAYOUT);
+/** La intro del arranque: la escribe el hilo JS, el renderer la lee y ancla el revelado del vacío. */
+export const introGate = makeMutable<IntroGate>(NO_INTRO);
 export const visualQueue = makeMutable<EventQueue>(EMPTY_QUEUE);
 /** Lo escribe el canvas; lo lee la vista que sacude la interfaz. */
 export const uiShake = makeMutable<UiShake>({ x: 0, y: 0, r: 0 });

@@ -16,6 +16,7 @@ import {
   rebirthDim,
   rebirthDotVisible,
   REBIRTH_RUSH,
+  introDotGrow,
   rebirthProgress,
   rebirthPulse,
   rebirthStars,
@@ -390,5 +391,26 @@ describe('crunch rebirth (the void emerges from the black)', () => {
     expect(rebirthDotVisible(0.1)).toBe(false);
     expect(rebirthDotVisible(0.6)).toBe(true);
     expect(rebirthDotVisible(1)).toBe(true);
+  });
+});
+
+describe('intro: reaparición larga del vacío', () => {
+  it('rebirthProgress usa la duración pedida (y la corta con movimiento reducido)', () => {
+    expect(rebirthProgress(2.5, false, 5)).toBeCloseTo(0.5, 10);
+    expect(rebirthProgress(5, false, 5)).toBe(1);
+    expect(rebirthProgress(0.3, true, 5)).toBe(1);
+    expect(rebirthProgress(-2, false, 5)).toBe(0);
+  });
+
+  it('el punto de luz nace de una celda: 0 hasta que vuelve y 1 al final, sin bajar', () => {
+    expect(introDotGrow(0)).toBe(0);
+    expect(introDotGrow(0.4)).toBe(0);
+    expect(introDotGrow(1)).toBe(1);
+    let prev = 0;
+    for (let i = 0; i <= 20; i++) {
+      const g = introDotGrow(i / 20);
+      expect(g).toBeGreaterThanOrEqual(prev);
+      prev = g;
+    }
   });
 });

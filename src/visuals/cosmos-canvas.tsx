@@ -15,7 +15,14 @@ import {
 import { displayPeriod } from './perf/frame-stats';
 import { PERF_BUDGET } from './perf-budget';
 import type { EventQueue } from './visual-events';
-import { cosmosLayout, sceneActors, sceneInput, uiShake, visualQueue } from './visual-bus';
+import {
+  cosmosLayout,
+  introGate,
+  sceneActors,
+  sceneInput,
+  uiShake,
+  visualQueue,
+} from './visual-bus';
 
 const DISPLAY_SAMPLES = 30;
 
@@ -98,6 +105,7 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
         sceneActors.get(),
         visualQueue.get(),
         state.displayMs,
+        introGate.get(),
       );
       if (next === null) return;
       picture.set(next);

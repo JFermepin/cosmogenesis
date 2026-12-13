@@ -81,6 +81,8 @@ import {
   crunchExitsFromBlack,
   crunchSequenceOver,
   rebirthDim,
+  introDotGrow,
+  CRUNCH_REBIRTH_SECONDS,
   rebirthDotVisible,
   rebirthProgress,
   REBIRTH_RUSH,
@@ -154,7 +156,13 @@ import {
   stepClock,
   type SceneClock,
 } from './scene-clock';
-import type { CosmosLayout, SceneInput, UiShake } from './types';
+import {
+  NO_INTRO,
+  type CosmosLayout,
+  type IntroGate,
+  type SceneInput,
+  type UiShake,
+} from './types';
 
 const WHITE = 8;
 const SCENE_FPS = 60;
@@ -330,6 +338,12 @@ export interface CosmosRenderer {
   rebirth: number;
   /** El jugador tocó durante la reaparición: termina más rápido, sin cortarse (ver `REBIRTH_RUSH`). */
   rebirthRush: boolean;
+  /** Duración (s) de la reaparición en curso: la de la intro es más larga que la del crunch. */
+  rebirthSeconds: number;
+  /** La reaparición en curso es la de la intro: el punto de luz nace de una celda. */
+  introDot: boolean;
+  /** `id` de la última intro anclada (ver `IntroGate`). */
+  introId: number;
   shake: UiShake;
   seq: ActiveSequence | null;
   /** Prólogo: avance del punto (toques / meta), 0..1. */
@@ -458,6 +472,9 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     rebirthAt: -1e9,
     rebirth: 1,
     rebirthRush: false,
+    rebirthSeconds: CRUNCH_REBIRTH_SECONDS,
+    introDot: false,
+    introId: 0,
     shake: { x: 0, y: 0, r: 0 },
     seq: null,
     proProgress: 0,
@@ -978,6 +995,13 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
         r.seq.t = r.seq.durationMs / 1000;
       }
       endTransition(r);
+      return;
+    case 'introSkip':
+      // Si todavía espera en negro (el logo está encima), arranca ya; después corre rápido.
+      if (r.rebirthAt > -1e8) {
+        r.rebirthAt = Math.min(r.rebirthAt, r.clock.time);
+        r.rebirthRush = true;
+      }
       return;
     case 'prologueTap': {
       // Un toque suelto fuera del prólogo (p. ej. justo al detonar) no hace nada.
@@ -1522,6 +1546,7 @@ export function renderCosmos(
   actors: Actor[],
   queue: EventQueue,
   displayMs: number,
+  intro: IntroGate = NO_INTRO,
 ): SkPicture | null {
   'worklet';
   if (!isDue(r.lastScene, now, SCENE_FPS, displayMs)) return null;
@@ -1536,6 +1561,17 @@ export function renderCosmos(
   for (let i = 0; i < events.length; i++) {
     r.lastEventId = events[i].id;
     applyEvent(r, events[i].event, input, now);
+  }
+  // Intro del arranque: el vacío espera en negro `holdMs` y reaparece en `seconds`. Un `id` nuevo la reinicia
+  // (saltear el logo la vuelve a anclar sin espera). Fuera del prólogo no hace nada: lo demás es el logo.
+  if (intro.id !== r.introId) {
+    r.introId = intro.id;
+    if (intro.id > 0 && input.prologue) {
+      r.rebirthAt = r.clock.time + intro.holdMs / 1000;
+      r.rebirthSeconds = intro.seconds;
+      r.rebirthRush = false;
+      r.introDot = true;
+    }
   }
   if (r.clock.crunch >= 0) {
     // El crunch termina con su secuencia (fin natural, salteo o reemplazo).
@@ -1627,10 +1663,15 @@ export function renderCosmos(
   r.twist = crunchMs >= 0 ? CRUNCH_TWIST * r.k : 0;
   // Un toque acelera la reaparición (el tiempo corre REBIRTH_RUSH veces más rápido): nunca un corte seco.
   if (r.rebirthRush && r.rebirthAt > -1e8) r.rebirthAt -= dt * (REBIRTH_RUSH - 1);
-  r.rebirth = proMode && r.rebirthAt > -1e8 ? rebirthProgress(r.clock.time - r.rebirthAt, rm) : 1;
+  r.rebirth =
+    proMode && r.rebirthAt > -1e8
+      ? rebirthProgress(r.clock.time - r.rebirthAt, rm, r.rebirthSeconds)
+      : 1;
   if (r.rebirth >= 1) {
     r.rebirthAt = -1e9;
     r.rebirthRush = false;
+    r.rebirthSeconds = CRUNCH_REBIRTH_SECONDS;
+    r.introDot = false;
   }
   if (r.seq !== null && !r.seq.done) r.seq.t += dt;
   const det = rm ? -1 : detonationMs(r);
@@ -1706,7 +1747,9 @@ export function renderCosmos(
       drawVoidStars(r, t, alpha, proProgress, det >= 0 ? detonationTremble(det) : 0);
     }
     drawParticles(r, t);
-    const collapse = det < 0 ? 0 : phaseProgress('detonation', 'collapse', det);
+    const detCollapse = det < 0 ? 0 : phaseProgress('detonation', 'collapse', det);
+    // En la intro el punto nace de una celda: crece desde el colapso hasta su tamaño.
+    const collapse = r.introDot ? Math.max(detCollapse, 1 - introDotGrow(r.rebirth)) : detCollapse;
     if (rebirthDotVisible(r.rebirth)) {
       drawPrologueDot(r, t, rm, proProgress, r.clock.punch, holding, collapse);
     }
