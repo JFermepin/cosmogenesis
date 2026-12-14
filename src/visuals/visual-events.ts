@@ -1,4 +1,4 @@
-import type { UpgradeId } from '@/engine';
+import type { EraId, UpgradeId } from '@/engine';
 import type { Threshold } from './celebrations';
 
 /** Punto en dp desde la esquina del canvas del cosmos (y de la capa de efectos). */
@@ -55,7 +55,9 @@ export type VisualEvent =
   /** El jugador tocó durante el revelado de la intro: el vacío termina de aparecer rápido (sin cortarse). */
   | { type: 'introSkip' }
   /** La capa de una mejora recién comprada nace en (x, y) dp del canvas. */
-  | { type: 'layerBorn'; upgrade: UpgradeId; x: number; y: number };
+  | { type: 'layerBorn'; upgrade: UpgradeId; x: number; y: number }
+  /** Se cazó un fenómeno en (x, y) dp del canvas: estalla integrado al fondo. */
+  | { type: 'phenomenonCaught'; era: EraId; x: number; y: number };
 
 export interface QueuedEvent {
   id: number;

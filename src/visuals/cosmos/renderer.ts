@@ -139,6 +139,13 @@ import {
 } from './layers';
 import { atomAt, sparkAt } from './layers/common';
 import {
+  createPhenomenonTrack,
+  fillPhenomenonUniforms,
+  startPhenomenonBurst,
+  type PhenomenonTrack,
+} from './layers/phenomenon';
+import { PHENOMENON_KIND, isPhenomenonEra } from '../phenomenon-spot';
+import {
   BANG_UNIFORM_AT,
   COSMOS_SKSL,
   CRUNCH_UNIFORM_AT,
@@ -146,6 +153,7 @@ import {
   DISK_UNIFORM_AT,
   FX_UNIFORM_AT,
   LAYER_UNIFORM_AT,
+  PHEN_UNIFORM_AT,
   SCENE_IDS,
   UNIFORM_COUNT,
 } from './scene-shader';
@@ -390,6 +398,8 @@ export interface CosmosRenderer {
   /** Cuánto de `greyDrift` y `starColors` ya apareció (0..1): cambian cómo se dibujan los actores. */
   grey: number;
   starHue: number;
+  /** El fenómeno (frente 1): cuándo apareció el que se ve y su estallido. */
+  phen: PhenomenonTrack;
 }
 
 /**
@@ -510,6 +520,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     scratch: new Array<number>(SCRATCH_SIZE).fill(0),
     grey: 0,
     starHue: 0,
+    phen: createPhenomenonTrack(),
   };
 }
 
@@ -1040,6 +1051,17 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       );
       return;
     }
+    case 'phenomenonCaught': {
+      if (rm) return;
+      const x = event.x / r.cell;
+      const y = event.y / r.cell;
+      const kind = isPhenomenonEra(event.era) ? PHENOMENON_KIND[event.era] : 0;
+      startPhenomenonBurst(r.phen, r.clock.time, x, y, kind);
+      burst(r.pool, x, y, 30, 22, BURST_COLORS, 0.8);
+      r.clock.punch = Math.max(r.clock.punch, 0.5);
+      kick(r, input, 0.25);
+      return;
+    }
     case 'layerBorn': {
       // Sin movimiento la capa está completa de entrada (sin fundido ni estallido).
       if (rm) {
@@ -1177,6 +1199,16 @@ function renderBackground(
     u[FRONT_UNIFORM_AT] = front;
   }
   fillLayerUniforms(u, LAYER_UNIFORM_AT, r, scene, scene.reduceMotion, layerKeep);
+  fillPhenomenonUniforms(
+    u,
+    PHEN_UNIFORM_AT,
+    r.phen,
+    r,
+    scene,
+    r.clock.time,
+    scene.reduceMotion,
+    layerKeep,
+  );
   const shader = r.effect.makeShader(u);
   r.shaderPaint.setShader(shader);
   r.surfaceCanvas!.drawPaint(r.shaderPaint);
