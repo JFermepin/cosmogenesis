@@ -74,12 +74,27 @@ describe('content integrity', () => {
     }
   });
 
-  it('upgrades have positive cost and multiplier factors > 1', () => {
+  it('upgrades have a positive cost, and multiplier factors > 1', () => {
     for (const id of UPGRADE_IDS) {
       const def = UPGRADES[id];
       expect(D(def.cost.amount).gt(0)).toBe(true);
-      expect(D(def.effect.factor).gt(1)).toBe(true);
+      if ('factor' in def.effect) expect(D(def.effect.factor).gt(1)).toBe(true);
     }
+  });
+
+  it('each era with generators has a full ladder of its own era: tap, heat, phenomena, autobuy', () => {
+    const ladder = ['eraTapMultiplier', 'eraHeatCap', 'phenomena', 'autobuy'];
+    for (const era of ['quantum', 'nucleosynthesis', 'stellar'] as const) {
+      const steps = UPGRADE_IDS.filter((id) => {
+        const effect = UPGRADES[id].effect;
+        return ladder.includes(effect.type) && 'era' in effect && effect.era === era;
+      });
+      expect(steps.map((id) => UPGRADES[id].effect.type).sort()).toEqual([...ladder].sort());
+      for (const id of steps) expect(UPGRADES[id].era).toBe(era);
+    }
+    expect(UPGRADE_IDS.filter((id) => UPGRADES[id].effect.type === 'redHotBurst')).toEqual([
+      'redHot',
+    ]);
   });
 
   it('milestones are keyed by id, with exactly one recombination and one mvpComplete event', () => {

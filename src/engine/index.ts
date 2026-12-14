@@ -19,8 +19,11 @@ export { progressEvents, updateMilestones, updateProgress, type ProgressEvents }
 export {
   constantEffects,
   constantFactor,
+  eraTapMultiplier,
   generatorCost,
   generatorMultiplier,
+  hasUpgradeEffect,
+  heatCap,
   heatTapMultiplier,
   levelFactor,
   nextThreshold,

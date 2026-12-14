@@ -5,7 +5,7 @@ import { D, type Decimal, type PermanentEffect, type UpgradeEffect } from '@/eng
  * (así recalibrar un factor no deja textos viejos):
  * - `startingGenerators`: la cantidad con la que arranca cada universo.
  * - `singularityMultiplier`: el porcentaje que suma (factor 1,5 → 50).
- * - `unlocksProject`: nada (su descripción no tiene número).
+ * - `unlocksProject`, `phenomena`, `autobuy`, `redHotBurst`: nada (su descripción no tiene número).
  * - el resto: el factor mismo (se muestra como ×factor).
  */
 export function effectText(
@@ -14,6 +14,9 @@ export function effectText(
 ): { value: string } {
   switch (effect.type) {
     case 'unlocksProject':
+    case 'phenomena':
+    case 'autobuy':
+    case 'redHotBurst':
       return { value: '' };
     case 'startingGenerators':
       return { value: format(D(effect.count)) };

@@ -1,10 +1,10 @@
 // points.ts importa Skia (ESM); acá solo se usan los lotes de puntos.
 jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
 
-import { ERA_IDS, GENERATORS_BY_ERA, UPGRADE_IDS, type EraId, type UpgradeId } from '@/engine';
+import { ERA_IDS, GENERATORS_BY_ERA, type EraId, type UpgradeId } from '@/engine';
 import { makeState } from '@/engine/testing';
 import type { Actor } from '../../actors';
-import { SCENE_LAYERS } from '../../scene-layers';
+import { LAYERED_UPGRADE_IDS, SCENE_LAYERS } from '../../scene-layers';
 import { sceneActorsFor } from '../../scene-input';
 import { createBatches } from '../points';
 import { LAYER_TIME_PERIOD, LAYER_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
@@ -47,7 +47,7 @@ const snapshot = (r: LayerTarget) =>
   r.batches.map((b) => b.pool.slice(0, b.used).map((p) => [p.x, p.y]));
 
 const layersOf = (era: EraId): UpgradeId[] =>
-  UPGRADE_IDS.filter((id) => SCENE_LAYERS[id].era === era);
+  LAYERED_UPGRADE_IDS.filter((id) => SCENE_LAYERS[id]!.era === era);
 
 function actorsOf(era: EraId): Actor[] {
   const generators: Record<string, number> = {};
@@ -127,7 +127,7 @@ describe('layer drawing', () => {
   });
 
   it('shows the full layer at once with reduced motion, even if it is still unborn', () => {
-    const id = UPGRADE_IDS.find((u) => SCENE_LAYERS[u].kind === 'protostarDisks')!;
+    const id = LAYERED_UPGRADE_IDS.find((u) => SCENE_LAYERS[u]!.kind === 'protostarDisks')!;
     const hidden = target();
     hidden.layerAt[id] = 100;
     draw(hidden, 'stellar', [id], 5, 1, true);
@@ -190,8 +190,8 @@ describe('every layer shows up somewhere', () => {
   ]);
   const ACTOR_KINDS = new Set(['greyDrift', 'starColors']);
 
-  it.each(UPGRADE_IDS)('%s is legible: points, background or actors', (id) => {
-    const { era, kind } = SCENE_LAYERS[id];
+  it.each(LAYERED_UPGRADE_IDS)('%s is legible: points, background or actors', (id) => {
+    const { era, kind } = SCENE_LAYERS[id]!;
     if (POINT_KINDS.has(kind)) {
       let seen = 0;
       for (let f = 0; f < 60 * 12; f += 5) {
@@ -238,7 +238,7 @@ describe('fillLayerUniforms', () => {
   });
 
   it('follows the layer fade and caps the amounts', () => {
-    const foam = UPGRADE_IDS.find((id) => SCENE_LAYERS[id].kind === 'foam')!;
+    const foam = LAYERED_UPGRADE_IDS.find((id) => SCENE_LAYERS[id]!.kind === 'foam')!;
     const r = target();
     r.clock.time = 10;
     r.layerAt[foam] = 10 - 0.6;
@@ -251,7 +251,7 @@ describe('fillLayerUniforms', () => {
   });
 
   it('carries the echoes of the last taps and lets them die', () => {
-    const echoId = UPGRADE_IDS.find((id) => SCENE_LAYERS[id].kind === 'echoRings')!;
+    const echoId = LAYERED_UPGRADE_IDS.find((id) => SCENE_LAYERS[id]!.kind === 'echoRings')!;
     const r = target();
     r.clock.time = 2;
     recordEcho(r, 10, 20);
@@ -276,7 +276,7 @@ describe('fillLayerUniforms', () => {
 });
 
 describe('fillLayerUniforms in transitions and long sessions', () => {
-  const ids = (kind: string) => UPGRADE_IDS.find((id) => SCENE_LAYERS[id].kind === kind)!;
+  const ids = (kind: string) => LAYERED_UPGRADE_IDS.find((id) => SCENE_LAYERS[id]!.kind === kind)!;
 
   it('fades every background layer with `keep` and switches them off at 0', () => {
     for (const era of ERA_IDS) {

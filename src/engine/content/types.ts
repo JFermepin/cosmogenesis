@@ -19,7 +19,9 @@ export type Condition =
   | { type: 'generatorAtLeast'; generator: GeneratorId; count: DecimalSource }
   | { type: 'projectOwned'; project: ProjectId }
   /** Una mejora permanente comprada (sobrevive al Big Crunch). */
-  | { type: 'permanentOwned'; upgrade: PermanentUpgradeId };
+  | { type: 'permanentOwned'; upgrade: PermanentUpgradeId }
+  /** Una mejora de este universo comprada (la escalera de cada era se abre paso a paso). */
+  | { type: 'upgradeOwned'; upgrade: UpgradeId };
 
 /**
  * Condición de un hito. Suma `eraUnlocked`, que lee `state.unlocked.eras` ya actualizado
@@ -56,7 +58,16 @@ export type UpgradeEffect =
   | { type: 'generatorMultiplier'; generator: GeneratorId; factor: DecimalSource }
   /** Multiplica la producción de todos los generadores de la era. */
   | { type: 'eraMultiplier'; era: EraId; factor: DecimalSource }
-  | { type: 'tapMultiplier'; factor: DecimalSource };
+  /** Escalera, paso 1: multiplica el toque de la era. */
+  | { type: 'eraTapMultiplier'; era: EraId; factor: DecimalSource }
+  /** Escalera, paso 2: con el calor al máximo, el toque de la era vale hasta ×factor. */
+  | { type: 'eraHeatCap'; era: EraId; factor: DecimalSource }
+  /** Escalera, paso 3: aparecen los fenómenos de la era. */
+  | { type: 'phenomena'; era: EraId }
+  /** Escalera, paso 4: la era compra sola sus generadores. */
+  | { type: 'autobuy'; era: EraId }
+  /** Habilita la ráfaga al rojo vivo. */
+  | { type: 'redHotBurst' };
 
 export interface UpgradeDef {
   id: UpgradeId;

@@ -115,11 +115,17 @@ describe('save v2 fixture', () => {
     expect(loaded.state.stats.lastBurstAt).not.toBeNull();
   });
 
-  it('re-encodes to the same JSON', () => {
+  it('re-encodes to the same JSON (new unlocks are only added)', () => {
     const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixtureV2))))!;
     const reEncoded = JSON.parse(
       JSON.stringify(encodeSave(loaded, { sequence: loaded.sequence, savedAt: loaded.savedAt })),
     );
-    expect(reEncoded).toEqual(fixtureV2);
+    const fixture = JSON.parse(JSON.stringify(fixtureV2));
+    expect(reEncoded.state.unlocked.upgrades).toEqual(
+      expect.arrayContaining(fixture.state.unlocked.upgrades),
+    );
+    delete reEncoded.state.unlocked.upgrades;
+    delete fixture.state.unlocked.upgrades;
+    expect(reEncoded).toEqual(fixture);
   });
 });

@@ -1,8 +1,11 @@
 import {
   constantEffects,
   constantFactor,
+  eraTapMultiplier,
   generatorCost,
   generatorMultiplier,
+  heatCap,
+  heatTapMultiplier,
   levelFactor,
   nextThreshold,
   offlineEfficiency,
@@ -21,9 +24,12 @@ import {
   GENERATOR_THRESHOLDS,
   OFFLINE_EFFICIENCY_BASE,
   PERMANENT_UPGRADES,
+  TIERED_UPGRADES,
+  UPGRADES,
   type ConstantId,
   type GeneratorId,
   type PermanentUpgradeId,
+  type UpgradeId,
 } from './content';
 import { D, isValidDecimal } from './decimal';
 import { constantLevels } from './state';
@@ -119,9 +125,45 @@ describe('resourceRatePerSecond with upgrades', () => {
 });
 
 describe('tapValue', () => {
-  it('is TAP_BASE times tap multipliers', () => {
+  it('is the global tap factor: 1 without permanents or archetype; the ladder does not count', () => {
     expect(tapValue(makeState()).toNumber()).toBe(1);
-    expect(tapValue(makeState({ upgrades: ['vacuumResonance'] })).toNumber()).toBe(3);
+    expect(tapValue(makeState({ upgrades: ['vacuumResonance'] })).toNumber()).toBe(1);
+  });
+});
+
+/** El `factor` de una mejora de la escalera (falla si no tiene). */
+const ladderFactor = (id: UpgradeId) => {
+  const effect = UPGRADES[id].effect;
+  if (!('factor' in effect)) throw new Error(`${id} has no factor`);
+  return D(effect.factor);
+};
+
+describe('ladder tap formulas', () => {
+  it('eraTapMultiplier multiplies only the era of the upgrade', () => {
+    const s = makeState({ era: 'nucleosynthesis', upgrades: ['vacuumResonance'] });
+    expect(eraTapMultiplier(s, 'quantum').eq(ladderFactor('vacuumResonance'))).toBe(true);
+    expect(eraTapMultiplier(s, 'nucleosynthesis').eq(1)).toBe(true);
+  });
+
+  it('heatCap is the step-2 factor of the era times the forge value', () => {
+    expect(heatCap(makeState(), 'quantum').eq(1)).toBe(true);
+    const glowing = makeState({ upgrades: ['vacuumResonance', 'glowingVacuum'] });
+    expect(heatCap(glowing, 'quantum').eq(ladderFactor('glowingVacuum'))).toBe(true);
+    expect(heatCap(glowing, 'nucleosynthesis').eq(1)).toBe(true);
+    const forged = makeState({
+      upgrades: ['vacuumResonance', 'glowingVacuum'],
+      prestige: { tieredLevels: { stellarForge: 1 } },
+    });
+    const forge = D(TIERED_UPGRADES.stellarForge.tiers[0].value);
+    expect(heatCap(forged, 'quantum').eq(ladderFactor('glowingVacuum').mul(forge))).toBe(true);
+    expect(heatCap(forged, 'stellar').eq(forge)).toBe(true);
+  });
+
+  it('heatTapMultiplier goes from 1 to the cap of its era', () => {
+    const glowing = makeState({ upgrades: ['vacuumResonance', 'glowingVacuum'] });
+    expect(heatTapMultiplier(glowing, 0, 'quantum').eq(1)).toBe(true);
+    expect(heatTapMultiplier(glowing, 1, 'quantum').eq(heatCap(glowing, 'quantum'))).toBe(true);
+    expect(heatTapMultiplier(glowing, 1, 'stellar').eq(1)).toBe(true);
   });
 });
 

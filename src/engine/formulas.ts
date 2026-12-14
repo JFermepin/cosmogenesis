@@ -12,8 +12,7 @@ import {
   OFFLINE_EFFICIENCY_CAP,
   PERMANENT_UPGRADES,
   PROJECTS,
-  TAP_BASE,
-  TAP_RATE_FRACTION,
+  TAP_BASE_BY_ERA,
   TAP_RESOURCE_BY_ERA,
   THRESHOLD_FACTOR,
   TIERED_UPGRADES,
@@ -26,6 +25,7 @@ import {
   type ProjectId,
   type ResourceId,
   type TieredUpgradeId,
+  type UpgradeEffect,
 } from './content';
 import type { GameState } from './state';
 
@@ -133,11 +133,45 @@ export function tierValue(state: GameState, id: TieredUpgradeId, base: DecimalSo
   return level === 0 ? D(base) : D(TIERED_UPGRADES[id].tiers[level - 1].value);
 }
 
-/** Multiplicador del toque por calor: 1 + (techo − 1) · calor, con el calor acotado a [0, 1]. */
-export function heatTapMultiplier(state: GameState, heat: number): Decimal {
+/** Producto de los `factor` de las mejoras compradas con efecto `type` sobre la era. */
+function eraUpgradeFactor(
+  state: GameState,
+  type: 'eraTapMultiplier' | 'eraHeatCap',
+  era: EraId,
+): Decimal {
+  return state.upgrades.reduce((acc, upgradeId) => {
+    const effect: UpgradeEffect = UPGRADES[upgradeId].effect;
+    return effect.type === type && effect.era === era ? acc.mul(effect.factor) : acc;
+  }, D(1));
+}
+
+/** Si alguna mejora comprada tiene un efecto que cumple `match`. */
+export function hasUpgradeEffect(
+  state: GameState,
+  match: (effect: UpgradeEffect) => boolean,
+): boolean {
+  return state.upgrades.some((id) => match(UPGRADES[id].effect));
+}
+
+/** Multiplicador de las mejoras de toque de la era (escalera, paso 1). */
+export function eraTapMultiplier(state: GameState, era: EraId): Decimal {
+  return eraUpgradeFactor(state, 'eraTapMultiplier', era);
+}
+
+/**
+ * Techo del calor de la era: factor del paso 2 (1 si no se compró) × valor de la Forja (1 en el
+ * nivel 0).
+ */
+export function heatCap(state: GameState, era: EraId): Decimal {
+  return snapDecimal(
+    eraUpgradeFactor(state, 'eraHeatCap', era).mul(tierValue(state, 'stellarForge', 1)),
+  );
+}
+
+/** Multiplicador del toque de la era por calor: 1 + (techo − 1) · calor, con el calor en [0, 1]. */
+export function heatTapMultiplier(state: GameState, heat: number, era: EraId): Decimal {
   const h = Number.isFinite(heat) ? Math.min(1, Math.max(0, heat)) : 0;
-  const cap = tierValue(state, 'stellarForge', 1);
-  return snapDecimal(cap.sub(1).mul(h).add(1));
+  return snapDecimal(heatCap(state, era).sub(1).mul(h).add(1));
 }
 
 /** Costo de un proyecto, con el efecto del arquetipo activo. */
@@ -151,14 +185,9 @@ export function projectCost(state: GameState, id: ProjectId): Decimal {
     : base;
 }
 
+/** Multiplicadores globales del toque (permanentes y arquetipo), iguales para todas las eras. */
 export function tapValue(state: GameState): Decimal {
-  return state.upgrades
-    .reduce((acc, upgradeId) => {
-      const effect = UPGRADES[upgradeId].effect;
-      return effect.type === 'tapMultiplier' ? acc.mul(effect.factor) : acc;
-    }, D(TAP_BASE))
-    .mul(permanentFactor(state, 'tapMultiplier'))
-    .mul(archetypeFactor(state, 'tapMultiplier'));
+  return permanentFactor(state, 'tapMultiplier').mul(archetypeFactor(state, 'tapMultiplier'));
 }
 
 /** Lo que suma un toque de un recurso de toque: una era, su recurso y la cantidad. */
@@ -170,16 +199,22 @@ export interface TapGain {
 
 /**
  * Lo que paga un toque con `heat`, en orden de eras: el recurso de toque de cada era desbloqueada.
- * Cada uno vale `tapValue × max(1, TAP_RATE_FRACTION × lo que ese recurso produce por segundo) ×
- * calor`: nunca queda en nada y escala con el progreso.
+ * Cada uno vale `TAP_BASE_BY_ERA × mejoras de toque de la era × tapValue × calor de la era`:
+ * un valor fijo, que pierde peso a medida que crecen los generadores.
  */
 export function tapGains(state: GameState, heat = 0): TapGain[] {
-  const factor = tapValue(state).mul(heatTapMultiplier(state, heat));
+  const global = tapValue(state);
   return ERA_IDS.flatMap((era) => {
     const resource = TAP_RESOURCE_BY_ERA[era];
-    if (resource === undefined || !state.unlocked.eras.includes(era)) return [];
-    const share = resourceRatePerSecond(state, resource).mul(TAP_RATE_FRACTION);
-    return [{ era, resource, amount: snapDecimal(factor.mul(share.gt(1) ? share : D(1))) }];
+    const base = TAP_BASE_BY_ERA[era];
+    if (resource === undefined || base === undefined || !state.unlocked.eras.includes(era)) {
+      return [];
+    }
+    const amount = D(base)
+      .mul(eraTapMultiplier(state, era))
+      .mul(global)
+      .mul(heatTapMultiplier(state, heat, era));
+    return [{ era, resource, amount: snapDecimal(amount) }];
   });
 }
 

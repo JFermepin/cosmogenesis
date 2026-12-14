@@ -14,7 +14,7 @@ import {
 } from './content';
 import { canAfford, spend } from './afford';
 import { updateProgress } from './progress';
-import { generatorCost, projectCost, tapGains } from './formulas';
+import { generatorCost, hasUpgradeEffect, projectCost, tapGains } from './formulas';
 import type { Decimal } from './decimal';
 import type { GameState } from './state';
 import { addProduction } from './tick';
@@ -142,6 +142,7 @@ export function buyEra(state: GameState, id: EraId): GameState {
 
 export function canRedHotBurst(state: GameState): boolean {
   if (!state.bigBangDone) return false;
+  if (!hasUpgradeEffect(state, (e) => e.type === 'redHotBurst')) return false;
   const last = state.stats.lastBurstAt;
   return last === null || state.stats.playTimeSeconds - last >= RED_HOT_BURST.cooldownSeconds;
 }

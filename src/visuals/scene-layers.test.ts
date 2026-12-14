@@ -1,8 +1,9 @@
-import { ERA_IDS, UPGRADES, UPGRADE_IDS, bigCrunch, type EraId } from '@/engine';
+import { ERA_IDS, UPGRADES, bigCrunch, type EraId } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { decodeSave, encodeSave } from '@/persistence/serialize';
 import {
   ERA_LAYER_BUDGET,
+  LAYERED_UPGRADE_IDS,
   LAYER_KINDS,
   MAX_LAYER_ELEMENTS,
   SCENE_LAYERS,
@@ -10,26 +11,27 @@ import {
 } from './scene-layers';
 
 const eraTotal = (era: EraId) =>
-  UPGRADE_IDS.filter((id) => SCENE_LAYERS[id].era === era).reduce(
-    (sum, id) => sum + SCENE_LAYERS[id].cap,
+  LAYERED_UPGRADE_IDS.filter((id) => SCENE_LAYERS[id]!.era === era).reduce(
+    (sum, id) => sum + SCENE_LAYERS[id]!.cap,
     0,
   );
 
 describe('SCENE_LAYERS', () => {
-  it('has a layer for every upgrade, in the era of its upgrade', () => {
-    expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...UPGRADE_IDS].sort());
-    for (const id of UPGRADE_IDS) expect(SCENE_LAYERS[id].era).toBe(UPGRADES[id].era);
+  it('gives a layer to the upgrades that had one, in the era of its upgrade', () => {
+    expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
+    expect(LAYERED_UPGRADE_IDS).toHaveLength(15);
+    for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
   });
 
   it('gives every upgrade its own kind of layer, all of them known', () => {
-    const kinds = UPGRADE_IDS.map((id) => SCENE_LAYERS[id].kind);
-    expect(new Set(kinds).size).toBe(UPGRADE_IDS.length);
+    const kinds = LAYERED_UPGRADE_IDS.map((id) => SCENE_LAYERS[id]!.kind);
+    expect(new Set(kinds).size).toBe(LAYERED_UPGRADE_IDS.length);
     expect([...kinds].sort()).toEqual([...LAYER_KINDS].sort());
   });
 
   it('keeps every cap positive and within the per-layer limit', () => {
-    for (const id of UPGRADE_IDS) {
-      const { cap } = SCENE_LAYERS[id];
+    for (const id of LAYERED_UPGRADE_IDS) {
+      const { cap } = SCENE_LAYERS[id]!;
       expect(cap).toBeGreaterThan(0);
       expect(cap).toBeLessThanOrEqual(MAX_LAYER_ELEMENTS);
     }
@@ -42,15 +44,20 @@ describe('SCENE_LAYERS', () => {
 });
 
 describe('sceneLayers', () => {
-  const all = makeState({ upgrades: [...UPGRADE_IDS] });
+  const all = makeState({ upgrades: [...LAYERED_UPGRADE_IDS] });
 
   it('lists only the bought upgrades of that era, in a stable order', () => {
     for (const era of ERA_IDS) {
-      expect(sceneLayers(all, era)).toEqual(UPGRADE_IDS.filter((id) => UPGRADES[id].era === era));
+      expect(sceneLayers(all, era)).toEqual(
+        LAYERED_UPGRADE_IDS.filter((id) => UPGRADES[id].era === era),
+      );
     }
-    const some = makeState({ upgrades: [UPGRADE_IDS[2], UPGRADE_IDS[0], UPGRADE_IDS[9]] });
-    expect(sceneLayers(some, 'quantum')).toEqual([UPGRADE_IDS[0], UPGRADE_IDS[2]]);
-    expect(sceneLayers(some, 'stellar')).toEqual([UPGRADE_IDS[9]]);
+    const some = makeState({
+      upgrades: ['strongerFluctuations', 'vacuumResonance', 'jeansInstability', 'glowingVacuum'],
+    });
+    // La escalera (glowingVacuum) no tiene capa: no aparece.
+    expect(sceneLayers(some, 'quantum')).toEqual(['vacuumResonance', 'strongerFluctuations']);
+    expect(sceneLayers(some, 'stellar')).toEqual(['jeansInstability']);
     expect(sceneLayers(some, 'planet')).toEqual([]);
   });
 
@@ -73,7 +80,7 @@ describe('sceneLayers', () => {
   it('is empty again after a Big Crunch', () => {
     const rich = makeState({
       era: 'stellar',
-      upgrades: [...UPGRADE_IDS],
+      upgrades: [...LAYERED_UPGRADE_IDS],
       starsProduced: 1e6,
     });
     const next = bigCrunch(rich);

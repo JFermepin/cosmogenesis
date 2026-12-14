@@ -66,7 +66,7 @@ describe('createInitialState', () => {
     const s = makeState();
     expect(s.unlocked.eras).toEqual(['quantum']);
     expect(s.unlocked.generators).toEqual(['fluctuation']);
-    expect(s.unlocked.upgrades).toEqual([]);
+    expect(s.unlocked.upgrades).toEqual(['vacuumResonance']);
   });
 });
 
@@ -315,5 +315,16 @@ describe('era gating', () => {
       makeState({ era: 'stellar', resources: eraResources('stellar'), generators: { gasCloud: 5 } })
         .unlocked.upgrades,
     ).toContain('jeansInstability');
+  });
+});
+
+describe('upgradeOwned', () => {
+  it('opens each ladder step once the previous one is bought', () => {
+    expect(makeState().unlocked.upgrades).not.toContain('glowingVacuum');
+    const first = makeState({ upgrades: ['vacuumResonance'] });
+    expect(first.unlocked.upgrades).toContain('glowingVacuum');
+    expect(first.unlocked.upgrades).not.toContain('redHot');
+    expect(isConditionMet(first, { type: 'upgradeOwned', upgrade: 'vacuumResonance' })).toBe(true);
+    expect(isConditionMet(first, { type: 'upgradeOwned', upgrade: 'glowingVacuum' })).toBe(false);
   });
 });
