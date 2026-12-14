@@ -11729,6 +11729,28 @@
       3,
       2,
       1
-    ]
-  }
+    ],
+    "firstTapShare": {
+      "quantum": 0.6284658040665434,
+      "nucleosynthesis": 0.9250175192711984,
+      "stellar": 0.9688581314878892
+    }
+  },
+  "catchPolicies": [
+    {
+      "policy": "catch 1 of 2 (guard)",
+      "firstCrunchHours": 1.2333333333333334,
+      "planetHours": 5.633333333333334
+    },
+    {
+      "policy": "catch all",
+      "firstCrunchHours": 1.1041666666666667,
+      "planetHours": 5.406944444444444
+    },
+    {
+      "policy": "catch all + max frequency",
+      "firstCrunchHours": 0.95,
+      "planetHours": 4.501388888888889
+    }
+  ]
 }

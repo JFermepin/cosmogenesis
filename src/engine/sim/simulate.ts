@@ -5,14 +5,21 @@ import {
   type EraId,
   type MilestoneId,
   type ProjectId,
+  type TieredUpgradeId,
 } from '../content';
 import { simulateOffline } from '../offline';
 import { igniteBigBang } from '../actions';
 import { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from '../prestige';
 import { progressEvents } from '../progress';
-import { constantLevels, createInitialState, type GameState } from '../state';
+import { constantLevels, createInitialState, tieredLevels, type GameState } from '../state';
 import type { PurchaseRecord } from './pulse';
-import { playStep, prestigeLeftToBuy, spendPrestige, type ConstantProfile } from './policy';
+import {
+  playStep,
+  prestigeLeftToBuy,
+  spendPrestige,
+  type CatchPolicy,
+  type ConstantProfile,
+} from './policy';
 
 /** El proyecto que termina el MVP (y la simulación). */
 const FINAL_PROJECT: ProjectId = 'rockyPlanet';
@@ -53,6 +60,13 @@ export interface SimOptions {
    * Solo registra el juego activo: las compras de `simulateOffline` (sesiones) no se registran.
    */
   trackPurchases?: boolean;
+  /** Política de caza de fenómenos. Default: uno de cada dos (`catchesPhenomenon`). */
+  catches?: CatchPolicy;
+  /**
+   * Niveles de mejoras por niveles con los que arranca el primer universo (informativo: p. ej.
+   * la frecuencia de fenómenos al tope). Sin esto, todo en 0 y nada cambia.
+   */
+  tieredLevels?: Partial<Record<TieredUpgradeId, number>>;
 }
 
 /** Tiempos en segundos desde el inicio de la simulación. */
@@ -210,7 +224,15 @@ export function simulate(options: SimOptions = {}): SimReport {
   const sampleEvery = options.sampleEverySeconds ?? 60;
 
   // El jugador simulado detona el Big Bang sin demora: el universo arranca en la era cuántica.
-  let s = igniteBigBang(createInitialState());
+  const initial = createInitialState();
+  let s = igniteBigBang(
+    options.tieredLevels === undefined
+      ? initial
+      : {
+          ...initial,
+          prestige: { ...initial.prestige, tieredLevels: tieredLevels(options.tieredLevels) },
+        },
+  );
   let t = 0;
   let peak = 0;
   let current = newUniverse(0, s);
@@ -239,7 +261,7 @@ export function simulate(options: SimOptions = {}): SimReport {
 
   while (t < maxSeconds) {
     const prev = s;
-    s = playStep(s, dt);
+    s = playStep(s, dt, options.catches);
     t += dt;
     active += dt;
     sessionActive += dt;

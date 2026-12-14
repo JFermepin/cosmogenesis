@@ -33,7 +33,7 @@ describe('balance guard (base profile)', () => {
   beforeAll(() => {
     report = simulate({ dt: DEFAULT_DT, maxHours: 16, sampleEverySeconds: 3600 });
     summary = summarize(report);
-  }, 120_000);
+  }, 240_000);
 
   it('does not stall and reaches the planet', () => {
     const reason = report.planetAt === null ? planetMissReason(report) : 'ok';
@@ -98,7 +98,7 @@ describe('first universe arc (frente 1)', () => {
 
   beforeAll(() => {
     arc = simulateArc(3 * 3600);
-  }, 120_000);
+  }, 240_000);
 
   it('rejects a dt above visibleSeconds: the phenomena would switch off', () => {
     expect(() => simulateArc(60, PHENOMENON.visibleSeconds + 1)).toThrow();

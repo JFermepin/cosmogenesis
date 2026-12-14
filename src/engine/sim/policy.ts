@@ -50,10 +50,15 @@ export function tapIsWorthIt(state: GameState): boolean {
   return gain.amount.mul(TAPS_PER_SECOND).gte(rate.mul(TAP_WORTH_FRACTION));
 }
 
+/** Política de caza: si el jugador simulado atrapa el fenómeno visible en este paso. */
+export type CatchPolicy = (state: GameState) => boolean;
+
 /** Caza uno de cada dos fenómenos, deterministamente: los de orden impar en el universo. */
-export function catchesPhenomenon(state: GameState): boolean {
-  return state.stats.phenomenon !== null && state.stats.phenomenaSeen % 2 === 1;
-}
+export const catchesPhenomenon: CatchPolicy = (state) =>
+  state.stats.phenomenon !== null && state.stats.phenomenaSeen % 2 === 1;
+
+/** Caza todos los fenómenos apenas aparecen (cota superior informativa; no es la guarda). */
+export const catchesEveryPhenomenon: CatchPolicy = (state) => state.stats.phenomenon !== null;
 /** Tolerancia para aceptar `TAPS_PER_SECOND * dtSeconds` como entero. */
 const TAP_COUNT_EPSILON = 1e-9;
 /** Tope de pasadas de compra por paso: tiene que fallar, no colgarse, si el contenido se rompe. */
@@ -81,7 +86,11 @@ export function buyEverything(state: GameState): GameState {
  * `dtSeconds` tiene que ser > 0, y `TAPS_PER_SECOND * dtSeconds` tiene que ser entero
  * (tolerancia 1e-9) para que la cantidad de toques sea exacta; si no, tira un Error.
  */
-export function playStep(state: GameState, dtSeconds: number): GameState {
+export function playStep(
+  state: GameState,
+  dtSeconds: number,
+  catches: CatchPolicy = catchesPhenomenon,
+): GameState {
   if (!(dtSeconds > 0)) throw new Error(`playStep: dt=${dtSeconds} must be > 0`);
   const exactTaps = TAPS_PER_SECOND * dtSeconds;
   const taps = Math.round(exactTaps);
@@ -92,11 +101,14 @@ export function playStep(state: GameState, dtSeconds: number): GameState {
   // El jugador simulado detona el Big Bang en cuanto empieza el universo.
   if (!s.bigBangDone) s = igniteBigBang(s);
   if (tapIsWorthIt(s)) for (let i = 0; i < taps; i++) s = tap(s);
-  // La autocompra la compra `buyEverything` en cuanto alcanza y la deja prendida.
+  // Ojo: `buyEverything` ya compra todo lo que alcanza antes de `autobuyStep`, así que en el
+  // simulador la autocompra es casi un no-op. El paso 4 de la escalera mide cuándo se paga la
+  // mejora, no su efecto (el efecto real es para el jugador de carne y hueso, que no compra a
+  // cada segundo).
   s = autobuyStep(buyEverything(s));
   const result = tick(s, dtSeconds);
   if (result.discarded) throw new Error('tick discarded');
-  return catchesPhenomenon(result.state) ? catchPhenomenon(result.state) : result.state;
+  return catches(result.state) ? catchPhenomenon(result.state) : result.state;
 }
 
 /** Constantes a desbloquear: hasta la última con nivel distinto de 0 (se desbloquean en orden). */

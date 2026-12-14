@@ -16,6 +16,7 @@ import { eraResources, makeState } from '../testing';
 import {
   TAPS_PER_SECOND,
   buyEverything,
+  catchesEveryPhenomenon,
   catchesPhenomenon,
   describeStuck,
   playStep,
@@ -194,5 +195,35 @@ describe('describeStuck', () => {
     expect(text).toContain('playTime=42s');
     expect(text).toContain('crunches=2');
     expect(text).toContain('singularities=7');
+  });
+});
+
+describe('playStep and phenomena', () => {
+  it('catches the first phenomenon and lets the second one expire', () => {
+    let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
+    let firstCaught = false;
+    let secondSeen = false;
+    for (let i = 0; i < 600 && !(secondSeen && s.stats.phenomenon === null); i++) {
+      s = playStep(s, 1);
+      if (s.stats.phenomenaSeen === 1 && !firstCaught) {
+        // Cazado en el mismo paso en que apareció.
+        firstCaught = true;
+        expect(s.stats.phenomenon).toBeNull();
+        expect(s.prestige.phenomenaCaught.quantum).toBe(1);
+      }
+      if (s.stats.phenomenaSeen === 2) secondSeen = true;
+    }
+    expect(firstCaught).toBe(true);
+    expect(secondSeen).toBe(true);
+    // El segundo se fue sin cazarse.
+    expect(s.stats.phenomenon).toBeNull();
+    expect(s.prestige.phenomenaCaught.quantum).toBe(1);
+  });
+
+  it('catches every phenomenon with the catch-all policy', () => {
+    let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
+    for (let i = 0; i < 400; i++) s = playStep(s, 1, catchesEveryPhenomenon);
+    expect(s.prestige.phenomenaCaught.quantum).toBe(s.stats.phenomenaSeen);
+    expect(s.stats.phenomenaSeen).toBeGreaterThan(2);
   });
 });

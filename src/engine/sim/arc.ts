@@ -149,6 +149,11 @@ export function decisionsPerWindow(
   );
 }
 
+/** Fracción de toque de la primera ventana de la era (informativo); null si no hubo muestra. */
+export function firstTapShare(report: ArcReport, era: EraId): number | null {
+  return report.tapShare.find((s) => s.era === era)?.share ?? null;
+}
+
 /** Fracción de toque mínima por era (las muestras de esa era). */
 export function minTapShare(report: ArcReport, era: EraId): number | null {
   const shares = report.tapShare.filter((s) => s.era === era).map((s) => s.share);
