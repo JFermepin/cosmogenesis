@@ -53,6 +53,7 @@ export {
   type ConstantUnlockStatus,
 } from './prestige';
 export { isStateValid } from './validate';
+export { cosmicTimeSeconds } from './cosmic-time';
 export { addProduction, tick, type TickResult } from './tick';
 export {
   buyEra,

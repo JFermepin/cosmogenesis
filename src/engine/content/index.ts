@@ -33,3 +33,4 @@ export {
   PRESTIGE_RESOURCE,
   SINGULARITY_GAIN,
 } from './prestige';
+export { COSMIC_NOW_SECONDS, COSMIC_TIME_K, ERA_COSMIC_START_SECONDS } from './cosmic-time';
