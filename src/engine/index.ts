@@ -20,6 +20,7 @@ export { activeArchetype, archetypeFor, pendingArchetype } from './archetypes';
 export { progressEvents, updateMilestones, updateProgress, type ProgressEvents } from './progress';
 export {
   constantEffects,
+  bulkCost,
   constantFactor,
   eraTapMultiplier,
   generatorCost,
@@ -28,6 +29,7 @@ export {
   heatCap,
   heatTapMultiplier,
   levelFactor,
+  maxAffordable,
   nextThreshold,
   offlineEfficiency,
   permanentFactor,
@@ -72,10 +74,12 @@ export {
 export {
   buyEra,
   buyGenerator,
+  buyGeneratorMany,
   buyProject,
   buyUpgrade,
   canBuyEra,
   canBuyGenerator,
+  canBuyGeneratorMany,
   canBuyProject,
   canBuyUpgrade,
   canRedHotBurst,

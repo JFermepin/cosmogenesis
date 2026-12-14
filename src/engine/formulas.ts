@@ -1,3 +1,4 @@
+import { AFFORD_TOLERANCE, canAfford } from './afford';
 import { activeArchetype, archetypeFactor, archetypeGeneratorFactor } from './archetypes';
 import { D, snapDecimal, type Decimal, type DecimalSource } from './decimal';
 import {
@@ -82,6 +83,30 @@ export function generatorCost(state: GameState, id: GeneratorId): Decimal {
       .mul(D(growth).pow(state.generators[id]))
       .mul(constantFactor(state, id, 'generatorCost')),
   );
+}
+
+/**
+ * Lo que cuestan las próximas `count` unidades de un generador (suma geométrica):
+ * costo actual × (growth^count − 1) / (growth − 1).
+ */
+export function bulkCost(state: GameState, id: GeneratorId, count: number): Decimal {
+  if (!(count >= 1)) return D(0);
+  const growth = D(GENERATORS[id].cost.growth);
+  return snapDecimal(generatorCost(state, id).mul(growth.pow(count).sub(1)).div(growth.sub(1)));
+}
+
+/** Cuántas unidades del generador alcanza a pagar el saldo actual (0 si ninguna). */
+export function maxAffordable(state: GameState, id: GeneratorId): number {
+  const { resource, growth } = GENERATORS[id].cost;
+  const balance = state.resources[resource];
+  const unit = generatorCost(state, id);
+  if (balance.lt(unit.mul(1 - AFFORD_TOLERANCE))) return 0;
+  const g = D(growth);
+  // n = floor(log_g(saldo · (g − 1) / costo + 1)); se corrige ±1 por redondeo.
+  let n = Math.max(1, Math.floor(balance.mul(g.sub(1)).div(unit).add(1).log(g).toNumber()));
+  while (n > 1 && !canAfford(balance, bulkCost(state, id, n))) n--;
+  while (canAfford(balance, bulkCost(state, id, n + 1))) n++;
+  return n;
 }
 
 /** THRESHOLD_FACTOR elevado a la cantidad de umbrales alcanzados por el generador. */

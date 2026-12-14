@@ -10,16 +10,25 @@ import {
   type EraId,
   type UpgradeId,
 } from './content';
-import { resourceRatePerSecond, tapValue } from './formulas';
+import {
+  bulkCost,
+  generatorCost,
+  maxAffordable,
+  resourceRatePerSecond,
+  tapValue,
+} from './formulas';
+import { canAfford } from './afford';
 import { bigCrunch } from './prestige';
 import { tick } from './tick';
 import {
   buyGenerator,
+  buyGeneratorMany,
   buyProject,
   buyEra,
   buyUpgrade,
   canBuyEra,
   canBuyGenerator,
+  canBuyGeneratorMany,
   canBuyProject,
   canBuyUpgrade,
   canRedHotBurst,
@@ -388,5 +397,61 @@ describe('red-hot burst', () => {
       makeState({ starsProduced: 1e6, upgrades: ['redHot'], generators: { fluctuation: 5 } }),
     );
     expect(bigCrunch(s).stats.lastBurstAt).toBeNull();
+  });
+});
+
+describe('bulkCost and maxAffordable', () => {
+  it('bulkCost(1) is the unit cost and bulkCost(n) the sum of buying one by one', () => {
+    const s = makeState({ generators: { fluctuation: 3 } });
+    expect(bulkCost(s, 'fluctuation', 1).eq(generatorCost(s, 'fluctuation'))).toBe(true);
+    let sum = D(0);
+    let t = s;
+    for (let i = 0; i < 10; i++) {
+      sum = sum.add(generatorCost(t, 'fluctuation'));
+      t = { ...t, generators: { ...t.generators, fluctuation: t.generators.fluctuation.add(1) } };
+    }
+    expect(bulkCost(s, 'fluctuation', 10).toNumber()).toBeCloseTo(sum.toNumber(), 6);
+  });
+
+  it('bulkCost of less than one unit is 0', () => {
+    expect(bulkCost(makeState(), 'fluctuation', 0).eq(0)).toBe(true);
+  });
+
+  it('maxAffordable is the most units the balance pays', () => {
+    const s = makeState({ resources: { energy: 1000 } });
+    const n = maxAffordable(s, 'fluctuation');
+    expect(n).toBeGreaterThan(1);
+    expect(canAfford(s.resources.energy, bulkCost(s, 'fluctuation', n))).toBe(true);
+    expect(canAfford(s.resources.energy, bulkCost(s, 'fluctuation', n + 1))).toBe(false);
+    expect(maxAffordable(makeState({ resources: { energy: 39 } }), 'fluctuation')).toBe(0);
+  });
+});
+
+describe('buyGeneratorMany', () => {
+  it('buys ×10 only if the ten are affordable', () => {
+    const cost10 = bulkCost(makeState(), 'fluctuation', 10);
+    const poor = makeState({ resources: { energy: cost10.mul(0.99) } });
+    expect(buyGeneratorMany(poor, 'fluctuation', 10)).toBe(poor);
+    const rich = makeState({ resources: { energy: cost10 } });
+    const next = buyGeneratorMany(rich, 'fluctuation', 10);
+    expect(next.generators.fluctuation.toNumber()).toBe(10);
+    expect(next.resources.energy.toNumber()).toBeCloseTo(0, 6);
+  });
+
+  it("'max' buys everything the balance pays, and nothing when it pays none", () => {
+    const s = makeState({ resources: { energy: 1000 } });
+    const n = maxAffordable(s, 'fluctuation');
+    expect(buyGeneratorMany(s, 'fluctuation', 'max').generators.fluctuation.toNumber()).toBe(n);
+    const broke = makeState();
+    expect(buyGeneratorMany(broke, 'fluctuation', 'max')).toBe(broke);
+  });
+
+  it('rejects counts that are not whole and positive, and locked generators', () => {
+    const s = makeState({ resources: { energy: 1e6 } });
+    expect(buyGeneratorMany(s, 'fluctuation', 0)).toBe(s);
+    expect(buyGeneratorMany(s, 'fluctuation', 1.5)).toBe(s);
+    expect(canBuyGeneratorMany(s, 'fluctuation', -1)).toBe(false);
+    expect(s.unlocked.generators).not.toContain('protonCapture');
+    expect(buyGeneratorMany(s, 'protonCapture', 'max')).toBe(s);
   });
 });
