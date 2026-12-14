@@ -1,21 +1,26 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Animated from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { ERA_RESOURCES, visibleResources, type EraId, type ResourceId } from '@/engine';
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
-import { stripResources } from './hud-model';
+import { heroResource, stripResources } from './hud-model';
 import { useResourceCounter } from './use-resource-counter';
 
-/** Los recursos de la era que no son el héroe: una tira compacta dentro de la hoja. */
+/**
+ * Los recursos de la era elegida en la hoja, salvo el héroe del HUD: una tira compacta. Con una era
+ * anterior elegida (o ya pasada de era) entra también su recurso elemental.
+ */
 export function ResourceStrip({ era }: { era: EraId }) {
   const ids = useGameStore(
-    useShallow((s) =>
-      stripResources(
-        era,
-        visibleResources(s.game).filter((id) => ERA_RESOURCES[era].includes(id)),
-      ),
-    ),
+    useShallow((s) => {
+      const visible = visibleResources(s.game);
+      return stripResources(
+        visible.filter((id) => ERA_RESOURCES[era].includes(id)),
+        heroResource(s.game.unlocked.eras, visible),
+      );
+    }),
   );
   if (ids.length === 0) return null;
   return (
@@ -32,7 +37,8 @@ export function ResourceStrip({ era }: { era: EraId }) {
 }
 
 function StripItem({ id }: { id: ResourceId }) {
-  const { ref, bumpStyle, onLayout, name, amount, a11yLabel } = useResourceCounter(id, {
+  const { t } = useTranslation();
+  const { ref, bumpStyle, onLayout, name, amount, rate, a11yLabel } = useResourceCounter(id, {
     inSheet: true,
   });
   return (
@@ -52,6 +58,9 @@ function StripItem({ id }: { id: ResourceId }) {
           {amount}
         </Text>
       </View>
+      <Text style={[type.muted, styles.rate]} numberOfLines={1}>
+        {t('resourceBar.rate', { value: rate })}
+      </Text>
     </Animated.View>
   );
 }
@@ -70,5 +79,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   amountBox: { minWidth: 28 },
+  rate: { fontSize: 15, fontVariant: ['tabular-nums'] },
   amount: { fontSize: 20, height: 22, textAlignVertical: 'center', fontVariant: ['tabular-nums'] },
 });

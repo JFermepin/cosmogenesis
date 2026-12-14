@@ -1,12 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useShallow } from 'zustand/react/shallow';
-import { ERA_RESOURCES, visibleResources, type EraId } from '@/engine';
+import { visibleResources, type EraId } from '@/engine';
 import { heroResource } from '@/components/hud-model';
 import { ResourceHero } from '@/components/resource-hero';
 import { SettingsButton } from '@/components/settings-button';
-import { useSelectedEra } from '@/hooks/use-selected-era';
+import { useCurrentEra } from '@/hooks/use-current-era';
 import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
 import { spacing, type } from '@/theme';
@@ -19,7 +18,8 @@ import { durationParts } from '@/utils/format-duration';
  */
 export function Hud() {
   const insets = useSafeAreaInsets();
-  const era = useSelectedEra();
+  // El título y el héroe siguen a la era actual, no a la que se mira en la hoja.
+  const era = useCurrentEra();
   return (
     <View
       // Lo que no es un contador deja pasar el toque al cosmos.
@@ -32,7 +32,7 @@ export function Hud() {
       <View style={styles.left} pointerEvents="box-none">
         <EraTitle era={era} />
         <UniverseClock />
-        <Hero era={era} />
+        <Hero />
       </View>
       <SettingsButton />
     </View>
@@ -66,15 +66,8 @@ function UniverseClock() {
   );
 }
 
-function Hero({ era }: { era: EraId }) {
-  const hero = useGameStore(
-    useShallow((s) =>
-      heroResource(
-        era,
-        visibleResources(s.game).filter((id) => ERA_RESOURCES[era].includes(id)),
-      ),
-    ),
-  );
+function Hero() {
+  const hero = useGameStore((s) => heroResource(s.game.unlocked.eras, visibleResources(s.game)));
   return hero === null ? null : <ResourceHero id={hero} />;
 }
 

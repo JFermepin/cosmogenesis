@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { D, createInitialState } from '@/engine';
+import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore } from '@/store/game-store';
@@ -56,24 +57,24 @@ describe('ResourceHero', () => {
 });
 
 describe('ResourceStrip', () => {
-  it('lists the visible resources of the era except the hero', async () => {
-    const game = createInitialState();
-    game.resources.gas = D(10);
-    game.resources.star = D(5);
-    game.resources.carbon = D(3);
-    resetGameStore(game);
+  it('lists the visible resources of the era except the hero, with their rate', async () => {
+    resetGameStore(makeState({ era: 'stellar', resources: { gas: 10, star: 5, carbon: 3 } }));
     await render(<ResourceStrip era="stellar" />);
     expect(screen.queryByText(es.resource.gas)).toBeNull();
     expect(screen.getByText(es.resource.star)).toBeTruthy();
     expect(screen.getByText(es.resource.carbon)).toBeTruthy();
+    expect(screen.getAllByText(es.resourceBar.rate.replace('{{value}}', '0')).length).toBe(2);
+  });
+
+  it('shows the previous era element once the new hero took over the top', async () => {
+    resetGameStore(makeState({ era: 'nucleosynthesis', resources: { energy: 50, hydrogen: 5 } }));
+    await render(<ResourceStrip era="quantum" />);
+    expect(screen.getByText(es.resource.energy)).toBeTruthy();
   });
 
   it('renders nothing when the hero is the only resource', async () => {
-    const game = createInitialState();
-    game.resources.gas = D(10);
-    resetGameStore(game);
+    resetGameStore(makeState({ era: 'stellar', resources: { gas: 10 } }));
     await render(<ResourceStrip era="stellar" />);
-    expect(screen.queryByText(es.resource.gas)).toBeNull();
     expect(screen.toJSON()).toBeNull();
   });
 });
