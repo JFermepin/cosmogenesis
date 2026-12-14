@@ -340,6 +340,9 @@
     "buyA11y": "Completar {{name}} por {{cost}} {{resource}}",
     "completed": "Completado"
   },
+  "hud": {
+    "sinceBigBang": "{{time}} desde el Big Bang"
+  },
   "resourceBar": {
     "rate": "+{{value}}/s",
     "a11y": "{{resource}}: {{amount}}, +{{rate}} por segundo"

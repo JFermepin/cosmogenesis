@@ -24,6 +24,7 @@ jest.mock('@/screens/journal', () => ({ JournalScreen: () => null }));
 jest.mock('@/screens/universe', () => ({ UniverseScreen: () => null }));
 jest.mock('@/screens/upgrades', () => ({ UpgradesScreen: () => null }));
 jest.mock('@/components/era-selector', () => ({ EraSelector: () => null }));
+jest.mock('@/components/resource-strip', () => ({ ResourceStrip: () => null }));
 
 jest.setTimeout(30_000);
 

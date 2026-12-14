@@ -16,6 +16,8 @@ import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { expoHapticsPlayer } from '@/audio/expo-haptics-player';
 import { EraSelector } from '@/components/era-selector';
+import { ResourceStrip } from '@/components/resource-strip';
+import { useSelectedEra } from '@/hooks/use-selected-era';
 import { ConstantsScreen } from '@/screens/constants';
 import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
 import { JournalScreen } from '@/screens/journal';
@@ -87,6 +89,7 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   const reduceMotion = useReducedMotion();
   const sheet = useUiStore((s) => s.sheet);
   const dragging = useUiStore((s) => s.sheetDragging);
+  const era = useSelectedEra();
   const badge = useGameStore((s) => crunchUnlocksPurchase(s.game));
   const [topHeight, setTopHeight] = useState(0);
 
@@ -253,6 +256,7 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
               accessibilityElementsHidden={low}
               importantForAccessibility={low ? 'no-hide-descendants' : 'auto'}
             >
+              <ResourceStrip era={era} />
               <EraSelector />
             </Animated.View>
           )}
