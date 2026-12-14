@@ -5,8 +5,13 @@ import type { GameState } from './state';
 
 /** Primero los generadores de más arriba en la cadena, para que no los ahoguen los de abajo. */
 export const AUTOBUY_ORDER = [...GENERATOR_IDS].reverse();
-/** Tope de pasadas: tiene que fallar, no colgarse, si el contenido se rompe. */
-const MAX_AUTOBUY_PASSES = 100;
+/**
+ * Tope fijo de pasadas. Hace falta más de una porque una compra puede desbloquear un generador que
+ * ya se recorrió (y se salteó por bloqueado) en la misma pasada. Normalmente converge en 2; si no
+ * lo hiciera, se corta y se devuelve lo alcanzado: este código corre en el bucle del juego y no
+ * puede lanzar ni colgarse.
+ */
+const MAX_AUTOBUY_PASSES = 10;
 
 /** Si la era tiene comprada su mejora de autocompra (esté prendida o no). */
 export function hasAutobuy(state: GameState, era: EraId): boolean {
@@ -33,15 +38,16 @@ export function autobuyStep(state: GameState): GameState {
   for (let pass = 0; pass < MAX_AUTOBUY_PASSES; pass++) {
     const before = s;
     for (const id of ids) s = buyGeneratorMany(s, id, 'max');
-    if (s === before) return s;
+    if (s === before) break;
   }
-  throw new Error('autobuyStep did not settle');
+  return s;
 }
 
 /** Prende o apaga la autocompra de una era. Misma referencia si ya estaba así. */
 export function setAutobuy(state: GameState, era: EraId, on: boolean): GameState {
   const off = state.prestige.autobuyOff;
   if (on !== off.includes(era)) return state;
-  const autobuyOff = on ? off.filter((id) => id !== era) : [...off, era];
+  // En orden de eras, para que dos estados equivalentes se guarden igual.
+  const autobuyOff = ERA_IDS.filter((id) => (id === era ? !on : off.includes(id)));
   return { ...state, prestige: { ...state.prestige, autobuyOff } };
 }

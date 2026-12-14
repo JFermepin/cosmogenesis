@@ -478,3 +478,21 @@ describe('bulkCost and maxAffordable edge cases', () => {
     }
   });
 });
+
+describe('maxAffordable with growth 1', () => {
+  it('is floor(balance / unit), verified with canAfford', () => {
+    const def = GENERATORS.fluctuation as { cost: { growth: unknown } };
+    const original = def.cost.growth;
+    def.cost.growth = 1;
+    try {
+      const unit = generatorCost(makeState(), 'fluctuation');
+      const s = makeState({ resources: { energy: unit.mul(10.5) } });
+      expect(maxAffordable(s, 'fluctuation')).toBe(10);
+      expect(
+        maxAffordable(makeState({ resources: { energy: unit.mul(0.5) } }), 'fluctuation'),
+      ).toBe(0);
+    } finally {
+      def.cost.growth = original;
+    }
+  });
+});

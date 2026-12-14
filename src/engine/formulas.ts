@@ -105,8 +105,11 @@ export function maxAffordable(state: GameState, id: GeneratorId): number {
   const unit = generatorCost(state, id);
   if (balance.lt(unit.mul(1 - AFFORD_TOLERANCE))) return 0;
   const g = D(growth);
-  // n = floor(log_g(saldo · (g − 1) / costo + 1)); se corrige ±1 por redondeo.
-  const estimate = balance.mul(g.sub(1)).div(unit).add(1).log(g).toNumber();
+  // n = floor(log_g(saldo · (g − 1) / costo + 1)); se corrige ±1 por redondeo. Con growth 1 el
+  // costo es lineal: n = floor(saldo / costo).
+  const estimate = g.eq(1)
+    ? balance.div(unit).toNumber()
+    : balance.mul(g.sub(1)).div(unit).add(1).log(g).toNumber();
   if (!Number.isFinite(estimate)) return 1;
   let n = Math.max(1, Math.floor(estimate));
   // Más allá de 2^53 un entero ya no cambia al sumarle 1: no hay nada que corregir (y los
