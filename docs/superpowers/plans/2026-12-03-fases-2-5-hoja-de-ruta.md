@@ -204,11 +204,14 @@ Resueltos: todos los pendientes de la revisión de Fase 3 que iban en la tarea 1
 - **Hecho (4 chats):** engine (prólogo, eras comprables, bonos por umbral, arquetipos, calor con recompensa, guardado v2), layout de pantalla única con hoja inferior, visuales del cosmos (prólogo, Big Bang, tres transiciones de era, Big Crunch, capas por mejora), logo "JFG Labs" y tutorial de 6 pasos hasta la primera mejora. Plan del chat 4: `2026-12-13-fase-6-chat4-expandido.md`.
 - **Revisión de cierre:** Opus sobre `main..fase-6`, sin hallazgos importantes. Arreglados: tutorial solo en el primer universo y modo contemplar sin contar con otra ruta encima.
 - **Ícono:** se queda el agujero negro pixel; el adaptive icon entra en la zona segura.
+- **Agregado tras probar en el celular (2026-12-13, chat 4):** intro con logotipo (vaso de laboratorio y marco), revelado del vacío de 12 s en el arranque en frío y después de cada Big Crunch (el "Tocá" 0,35 s después), logo teñido con velo sobre la escena viva al retomar, avisos (resumen offline) después del logo, primera vez de cada animación larga no salteable (`seenAnimations` en los ajustes del dispositivo), arreglos del menú, del tutorial y del título/sonido del enfriamiento. Plan: `2026-12-13-fase-6-intro-revelado.md`.
+- **Chat 5 (extra, de ajustes finales):** el autor tiene más ajustes antes de cerrar la fase. Después: medir fps del shader en el celular, `npx jest --no-cache`, `npx expo install --check` (decisión sobre los 8 paquetes) y merge de `fase-6` a `main` con `superpowers:finishing-a-development-branch`.
 
 ### Pendientes para la Fase 7 (Rendimiento) y siguientes
 - **Medir en Android medio:** costo del shader en cuántica y en el horno de fusión; el fondo del prólogo se redibuja en cada frame desde el primer toque (opción: volver a `bgFps` sin onda activa).
 - **Visual sin reproducir:** "las capas viejas desaparecen de golpe en el pico del destello" no se encontró en el código (el `keep` de actores y capas ya baja a ~0 antes del pico). Si se ve en el celular, anotar transición y elemento.
 - **Anillo viejo de `cooling`** junto al frente de onda: bajarlo solo si se ve recargado.
+- **Eras oscuras → Estelar y Disco:** su título y sonido salen al empezar la fase del destello; el pico llega 250 ms / 80 ms después (en `cooling` ya se corrigió). Ajustar si se ve desfasado.
 - **Director de secuencias** (`director.ts`): si un cue no salteable arranca otra secuencia, el cierre cancela la nueva. Latente hoy; arreglar llamando a `clear()` antes de correr los cues.
 - **Rótulo de tiempo** (`time-label.tsx`): un `key` por `showTimeLabels` evita el índice viejo cuando una secuencia reemplaza a otra (cosmético).
 - **Balance:** la ráfaga al rojo vivo suma a `starsProduced` y el simulador no la modela.
