@@ -12,6 +12,11 @@ export interface TickResult {
   discarded: boolean;
 }
 
+/**
+ * Avanza `dtSeconds` de juego. El ciclo de fenómenos solo es fiel con `dt <= PHENOMENON.visibleSeconds`:
+ * con un salto mayor se descarta el visible y se reprograma el próximo desde el final (sin
+ * fenómenos offline ni en segundo plano).
+ */
 export function tick(state: GameState, dtSeconds: number): TickResult {
   if (!state.bigBangDone) return { state, discarded: false };
   if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {

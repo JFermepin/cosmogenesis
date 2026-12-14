@@ -88,9 +88,12 @@ export function advancePhenomena(state: GameState, dt: number): GameState {
   if (phenomenon !== null) {
     const goneAt = phenomenon.appearedAt + PHENOMENON.visibleSeconds;
     if (phenomenon.era === era && now < goneAt) return state;
-    return withPhenomenon(state, null, Math.max(now, goneAt) + phenomenonDelay(state));
+    // Vencido o de otra era: se va ahora y el próximo se programa desde ahora (nunca más lejos
+    // que MAX_DELAY).
+    return withPhenomenon(state, null, now + phenomenonDelay(state));
   }
-  // Un próximo imposible (reloj que retrocedió, valor corrupto) se trata como ninguno.
+  // Un próximo imposible se trata como ninguno: el caso real es un guardado corrupto o editado
+  // (`playTimeSeconds` no retrocede en el juego).
   if (nextPhenomenonAt === null || nextPhenomenonAt > now + MAX_DELAY) {
     return withPhenomenon(state, null, now + phenomenonDelay(state));
   }
@@ -108,6 +111,10 @@ export function catchPhenomenon(state: GameState): GameState {
   if (phenomenon === null) return state;
   // Un fenómeno de una era que no está abierta (guardado raro) no cuenta ni paga.
   if (!state.unlocked.eras.includes(phenomenon.era)) return state;
+  // Uno que ya venció (se fue y todavía no se avanzó el ciclo) no se puede atrapar.
+  if (state.stats.playTimeSeconds >= phenomenon.appearedAt + PHENOMENON.visibleSeconds) {
+    return state;
+  }
   const produced = addProduction(state, PHENOMENON.rewardSeconds);
   const caught = state.prestige.phenomenaCaught;
   const next = updateProgress({
