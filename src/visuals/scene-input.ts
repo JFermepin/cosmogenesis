@@ -47,7 +47,8 @@ export function withPreviewPhenomenon(
   input: SceneInput,
   phenomenon: ScenePhenomenon | null,
 ): SceneInput {
-  return phenomenon === null ? input : { ...input, phenomenon };
+  // Nunca tapa un fenómeno real: uno que se pueda cazar tiene que verse.
+  return phenomenon === null || input.phenomenon ? input : { ...input, phenomenon };
 }
 
 /** Cambia solo si cambian las unidades de la era: sirve para no recalcular actores en cada tick. */

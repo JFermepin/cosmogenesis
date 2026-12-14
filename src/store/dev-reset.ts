@@ -1,4 +1,5 @@
 import { useFxStore } from '@/visuals/fx/fx-store';
+import { stopPhenomenonPreview } from '@/visuals/phenomenon-preview';
 import { getDirector } from '@/visuals/sequence/instance';
 import { resetGameStore } from './game-store';
 import { persistSeenReset, persistTutorialStep, saveNow } from './persistence';
@@ -13,6 +14,7 @@ import { useUiStore } from './ui-store';
  */
 export function resetProgress(): void {
   getDirector()?.skip();
+  stopPhenomenonPreview();
   const fx = useFxStore.getState();
   fx.clearWaitingTitles();
   fx.hideTimeLabels();

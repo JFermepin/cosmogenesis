@@ -31,3 +31,13 @@ describe('SceneInput.phenomenon', () => {
     );
   });
 });
+
+describe('withPreviewPhenomenon and a real phenomenon', () => {
+  it('never covers a real phenomenon with the preview', () => {
+    const real = { ...preview, id: 99 };
+    const input = { ...INITIAL_SCENE_INPUT, phenomenon: real };
+    expect(withPreviewPhenomenon(input, { ...preview, id: -1 })).toBe(input);
+    const none = { ...INITIAL_SCENE_INPUT, phenomenon: null };
+    expect(withPreviewPhenomenon(none, preview).phenomenon).toEqual(preview);
+  });
+});
