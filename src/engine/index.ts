@@ -30,10 +30,12 @@ export {
   productionPerSecond,
   projectCost,
   resourceRatePerSecond,
+  tapGains,
   tapValue,
   thresholdMultiplier,
   tierValue,
   type ConstantEffectView,
+  type TapGain,
 } from './formulas';
 export {
   bigCrunch,

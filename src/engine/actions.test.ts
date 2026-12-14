@@ -1,5 +1,12 @@
 import { D, type Decimal } from './decimal';
-import { ERAS, PROJECTS, PROLOGUE_TAPS, RED_HOT_BURST, TIERED_UPGRADES } from './content';
+import {
+  ERAS,
+  PROJECTS,
+  PROLOGUE_TAPS,
+  RED_HOT_BURST,
+  TAP_RATE_FRACTION,
+  TIERED_UPGRADES,
+} from './content';
 import { resourceRatePerSecond, tapValue } from './formulas';
 import { bigCrunch } from './prestige';
 import { tick } from './tick';
@@ -32,6 +39,48 @@ describe('tap', () => {
   it('can unlock things', () => {
     const s = tap(makeState({ resources: { energy: 199 } }));
     expect(s.unlocked.generators).toContain('quarkField');
+  });
+});
+
+describe('tap in every unlocked era', () => {
+  it('pays the base resource of each unlocked era at once, without choosing an era', () => {
+    const s = tap(makeState({ era: 'stellar' }));
+    expect(s.resources.energy.toNumber()).toBe(1);
+    expect(s.resources.hydrogen.toNumber()).toBe(1);
+    expect(s.resources.gas.toNumber()).toBe(1);
+  });
+
+  it('pays nothing for eras that are still locked', () => {
+    const s = tap(makeState({ era: 'nucleosynthesis' }));
+    expect(s.resources.hydrogen.toNumber()).toBe(1);
+    expect(s.resources.gas.toNumber()).toBe(0);
+  });
+
+  it('scales with the production of each resource once it is worth more than 1', () => {
+    const state = makeState({
+      era: 'nucleosynthesis',
+      generators: { fluctuation: 100, protonCapture: 400 },
+    });
+    const after = tap(state);
+    for (const resource of ['energy', 'hydrogen'] as const) {
+      const rate = resourceRatePerSecond(state, resource);
+      expect(rate.gt(20)).toBe(true);
+      const gained = after.resources[resource].sub(state.resources[resource]);
+      expect(gained.eq(rate.mul(TAP_RATE_FRACTION))).toBe(true);
+    }
+  });
+
+  it('applies the tap multipliers and the heat to every era', () => {
+    const state = makeState({
+      era: 'nucleosynthesis',
+      upgrades: ['vacuumResonance'],
+      prestige: { tieredLevels: { stellarForge: 1 } },
+    });
+    const cold = tap(state, 0);
+    expect(cold.resources.hydrogen.toNumber()).toBe(3);
+    const hot = tap(state, 1);
+    expect(hot.resources.hydrogen.gt(cold.resources.hydrogen)).toBe(true);
+    expect(hot.resources.hydrogen.eq(hot.resources.energy)).toBe(true);
   });
 });
 

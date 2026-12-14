@@ -17,7 +17,7 @@ describe('CosmosZone', () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
     resetUiStore();
     resetGameStore(makeState());
-    await render(<CosmosZone era="quantum" />);
+    await render(<CosmosZone />);
     now.mockReturnValue(8_000);
     await fireEvent(screen.getByLabelText(es.universe.tap), 'accessibilityAction', {
       nativeEvent: { actionName: 'activate' },

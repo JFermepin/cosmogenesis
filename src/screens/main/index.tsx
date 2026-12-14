@@ -14,7 +14,6 @@ import { shouldContemplate } from '@/components/sheet/contemplate';
 import { BottomSheet } from '@/components/sheet/bottom-sheet';
 import { lower } from '@/components/sheet/sheet-model';
 import { SettingsButton } from '@/components/settings-button';
-import { useSelectedEra } from '@/hooks/use-selected-era';
 import { detonate } from '@/screens/prologue/detonate';
 import { StudioLogo } from '@/screens/logo/studio-logo';
 import { PrologueScreen } from '@/screens/prologue/prologue-screen';
@@ -61,7 +60,6 @@ const CONTEMPLATE_CHECK_MS = 1000;
  */
 export function MainScreen() {
   const { t } = useTranslation();
-  const era = useSelectedEra();
   const pathname = usePathname();
   // Con Ajustes (u otra ruta) encima, el canvas no se ve: se pausa. La hoja translúcida ya cubre
   // el cosmos, así que el canvas nunca se atenúa.
@@ -261,7 +259,7 @@ export function MainScreen() {
               pointerEvents={falling ? 'none' : 'box-none'}
               importantForAccessibility={falling ? 'no-hide-descendants' : 'auto'}
             >
-              <CosmosZone era={era} />
+              <CosmosZone />
             </View>
             <Animated.View
               style={[StyleSheet.absoluteFill, chromeStyle]}

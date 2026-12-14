@@ -1,6 +1,6 @@
-import { D, TAP_RESOURCE, TIERED_UPGRADES, buyTier, tap, tapValue } from '@/engine';
+import { D, TIERED_UPGRADES, buyTier, tap, tapValue } from '@/engine';
 import { makeState } from '@/engine/testing';
-import { tapGain } from './tap-gain';
+import { currentTapGain } from './tap-gain';
 
 const HEATS = [0, 0.5, 1];
 
@@ -16,21 +16,34 @@ function forgedState(level: number) {
   return state;
 }
 
-describe('tapGain', () => {
+describe('currentTapGain', () => {
   const levels = [0, 1, TIERED_UPGRADES.stellarForge.tiers.length];
 
   it.each(levels.flatMap((level) => HEATS.map((heat) => [level, heat] as const)))(
-    'matches the energy the engine pays (forge level %i, heat %f)',
+    'matches what the engine pays in the current era (forge level %i, heat %f)',
     (level, heat) => {
       const state = forgedState(level);
       expect(state.prestige.tieredLevels.stellarForge).toBe(level);
-      const paid = tap(state, heat).resources[TAP_RESOURCE].sub(state.resources[TAP_RESOURCE]);
-      expect(tapGain(state, heat).eq(paid)).toBe(true);
+      const gain = currentTapGain(state, heat);
+      expect(gain?.resource).toBe('energy');
+      const paid = tap(state, heat).resources.energy.sub(state.resources.energy);
+      expect(gain?.amount.eq(paid)).toBe(true);
     },
   );
 
+  it('shows the most advanced unlocked era, and the engine pays that resource too', () => {
+    const state = makeState({ era: 'stellar', generators: { fluctuation: 100 } });
+    const gain = currentTapGain(state, 0);
+    expect(gain?.resource).toBe('gas');
+    expect(tap(state).resources.gas.eq(state.resources.gas.add(gain?.amount ?? 0))).toBe(true);
+  });
+
+  it('has no gain before the Big Bang', () => {
+    expect(currentTapGain(makeState({ bigBangDone: false }), 0)).toBeNull();
+  });
+
   it('with heat 0 it is the base tap value', () => {
     const state = forgedState(1);
-    expect(tapGain(state, 0).eq(tapValue(state))).toBe(true);
+    expect(currentTapGain(state, 0)?.amount.eq(tapValue(state))).toBe(true);
   });
 });

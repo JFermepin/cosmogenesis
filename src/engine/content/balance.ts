@@ -1,10 +1,12 @@
 import type { DecimalSource } from '../decimal';
-import type { ResourceId } from './ids';
 
-/** Energía que da un toque sin mejoras. */
+/** Lo que da un toque sin mejoras, por era desbloqueada: el mínimo de cada recurso de toque. */
 export const TAP_BASE: DecimalSource = 1;
-/** Recurso que produce el toque. */
-export const TAP_RESOURCE: ResourceId = 'energy';
+/**
+ * Fracción de la producción por segundo del recurso de cada era que suma un toque (si supera
+ * `TAP_BASE`): con 5 toques por segundo, +25 % sobre lo que la era produce sola.
+ */
+export const TAP_RATE_FRACTION = 0.05;
 
 /** Cantidades de un generador que multiplican su producción por THRESHOLD_FACTOR (Fase 6). */
 export const GENERATOR_THRESHOLDS = [10, 25, 50, 100] as const;

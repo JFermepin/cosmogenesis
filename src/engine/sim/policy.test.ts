@@ -6,22 +6,19 @@ import {
   PERMANENT_UPGRADE_IDS,
   PROJECTS,
   PROJECT_IDS,
-  TAP_RESOURCE,
   UPGRADE_IDS,
   type ResourceId,
 } from '../content';
 import { canBuyGenerator, canBuyProject, canBuyUpgrade } from '../actions';
-import { resourceRatePerSecond, tapValue } from '../formulas';
+import { resourceRatePerSecond, tapGains } from '../formulas';
 import { constantLevels } from '../state';
 import { eraResources, makeState } from '../testing';
 import {
   TAPS_PER_SECOND,
-  TAP_WORTHWHILE_FRACTION,
   buyEverything,
   describeStuck,
   playStep,
   prestigeLeftToBuy,
-  shouldTap,
   spendPrestige,
 } from './policy';
 
@@ -67,38 +64,8 @@ describe('buyEverything', () => {
   });
 });
 
-describe('shouldTap', () => {
-  /**
-   * Fluctuaciones para quedar entre el umbral sin primordialEchoes y con ella. 30 está después
-   * del umbral de 25 (producción ×4), que mueve el rango respecto del de 100 anterior.
-   */
-  const between = 30;
-
-  it('taps at the start, with no automatic energy', () => {
-    expect(shouldTap(makeState())).toBe(true);
-  });
-
-  it('stops tapping when taps are a small fraction of automatic energy', () => {
-    const s = makeState({ generators: { fluctuation: 1e6 } });
-    expect(shouldTap(s)).toBe(false);
-  });
-
-  it('keeps tapping with primordialEchoes where it would not without it', () => {
-    const base = makeState({ generators: { fluctuation: between } });
-    const echoes = makeState({
-      generators: { fluctuation: between },
-      prestige: { permanentUpgrades: ['primordialEchoes'] },
-    });
-    const rate = resourceRatePerSecond(base, TAP_RESOURCE).mul(TAP_WORTHWHILE_FRACTION);
-    expect(tapValue(base).mul(TAPS_PER_SECOND).lt(rate)).toBe(true);
-    expect(tapValue(echoes).mul(TAPS_PER_SECOND).gte(rate)).toBe(true);
-    expect(shouldTap(base)).toBe(false);
-    expect(shouldTap(echoes)).toBe(true);
-  });
-});
-
 describe('playStep', () => {
-  it('taps while automatic energy is low, then advances time', () => {
+  it('taps while time advances', () => {
     const s = playStep(makeState(), 5);
     expect(s.stats.playTimeSeconds).toBe(5);
     expect(s.resources.energy.gt(0) || s.generators.fluctuation.gt(0)).toBe(true);
@@ -107,7 +74,8 @@ describe('playStep', () => {
   it('taps exactly TAPS_PER_SECOND times per second', () => {
     const s = makeState();
     const next = playStep(s, 1);
-    expect(next.resources.energy.eq(tapValue(s).mul(TAPS_PER_SECOND))).toBe(true);
+    const [gain] = tapGains(s);
+    expect(next.resources.energy.eq(gain.amount.mul(TAPS_PER_SECOND))).toBe(true);
   });
 
   it('rejects a dt that does not give a whole number of taps', () => {
@@ -120,10 +88,11 @@ describe('playStep', () => {
     expect(() => playStep(makeState(), NaN)).toThrow();
   });
 
-  it('does not tap with high automatic production: energy is only production', () => {
+  it('keeps tapping with high automatic production: the tap adds on top of it', () => {
     const s = makeState({ generators: { fluctuation: 1e6 } });
     const next = playStep(s, 5);
-    expect(next.resources.energy.eq(resourceRatePerSecond(s, 'energy').mul(5))).toBe(true);
+    // Lo que se compra con los toques puede subir la producción: alcanza con que supere la automática.
+    expect(next.resources.energy.gt(resourceRatePerSecond(s, 'energy').mul(5))).toBe(true);
   });
 });
 

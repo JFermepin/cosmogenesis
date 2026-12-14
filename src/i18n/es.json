@@ -305,7 +305,7 @@
   },
   "universe": {
     "tap": "Perturbar el vacío",
-    "tapHint": "+{{value}} de energía",
+    "tapHint": "+{{value}} de {{resource}}",
     "rockyPlanetHint": "El planeta rocoso requiere {{name}} (mejora permanente)."
   },
   "generators": {

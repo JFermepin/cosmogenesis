@@ -6,7 +6,6 @@ import {
   PROLOGUE_TAPS,
   RED_HOT_BURST,
   RESOURCE_IDS,
-  TAP_RESOURCE,
   UPGRADES,
   type EraId,
   type GeneratorId,
@@ -15,7 +14,7 @@ import {
 } from './content';
 import { canAfford, spend } from './afford';
 import { updateProgress } from './progress';
-import { generatorCost, heatTapMultiplier, projectCost, tapValue } from './formulas';
+import { generatorCost, projectCost, tapGains } from './formulas';
 import type { Decimal } from './decimal';
 import type { GameState } from './state';
 import { addProduction } from './tick';
@@ -31,14 +30,17 @@ function withEntry<K extends string>(
   return next;
 }
 
-/** `heat`: calor del momento (0..1), lo calcula la UI. Default 0: sin calor. */
+/**
+ * Un toque paga el recurso de toque de cada era desbloqueada (ver `tapGains`).
+ * `heat`: calor del momento (0..1), lo calcula la UI. Default 0: sin calor.
+ */
 export function tap(state: GameState, heat = 0): GameState {
   if (!state.bigBangDone) return state;
-  const value = tapValue(state).mul(heatTapMultiplier(state, heat));
-  return updateProgress({
-    ...state,
-    resources: withEntry(state.resources, TAP_RESOURCE, state.resources[TAP_RESOURCE].add(value)),
-  });
+  let resources = state.resources;
+  for (const gain of tapGains(state, heat)) {
+    resources = withEntry(resources, gain.resource, resources[gain.resource].add(gain.amount));
+  }
+  return updateProgress({ ...state, resources });
 }
 
 export function canBuyGenerator(state: GameState, id: GeneratorId): boolean {

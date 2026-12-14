@@ -11,12 +11,18 @@ export {
   PROLOGUE_TAPS,
   RED_HOT_BURST,
   TAP_BASE,
-  TAP_RESOURCE,
+  TAP_RATE_FRACTION,
   THRESHOLD_FACTOR,
   type GeneratorThreshold,
 } from './balance';
 export { MILESTONES } from './milestones';
-export { ERA_RESOURCES, GENERATORS_BY_ERA, PROJECTS_BY_ERA, UPGRADES_BY_ERA } from './by-era';
+export {
+  ERA_RESOURCES,
+  GENERATORS_BY_ERA,
+  PROJECTS_BY_ERA,
+  TAP_RESOURCE_BY_ERA,
+  UPGRADES_BY_ERA,
+} from './by-era';
 export { CONSTANTS } from './constants';
 export { PERMANENT_UPGRADES } from './permanent-upgrades';
 export { TIERED_UPGRADES } from './tiered-upgrades';

@@ -1,8 +1,22 @@
-import { ERA_RESOURCES, GENERATORS_BY_ERA, PROJECTS_BY_ERA, UPGRADES_BY_ERA } from './by-era';
+import {
+  ERA_RESOURCES,
+  GENERATORS_BY_ERA,
+  PROJECTS_BY_ERA,
+  TAP_RESOURCE_BY_ERA,
+  UPGRADES_BY_ERA,
+} from './by-era';
 import { GENERATOR_IDS, UPGRADE_IDS } from './ids';
 import { UPGRADES } from './upgrades';
 
 describe('content grouped by era', () => {
+  it('taps the first resource of each era with generators', () => {
+    expect(TAP_RESOURCE_BY_ERA).toEqual({
+      quantum: 'energy',
+      nucleosynthesis: 'hydrogen',
+      stellar: 'gas',
+    });
+  });
+
   it('groups generators by era in content order', () => {
     expect(GENERATORS_BY_ERA.quantum).toEqual(['fluctuation', 'quarkField', 'confinement']);
     expect(GENERATORS_BY_ERA.planet).toEqual([]);

@@ -3,20 +3,16 @@ import { makeState } from '@/engine/testing';
 import { gainedResources, shouldPayBurst } from './burst';
 
 describe('shouldPayBurst', () => {
-  it('pays only when red hot fired, the tap produces and the burst is off cooldown', () => {
-    expect(shouldPayBurst({ redHot: true, producing: true, canBurst: true })).toBe(true);
+  it('pays only when red hot fired and the burst is off cooldown', () => {
+    expect(shouldPayBurst({ redHot: true, canBurst: true })).toBe(true);
   });
 
   it('does not pay on cooldown', () => {
-    expect(shouldPayBurst({ redHot: true, producing: true, canBurst: false })).toBe(false);
-  });
-
-  it('does not pay when the tap does not produce', () => {
-    expect(shouldPayBurst({ redHot: true, producing: false, canBurst: true })).toBe(false);
+    expect(shouldPayBurst({ redHot: true, canBurst: false })).toBe(false);
   });
 
   it('does not pay without red hot', () => {
-    expect(shouldPayBurst({ redHot: false, producing: true, canBurst: true })).toBe(false);
+    expect(shouldPayBurst({ redHot: false, canBurst: true })).toBe(false);
   });
 });
 

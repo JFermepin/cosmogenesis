@@ -305,7 +305,7 @@
   },
   "universe": {
     "tap": "Disturb the vacuum",
-    "tapHint": "+{{value}} energy",
+    "tapHint": "+{{value}} {{resource}}",
     "rockyPlanetHint": "The rocky planet requires {{name}} (permanent upgrade)."
   },
   "generators": {

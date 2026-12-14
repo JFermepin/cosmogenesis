@@ -6,13 +6,11 @@ import {
   PERMANENT_UPGRADES,
   PERMANENT_UPGRADE_IDS,
   PROJECT_IDS,
-  TAP_RESOURCE,
   UPGRADE_IDS,
   type ConstantId,
 } from '../content';
 import { buyEra, buyGenerator, buyProject, buyUpgrade, igniteBigBang, tap } from '../actions';
 import { D, type Decimal } from '../decimal';
-import { resourceRatePerSecond, tapValue } from '../formulas';
 import {
   buyPermanentUpgrade,
   canBuyPermanentUpgrade,
@@ -30,13 +28,8 @@ import { tick } from '../tick';
 
 /** Primero los generadores de más arriba en la cadena, para que no los ahoguen los de abajo. */
 export const BUY_ORDER = [...GENERATOR_IDS].reverse();
-/** Toques por segundo mientras la energía automática es baja. */
+/** Toques por segundo del jugador simulado. */
 export const TAPS_PER_SECOND = 5;
-/**
- * Un jugador activo sigue tocando mientras el toque aporte al menos esta fracción (10%) de la
- * energía automática. Así las mejoras de toque (p. ej. primordialEchoes) siguen valiendo.
- */
-export const TAP_WORTHWHILE_FRACTION = 0.1;
 /** Tolerancia para aceptar `TAPS_PER_SECOND * dtSeconds` como entero. */
 const TAP_COUNT_EPSILON = 1e-9;
 /** Tope de pasadas de compra por paso: tiene que fallar, no colgarse, si el contenido se rompe. */
@@ -59,14 +52,8 @@ export function buyEverything(state: GameState): GameState {
   throw new Error('buyEverything did not settle');
 }
 
-/** Toca si la energía por toques es al menos `TAP_WORTHWHILE_FRACTION` de la automática. */
-export function shouldTap(state: GameState): boolean {
-  const tapRate = tapValue(state).mul(TAPS_PER_SECOND);
-  return tapRate.gte(resourceRatePerSecond(state, TAP_RESOURCE).mul(TAP_WORTHWHILE_FRACTION));
-}
-
 /**
- * Un paso de `dtSeconds`: toques (si `shouldTap`), compras y tick.
+ * Un paso de `dtSeconds`: toques (el jugador activo siempre toca), compras y tick.
  * `dtSeconds` tiene que ser > 0, y `TAPS_PER_SECOND * dtSeconds` tiene que ser entero
  * (tolerancia 1e-9) para que la cantidad de toques sea exacta; si no, tira un Error.
  */
@@ -80,9 +67,7 @@ export function playStep(state: GameState, dtSeconds: number): GameState {
   let s = state;
   // El jugador simulado detona el Big Bang en cuanto empieza el universo.
   if (!s.bigBangDone) s = igniteBigBang(s);
-  if (shouldTap(s)) {
-    for (let i = 0; i < taps; i++) s = tap(s);
-  }
+  for (let i = 0; i < taps; i++) s = tap(s);
   s = buyEverything(s);
   const result = tick(s, dtSeconds);
   if (result.discarded) throw new Error('tick discarded');

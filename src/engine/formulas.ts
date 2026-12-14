@@ -3,6 +3,7 @@ import { D, snapDecimal, type Decimal, type DecimalSource } from './decimal';
 import {
   ARCHETYPES,
   CONSTANTS,
+  ERA_IDS,
   CONSTANT_IDS,
   GENERATORS,
   GENERATOR_IDS,
@@ -12,11 +13,14 @@ import {
   PERMANENT_UPGRADES,
   PROJECTS,
   TAP_BASE,
+  TAP_RATE_FRACTION,
+  TAP_RESOURCE_BY_ERA,
   THRESHOLD_FACTOR,
   TIERED_UPGRADES,
   UPGRADES,
   type ConstantEffect,
   type ConstantId,
+  type EraId,
   type GeneratorId,
   type GeneratorThreshold,
   type ProjectId,
@@ -155,6 +159,28 @@ export function tapValue(state: GameState): Decimal {
     }, D(TAP_BASE))
     .mul(permanentFactor(state, 'tapMultiplier'))
     .mul(archetypeFactor(state, 'tapMultiplier'));
+}
+
+/** Lo que suma un toque de un recurso de toque: una era, su recurso y la cantidad. */
+export interface TapGain {
+  era: EraId;
+  resource: ResourceId;
+  amount: Decimal;
+}
+
+/**
+ * Lo que paga un toque con `heat`, en orden de eras: el recurso de toque de cada era desbloqueada.
+ * Cada uno vale `tapValue × max(1, TAP_RATE_FRACTION × lo que ese recurso produce por segundo) ×
+ * calor`: nunca queda en nada y escala con el progreso.
+ */
+export function tapGains(state: GameState, heat = 0): TapGain[] {
+  const factor = tapValue(state).mul(heatTapMultiplier(state, heat));
+  return ERA_IDS.flatMap((era) => {
+    const resource = TAP_RESOURCE_BY_ERA[era];
+    if (resource === undefined || !state.unlocked.eras.includes(era)) return [];
+    const share = resourceRatePerSecond(state, resource).mul(TAP_RATE_FRACTION);
+    return [{ era, resource, amount: snapDecimal(factor.mul(share.gt(1) ? share : D(1))) }];
+  });
 }
 
 /** Eficiencia del progreso offline (Fase 4): base × efectos `offlineEfficiency` activos. */

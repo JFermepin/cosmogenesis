@@ -1,5 +1,5 @@
 import { feedback } from '@/audio';
-import { RED_HOT_BURST, TAP_RESOURCE, canRedHotBurst } from '@/engine';
+import { RED_HOT_BURST, canRedHotBurst, tapGains } from '@/engine';
 import i18n, { currentLanguage } from '@/i18n';
 import { useGameStore } from '@/store/game-store';
 import { formatNumber } from '@/utils/format-number';
@@ -8,7 +8,7 @@ import { launchTrail } from './fx/purchase-fx';
 import { useFxStore } from './fx/fx-store';
 import { createHeatMeter } from './heat-meter';
 import { windowToCanvas } from './layout-registry';
-import { tapGain } from './tap-gain';
+import { currentTapGain } from './tap-gain';
 import type { Point } from './visual-events';
 import { emitVisual } from './visual-bus';
 
@@ -33,40 +33,40 @@ function payBurst(from: Point): boolean {
 }
 
 /**
- * Toque en el cosmos, en coordenadas de ventana. `producing`: la era elegida produce con el toque
- * (Era cuántica); si no, tocar es solo visual. El calor sube la ganancia del toque y, al llegar al
- * rojo vivo, paga una ráfaga de producción (si no está en enfriamiento).
+ * Toque en el cosmos, en coordenadas de ventana. Produce el recurso de toque de cada era
+ * desbloqueada (sin importar la era elegida) y muestra la ganancia de la era actual. El calor sube
+ * la ganancia y, al llegar al rojo vivo, paga una ráfaga de producción (si no está en enfriamiento).
  */
-export function tapCosmos(windowX: number, windowY: number, producing: boolean): void {
+export function tapCosmos(windowX: number, windowY: number): void {
   const now = performance.now();
   const at = windowToCanvas(windowX, windowY);
   const { heat, redHot } = meter.tap(now);
   emitVisual({ type: 'tap', x: at.x, y: at.y, heat });
   feedback.tap(heat);
   const fx = useFxStore.getState();
-  if (producing) {
-    const store = useGameStore.getState();
-    // Lo que paga este toque se calcula antes de tocar: es lo que sube la energía.
-    const gain = tapGain(store.game, heat);
-    store.tap(heat);
+  const store = useGameStore.getState();
+  // Lo que paga este toque se calcula antes de tocar: es lo que suben los contadores.
+  const gains = tapGains(store.game, heat);
+  const shown = currentTapGain(store.game, heat);
+  store.tap(heat);
+  if (shown !== null) {
     fx.add({
       kind: 'float',
       at,
       text: i18n.t('fx.gain', {
-        value: formatNumber(gain, currentLanguage() === 'es' ? ',' : '.'),
+        value: formatNumber(shown.amount, currentLanguage() === 'es' ? ',' : '.'),
       }),
       size: 26 + heat * 14,
       tone: 'gain',
     });
-    if (now - lastBumpAt > BUMP_EVERY_MS) {
-      lastBumpAt = now;
-      fx.bump(TAP_RESOURCE);
-    }
+  }
+  if (now - lastBumpAt > BUMP_EVERY_MS) {
+    lastBumpAt = now;
+    for (const { resource } of gains) fx.bump(resource);
   }
   if (redHot) {
     const pay = shouldPayBurst({
       redHot,
-      producing,
       canBurst: canRedHotBurst(useGameStore.getState().game),
     });
     const paid = pay && payBurst(at);

@@ -28,6 +28,17 @@ export const GENERATORS_BY_ERA = byEra<GeneratorId>(GENERATOR_IDS, (id) => GENER
 export const UPGRADES_BY_ERA = byEra<UpgradeId>(UPGRADE_IDS, (id) => UPGRADES[id].era);
 export const PROJECTS_BY_ERA = byEra<ProjectId>(PROJECT_IDS, (id) => PROJECTS[id].era);
 
+/**
+ * Recurso que produce el toque en cada era: el del primer generador de la era (energía, hidrógeno,
+ * gas). Una era sin generadores no tiene.
+ */
+export const TAP_RESOURCE_BY_ERA: Readonly<Partial<Record<EraId, ResourceId>>> = Object.fromEntries(
+  ERA_IDS.flatMap((era) => {
+    const first = GENERATORS_BY_ERA[era][0];
+    return first === undefined ? [] : [[era, GENERATORS[first].produces.resource]];
+  }),
+);
+
 /** Recursos que gastan o producen los generadores y proyectos de cada era, en orden de contenido. */
 export const ERA_RESOURCES: Readonly<Record<EraId, readonly ResourceId[]>> = Object.fromEntries(
   ERA_IDS.map((era) => {
