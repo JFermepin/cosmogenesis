@@ -66,6 +66,24 @@ describe('fillPhenomenonUniforms', () => {
     expect(u[AT + 2]).toBeCloseTo(0.5);
   });
 
+  it('draws a first phenomenon whatever its id, including -1 and 0 (the preview ids)', () => {
+    for (const id of [-1, 0, -2, 5]) {
+      const u = fresh();
+      fillPhenomenonUniforms(
+        u,
+        AT,
+        createPhenomenonTrack(),
+        geo,
+        withPhenomenon(id, 10, 1),
+        100,
+        false,
+        1,
+      );
+      expect(u[AT + 2]).toBeGreaterThan(0);
+      expect(u[AT + 7]).toBeCloseTo(1);
+    }
+  });
+
   it('starts a phenomenon with what it already showed in game time', () => {
     const u = fresh();
     fillPhenomenonUniforms(

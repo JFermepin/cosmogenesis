@@ -13,7 +13,7 @@ export const PHENOMENON_BURST_SECONDS = 0.9;
 
 /** Lo que el renderer recuerda del fenómeno (posiciones en celdas, tiempos en `clock.time`). */
 export interface PhenomenonTrack {
-  /** `id` del último fenómeno visto (-1: ninguno). */
+  /** `id` del último fenómeno visto (NaN: ninguno). */
   id: number;
   bornAt: number;
   burstAt: number;
@@ -24,7 +24,8 @@ export interface PhenomenonTrack {
 
 export function createPhenomenonTrack(): PhenomenonTrack {
   'worklet';
-  return { id: -1, bornAt: 0, burstAt: -1e9, burstX: 0, burstY: 0, burstKind: 0 };
+  // NaN como "ninguno": `NaN !== x` es siempre verdadero, así que ningún id (ni -1 ni 0) lo iguala.
+  return { id: Number.NaN, bornAt: 0, burstAt: -1e9, burstX: 0, burstY: 0, burstKind: 0 };
 }
 
 /**
