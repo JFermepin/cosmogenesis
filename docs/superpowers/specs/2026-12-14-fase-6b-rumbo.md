@@ -42,4 +42,36 @@ Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games
 | 5 | **Eras nuevas y más duración** (p. ej. galaxias, sistema solar) | Pocas eras, termina rápido | 1, 2 |
 | 6 | **Final animado**: el planeta rocoso se vuelve la Tierra, paso del tiempo | Falta un cierre | 5 |
 
+## Decisiones de rumbo (aprobadas por el autor el 14/12/2026)
+
+### Frente 1 — De manual a automático
+- **Escalera de 4 pasos en cada era** (se repite en cada era y en cada universo):
+  1. **Toque**: mejora barata (< 1 min de entrar a la era), ×N al toque de esa era.
+  2. **Calor**: el calor multiplica el toque de esa era hasta ×K; la Forja (prestige) se suma encima.
+  3. **Fenómenos**: empiezan a aparecer los fenómenos de esa era.
+  4. **Autocompra**: compra sola los generadores de esa era; se puede apagar.
+- El toque paga un **valor fijo en la escala de cada era** (deja de escalar con la producción): domina al entrar a la era y pierde peso solo.
+- **Fenómenos**: destello fundido con el shader cuyo brillo se apaga a medida que está por irse. Cada era tiene el suyo (espuma cuántica, destello de fusión, supernova…). Tocarlo da **producción adelantada** (unos 30–60 s de lo que produce el universo). No hay fenómenos offline.
+- **Ráfaga al rojo vivo**: deja de ser gratis; se desbloquea con una mejora única en la era cuántica ("Al rojo vivo").
+- **Prestige**: la Forja se queda; se suma una mejora por niveles con Singularidades para la **frecuencia de fenómenos**, con tope.
+- Botones de compra **×1 / ×10 / ×máx** desde el principio.
+- Simulador: toca cuando le conviene, caza una fracción de los fenómenos (no un jugador perfecto) y usa la autocompra.
+
+### Frente 2 — Mejoras con identidad
+- 2–3 mejoras extra por era, de cuatro tipos: **sinergia** (un generador potencia a otro según cantidad), **puente entre eras** (una era nueva potencia una vieja), **abaratar** (el costo de un generador crece más lento), **fenómeno mejorado** (el fenómeno de la era da algo extra).
+- Cada mejora deja un **cambio permanente en el universo**, con una transición breve al comprarla (maquetas en el spec del frente).
+- Los ×2 de generador actuales se quedan.
+
+### Frentes 3 y 5 — Duración y eras
+- Objetivo **mediano**: ~15–20 h activas, ~4–7 días reales con 1 h por día. Primera era en ~4–5 min; cada era siguiente ~1,5–2× más larga.
+- **7 eras**: Cuántica → Nucleosíntesis → Estelar → **Galáctica** (nueva) → **Sistema solar** (nueva) → Planeta (pasa a tener generadores) → **Tierra viva** (nueva: océanos, química prebiótica, primera célula). Hay que actualizar el reloj cósmico.
+
+### Frente 4 — Diario
+- ~3–4 entradas por era (~25) más arquetipos: 2–3 rápidas y después espaciadas, ligadas a hitos profundos (100 de un generador, la autocompra de la era, cazar 10 fenómenos de la era, primer crunch, un arquetipo).
+- Las entradas bloqueadas se **ven con pista y barra de progreso** ("??? · Cazá 10 destellos cuánticos · 6/10").
+
+### Frente 6 — Final
+- El juego termina en la **primera vida**: el planeta rocoso se enfría, aparecen los océanos (Tierra azul), acercamiento a la primera célula, el reloj cósmico corre hasta hoy (13.800 millones de años).
+- **El juego sigue** después del final (crunches, diario, arquetipos pendientes); el final se puede volver a ver en Ajustes > Ver animaciones.
+
 Se mantiene: `src/engine` puro con TDD, números `Decimal`, contenido como datos, todo texto por i18n, animaciones fundidas con el shader y con su botón en Ajustes > Ver animaciones.
