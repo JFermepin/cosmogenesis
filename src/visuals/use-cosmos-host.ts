@@ -4,7 +4,14 @@ import type { GameState } from '@/engine';
 import { useGameStore } from '@/store/game-store';
 import { useSettingsStore } from '@/store/settings-store';
 import type { SceneInput } from './cosmos/types';
-import { actorsKey, sameSceneInput, sceneActorsFor, sceneInputFrom } from './scene-input';
+import { usePreviewPhenomenon } from './phenomenon-preview';
+import {
+  actorsKey,
+  sameSceneInput,
+  sceneActorsFor,
+  sceneInputFrom,
+  withPreviewPhenomenon,
+} from './scene-input';
 import { sceneActors, sceneInput } from './visual-bus';
 
 /**
@@ -19,7 +26,10 @@ export function useCosmosHost(dimmed: boolean): void {
     let last: SceneInput | null = null;
     let lastKey = '';
     const sync = (game: GameState) => {
-      const next = sceneInputFrom(game, flags);
+      const next = withPreviewPhenomenon(
+        sceneInputFrom(game, flags),
+        usePreviewPhenomenon.getState().phenomenon,
+      );
       if (last === null || !sameSceneInput(last, next)) {
         last = next;
         sceneInput.set(next);
@@ -31,8 +41,14 @@ export function useCosmosHost(dimmed: boolean): void {
       }
     };
     sync(useGameStore.getState().game);
-    return useGameStore.subscribe((state, previous) => {
+    const offGame = useGameStore.subscribe((state, previous) => {
       if (state.game !== previous.game) sync(state.game);
     });
+    // La vista previa de un fenómeno (Ajustes) cambia la escena sin tocar la partida.
+    const offPreview = usePreviewPhenomenon.subscribe(() => sync(useGameStore.getState().game));
+    return () => {
+      offGame();
+      offPreview();
+    };
   }, [dimmed, reduceMotion, shake]);
 }

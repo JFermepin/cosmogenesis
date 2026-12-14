@@ -36,12 +36,13 @@ import { SkipLayer, skipGraceMs } from '@/visuals/fx/skip-layer';
 import { useFirstViewLock } from '@/visuals/fx/use-first-view-lock';
 import { TutorialOverlay } from '@/tutorial/tutorial-overlay';
 import { useTutorial } from '@/tutorial/use-tutorial';
-import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
+import { setCanvasFrame, setCosmosZone, zoneToCanvas } from '@/visuals/layout-registry';
 import { createAppLiveDeps } from '@/visuals/app-live-deps';
 import { previewSpec } from '@/visuals/dev-previews';
 import { createLiveHandler, playSequence } from '@/visuals/live-dispatch';
 import type { LiveDeps } from '@/visuals/live-dispatch';
 import { createScheduler } from '@/visuals/live-schedule';
+import { playPhenomenonPreview } from '@/visuals/phenomenon-preview';
 import { createDirector } from '@/visuals/sequence/director';
 import { getDirector, setDirector } from '@/visuals/sequence/instance';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
@@ -151,6 +152,24 @@ export function MainScreen() {
     // `markPreview` cambia en cada render pero solo marca un ref: no hace falta como dependencia.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [devPreview, pathname]);
+
+  // Solo desarrollo: Ajustes pide la vista previa de un fenómeno; aparece sobre la escena actual
+  // y estalla a los pocos segundos, sin tocar la partida.
+  const phenomenonPreview = useUiStore((s) => s.phenomenonPreview);
+  useEffect(() => {
+    if (!__DEV__ || phenomenonPreview === null || pathname !== '/') return;
+    const era = useUiStore.getState().takePhenomenonPreview();
+    if (era === null) return;
+    markPreview();
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    playPhenomenonPreview(era, {
+      emit: emitVisual,
+      schedule: (run, ms) => timers.push(setTimeout(run, ms)),
+      zoneToCanvas,
+    });
+    return () => timers.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phenomenonPreview, pathname]);
 
   // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
   // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.

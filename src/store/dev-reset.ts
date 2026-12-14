@@ -24,6 +24,7 @@ export function resetProgress(): void {
     contemplateBlocked: false,
     sequence: null,
     devPreview: null,
+    phenomenonPreview: null,
   });
   resetTutorialStore(0);
   persistTutorialStep(0);
