@@ -12,6 +12,8 @@ import {
   LAYER_UNIFORM_FLOATS,
   FRONT_UNIFORM_AT,
   FRONT_UNIFORM_FLOATS,
+  PHEN_UNIFORM_AT,
+  PHEN_UNIFORM_FLOATS,
   UNIFORM_COUNT,
   UNIFORM_ORDER,
 } from './scene-shader';
@@ -63,7 +65,7 @@ describe('cosmos shader uniforms', () => {
     expect(declared().map((u) => u.name)).toEqual([...UNIFORM_ORDER]);
   });
 
-  it('put the layer block right before the transition blocks, which are cleared every frame', () => {
+  it('put the layer block and then the phenomenon block right before the transition blocks', () => {
     const list = declared();
     const at = list.findIndex((u) => u.name === 'layerA');
     expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(LAYER_UNIFORM_AT);
@@ -74,8 +76,11 @@ describe('cosmos shader uniforms', () => {
       'pulseB',
     ]);
     expect(list.slice(at, at + 4).reduce((n, u) => n + u.floats, 0)).toBe(LAYER_UNIFORM_FLOATS);
-    expect(LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS).toBe(FX_UNIFORM_AT);
-    expect(list[at + 4].name).toBe('fxA');
+    expect(LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS).toBe(PHEN_UNIFORM_AT);
+    expect(list.slice(at + 4, at + 6).map((u) => u.name)).toEqual(['phenA', 'phenB']);
+    expect(list.slice(at + 4, at + 6).reduce((n, u) => n + u.floats, 0)).toBe(PHEN_UNIFORM_FLOATS);
+    expect(PHEN_UNIFORM_AT + PHEN_UNIFORM_FLOATS).toBe(FX_UNIFORM_AT);
+    expect(list[at + 6].name).toBe('fxA');
   });
 
   it('add up to UNIFORM_COUNT and the transition blocks come last', () => {
@@ -198,5 +203,24 @@ describe('cosmos shader cooling front', () => {
     for (const m of main.matchAll(/for \(([^)]*)\)/g)) {
       expect(m[1]).toMatch(/^int i = 1; i < 6; \+\+i$/);
     }
+  });
+});
+
+describe('cosmos shader phenomenon', () => {
+  const phen = COSMOS_SKSL.slice(
+    COSMOS_SKSL.indexOf('float phenLight'),
+    COSMOS_SKSL.indexOf('// Grietas del vacío'),
+  );
+
+  it('draws the phenomenon with no loops and float-only arithmetic', () => {
+    expect(phen.length).toBeGreaterThan(0);
+    expect(phen).not.toMatch(/\bfor\b|\bint\b/);
+    expect(phen).not.toMatch(/[^.\w]\d+\s*[*/+-]|[*/+-]\s*\d+[^.\d]/);
+  });
+
+  it('keeps the scene identical when phenA has no life and no burst', () => {
+    expect(COSMOS_SKSL).toMatch(
+      /if \(\(phenA\.z > 0\.0 \|\| phenA\.w > 0\.0\) && abs\(id - phenB\.x\) < 0\.5\)/,
+    );
   });
 });
