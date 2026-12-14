@@ -211,16 +211,36 @@ describe('cosmos shader phenomenon', () => {
     COSMOS_SKSL.indexOf('float phenLight'),
     COSMOS_SKSL.indexOf('// Grietas del vacío'),
   );
+  // Sin comentarios: el chequeo mira solo el código.
+  const code = phen.replace(/\/\/.*$/gm, '');
 
   it('draws the phenomenon with no loops and float-only arithmetic', () => {
     expect(phen.length).toBeGreaterThan(0);
-    expect(phen).not.toMatch(/\bfor\b|\bint\b/);
-    expect(phen).not.toMatch(/[^.\w]\d+\s*[*/+-]|[*/+-]\s*\d+[^.\d]/);
+    expect(code).toMatch(/float phenLight/);
+    expect(code).toMatch(/float phenShade/);
+    expect(code).not.toMatch(/\bfor\b|\bint\b/);
+    // Ningún entero suelto (los dígitos de `s1`, `float2` o `phenA` son parte de un nombre).
+    expect(code).not.toMatch(/(?<![\w.])\d+(?![\d.])/);
   });
 
   it('keeps the scene identical when phenA has no life and no burst', () => {
     expect(COSMOS_SKSL).toMatch(
       /if \(\(phenA\.z > 0\.0 \|\| phenA\.w > 0\.0\) && abs\(id - phenB\.x\) < 0\.5\)/,
     );
+  });
+
+  it('darkens the quantum bubble with phenShade, inside the same guard and before adding light', () => {
+    const guard = COSMOS_SKSL.slice(COSMOS_SKSL.indexOf('if ((phenA.z > 0.0 || phenA.w > 0.0)'));
+    expect(guard.indexOf('v *= phenShade(')).toBeGreaterThan(0);
+    expect(guard.indexOf('v *= phenShade(')).toBeLessThan(guard.indexOf('v += phenLight('));
+    expect(guard.indexOf('v += phenLight(')).toBeLessThan(guard.indexOf('}'));
+    // Solo la burbuja cuántica y solo mientras está visible: el resto es 1.0 (sin cambio).
+    expect(code).toMatch(/if \(phenB\.y >= 0\.5 \|\| phenA\.z <= 0\.0\) \{\s+return 1\.0;/);
+    expect(code).toMatch(/smoothstep\(0\.0, r, dist\)/);
+  });
+
+  it('skips far pixels before any work, beyond the widest burst ring (4 r)', () => {
+    expect(code).toMatch(/if \(dist > r \* 4\.0 \+ 12\.0\) \{\s+return 0\.0;/);
+    expect(code).toMatch(/r \* \(1\.0 \+ 3\.0 \* k\)/);
   });
 });

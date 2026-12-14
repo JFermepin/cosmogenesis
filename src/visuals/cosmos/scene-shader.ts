@@ -369,10 +369,17 @@ float phenLight(float2 p) {
   float2 d = p - phenA.xy;
   float r = max(phenB.z, 1.0);
   float dist = length(d);
+  // Corte temprano: el anillo del estallido llega a 4 r y su cola es despreciable 12 celdas después.
+  if (dist > r * 4.0 + 12.0) {
+    return 0.0;
+  }
   float t = phenB.w;
   float breath = 0.85 + 0.15 * sin(t * 4.0);
   float g = 0.0;
-  if (phenB.y < 0.5) {
+  if (phenA.z <= 0.0) {
+    // Solo el estallido: no hace falta calcular el brillo vivo.
+    g = 0.0;
+  } else if (phenB.y < 0.5) {
     // Burbuja: un anillo que late y un velo adentro.
     float x = (dist - r * breath) / 1.4;
     g = 0.9 * exp(-x * x) + 0.25 * max(0.0, 1.0 - dist / (r * breath));
@@ -400,6 +407,18 @@ float phenLight(float2 p) {
     burst = phenA.w * (0.9 * exp(-x * x) + 0.8 * phenA.w * exp(-dist * dist / (r * r)));
   }
   return glowV + burst;
+}
+
+// Sombra de la burbuja cuántica: el campo cuántico ya llega al tope de claridad en el núcleo, así que
+// sumar luz no se ve; un disco de vacío más quieto (más oscuro) da el contraste. 1.0 es "sin cambio":
+// otros tipos, sin vida visible o fuera del disco.
+float phenShade(float2 p) {
+  if (phenB.y >= 0.5 || phenA.z <= 0.0) {
+    return 1.0;
+  }
+  float r = max(phenB.z, 1.0);
+  float dist = length(p - phenA.xy);
+  return 1.0 - 0.45 * phenA.z * (1.0 - smoothstep(0.0, r, dist));
 }
 
 // Grietas del vacío del prólogo: los bordes de una red de celdas de Voronoi (18 celdas de lado) brillan
@@ -552,6 +571,7 @@ float sceneValue(float id, float f, float2 cell0) {
   if (abs(id - layerB.x) < 0.5) v += layerLight(id, cell + 0.5) * (1.0 - crunch);
   // Fenómeno: ilumina el propio fondo de su escena, también antes de las transiciones.
   if ((phenA.z > 0.0 || phenA.w > 0.0) && abs(id - phenB.x) < 0.5) {
+    v *= phenShade(cell + 0.5);
     v += phenLight(cell + 0.5) * (1.0 - crunch);
   }
   // cooling: más contraste con el calor, el universo que se apaga, el pulso, la onda y el sol.
