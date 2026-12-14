@@ -1,6 +1,7 @@
 import { RESOURCE_IDS, type EraId, type MilestoneId, type ResourceId } from './content';
 import type { Decimal } from './decimal';
 import { offlineEfficiency } from './formulas';
+import { restartPhenomena } from './phenomena';
 import { progressEvents } from './progress';
 import type { GameState } from './state';
 import { tick } from './tick';
@@ -46,7 +47,11 @@ function emptySummary(state: GameState, absentSeconds: number): OfflineSummary {
 export function simulateOffline(state: GameState, seconds: number): OfflineResult {
   const absent = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
   if (absent === 0 || !state.bigBangDone) {
-    return { state, summary: emptySummary(state, state.bigBangDone ? absent : 0), discarded: false };
+    return {
+      state,
+      summary: emptySummary(state, state.bigBangDone ? absent : 0),
+      discarded: false,
+    };
   }
 
   const credited = Math.min(absent, OFFLINE_CAP_SECONDS);
@@ -56,14 +61,15 @@ export function simulateOffline(state: GameState, seconds: number): OfflineResul
     return { state, summary: emptySummary(state, absent), discarded: true };
   }
 
-  const next: GameState = {
+  // Sin fenómenos offline: el visible se fue y el próximo se programa desde el regreso.
+  const next: GameState = restartPhenomena({
     ...result.state,
     stats: { ...result.state.stats, playTimeSeconds: state.stats.playTimeSeconds + credited },
     prestige: {
       ...result.state.prestige,
       lifetimeSeconds: state.prestige.lifetimeSeconds + credited,
     },
-  };
+  });
   const gains: Partial<Record<ResourceId, Decimal>> = {};
   for (const id of RESOURCE_IDS) {
     const diff = next.resources[id].sub(state.resources[id]);

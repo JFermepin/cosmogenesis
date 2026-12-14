@@ -61,6 +61,15 @@ export { isStateValid } from './validate';
 export { cosmicTimeSeconds } from './cosmic-time';
 export { addProduction, tick, type TickResult } from './tick';
 export {
+  advancePhenomena,
+  catchPhenomenon,
+  frontierEra,
+  phenomenaEra,
+  phenomenonDelay,
+  phenomenonInterval,
+  restartPhenomena,
+} from './phenomena';
+export {
   buyEra,
   buyGenerator,
   buyProject,

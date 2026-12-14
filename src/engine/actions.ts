@@ -17,7 +17,7 @@ import { updateProgress } from './progress';
 import { generatorCost, hasUpgradeEffect, projectCost, tapGains } from './formulas';
 import type { Decimal } from './decimal';
 import type { GameState } from './state';
-import { addProduction } from './tick';
+import { addProduction } from './production';
 import { isStateValid } from './validate';
 
 function withEntry<K extends string>(
