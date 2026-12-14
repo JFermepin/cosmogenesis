@@ -365,3 +365,59 @@ describe('activeArchetype', () => {
     expect(decodeSave(env)!.state.prestige.activeArchetype).toBe('fiery');
   });
 });
+
+describe('frente 1 fields', () => {
+  const roundTrip = (state: GameState) =>
+    decodeSave(
+      JSON.parse(
+        JSON.stringify(encodeSave({ state, pendingEvents: [] }, { sequence: 1, savedAt: 1 })),
+      ),
+    );
+
+  it('round-trips the phenomenon, the counters and the autobuy preference', () => {
+    const s = makeState({
+      prestige: { phenomenaCaught: { nucleosynthesis: 4 }, autobuyOff: ['quantum'] },
+    });
+    const busy: GameState = {
+      ...s,
+      stats: {
+        ...s.stats,
+        playTimeSeconds: 50,
+        phenomenon: { era: 'quantum', appearedAt: 45 },
+        nextPhenomenonAt: null,
+        phenomenaSeen: 3,
+      },
+    };
+    const loaded = roundTrip(busy)!;
+    expect(loaded.state.stats.phenomenon).toEqual({ era: 'quantum', appearedAt: 45 });
+    expect(loaded.state.stats.phenomenaSeen).toBe(3);
+    expect(loaded.state.prestige.phenomenaCaught.nucleosynthesis).toBe(4);
+    expect(loaded.state.prestige.autobuyOff).toEqual(['quantum']);
+  });
+
+  it('repairs a phenomenon that makes no sense instead of dropping the save', () => {
+    const env = JSON.parse(
+      JSON.stringify(
+        encodeSave({ state: makeState(), pendingEvents: [] }, { sequence: 1, savedAt: 1 }),
+      ),
+    );
+    env.state.stats.phenomenon = { era: 'nope', appearedAt: 1 };
+    env.state.stats.nextPhenomenonAt = 'soon';
+    env.state.stats.phenomenaSeen = -2;
+    const loaded = decodeSave(env)!;
+    expect(loaded).not.toBeNull();
+    expect(loaded.state.stats.phenomenon).toBeNull();
+    expect(loaded.state.stats.nextPhenomenonAt).toBeNull();
+    expect(loaded.state.stats.phenomenaSeen).toBe(0);
+  });
+
+  it('drops the slot when a lifetime counter is corrupt', () => {
+    const env = JSON.parse(
+      JSON.stringify(
+        encodeSave({ state: makeState(), pendingEvents: [] }, { sequence: 1, savedAt: 1 }),
+      ),
+    );
+    env.state.prestige.phenomenaCaught.quantum = 'many';
+    expect(decodeSave(env)).toBeNull();
+  });
+});

@@ -1,6 +1,7 @@
 import { D, type Decimal } from './decimal';
 import {
   CONSTANT_IDS,
+  ERA_IDS,
   GENERATOR_IDS,
   RESOURCE_IDS,
   TIERED_UPGRADE_IDS,
@@ -49,6 +50,16 @@ export interface PrestigeState {
   activeArchetype: ArchetypeId | null;
   /** Nivel de cada mejora por niveles (0 = sin comprar). */
   tieredLevels: Readonly<Record<TieredUpgradeId, number>>;
+  /** Fenómenos atrapados por era, de por vida (number: contador, como `crunches`). */
+  phenomenaCaught: Readonly<Record<EraId, number>>;
+  /** Eras con la autocompra apagada por el jugador (preferencia; sobrevive al Big Crunch). */
+  autobuyOff: readonly EraId[];
+}
+
+/** Un fenómeno visible: de qué era es y cuándo apareció (tiempo de juego del universo). */
+export interface ActivePhenomenon {
+  era: EraId;
+  appearedAt: number;
 }
 
 export interface GameState {
@@ -80,6 +91,12 @@ export interface GameState {
     starsProduced: Decimal;
     /** playTimeSeconds de la última ráfaga al rojo vivo; null si no hubo en este universo. */
     lastBurstAt: number | null;
+    /** Fenómeno visible ahora; null si no hay. */
+    phenomenon: ActivePhenomenon | null;
+    /** Cuándo aparece el próximo (tiempo de juego); null si no hay uno programado. */
+    nextPhenomenonAt: number | null;
+    /** Fenómenos que aparecieron en este universo (semilla del jitter). */
+    phenomenaSeen: number;
   };
   prestige: PrestigeState;
   /** false hasta detonar el Big Bang (prólogo); el Big Crunch lo vuelve a false. */
@@ -98,6 +115,11 @@ export function tieredLevels(
     TieredUpgradeId,
     number
   >;
+}
+
+/** Contador por era completo: las eras que falten valen 0. */
+export function eraCounts(counts: Partial<Record<EraId, number>> = {}): Record<EraId, number> {
+  return Object.fromEntries(ERA_IDS.map((id) => [id, counts[id] ?? 0])) as Record<EraId, number>;
 }
 
 /** Niveles de constantes completos: los que falten valen 0. */
@@ -122,6 +144,8 @@ export function createInitialPrestige(): PrestigeState {
     discoveredArchetypes: [],
     activeArchetype: null,
     tieredLevels: tieredLevels(),
+    phenomenaCaught: eraCounts(),
+    autobuyOff: [],
   };
 }
 
@@ -133,7 +157,14 @@ export function createInitialState(): GameState {
     projects: [],
     milestones: [],
     unlocked: { eras: [], generators: [], upgrades: [], projects: [] },
-    stats: { playTimeSeconds: 0, starsProduced: D(0), lastBurstAt: null },
+    stats: {
+      playTimeSeconds: 0,
+      starsProduced: D(0),
+      lastBurstAt: null,
+      phenomenon: null,
+      nextPhenomenonAt: null,
+      phenomenaSeen: 0,
+    },
     prestige: createInitialPrestige(),
     bigBangDone: false,
   });

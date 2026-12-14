@@ -1,4 +1,4 @@
-import { D } from '../decimal';
+import { D, type DecimalSource } from '../decimal';
 import {
   ARCHETYPES,
   ARCHETYPE_IDS,
@@ -133,15 +133,19 @@ describe('content integrity', () => {
     }
   });
 
-  it('tiered upgrades cost and give strictly more at each tier', () => {
+  it('tiered upgrades cost more and move their value further from 1 at each tier', () => {
     for (const id of TIERED_UPGRADE_IDS) {
-      const { tiers } = TIERED_UPGRADES[id];
+      const { tiers, effect } = TIERED_UPGRADES[id];
+      // El intervalo de los fenómenos baja con cada nivel; el techo del calor sube.
+      const down = effect === 'phenomenonInterval';
+      const better = (a: DecimalSource, b: DecimalSource) => (down ? D(a).lt(b) : D(a).gt(b));
       expect(tiers.length).toBeGreaterThan(0);
       tiers.forEach((tier, i) => {
         expect(D(tier.cost).gt(0)).toBe(true);
+        expect(better(tier.value, 1)).toBe(true);
         if (i > 0) {
           expect(D(tier.cost).gt(tiers[i - 1].cost)).toBe(true);
-          expect(D(tier.value).gt(tiers[i - 1].value)).toBe(true);
+          expect(better(tier.value, tiers[i - 1].value)).toBe(true);
         }
       });
     }

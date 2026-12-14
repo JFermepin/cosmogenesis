@@ -6,11 +6,18 @@ import {
   type GeneratorId,
   type ProjectId,
   type ResourceId,
+  type TieredUpgradeId,
   type UpgradeId,
 } from './content';
 import { archetypeFor } from './archetypes';
 import { updateProgress } from './progress';
-import { createInitialState, tieredLevels, type GameState, type PrestigeState } from './state';
+import {
+  createInitialState,
+  eraCounts,
+  tieredLevels,
+  type GameState,
+  type PrestigeState,
+} from './state';
 
 export interface StateOverrides {
   resources?: Partial<Record<ResourceId, DecimalSource>>;
@@ -18,7 +25,11 @@ export interface StateOverrides {
   upgrades?: UpgradeId[];
   projects?: ProjectId[];
   starsProduced?: DecimalSource;
-  prestige?: Partial<PrestigeState>;
+  /** Los registros por id pueden ser parciales: lo que falte vale 0. */
+  prestige?: Partial<Omit<PrestigeState, 'tieredLevels' | 'phenomenaCaught'>> & {
+    tieredLevels?: Partial<Record<TieredUpgradeId, number>>;
+    phenomenaCaught?: Partial<Record<EraId, number>>;
+  };
   /** Abre las eras hasta esta inclusive (como si se hubieran comprado). */
   era?: EraId;
   /** Default true: los tests arrancan después del Big Bang. */
@@ -46,6 +57,8 @@ function copyPrestige(prestige: PrestigeState): PrestigeState {
     permanentUpgrades: [...prestige.permanentUpgrades],
     discoveredArchetypes: [...prestige.discoveredArchetypes],
     tieredLevels: { ...tieredLevels(prestige.tieredLevels) },
+    phenomenaCaught: eraCounts(prestige.phenomenaCaught),
+    autobuyOff: [...prestige.autobuyOff],
   };
 }
 
@@ -70,7 +83,17 @@ export function makeState(overrides: StateOverrides = {}): GameState {
       ...base.stats,
       starsProduced: D(overrides.starsProduced ?? base.stats.starsProduced),
     },
-    prestige: copyPrestige(withArchetype({ ...base.prestige, ...overrides.prestige }, overrides)),
+    prestige: copyPrestige(
+      withArchetype(
+        {
+          ...base.prestige,
+          ...overrides.prestige,
+          tieredLevels: tieredLevels(overrides.prestige?.tieredLevels),
+          phenomenaCaught: eraCounts(overrides.prestige?.phenomenaCaught),
+        },
+        overrides,
+      ),
+    ),
     bigBangDone: overrides.bigBangDone ?? true,
     unlocked: {
       ...base.unlocked,

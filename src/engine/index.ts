@@ -4,7 +4,9 @@ export {
   constantLevels,
   createInitialPrestige,
   createInitialState,
+  eraCounts,
   tieredLevels,
+  type ActivePhenomenon,
   type GameState,
   type PrestigeState,
 } from './state';

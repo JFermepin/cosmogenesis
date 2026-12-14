@@ -1,0 +1,76 @@
+{
+  "saveVersion": 3,
+  "sequence": 11,
+  "savedAt": 1765700000000,
+  "state": {
+    "bigBangDone": true,
+    "resources": {
+      "energy": "7200",
+      "quark": "0",
+      "hadron": "0",
+      "hydrogen": "0",
+      "helium": "0",
+      "atom": "0",
+      "gas": "720",
+      "star": "0",
+      "carbon": "0",
+      "oxygen": "0",
+      "heavyElement": "0"
+    },
+    "generators": {
+      "fluctuation": "30",
+      "quarkField": "0",
+      "confinement": "0",
+      "protonCapture": "0",
+      "heliumSynthesis": "0",
+      "recombination": "0",
+      "gasCloud": "12",
+      "stellarCollapse": "0",
+      "tripleAlpha": "0",
+      "oxygenFusion": "0",
+      "supernova": "0"
+    },
+    "upgrades": ["strongerFluctuations", "redHot"],
+    "projects": [],
+    "milestones": ["quantumVacuum", "firstThreeMinutes", "darkAges"],
+    "unlocked": {
+      "eras": ["quantum", "nucleosynthesis", "stellar"],
+      "generators": ["fluctuation", "protonCapture", "gasCloud", "quarkField", "stellarCollapse"],
+      "upgrades": [
+        "strongerFluctuations",
+        "jeansInstability",
+        "vacuumResonance",
+        "redHot",
+        "deuteriumSpark",
+        "stellarWind"
+      ],
+      "projects": []
+    },
+    "stats": {
+      "playTimeSeconds": 3600,
+      "starsProduced": "50",
+      "lastBurstAt": 3500,
+      "phenomenon": { "era": "stellar", "appearedAt": 3590 },
+      "nextPhenomenonAt": null,
+      "phenomenaSeen": 7
+    },
+    "prestige": {
+      "singularities": "4",
+      "totalSingularities": "20",
+      "crunches": 3,
+      "lifetimeSeconds": 3600,
+      "constants": {
+        "active": { "gravity": 2, "fineStructure": 2, "darkEnergy": 0 },
+        "pending": { "gravity": 2, "fineStructure": 2, "darkEnergy": 0 }
+      },
+      "unlockedConstants": ["gravity", "fineStructure"],
+      "permanentUpgrades": [],
+      "discoveredArchetypes": ["fiery"],
+      "activeArchetype": "fiery",
+      "tieredLevels": { "stellarForge": 2, "phenomenonFrequency": 1 },
+      "phenomenaCaught": { "quantum": 12, "nucleosynthesis": 5, "stellar": 2, "planet": 0 },
+      "autobuyOff": ["quantum"]
+    }
+  },
+  "pendingEvents": []
+}

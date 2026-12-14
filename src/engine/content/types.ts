@@ -162,7 +162,10 @@ export interface ArchetypeDef {
  */
 export interface TieredUpgradeDef {
   id: TieredUpgradeId;
-  /** `heatTapCap`: techo del multiplicador del toque con calor al máximo (nivel 0: ×1). */
-  effect: 'heatTapCap';
+  /**
+   * `heatTapCap`: multiplica el techo del calor de cada era (nivel 0: ×1).
+   * `phenomenonInterval`: multiplica el intervalo entre fenómenos (nivel 0: ×1; baja por nivel).
+   */
+  effect: 'heatTapCap' | 'phenomenonInterval';
   tiers: readonly { cost: DecimalSource; value: DecimalSource }[];
 }

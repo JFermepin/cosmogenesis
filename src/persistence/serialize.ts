@@ -16,11 +16,14 @@ import {
   archetypeFor,
   createInitialPrestige,
   createInitialState,
+  eraCounts,
   isStateValid,
   isValidDecimal,
   updateProgress,
+  type ActivePhenomenon,
   type ConstantId,
   type Decimal,
+  type EraId,
   type GameState,
   type MilestoneId,
   type TieredUpgradeId,
@@ -53,7 +56,14 @@ export interface SerializedState {
   projects: string[];
   milestones: string[];
   unlocked: { eras: string[]; generators: string[]; upgrades: string[]; projects: string[] };
-  stats: { playTimeSeconds: number; starsProduced: string; lastBurstAt: number | null };
+  stats: {
+    playTimeSeconds: number;
+    starsProduced: string;
+    lastBurstAt: number | null;
+    phenomenon: { era: string; appearedAt: number } | null;
+    nextPhenomenonAt: number | null;
+    phenomenaSeen: number;
+  };
   prestige: {
     singularities: string;
     totalSingularities: string;
@@ -65,6 +75,8 @@ export interface SerializedState {
     discoveredArchetypes: string[];
     activeArchetype: string | null;
     tieredLevels: Record<string, number>;
+    phenomenaCaught: Record<string, number>;
+    autobuyOff: string[];
   };
 }
 
@@ -105,6 +117,9 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         playTimeSeconds: state.stats.playTimeSeconds,
         starsProduced: str(state.stats.starsProduced),
         lastBurstAt: state.stats.lastBurstAt,
+        phenomenon: state.stats.phenomenon && { ...state.stats.phenomenon },
+        nextPhenomenonAt: state.stats.nextPhenomenonAt,
+        phenomenaSeen: state.stats.phenomenaSeen,
       },
       prestige: {
         singularities: str(prestige.singularities),
@@ -120,6 +135,8 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         discoveredArchetypes: [...prestige.discoveredArchetypes],
         activeArchetype: prestige.activeArchetype,
         tieredLevels: { ...prestige.tieredLevels },
+        phenomenaCaught: { ...prestige.phenomenaCaught },
+        autobuyOff: [...prestige.autobuyOff],
       },
     },
     pendingEvents: [...data.pendingEvents],
@@ -202,6 +219,44 @@ function tiered(raw: unknown): Record<TieredUpgradeId, number> {
   ) as Record<TieredUpgradeId, number>;
 }
 
+/** Contadores por era: si falta, 0; si no es un entero ≥ 0, el slot está corrupto (es progreso). */
+function eraCounters(raw: unknown): Record<EraId, number> {
+  const source = isRecord(raw) ? raw : {};
+  return eraCounts(
+    Object.fromEntries(
+      ERA_IDS.map((id) => {
+        const n = source[id];
+        if (n === undefined) return [id, 0];
+        if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) throw new Corrupt();
+        return [id, n];
+      }),
+    ),
+  );
+}
+
+/**
+ * El fenómeno visible: no es progreso, así que uno sin sentido (era desconocida, tiempo inválido o
+ * "en el futuro") se descarta en vez de invalidar el slot.
+ */
+function phenomenonOrNull(raw: unknown, playTimeSeconds: number): ActivePhenomenon | null {
+  if (!isRecord(raw)) return null;
+  const era = ERA_IDS.find((id) => id === raw.era);
+  const at = raw.appearedAt;
+  if (era === undefined || typeof at !== 'number' || !Number.isFinite(at)) return null;
+  if (at < 0 || at > playTimeSeconds) return null;
+  return { era, appearedAt: at };
+}
+
+/** Un tiempo opcional: si no es un número finito ≥ 0, null (se reprograma solo). */
+function timeOrNull(raw: unknown): number | null {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : null;
+}
+
+/** Un contador que no es progreso: si no es un entero ≥ 0, 0. */
+function countOrZero(raw: unknown): number {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? raw : 0;
+}
+
 function levels(raw: unknown): Levels {
   const source = isRecord(raw) ? raw : {};
   return Object.fromEntries(
@@ -254,6 +309,8 @@ function decodePrestige(raw: unknown): GameState['prestige'] {
     discoveredArchetypes: idList(raw.discoveredArchetypes, ARCHETYPE_IDS),
     activeArchetype,
     tieredLevels: tiered(raw.tieredLevels),
+    phenomenaCaught: eraCounters(raw.phenomenaCaught),
+    autobuyOff: idList(raw.autobuyOff, ERA_IDS),
   };
 }
 
@@ -292,6 +349,9 @@ function decodeState(raw: unknown): GameState {
       playTimeSeconds,
       starsProduced: decimalOr(stats.starsProduced, fresh.stats.starsProduced),
       lastBurstAt,
+      phenomenon: phenomenonOrNull(stats.phenomenon, playTimeSeconds),
+      nextPhenomenonAt: timeOrNull(stats.nextPhenomenonAt),
+      phenomenaSeen: countOrZero(stats.phenomenaSeen),
     },
     prestige: decodePrestige(raw.prestige),
   };

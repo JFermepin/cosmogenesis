@@ -379,3 +379,28 @@ describe('tiered upgrades (stellar forge)', () => {
     expect(bigCrunch(s).prestige.tieredLevels.stellarForge).toBe(2);
   });
 });
+
+describe('Big Crunch and the frente 1 state', () => {
+  it('keeps phenomenaCaught and autobuyOff, and resets the phenomenon cycle', () => {
+    const s = makeState({
+      starsProduced: 1e6,
+      prestige: { phenomenaCaught: { quantum: 3 }, autobuyOff: ['stellar'] },
+    });
+    const busy = {
+      ...s,
+      stats: {
+        ...s.stats,
+        playTimeSeconds: 100,
+        phenomenon: { era: 'quantum' as const, appearedAt: 95 },
+        nextPhenomenonAt: null,
+        phenomenaSeen: 4,
+      },
+    };
+    const next = bigCrunch(busy);
+    expect(next.prestige.phenomenaCaught.quantum).toBe(3);
+    expect(next.prestige.autobuyOff).toEqual(['stellar']);
+    expect(next.stats.phenomenon).toBeNull();
+    expect(next.stats.nextPhenomenonAt).toBeNull();
+    expect(next.stats.phenomenaSeen).toBe(0);
+  });
+});
