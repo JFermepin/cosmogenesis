@@ -4,7 +4,8 @@ import type { EraId } from './ids';
 /**
  * Lo que paga un toque sin mejoras, en el recurso de toque de cada era (`TAP_RESOURCE_BY_ERA`).
  * Valor fijo: domina al entrar a la era y pierde peso a medida que crecen sus generadores.
- * Calibrado con el simulador (frente 1): el toque baja de ~95 % a < 15 % del recurso en cada era.
+ * Calibrado con el simulador (frente 1): la fracción mínima del toque en el recurso de cada era
+ * queda por debajo del 15 % (cuántica 0 %, nucleosíntesis 0 %, estelar ~11 %).
  */
 export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> = {
   quantum: 1,

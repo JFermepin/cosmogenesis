@@ -2,7 +2,6 @@ import {
   CONSTANTS,
   CONSTANT_IDS,
   ERA_IDS,
-  GENERATOR_IDS,
   PERMANENT_UPGRADES,
   PERMANENT_UPGRADE_IDS,
   PROJECT_IDS,
@@ -10,7 +9,10 @@ import {
   type ConstantId,
 } from '../content';
 import { buyEra, buyGenerator, buyProject, buyUpgrade, igniteBigBang, tap } from '../actions';
+import { AUTOBUY_ORDER, autobuyStep } from '../autobuy';
 import { D, type Decimal } from '../decimal';
+import { resourceRatePerSecond, tapGains } from '../formulas';
+import { catchPhenomenon, frontierEra } from '../phenomena';
 import {
   buyPermanentUpgrade,
   canBuyPermanentUpgrade,
@@ -27,9 +29,31 @@ import { tick } from '../tick';
  */
 
 /** Primero los generadores de más arriba en la cadena, para que no los ahoguen los de abajo. */
-export const BUY_ORDER = [...GENERATOR_IDS].reverse();
+export const BUY_ORDER = AUTOBUY_ORDER;
 /** Toques por segundo del jugador simulado. */
 export const TAPS_PER_SECOND = 5;
+/**
+ * Toca mientras los toques de un segundo en la era de frente valgan al menos esta fracción de lo
+ * que esa era produce por segundo de su recurso de toque.
+ */
+export const TAP_WORTH_FRACTION = 0.1;
+
+/**
+ * Si al jugador simulado le conviene tocar: `TAPS_PER_SECOND` toques en la era de frente valen
+ * al menos `TAP_WORTH_FRACTION` de lo que produce su recurso de toque por segundo.
+ */
+export function tapIsWorthIt(state: GameState): boolean {
+  const era = frontierEra(state);
+  const gain = tapGains(state).find((g) => g.era === era);
+  if (gain === undefined) return false;
+  const rate = resourceRatePerSecond(state, gain.resource);
+  return gain.amount.mul(TAPS_PER_SECOND).gte(rate.mul(TAP_WORTH_FRACTION));
+}
+
+/** Caza uno de cada dos fenómenos, deterministamente: los de orden impar en el universo. */
+export function catchesPhenomenon(state: GameState): boolean {
+  return state.stats.phenomenon !== null && state.stats.phenomenaSeen % 2 === 1;
+}
 /** Tolerancia para aceptar `TAPS_PER_SECOND * dtSeconds` como entero. */
 const TAP_COUNT_EPSILON = 1e-9;
 /** Tope de pasadas de compra por paso: tiene que fallar, no colgarse, si el contenido se rompe. */
@@ -67,11 +91,12 @@ export function playStep(state: GameState, dtSeconds: number): GameState {
   let s = state;
   // El jugador simulado detona el Big Bang en cuanto empieza el universo.
   if (!s.bigBangDone) s = igniteBigBang(s);
-  for (let i = 0; i < taps; i++) s = tap(s);
-  s = buyEverything(s);
+  if (tapIsWorthIt(s)) for (let i = 0; i < taps; i++) s = tap(s);
+  // La autocompra la compra `buyEverything` en cuanto alcanza y la deja prendida.
+  s = autobuyStep(buyEverything(s));
   const result = tick(s, dtSeconds);
   if (result.discarded) throw new Error('tick discarded');
-  return result.state;
+  return catchesPhenomenon(result.state) ? catchPhenomenon(result.state) : result.state;
 }
 
 /** Constantes a desbloquear: hasta la última con nivel distinto de 0 (se desbloquean en orden). */

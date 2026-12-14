@@ -1,5 +1,6 @@
 import {
   GENERATOR_IDS,
+  PHENOMENON,
   type ConstantId,
   type EraId,
   type MilestoneId,
@@ -192,6 +193,10 @@ export function simulate(options: SimOptions = {}): SimReport {
   const dt = options.dt ?? DEFAULT_DT;
   // Se valida antes del bucle para que falle aunque maxHours sea 0 (playStep valida lo demás).
   if (!(dt > 0)) throw new Error(`simulate: dt=${dt} must be > 0`);
+  // Con un dt mayor el ciclo de fenómenos se apaga (ver `tick`) y el balance mediría sin ellos.
+  if (dt > PHENOMENON.visibleSeconds) {
+    throw new Error(`simulate: dt=${dt} must be <= ${PHENOMENON.visibleSeconds} (phenomena)`);
+  }
   const sessions = options.sessions;
   if (sessions) {
     const { activeSeconds, offlineSeconds } = sessions;

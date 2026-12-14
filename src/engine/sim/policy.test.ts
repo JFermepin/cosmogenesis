@@ -10,16 +10,18 @@ import {
   type ResourceId,
 } from '../content';
 import { canBuyGenerator, canBuyProject, canBuyUpgrade } from '../actions';
-import { resourceRatePerSecond, tapGains } from '../formulas';
+import { tapGains } from '../formulas';
 import { constantLevels } from '../state';
 import { eraResources, makeState } from '../testing';
 import {
   TAPS_PER_SECOND,
   buyEverything,
+  catchesPhenomenon,
   describeStuck,
   playStep,
   prestigeLeftToBuy,
   spendPrestige,
+  tapIsWorthIt,
 } from './policy';
 
 describe('buyEverything', () => {
@@ -88,11 +90,25 @@ describe('playStep', () => {
     expect(() => playStep(makeState(), NaN)).toThrow();
   });
 
-  it('keeps tapping with high automatic production: the tap adds on top of it', () => {
+  it('stops tapping once the tap is worth little next to the production', () => {
     const s = makeState({ generators: { fluctuation: 1e6 } });
-    const next = playStep(s, 5);
-    // Lo que se compra con los toques puede subir la producción: alcanza con que supere la automática.
-    expect(next.resources.energy.gt(resourceRatePerSecond(s, 'energy').mul(5))).toBe(true);
+    expect(tapIsWorthIt(s)).toBe(false);
+    expect(tapIsWorthIt(makeState())).toBe(true);
+  });
+
+  it('catches every other phenomenon, deterministically', () => {
+    const s = makeState();
+    const shown = (seen: number) => ({
+      ...s,
+      stats: {
+        ...s.stats,
+        phenomenon: { era: 'quantum' as const, appearedAt: 0 },
+        phenomenaSeen: seen,
+      },
+    });
+    expect(catchesPhenomenon(shown(1))).toBe(true);
+    expect(catchesPhenomenon(shown(2))).toBe(false);
+    expect(catchesPhenomenon(s)).toBe(false);
   });
 });
 
