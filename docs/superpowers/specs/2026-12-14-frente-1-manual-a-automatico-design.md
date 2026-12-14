@@ -19,12 +19,12 @@ Reemplaza en parte el spec `2026-12-13-toque-en-todas-las-eras-design.md`: el to
 
 Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso de la era, como las demás mejoras, y se resetean en el Big Crunch. Contenido en `src/engine/content/upgrades.ts`.
 
-| Paso | Efecto (`UpgradeEffect`) | Cuándo aparece |
-|---|---|---|
-| 1. Toque | `eraTapMultiplier { era, factor }` | Al entrar a la era; se paga en < 1 min |
-| 2. Calor | `eraHeatCap { era, factor }`: con el calor al máximo, el toque de la era vale hasta ×factor | Poco después del paso 1 |
-| 3. Fenómenos | `phenomena { era }`: empiezan a aparecer los fenómenos de la era | Cuando el toque empieza a quedar chico |
-| 4. Autocompra | `autobuy { era }`: compra sola los generadores de la era | Cerca del final de la era |
+| Paso          | Efecto (`UpgradeEffect`)                                                                    | Cuándo aparece                         |
+| ------------- | ------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 1. Toque      | `eraTapMultiplier { era, factor }`                                                          | Al entrar a la era; se paga en < 1 min |
+| 2. Calor      | `eraHeatCap { era, factor }`: con el calor al máximo, el toque de la era vale hasta ×factor | Poco después del paso 1                |
+| 3. Fenómenos  | `phenomena { era }`: empiezan a aparecer los fenómenos de la era                            | Cuando el toque empieza a quedar chico |
+| 4. Autocompra | `autobuy { era }`: compra sola los generadores de la era                                    | Cerca del final de la era              |
 
 - Eras con escalera en este frente: cuántica, nucleosíntesis y estelar (la era planeta no tiene generadores; las eras nuevas del frente 5 traen su escalera).
 - La mejora existente `vacuumResonance` (×3 al toque, cuántica) pasa a ser el paso 1 cuántico: efecto `eraTapMultiplier`, más barata.

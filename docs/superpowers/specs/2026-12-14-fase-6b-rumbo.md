@@ -10,6 +10,7 @@ Documento de referencia para todos los chats de la Fase 6b. Cada frente tiene de
 - Contenido: 11 generadores, 15 mejoras (12 son ×N de un generador), 1 mejora por niveles, 1 proyecto, 4 eras, 12 entradas del diario (todas "primer X"), 6 arquetipos.
 
 ## Lo que sintió el autor
+
 - Hay que tocar muchísimo en cualquier era para comprar las mejoras; no se siente que la automatización reemplace el trabajo manual.
 - Tras cada compra hay que esperar un rato a la siguiente: tedioso, sobre todo al principio.
 - Falta contenido: pocas eras, mucho tiempo en cada una, termina rápido.
@@ -19,6 +20,7 @@ Documento de referencia para todos los chats de la Fase 6b. Cada frente tiene de
 - Está bien que cada era cueste más que la anterior; no que el comienzo ya sea tedioso.
 
 ## Principios del género (investigación)
+
 1. **De manual a automático.** El arco del género es empezar con trabajo manual y que la automatización lo reemplace; el primer automatismo es un hito que cambia cómo se juega (Clicker Heroes reemplaza el clic con héroes enseguida). Nuestro toque escala con la producción a propósito y por eso nunca libera al jugador: es lo primero a cambiar.
 2. **Arranque rápido.** Referencia (opinión de un dev, no estándar): primera mejora antes de 60 s, primer automatismo antes de 3 min.
 3. **Mejoras que cambian cómo jugás.** "Una mejora que sube un número 10 % no es significativa; una que cambia cómo jugás sí." Siempre tiene que haber algo con qué interactuar además de esperar.
@@ -33,18 +35,19 @@ Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games
 
 ## Frentes (un spec y un chat cada uno, en este orden)
 
-| # | Frente | Resuelve | Depende de |
-|---|---|---|---|
-| 1 | **De manual a automático**: toque fuerte al principio, automatismos por era que lo vuelven innecesario, el toque pasa a ser otra cosa | "Tocar muchísimo en cada era" | — |
-| 2 | **Mejoras con identidad por era**: 2–4 extra por era que cambian cómo se juega, cada una con su cambio visible en el universo | "Todas son ×2", "no se ve" | 1 |
-| 3 | **Ritmo y rebalanceo**: arranque con primera mejora < 1 min, eras cada vez más largas, guardas del simulador | Comienzo tedioso | 1, 2 |
-| 4 | **Diario progresivo**: 2–3 entradas rápidas y después espaciadas, ligadas a hitos más profundos | Diario que se agota enseguida | 2, 5 |
-| 5 | **Eras nuevas y más duración** (p. ej. galaxias, sistema solar) | Pocas eras, termina rápido | 1, 2 |
-| 6 | **Final animado**: el planeta rocoso se vuelve la Tierra, paso del tiempo | Falta un cierre | 5 |
+| #   | Frente                                                                                                                                | Resuelve                      | Depende de |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------- |
+| 1   | **De manual a automático**: toque fuerte al principio, automatismos por era que lo vuelven innecesario, el toque pasa a ser otra cosa | "Tocar muchísimo en cada era" | —          |
+| 2   | **Mejoras con identidad por era**: 2–4 extra por era que cambian cómo se juega, cada una con su cambio visible en el universo         | "Todas son ×2", "no se ve"    | 1          |
+| 3   | **Ritmo y rebalanceo**: arranque con primera mejora < 1 min, eras cada vez más largas, guardas del simulador                          | Comienzo tedioso              | 1, 2       |
+| 4   | **Diario progresivo**: 2–3 entradas rápidas y después espaciadas, ligadas a hitos más profundos                                       | Diario que se agota enseguida | 2, 5       |
+| 5   | **Eras nuevas y más duración** (p. ej. galaxias, sistema solar)                                                                       | Pocas eras, termina rápido    | 1, 2       |
+| 6   | **Final animado**: el planeta rocoso se vuelve la Tierra, paso del tiempo                                                             | Falta un cierre               | 5          |
 
 ## Decisiones de rumbo (aprobadas por el autor el 14/12/2026)
 
 ### Frente 1 — De manual a automático
+
 - **Escalera de 4 pasos en cada era** (se repite en cada era y en cada universo):
   1. **Toque**: mejora barata (< 1 min de entrar a la era), ×N al toque de esa era.
   2. **Calor**: el calor multiplica el toque de esa era hasta ×K; la Forja (prestige) se suma encima.
@@ -58,19 +61,23 @@ Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games
 - Simulador: toca cuando le conviene, caza una fracción de los fenómenos (no un jugador perfecto) y usa la autocompra.
 
 ### Frente 2 — Mejoras con identidad
+
 - 2–3 mejoras extra por era, de cuatro tipos: **sinergia** (un generador potencia a otro según cantidad), **puente entre eras** (una era nueva potencia una vieja), **abaratar** (el costo de un generador crece más lento), **fenómeno mejorado** (el fenómeno de la era da algo extra).
 - Cada mejora deja un **cambio permanente en el universo**, con una transición breve al comprarla (maquetas en el spec del frente).
 - Los ×2 de generador actuales se quedan.
 
 ### Frentes 3 y 5 — Duración y eras
+
 - Objetivo **mediano**: ~15–20 h activas, ~4–7 días reales con 1 h por día. Primera era en ~4–5 min; cada era siguiente ~1,5–2× más larga.
 - **7 eras**: Cuántica → Nucleosíntesis → Estelar → **Galáctica** (nueva) → **Sistema solar** (nueva) → Planeta (pasa a tener generadores) → **Tierra viva** (nueva: océanos, química prebiótica, primera célula). Hay que actualizar el reloj cósmico.
 
 ### Frente 4 — Diario
+
 - ~3–4 entradas por era (~25) más arquetipos: 2–3 rápidas y después espaciadas, ligadas a hitos profundos (100 de un generador, la autocompra de la era, cazar 10 fenómenos de la era, primer crunch, un arquetipo).
 - Las entradas bloqueadas se **ven con pista y barra de progreso** ("??? · Cazá 10 destellos cuánticos · 6/10").
 
 ### Frente 6 — Final
+
 - El juego termina en la **primera vida**: el planeta rocoso se enfría, aparecen los océanos (Tierra azul), acercamiento a la primera célula, el reloj cósmico corre hasta hoy (13.800 millones de años).
 - **El juego sigue** después del final (crunches, diario, arquetipos pendientes); el final se puede volver a ver en Ajustes > Ver animaciones.
 
