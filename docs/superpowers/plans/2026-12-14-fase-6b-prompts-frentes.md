@@ -1,0 +1,117 @@
+# Fase 6b — Prompts de arranque por frente
+
+Todo se trabaja en la rama **`fase-6b`**: `main` queda con el MVP y no se toca. Se fusiona a `main` recién al final de la fase, después de probar todo en el celular y de la revisión de cierre.
+
+Orden: **1 → 2 → 5 → 3 → (4 ∥ 6)**. El diseño de un frente puede adelantarse mientras se ejecuta el anterior (solo escribe docs); el plan necesita el código del frente anterior ya integrado en `fase-6b`.
+
+Cada chat de diseño (Opus) termina con el spec y el plan aprobados, más el prompt del chat de ejecución (Sonnet). Cada chat de ejecución termina con el prompt del chat siguiente.
+
+---
+
+## Chat 1 — Frente 1: plan (Opus)
+
+```
+Cosmogenesis, Fase 6b, frente 1 (de manual a automático). Trabajamos en la rama `fase-6b` (no tocar `main`).
+Leé `CLAUDE.md`, `docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md` y el spec aprobado
+`docs/superpowers/specs/2026-12-14-frente-1-manual-a-automatico-design.md`.
+
+Tarea: `superpowers:writing-plans` para ese spec. Antes de fijar números, resolvé con el simulador
+(`npm run balance`, `src/engine/sim`) los puntos marcados [a revisar]: costos y desbloqueos de la escalera
+de cada era, valores de los fenómenos y niveles de la mejora de frecuencia, contra los objetivos de la
+sección 8 del spec y la línea base del documento de rumbo. Mostrame los números antes de cerrar el plan.
+
+El plan agrupa tareas por frentes paralelizables (engine ∥ visuales del shader ∥ i18n), con código completo
+para que las implemente `sonnet`. Si una tarea es larga, ampliala en un archivo aparte
+(`...-frente-1-expandido.md`) y commitealo en `fase-6b` antes de crear worktrees.
+Al terminar, dame el prompt del chat de ejecución (Sonnet), con las lecciones de subagentes de la memoria.
+Hablame en español.
+```
+
+## Chat 2 — Frente 1: ejecución (Sonnet)
+
+Lo escribe el chat 1 al cerrar el plan.
+
+---
+
+## Chat 3 — Frente 2: mejoras con identidad (Opus)
+
+```
+Cosmogenesis, Fase 6b, frente 2 (mejoras con identidad por era). Rama `fase-6b`.
+Leé `CLAUDE.md`, `docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md` (sección "Frente 2" y principios
+del género) y el spec del frente 1 (`2026-12-14-frente-1-manual-a-automatico-design.md`), que ya define la
+escalera de 4 pasos de cada era.
+
+Decidido: 2–3 mejoras extra por era, de cuatro tipos (sinergia, puente entre eras, abaratar, fenómeno
+mejorado). Cada mejora deja un cambio permanente y visible en el universo, con una transición breve al
+comprarla, fundida con el shader. Los ×2 de generador actuales se quedan.
+
+Tarea: `superpowers:brainstorming` para elegir las mejoras concretas de cuántica, nucleosíntesis y estelar
+(las de las eras nuevas se definen en el frente 5 con este mismo molde) y su efecto visual, con maquetas en
+el compañero visual (el autor aprueba con maquetas). Después spec y `superpowers:writing-plans`; verificá
+el ritmo con el simulador. Al terminar, dame el prompt del chat de ejecución (Sonnet). Hablame en español.
+```
+
+---
+
+## Chat 4 — Frente 5: eras nuevas (Opus)
+
+```
+Cosmogenesis, Fase 6b, frente 5 (eras nuevas y más duración). Rama `fase-6b`, con los frentes 1 y 2 ya
+integrados. Leé `CLAUDE.md`, el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`)
+y los specs de los frentes 1 y 2.
+
+Decidido: 7 eras: Cuántica → Nucleosíntesis → Estelar → Galáctica (nueva) → Sistema solar (nuevo) →
+Planeta (pasa a tener generadores) → Tierra viva (nueva: océanos, química prebiótica, primera célula).
+Objetivo de duración: ~15–20 h activas. Cada era nueva trae su escalera de 4 pasos, su fenómeno y sus
+mejoras con identidad. Hay que actualizar el reloj cósmico y la cronología.
+
+Tarea: `superpowers:brainstorming` (generadores, recursos, fenómeno y visual de cada era nueva, con
+maquetas), después spec y `superpowers:writing-plans`. Al terminar, dame el prompt del chat de ejecución
+(Sonnet). Hablame en español.
+```
+
+---
+
+## Chat 5 — Frente 3: rebalanceo (Opus)
+
+```
+Cosmogenesis, Fase 6b, frente 3 (ritmo y rebalanceo del juego completo). Rama `fase-6b`, con los frentes
+1, 2 y 5 integrados. Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
+
+Objetivos decididos: ~15–20 h activas al final (la primera vida), ~4–7 días reales con 1 h por día;
+primera era en ~4–5 min y cada era siguiente ~1,5–2× más larga; primera mejora en < 1 min; el toque pierde
+peso dentro de cada era; prestige que acelera cada universo. Revisar también si la autocompra debe correr
+offline y si el offline queda corto.
+
+Tarea: correr `npm run balance` y comparar contra la línea base del rumbo; `superpowers:brainstorming`
+sobre qué ajustar (usar la skill `dataviz` para los gráficos del reporte), spec y `superpowers:writing-plans`.
+Las guardas de `src/engine/sim/balance.test.ts` se actualizan. Hablame en español.
+```
+
+---
+
+## Chat 6 — Frentes 4 y 6: diario y final (Opus)
+
+```
+Cosmogenesis, Fase 6b, frentes 4 (diario progresivo) y 6 (final animado). Rama `fase-6b`, con los frentes
+1, 2, 5 y 3 integrados. Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
+
+Decidido:
+- Diario: ~3–4 entradas por era (~25) más arquetipos; 2–3 rápidas y después espaciadas, ligadas a hitos
+  profundos (100 de un generador, la autocompra de la era, cazar 10 fenómenos de la era con
+  `prestige.phenomenaCaught`, primer crunch, un arquetipo). Las bloqueadas se ven con pista y barra de
+  progreso.
+- Final: el planeta se enfría, aparecen los océanos (Tierra azul), acercamiento a la primera célula y el
+  reloj cósmico corre hasta hoy. Fundido con el shader; el juego sigue después; se puede volver a ver en
+  Ajustes > Ver animaciones.
+
+Tarea: `superpowers:brainstorming` de los dos frentes (el final con maquetas A/B/C en el compañero
+visual), un spec por frente y `superpowers:writing-plans`. No comparten archivos: la ejecución puede ir en
+paralelo, cada uno en su worktree. Al terminar, dame el prompt del chat de ejecución (Sonnet). Hablame en español.
+```
+
+---
+
+## Cierre de la Fase 6b
+
+Después del último chat de ejecución: `superpowers:verification-before-completion` (`npx jest --no-cache`, `npx tsc --noEmit`), `npm run balance` comparado contra la línea base, prueba completa en el celular, revisión de cierre de fase con `opus` y, si al autor le cierra, merge de `fase-6b` a `main`. Después vienen los 8 paquetes con parche de SDK (`npx expo install --check`) y la Fase 7.
