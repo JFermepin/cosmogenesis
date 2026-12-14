@@ -1,3 +1,4 @@
+import { GENERATOR_SCALE } from './balance';
 import type { PermanentUpgradeId } from './ids';
 import type { PermanentUpgradeDef } from './types';
 
@@ -22,7 +23,7 @@ export const PERMANENT_UPGRADES: Readonly<
   cosmicInheritance: {
     id: 'cosmicInheritance',
     cost: 27,
-    effect: { type: 'startingGenerators', generator: 'fluctuation', count: 10 },
+    effect: { type: 'startingGenerators', generator: 'fluctuation', count: 10 * GENERATOR_SCALE },
   },
   primordialEchoes: {
     id: 'primordialEchoes',

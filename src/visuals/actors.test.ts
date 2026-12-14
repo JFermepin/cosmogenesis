@@ -2,6 +2,7 @@ import {
   D,
   ERA_IDS,
   GENERATOR_IDS,
+  GENERATOR_THRESHOLDS,
   GENERATORS_BY_ERA,
   createInitialState,
   type GeneratorId,
@@ -27,22 +28,23 @@ const actors = (era: (typeof ERA_IDS)[number], counts: OwnedGenerators) =>
   actorsFor(era, counts, specialsFor(era, counts));
 
 describe('specialsFor', () => {
+  const [t1, t2, t3, t4] = GENERATOR_THRESHOLDS;
   it.each([
-    [9, []],
-    [10, [10]],
-    [24, [10]],
-    [25, [10, 25]],
-    [49, [10, 25]],
-    [50, [10, 25, 50]],
-    [99, [10, 25, 50]],
-    [100, [10, 25, 50, 100]],
+    [t1 - 1, []],
+    [t1, [t1]],
+    [t2 - 1, [t1]],
+    [t2, [t1, t2]],
+    [t3 - 1, [t1, t2]],
+    [t3, [t1, t2, t3]],
+    [t4 - 1, [t1, t2, t3]],
+    [t4, [t1, t2, t3, t4]],
   ])('with %i units earns %j', (n, thresholds) => {
     const specials = specialsFor('quantum', owned({ fluctuation: n }));
     expect(specials.map((s) => s.threshold)).toEqual(thresholds);
   });
 
   it('only looks at the generators of the era', () => {
-    expect(specialsFor('stellar', owned({ fluctuation: 100 }))).toEqual([]);
+    expect(specialsFor('stellar', owned({ fluctuation: GENERATOR_THRESHOLDS[3] }))).toEqual([]);
   });
 });
 
@@ -118,10 +120,17 @@ describe('actorsFor', () => {
   );
 
   it('gives every purchase an actor until the era reaches the cap', () => {
-    // 60 unidades de un solo generador + sus especiales 10, 25 y 50.
-    expect(actors('stellar', owned({ gasCloud: 60 }))).toHaveLength(63);
-    expect(actors('stellar', owned({ gasCloud: 66 }))).toHaveLength(69);
-    expect(actors('stellar', owned({ gasCloud: 67 }))).toHaveLength(MAX_ACTORS);
+    // Las unidades de un solo generador + los especiales de los umbrales que alcanzó.
+    const withSpecials = (n: number) => n + GENERATOR_THRESHOLDS.filter((t) => t <= n).length;
+    const lastBelowCap = MAX_ACTORS - 2; // con un solo umbral alcanzado: 68 + 1 = 69 < 70
+    expect(withSpecials(60)).toBe(61);
+    expect(actors('stellar', owned({ gasCloud: 60 }))).toHaveLength(withSpecials(60));
+    expect(withSpecials(lastBelowCap)).toBe(MAX_ACTORS - 1);
+    expect(actors('stellar', owned({ gasCloud: lastBelowCap }))).toHaveLength(
+      withSpecials(lastBelowCap),
+    );
+    expect(withSpecials(lastBelowCap + 1)).toBe(MAX_ACTORS);
+    expect(actors('stellar', owned({ gasCloud: lastBelowCap + 1 }))).toHaveLength(MAX_ACTORS);
     expect(actors('stellar', owned({ gasCloud: 99 }))).toHaveLength(MAX_ACTORS);
   });
 
@@ -158,12 +167,13 @@ describe('actorsFor', () => {
 
 describe('actor ids', () => {
   it('match the ids actorsFor produces', () => {
-    const own = { ...createInitialState().generators, fluctuation: D(10) };
-    const actors = actorsFor('quantum', own, [{ generator: 'fluctuation', threshold: 10 }]);
+    const threshold = GENERATOR_THRESHOLDS[0];
+    const own = { ...createInitialState().generators, fluctuation: D(threshold) };
+    const actors = actorsFor('quantum', own, [{ generator: 'fluctuation', threshold }]);
     const ids = actors.map((actor) => actor.id);
-    expect(ids).toContain(unitActorId('fluctuation', 9));
-    expect(ids).toContain(specialActorId('fluctuation', 10));
-    const unit = actors.find((actor) => actor.id === unitActorId('fluctuation', 9))!;
+    expect(ids).toContain(unitActorId('fluctuation', threshold - 1));
+    expect(ids).toContain(specialActorId('fluctuation', threshold));
+    const unit = actors.find((actor) => actor.id === unitActorId('fluctuation', threshold - 1))!;
     expect(placeActor(unit.id)).toMatchObject({ x: unit.x, y: unit.y });
   });
 });

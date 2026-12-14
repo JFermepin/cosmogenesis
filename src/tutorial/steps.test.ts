@@ -1,4 +1,4 @@
-import { buyGenerator, buyUpgrade, type GameState } from '@/engine';
+import { GENERATOR_SCALE, buyGenerator, buyUpgrade, generatorCost, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
@@ -26,6 +26,9 @@ const sheet = (height: SheetState['height'], section: SheetState['section']): Sh
   height,
   section,
 });
+
+/** Generadores que pide la primera mejora para desbloquearse (5 × escala). */
+const UNLOCK_COUNT = 5 * GENERATOR_SCALE;
 
 function withFluctuations(count: number, energy: number): GameState {
   let game = makeState({ resources: { energy: 1e9 } });
@@ -56,13 +59,11 @@ describe('TUTORIAL_STEPS', () => {
     }
   });
 
-  it('tap: completes at the cost of the first fluctuation (40 energy)', () => {
-    expect(step('tap').isComplete(ctx({ game: makeState({ resources: { energy: 39 } }) }))).toBe(
-      false,
-    );
-    expect(step('tap').isComplete(ctx({ game: makeState({ resources: { energy: 40 } }) }))).toBe(
-      true,
-    );
+  it('tap: completes at the cost of the first fluctuation', () => {
+    const cost = generatorCost(makeState(), 'fluctuation').toNumber();
+    const withEnergy = (energy: number) => ctx({ game: makeState({ resources: { energy } }) });
+    expect(step('tap').isComplete(withEnergy(cost - 1))).toBe(false);
+    expect(step('tap').isComplete(withEnergy(cost))).toBe(true);
   });
 
   it('openGenerate: needs the generate section with the sheet open', () => {
@@ -93,20 +94,20 @@ describe('TUTORIAL_STEPS', () => {
     const arrow = step('openUpgrades').showArrow;
     expect(arrow).toBeDefined();
     expect(arrow?.(ctx())).toBe(false);
-    expect(arrow?.(ctx({ game: withFluctuations(5, 0) }))).toBe(false);
-    expect(arrow?.(ctx({ game: withFluctuations(4, 1000) }))).toBe(false);
-    expect(arrow?.(ctx({ game: withFluctuations(5, 1000) }))).toBe(true);
+    expect(arrow?.(ctx({ game: withFluctuations(UNLOCK_COUNT, 0) }))).toBe(false);
+    expect(arrow?.(ctx({ game: withFluctuations(UNLOCK_COUNT - 1, 1000) }))).toBe(false);
+    expect(arrow?.(ctx({ game: withFluctuations(UNLOCK_COUNT, 1000) }))).toBe(true);
   });
 
   it('openUpgrades: the text carries the unlock count and the cost from the content', () => {
-    expect(step('openUpgrades').textParams).toEqual({ owned: 5, cost: 400 });
+    expect(step('openUpgrades').textParams).toEqual({ owned: UNLOCK_COUNT, cost: 400 });
     expect(es.tutorial.openUpgrades).toContain('{{owned}}');
     expect(es.tutorial.openUpgrades).toContain('{{cost}}');
     expect(en.tutorial.openUpgrades).toContain('{{cost}}');
   });
 
   it('buyUpgrade: completes once the upgrade is bought', () => {
-    const before = withFluctuations(5, 1000);
+    const before = withFluctuations(UNLOCK_COUNT, 1000);
     expect(step('buyUpgrade').isComplete(ctx({ game: before }))).toBe(false);
     const after = buyUpgrade(before, 'strongerFluctuations');
     expect(after.upgrades).toContain('strongerFluctuations');

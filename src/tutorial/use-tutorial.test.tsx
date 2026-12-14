@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { buyUpgrade } from '@/engine';
+import { GENERATOR_SCALE, buyUpgrade } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { persistTutorialStep } from '@/store/persistence';
@@ -7,6 +7,9 @@ import { markInteraction, resetUiStore, useUiStore } from '@/store/ui-store';
 import { TUTORIAL_DONE } from './progress';
 import { resetTutorialStore, useTutorialStore } from './tutorial-store';
 import { restartTutorial, skipTutorial, useTutorial } from './use-tutorial';
+
+/** Generadores que pide la primera mejora para desbloquearse (5 × escala). */
+const UNLOCK_COUNT = 5 * GENERATOR_SCALE;
 
 jest.mock('@/store/persistence', () => ({ persistTutorialStep: jest.fn() }));
 jest.mock('@/visuals/visual-bus', () => ({ cosmosLayout: { set: jest.fn() } }));
@@ -56,14 +59,16 @@ describe('useTutorial', () => {
 
   it('shows the done message for 5 s after the last step and unblocks contemplate mode', async () => {
     resetTutorialStore(5);
-    resetGameStore(makeState({ resources: { energy: 1000 }, generators: { fluctuation: 5 } }));
+    resetGameStore(
+      makeState({ resources: { energy: 1000 }, generators: { fluctuation: UNLOCK_COUNT } }),
+    );
     await renderHook(() => useTutorial());
     await tick();
     expect(blocked()).toBe(true);
     await act(async () =>
       resetGameStore(
         buyUpgrade(
-          makeState({ resources: { energy: 1000 }, generators: { fluctuation: 5 } }),
+          makeState({ resources: { energy: 1000 }, generators: { fluctuation: UNLOCK_COUNT } }),
           'strongerFluctuations',
         ),
       ),

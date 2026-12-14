@@ -1,24 +1,29 @@
+import { GENERATORS, GENERATOR_SCALE, GENERATOR_THRESHOLDS } from './content';
 import { D } from './decimal';
 import { makeState } from './testing';
 import { tick } from './tick';
+
+/** Producción por segundo de una unidad de un generador (ya reescalada), sin mejoras. */
+const perSecond = (id: keyof typeof GENERATORS) => Number(GENERATORS[id].produces.perSecond);
 
 describe('tick', () => {
   it('adds production * dt to each produced resource', () => {
     const { state, discarded } = tick(makeState({ generators: { fluctuation: 2 } }), 1);
     expect(discarded).toBe(false);
-    expect(state.resources.energy.toNumber()).toBeCloseTo(2);
+    expect(state.resources.energy.toNumber()).toBeCloseTo(2 * perSecond('fluctuation'));
   });
 
   it('scales with fractional dt', () => {
-    const { state } = tick(makeState({ generators: { fluctuation: 10 } }), 0.1);
-    // 10 unidades × 1/s × 0,1 s × ×2 del umbral de 10.
-    expect(state.resources.energy.toNumber()).toBeCloseTo(2);
+    const t1 = GENERATOR_THRESHOLDS[0];
+    const { state } = tick(makeState({ generators: { fluctuation: t1 } }), 0.1);
+    // t1 unidades × perSecond × 0,1 s × ×2 del primer umbral.
+    expect(state.resources.energy.toNumber()).toBeCloseTo(t1 * perSecond('fluctuation') * 0.1 * 2);
   });
 
   it('produces several resources at once', () => {
     const { state } = tick(makeState({ generators: { quarkField: 2, confinement: 5 } }), 2);
-    expect(state.resources.quark.toNumber()).toBeCloseTo(2);
-    expect(state.resources.hadron.toNumber()).toBeCloseTo(2);
+    expect(state.resources.quark.toNumber()).toBeCloseTo(2 * perSecond('quarkField') * 2);
+    expect(state.resources.hadron.toNumber()).toBeCloseTo(5 * perSecond('confinement') * 2);
   });
 
   it('applies unlocks reached during the tick', () => {
@@ -63,14 +68,15 @@ describe('tick', () => {
       makeState({ generators: { fluctuation: 3 }, upgrades: ['strongerFluctuations'] }),
       1,
     );
-    expect(state.resources.energy.toNumber()).toBeCloseTo(6);
+    expect(state.resources.energy.toNumber()).toBeCloseTo(6 * perSecond('fluctuation'));
   });
 
   it('handles large offline-sized steps', () => {
-    const { state, discarded } = tick(makeState({ generators: { fluctuation: 10 } }), 144);
+    const t1 = GENERATOR_THRESHOLDS[0];
+    const { state, discarded } = tick(makeState({ generators: { fluctuation: t1 } }), 144);
     expect(discarded).toBe(false);
-    // 10 unidades × 1/s × 144 s × ×2 del umbral de 10.
-    expect(state.resources.energy.toNumber()).toBeCloseTo(2880);
+    // t1 unidades × perSecond × 144 s × ×2 del primer umbral.
+    expect(state.resources.energy.toNumber()).toBeCloseTo(t1 * perSecond('fluctuation') * 144 * 2);
   });
 
   it('accumulates the stars produced in this universe, not the star balance', () => {

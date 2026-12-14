@@ -31,11 +31,14 @@ import { makeState } from './testing';
 
 describe('generatorCost', () => {
   it('is base * growth^owned', () => {
-    expect(generatorCost(makeState(), 'fluctuation').toNumber()).toBeCloseTo(40);
+    const { base, growth } = GENERATORS.fluctuation.cost;
+    expect(generatorCost(makeState(), 'fluctuation').toNumber()).toBeCloseTo(Number(base));
     expect(
       generatorCost(makeState({ generators: { fluctuation: 2 } }), 'fluctuation').toNumber(),
-    ).toBeCloseTo(52.9);
-    expect(generatorCost(makeState(), 'quarkField').toNumber()).toBeCloseTo(400);
+    ).toBeCloseTo(Number(base) * Number(growth) ** 2);
+    expect(generatorCost(makeState(), 'quarkField').toNumber()).toBeCloseTo(
+      Number(GENERATORS.quarkField.cost.base),
+    );
   });
 });
 
@@ -48,9 +51,11 @@ describe('generatorCost robustness', () => {
   });
 
   it('generatorCost has no pow noise', () => {
-    expect(
-      generatorCost(makeState({ generators: { fluctuation: 2 } }), 'fluctuation').eq(D(52.9)),
-    ).toBe(true);
+    const { base, growth } = GENERATORS.fluctuation.cost;
+    // Dos compras: el costo es base * growth^2 redondeado a 15 cifras, sin ruido de pow.
+    const cost = generatorCost(makeState({ generators: { fluctuation: 2 } }), 'fluctuation');
+    expect(cost.eq(D(Number(cost.toNumber().toPrecision(15))))).toBe(true);
+    expect(cost.toNumber()).toBeCloseTo(Number(base) * Number(growth) ** 2, 10);
   });
 });
 
@@ -87,26 +92,31 @@ describe('generatorMultiplier', () => {
 
 describe('productionPerSecond', () => {
   it('is owned * perSecond * multiplier', () => {
+    const per = (id: GeneratorId) => Number(GENERATORS[id].produces.perSecond);
     expect(
       productionPerSecond(makeState({ generators: { fluctuation: 3 } }), 'fluctuation').toNumber(),
-    ).toBeCloseTo(3);
+    ).toBeCloseTo(3 * per('fluctuation'));
     expect(
       productionPerSecond(
         makeState({ generators: { fluctuation: 3 }, upgrades: ['strongerFluctuations'] }),
         'fluctuation',
       ).toNumber(),
-    ).toBeCloseTo(6);
+    ).toBeCloseTo(6 * per('fluctuation'));
     expect(
       productionPerSecond(makeState({ generators: { quarkField: 4 } }), 'quarkField').toNumber(),
-    ).toBeCloseTo(2);
+    ).toBeCloseTo(4 * per('quarkField'));
   });
 });
 
 describe('resourceRatePerSecond', () => {
   it('sums every generator producing the resource', () => {
     const s = makeState({ generators: { fluctuation: 2, confinement: 5 } });
-    expect(resourceRatePerSecond(s, 'energy').toNumber()).toBeCloseTo(2);
-    expect(resourceRatePerSecond(s, 'hadron').toNumber()).toBeCloseTo(1);
+    expect(resourceRatePerSecond(s, 'energy').toNumber()).toBeCloseTo(
+      2 * Number(GENERATORS.fluctuation.produces.perSecond),
+    );
+    expect(resourceRatePerSecond(s, 'hadron').toNumber()).toBeCloseTo(
+      5 * Number(GENERATORS.confinement.produces.perSecond),
+    );
     expect(resourceRatePerSecond(s, 'quark').toNumber()).toBe(0);
   });
 });
@@ -114,7 +124,9 @@ describe('resourceRatePerSecond', () => {
 describe('resourceRatePerSecond with upgrades', () => {
   it('resourceRatePerSecond includes upgrade multipliers', () => {
     const s = makeState({ generators: { fluctuation: 3 }, upgrades: ['strongerFluctuations'] });
-    expect(resourceRatePerSecond(s, 'energy').toNumber()).toBeCloseTo(6);
+    expect(resourceRatePerSecond(s, 'energy').toNumber()).toBeCloseTo(
+      6 * Number(GENERATORS.fluctuation.produces.perSecond),
+    );
   });
 });
 
@@ -337,30 +349,36 @@ describe('generator thresholds', () => {
   it('doubles production at each threshold reached', () => {
     const at = (n: number) =>
       thresholdMultiplier(makeState({ generators: { fluctuation: n } }), 'fluctuation');
-    expect(at(9).eq(1)).toBe(true);
-    expect(at(10).eq(2)).toBe(true);
-    expect(at(25).eq(4)).toBe(true);
-    expect(at(99).eq(8)).toBe(true);
-    expect(at(100).eq(16)).toBe(true);
-    expect(at(5000).eq(16)).toBe(true);
+    const [t1, t2, t3, t4] = GENERATOR_THRESHOLDS;
+    expect(at(t1 - 1).eq(1)).toBe(true);
+    expect(at(t1).eq(2)).toBe(true);
+    expect(at(t2).eq(4)).toBe(true);
+    expect(at(t4 - 1).eq(8)).toBe(true);
+    expect(at(t3).eq(8)).toBe(true);
+    expect(at(t4).eq(16)).toBe(true);
+    expect(at(t4 * 50).eq(16)).toBe(true);
   });
 
   it('is part of the production rate', () => {
-    const s = makeState({ generators: { fluctuation: 10 } });
-    // 10 unidades × 1/s × ×2 del primer umbral (sin mejoras ni permanentes).
-    expect(productionPerSecond(s, 'fluctuation').eq(20)).toBe(true);
+    const t1 = GENERATOR_THRESHOLDS[0];
+    const s = makeState({ generators: { fluctuation: t1 } });
+    // t1 unidades × perSecond × ×2 del primer umbral (sin mejoras ni permanentes).
+    expect(productionPerSecond(s, 'fluctuation').toNumber()).toBeCloseTo(
+      t1 * Number(GENERATORS.fluctuation.produces.perSecond) * 2,
+    );
   });
 
   it('reports the next threshold, or null after the last one', () => {
     const next = (n: number) =>
       nextThreshold(makeState({ generators: { fluctuation: n } }), 'fluctuation');
-    expect(next(0)).toBe(10);
-    expect(next(10)).toBe(25);
-    expect(next(99)).toBe(100);
-    expect(next(100)).toBeNull();
+    const [t1, t2, , t4] = GENERATOR_THRESHOLDS;
+    expect(next(0)).toBe(t1);
+    expect(next(t1)).toBe(t2);
+    expect(next(t4 - 1)).toBe(t4);
+    expect(next(t4)).toBeNull();
   });
 
   it('exposes the thresholds as content', () => {
-    expect(GENERATOR_THRESHOLDS).toEqual([10, 25, 50, 100]);
+    expect(GENERATOR_THRESHOLDS).toEqual([30, 75, 150, 300]);
   });
 });

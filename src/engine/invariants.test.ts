@@ -188,10 +188,11 @@ describe('engine invariants', () => {
   });
 
   it('a long run without prestige actions reaches every era and keeps the state valid', () => {
-    // maxDt 20 (ticks de 10 s en promedio, ~4 h de juego en 5000 pasos): con el contenido
-    // actual el jugador al azar no llega a la era Planeta con ticks de 5 s; con 12 ya llega,
-    // así que 20 deja margen sin sumar pasos (el test sigue en pocos segundos).
-    const state = run(makeState(), 2, 5000, 20, false);
+    // maxDt 40 (ticks de 20 s en promedio, ~8 h de juego en 5000 pasos): con los generadores
+    // reescalados (×3 unidades para lo mismo) el jugador al azar compra de a una unidad por
+    // paso, así que con maxDt 20 ya no llega a la era Estelar; con 40 llega a todas con margen
+    // sin sumar pasos (el test sigue en pocos segundos).
+    const state = run(makeState(), 2, 5000, 40, false);
     expect(state.unlocked.eras).toEqual([...ERA_IDS]);
   });
 

@@ -5,7 +5,7 @@ import {
   updateUnlocks,
   visibleResources,
 } from './conditions';
-import { ERAS, type Condition } from './content';
+import { ERAS, GENERATOR_SCALE, type Condition } from './content';
 import { buyEra } from './actions';
 import { createInitialState } from './state';
 import { eraResources, makeState } from './testing';
@@ -151,6 +151,9 @@ describe('isMilestoneConditionMet', () => {
   });
 });
 
+/** Generadores que piden las mejoras de generador para desbloquearse (5 × escala). */
+const UNLOCK_COUNT = 5 * GENERATOR_SCALE;
+
 describe('updateUnlocks', () => {
   it('unlocks several things in one call', () => {
     const base = makeState();
@@ -186,7 +189,7 @@ describe('updateUnlocks', () => {
   });
 
   it('unlocks upgrades by generator count', () => {
-    const s = makeState({ generators: { fluctuation: 5 } });
+    const s = makeState({ generators: { fluctuation: UNLOCK_COUNT } });
     expect(s.unlocked.upgrades).toContain('strongerFluctuations');
   });
 });
@@ -268,14 +271,14 @@ describe('era gating', () => {
   });
 
   it('gates upgrades too', () => {
-    expect(makeState({ generators: { protonCapture: 5 } }).unlocked.upgrades).not.toContain(
-      'deuteriumBottleneck',
-    );
+    expect(
+      makeState({ generators: { protonCapture: UNLOCK_COUNT } }).unlocked.upgrades,
+    ).not.toContain('deuteriumBottleneck');
     expect(
       makeState({
         era: 'nucleosynthesis',
         resources: { hadron: 400 },
-        generators: { protonCapture: 5 },
+        generators: { protonCapture: UNLOCK_COUNT },
       }).unlocked.upgrades,
     ).toContain('deuteriumBottleneck');
   });
@@ -308,12 +311,15 @@ describe('era gating', () => {
   });
 
   it('gates stellar upgrades by era and generator count', () => {
-    expect(makeState({ generators: { gasCloud: 5 } }).unlocked.upgrades).not.toContain(
+    expect(makeState({ generators: { gasCloud: UNLOCK_COUNT } }).unlocked.upgrades).not.toContain(
       'jeansInstability',
     );
     expect(
-      makeState({ era: 'stellar', resources: eraResources('stellar'), generators: { gasCloud: 5 } })
-        .unlocked.upgrades,
+      makeState({
+        era: 'stellar',
+        resources: eraResources('stellar'),
+        generators: { gasCloud: UNLOCK_COUNT },
+      }).unlocked.upgrades,
     ).toContain('jeansInstability');
   });
 });
