@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { ARCHETYPE_IDS, MILESTONE_IDS } from '@/engine';
 import { useGameStore } from '@/store/game-store';
-import { colors, spacing, type } from '@/theme';
+import { spacing, type } from '@/theme';
 import { ArchetypeJournalEntry } from './archetype-journal-entry';
 import { JournalEntry } from './journal-entry';
 
@@ -17,8 +17,8 @@ export function JournalScreen() {
   );
 
   return (
-    // Capa oscura detrás del texto (el canvas llega en la tarea 6b).
-    <View style={styles.layer}>
+    // Sin fondo propio: se ve el de la hoja, igual que las demás secciones.
+    <View style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={[type.body, styles.progress]} accessibilityRole="header">
           {t('journalScreen.progress', { value: reached, total: MILESTONE_IDS.length })}
@@ -40,7 +40,7 @@ export function JournalScreen() {
 }
 
 const styles = StyleSheet.create({
-  layer: { flex: 1, backgroundColor: colors.scrim },
+  flex: { flex: 1 },
   content: { padding: spacing.md },
   progress: { textAlign: 'center', marginBottom: spacing.md },
   section: { textAlign: 'center', marginVertical: spacing.md },
