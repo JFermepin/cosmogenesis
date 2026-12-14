@@ -2,12 +2,16 @@ import type { EraId } from './ids';
 
 const YEAR = 365.25 * 24 * 3600;
 
-/** Segundos desde el Big Bang en que empieza cada era (tiempo cósmico real, no tiempo jugado). */
+/**
+ * Segundos desde el Big Bang en que empieza cada era (tiempo cósmico real, no tiempo jugado).
+ * Coinciden con el rótulo `era.<id>.time` que ve el jugador (una millonésima de segundo, 3 minutos,
+ * 100 millones de años, 9.000 millones de años).
+ */
 export const ERA_COSMIC_START_SECONDS: Readonly<Record<EraId, number>> = {
-  quantum: 1e-32,
-  nucleosynthesis: 1,
-  stellar: 380_000 * YEAR,
-  planet: 9.2e9 * YEAR,
+  quantum: 1e-6,
+  nucleosynthesis: 180,
+  stellar: 100e6 * YEAR,
+  planet: 9e9 * YEAR,
 };
 
 /** Edad del universo hoy: tope del último tramo. */

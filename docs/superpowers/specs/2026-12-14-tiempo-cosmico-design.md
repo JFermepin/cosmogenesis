@@ -4,14 +4,15 @@ Aprobado por el autor el 2026-12-14. Antes: el reloj bajo el título mostraba el
 
 ## Modelo
 
+- Los inicios son los mismos rótulos `era.<id>.time` que ve el jugador en la fila de la próxima era y en la transición (corregido tras probar: antes la nucleosíntesis arrancaba en 1 s y contradecía "3 minutos").
 - Cada era tiene un tramo de tiempo cósmico: inicio de la era → inicio de la siguiente (la última llega a 13.800 M de años).
 
   | Era | Inicio |
   |---|---|
-  | Cuántica | 10⁻³² s |
-  | Nucleosíntesis | 1 s |
-  | Estelar | 380.000 años (recombinación) |
-  | Planetaria | 9.200 M de años (sistema solar) |
+  | Cuántica | 10⁻⁶ s (una millonésima de segundo) |
+  | Nucleosíntesis | 3 min |
+  | Estelar | 100 millones de años (primeras estrellas) |
+  | Planetaria | 9.000 M de años (primer planeta rocoso) |
   | (hoy) | 13.800 M de años |
 
 - Solo cuenta la **era actual** (la más avanzada desbloqueada). Dentro de ella el tiempo sube con las compras, en escala logarítmica: `t = inicio · (fin/inicio)^f`, con `f = 1 − e^(−n/K)`, `K = 12`.
