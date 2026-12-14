@@ -141,6 +141,54 @@
     "kilonova": {
       "name": "Kilonova",
       "description": "Los choques de estrellas de neutrones suman elementos pesados: las supernovas rinden ×{{value}}."
+    },
+    "glowingVacuum": {
+      "name": "Vacío incandescente",
+      "description": "Con el calor al máximo, el toque de la era cuántica rinde hasta ×{{value}}."
+    },
+    "redHot": {
+      "name": "Al rojo vivo",
+      "description": "Tocar hasta el rojo vivo desata una ráfaga de producción."
+    },
+    "quantumFoamBursts": {
+      "name": "Burbujas de espuma",
+      "description": "Empiezan a aflorar burbujas de espuma cuántica: atrapalas para adelantar producción."
+    },
+    "selfSustainingVacuum": {
+      "name": "El vacío se sostiene solo",
+      "description": "La era cuántica compra sola sus generadores."
+    },
+    "deuteriumSpark": {
+      "name": "Chispa de deuterio",
+      "description": "Cada toque genera ×{{value}} de hidrógeno."
+    },
+    "primordialFurnace": {
+      "name": "Horno primordial",
+      "description": "Con el calor al máximo, el toque de la nucleosíntesis rinde hasta ×{{value}}."
+    },
+    "fusionFlashes": {
+      "name": "Destellos de fusión",
+      "description": "Aparecen destellos de fusión de deuterio: atrapalos para adelantar producción."
+    },
+    "fusionChain": {
+      "name": "Fusión en cadena",
+      "description": "La nucleosíntesis compra sola sus generadores."
+    },
+    "stellarWind": {
+      "name": "Viento estelar",
+      "description": "Cada toque genera ×{{value}} de gas."
+    },
+    "burningCores": {
+      "name": "Núcleos encendidos",
+      "description": "Con el calor al máximo, el toque de la era estelar rinde hasta ×{{value}}."
+    },
+    "collapsingClouds": {
+      "name": "Nubes que colapsan",
+      "description": "Nubes de gas colapsan en estrellas: atrapalas para adelantar producción."
+    },
+    "stellarGenerations": {
+      "name": "Generaciones estelares",
+      "description": "La era estelar compra sola sus generadores."
     }
   },
   "project": {
@@ -246,7 +294,11 @@
   "tiered": {
     "stellarForge": {
       "name": "Forja estelar",
-      "description": "Tocar rápido calienta el cosmos y cada toque rinde más. La Forja sube el techo de ese multiplicador."
+      "description": "Tocar rápido calienta el cosmos y cada toque rinde más. La Forja multiplica el techo del calor de cada era."
+    },
+    "phenomenonFrequency": {
+      "name": "Frecuencia de fenómenos",
+      "description": "Los fenómenos aparecen más seguido: cada nivel acorta la espera entre uno y otro."
     }
   },
   "archetype": {
@@ -301,12 +353,27 @@
     "threshold": "¡{{value}} × {{name}}!",
     "newEra": "¡Nueva era!\n{{value}}",
     "milestone": "¡{{value}}!",
-    "bigBang": "¡Big Bang!\nUniverso nuevo"
+    "bigBang": "¡Big Bang!\nUniverso nuevo",
+    "phenomenon": "+{{seconds}} s"
   },
   "universe": {
     "tap": "Perturbar el vacío",
     "tapHint": "+{{value}} de {{resource}}",
-    "rockyPlanetHint": "El planeta rocoso requiere {{name}} (mejora permanente)."
+    "rockyPlanetHint": "El planeta rocoso requiere {{name}} (mejora permanente).",
+    "catchPhenomenon": "Atrapar fenómeno",
+    "catchPhenomenonHint": "{{name}}: +{{seconds}} s de producción",
+    "autobuy": "Autocompra",
+    "autobuyA11y": "Autocompra de {{era}}",
+    "autobuyHint": "Compra sola los generadores de esta era",
+    "buyAmount": {
+      "label": "Cantidad a comprar",
+      "one": "×1",
+      "ten": "×10",
+      "max": "×máx",
+      "oneA11y": "Comprar de a uno",
+      "tenA11y": "Comprar de a diez",
+      "maxA11y": "Comprar el máximo que alcance"
+    }
   },
   "generators": {
     "owned": "x{{value}}",
@@ -314,7 +381,9 @@
     "buy": "Comprar · {{cost}} {{resource}}",
     "buyA11y": "Comprar {{name}} por {{cost}} {{resource}}",
     "nextThreshold": "Próximo bono: {{at}} → ×{{factor}}",
-    "nextThresholdA11y": "Próximo bono a las {{at}} unidades: producción ×{{factor}}. Tenés {{owned}}."
+    "nextThresholdA11y": "Próximo bono a las {{at}} unidades: producción ×{{factor}}. Tenés {{owned}}.",
+    "buyMany": "Comprar ×{{amount}} · {{cost}} {{resource}}",
+    "buyManyA11y": "Comprar {{amount}} {{name}} por {{cost}} {{resource}}"
   },
   "nextEra": {
     "kicker": "Era siguiente",
@@ -427,11 +496,15 @@
     "lockedA11y": "Bloqueada",
     "forge": {
       "level": "Nivel {{value}} de {{total}}",
-      "ceiling": "Techo actual: ×{{value}} con calor al máximo",
+      "ceiling": "Multiplica el techo del calor de cada era: ×{{value}}",
       "nextCeiling": "Próximo nivel: ×{{value}}",
       "buy": "Mejorar · {{value}} ✦",
       "buyA11y": "Mejorar {{name}} por {{value}} Singularidades",
       "max": "Nivel máximo"
+    },
+    "frequency": {
+      "interval": "Un fenómeno cada ~{{value}} s",
+      "nextInterval": "Próximo nivel: cada ~{{value}} s"
     }
   },
   "crunch": {
@@ -483,7 +556,12 @@
       "darkAges": "Edades oscuras",
       "disk": "Disco protoplanetario",
       "detonation": "Big Bang",
-      "crunch": "Big Crunch"
+      "crunch": "Big Crunch",
+      "phenomenon": {
+        "quantum": "Fenómeno: burbuja de espuma",
+        "nucleosynthesis": "Fenómeno: destello de fusión",
+        "stellar": "Fenómeno: nube que colapsa"
+      }
     },
     "devIntro": {
       "prologue": "Intro: prólogo (en un universo nuevo)",
@@ -538,5 +616,10 @@
     "title": "Algo salió mal",
     "body": "Tu partida se guarda automáticamente; reintentá y, si el problema sigue, reiniciá la app.",
     "retry": "Reintentar"
+  },
+  "phenomenon": {
+    "quantum": "Burbuja de espuma cuántica",
+    "nucleosynthesis": "Destello de fusión",
+    "stellar": "Nube que colapsa"
   }
 }

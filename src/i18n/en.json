@@ -141,6 +141,54 @@
     "kilonova": {
       "name": "Kilonova",
       "description": "Neutron-star mergers add heavy elements: supernovae yield ×{{value}}."
+    },
+    "glowingVacuum": {
+      "name": "Glowing vacuum",
+      "description": "At full heat, a quantum-era tap yields up to ×{{value}}."
+    },
+    "redHot": {
+      "name": "Red hot",
+      "description": "Tapping until red hot unleashes a burst of production."
+    },
+    "quantumFoamBursts": {
+      "name": "Foam bubbles",
+      "description": "Quantum foam bubbles start to surface: catch them to get production in advance."
+    },
+    "selfSustainingVacuum": {
+      "name": "Self-sustaining vacuum",
+      "description": "The quantum era buys its generators on its own."
+    },
+    "deuteriumSpark": {
+      "name": "Deuterium spark",
+      "description": "Each tap generates ×{{value}} hydrogen."
+    },
+    "primordialFurnace": {
+      "name": "Primordial furnace",
+      "description": "At full heat, a nucleosynthesis tap yields up to ×{{value}}."
+    },
+    "fusionFlashes": {
+      "name": "Fusion flashes",
+      "description": "Deuterium fusion flashes appear: catch them to get production in advance."
+    },
+    "fusionChain": {
+      "name": "Chain fusion",
+      "description": "Nucleosynthesis buys its generators on its own."
+    },
+    "stellarWind": {
+      "name": "Stellar wind",
+      "description": "Each tap generates ×{{value}} gas."
+    },
+    "burningCores": {
+      "name": "Burning cores",
+      "description": "At full heat, a stellar-era tap yields up to ×{{value}}."
+    },
+    "collapsingClouds": {
+      "name": "Collapsing clouds",
+      "description": "Gas clouds collapse into stars: catch them to get production in advance."
+    },
+    "stellarGenerations": {
+      "name": "Stellar generations",
+      "description": "The stellar era buys its generators on its own."
     }
   },
   "project": {
@@ -246,7 +294,11 @@
   "tiered": {
     "stellarForge": {
       "name": "Stellar Forge",
-      "description": "Tapping fast heats the cosmos and every tap pays more. The Forge raises the ceiling of that multiplier."
+      "description": "Tapping fast heats the cosmos and every tap pays more. The Forge multiplies the heat ceiling of every era."
+    },
+    "phenomenonFrequency": {
+      "name": "Phenomenon frequency",
+      "description": "Phenomena show up more often: each level shortens the wait between them."
     }
   },
   "archetype": {
@@ -301,12 +353,27 @@
     "threshold": "{{value}} × {{name}}!",
     "newEra": "New era!\n{{value}}",
     "milestone": "{{value}}!",
-    "bigBang": "Big Bang!\nNew universe"
+    "bigBang": "Big Bang!\nNew universe",
+    "phenomenon": "+{{seconds}} s"
   },
   "universe": {
     "tap": "Disturb the vacuum",
     "tapHint": "+{{value}} {{resource}}",
-    "rockyPlanetHint": "The rocky planet requires {{name}} (permanent upgrade)."
+    "rockyPlanetHint": "The rocky planet requires {{name}} (permanent upgrade).",
+    "catchPhenomenon": "Catch phenomenon",
+    "catchPhenomenonHint": "{{name}}: +{{seconds}} s of production",
+    "autobuy": "Autobuy",
+    "autobuyA11y": "{{era}} autobuy",
+    "autobuyHint": "Buys this era's generators on its own",
+    "buyAmount": {
+      "label": "Amount to buy",
+      "one": "×1",
+      "ten": "×10",
+      "max": "×max",
+      "oneA11y": "Buy one at a time",
+      "tenA11y": "Buy ten at a time",
+      "maxA11y": "Buy as many as you can afford"
+    }
   },
   "generators": {
     "owned": "x{{value}}",
@@ -314,7 +381,9 @@
     "buy": "Buy · {{cost}} {{resource}}",
     "buyA11y": "Buy {{name}} for {{cost}} {{resource}}",
     "nextThreshold": "Next bonus: {{at}} → ×{{factor}}",
-    "nextThresholdA11y": "Next bonus at {{at}} units: production ×{{factor}}. You have {{owned}}."
+    "nextThresholdA11y": "Next bonus at {{at}} units: production ×{{factor}}. You have {{owned}}.",
+    "buyMany": "Buy ×{{amount}} · {{cost}} {{resource}}",
+    "buyManyA11y": "Buy {{amount}} {{name}} for {{cost}} {{resource}}"
   },
   "nextEra": {
     "kicker": "Next era",
@@ -427,11 +496,15 @@
     "lockedA11y": "Locked",
     "forge": {
       "level": "Level {{value}} of {{total}}",
-      "ceiling": "Current ceiling: ×{{value}} at maximum heat",
+      "ceiling": "Multiplies every era's heat ceiling: ×{{value}}",
       "nextCeiling": "Next level: ×{{value}}",
       "buy": "Upgrade · {{value}} ✦",
       "buyA11y": "Upgrade {{name}} for {{value}} Singularities",
       "max": "Maximum level"
+    },
+    "frequency": {
+      "interval": "One phenomenon every ~{{value}} s",
+      "nextInterval": "Next level: every ~{{value}} s"
     }
   },
   "crunch": {
@@ -483,7 +556,12 @@
       "darkAges": "Dark ages",
       "disk": "Protoplanetary disk",
       "detonation": "Big Bang",
-      "crunch": "Big Crunch"
+      "crunch": "Big Crunch",
+      "phenomenon": {
+        "quantum": "Phenomenon: foam bubble",
+        "nucleosynthesis": "Phenomenon: fusion flash",
+        "stellar": "Phenomenon: collapsing cloud"
+      }
     },
     "devIntro": {
       "prologue": "Intro: prologue (in a new universe)",
@@ -538,5 +616,10 @@
     "title": "Something went wrong",
     "body": "Your game is saved automatically; try again and, if the problem persists, restart the app.",
     "retry": "Try again"
+  },
+  "phenomenon": {
+    "quantum": "Quantum foam bubble",
+    "nucleosynthesis": "Fusion flash",
+    "stellar": "Collapsing cloud"
   }
 }
