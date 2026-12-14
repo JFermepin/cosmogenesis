@@ -38,3 +38,16 @@ describe('effectText', () => {
     expect(formatNumber(D(1).sub(0.7).mul(100), ',')).toBe('30');
   });
 });
+
+describe('effectText for the ladder', () => {
+  it('shows the factor of the tap and heat steps', () => {
+    expect(effectText(UPGRADES.vacuumResonance.effect, plain)).toEqual({ value: '3' });
+    expect(effectText(UPGRADES.glowingVacuum.effect, plain)).toEqual({ value: '3' });
+  });
+
+  it('has no number for phenomena, autobuy and the red-hot burst', () => {
+    for (const id of ['quantumFoamBursts', 'selfSustainingVacuum', 'redHot'] as const) {
+      expect(effectText(UPGRADES[id].effect, plain)).toEqual({ value: '' });
+    }
+  });
+});

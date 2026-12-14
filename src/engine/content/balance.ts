@@ -1,12 +1,28 @@
 import type { DecimalSource } from '../decimal';
+import type { EraId } from './ids';
 
-/** Lo que da un toque sin mejoras, por era desbloqueada: el mínimo de cada recurso de toque. */
-export const TAP_BASE: DecimalSource = 1;
 /**
- * Fracción de la producción por segundo del recurso de cada era que suma un toque (si supera
- * `TAP_BASE`): con 5 toques por segundo, +25 % sobre lo que la era produce sola.
+ * Lo que paga un toque sin mejoras, en el recurso de toque de cada era (`TAP_RESOURCE_BY_ERA`).
+ * Valor fijo: domina al entrar a la era y pierde peso a medida que crecen sus generadores.
+ * Calibrado con el simulador (frente 1): la fracción mínima del toque en el recurso de cada era
+ * queda por debajo del 15 % (cuántica 0 %, nucleosíntesis 0 %, estelar ~11 %).
  */
-export const TAP_RATE_FRACTION = 0.05;
+export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> = {
+  quantum: 1,
+  nucleosynthesis: 4,
+  stellar: 4,
+};
+
+/**
+ * Fenómenos: cada cuánto aparecen (segundos de juego, ± jitter), cuánto quedan visibles y
+ * cuántos segundos de producción de todo el universo paga atrapar uno.
+ */
+export const PHENOMENON = {
+  intervalSeconds: 90,
+  jitter: 0.3,
+  visibleSeconds: 10,
+  rewardSeconds: 45,
+} as const;
 
 /** Cantidades de un generador que multiplican su producción por THRESHOLD_FACTOR (Fase 6). */
 export const GENERATOR_THRESHOLDS = [10, 25, 50, 100] as const;

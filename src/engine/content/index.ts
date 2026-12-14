@@ -8,10 +8,10 @@ export { UPGRADES } from './upgrades';
 export { PROJECTS } from './projects';
 export {
   GENERATOR_THRESHOLDS,
+  PHENOMENON,
   PROLOGUE_TAPS,
   RED_HOT_BURST,
-  TAP_BASE,
-  TAP_RATE_FRACTION,
+  TAP_BASE_BY_ERA,
   THRESHOLD_FACTOR,
   type GeneratorThreshold,
 } from './balance';

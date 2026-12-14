@@ -1,5 +1,5 @@
 /** Versión del formato de guardado que escribe esta app. */
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 
 export type SaveMigration = (envelope: Record<string, unknown>) => Record<string, unknown>;
 
@@ -11,15 +11,37 @@ export type SaveMigration = (envelope: Record<string, unknown>) => Record<string
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** `list` con `id` al final, si no estaba (un valor que no es array cuenta como vacío). */
+const withId = (list: unknown, id: string): unknown[] => {
+  const ids = Array.isArray(list) ? list : [];
+  return ids.includes(id) ? ids : [...ids, id];
+};
+
 /**
- * v1 → v2 (Fase 6): el Big Bang no existía, así que toda partida v1 ya lo pasó. Los demás
- * campos nuevos de la v2 los completa `decodeSave` con su default.
+ * v1 → v2 (Fase 6): el Big Bang no existía, así que toda partida v1 ya lo pasó.
+ * v2 → v3 (Fase 6b, frente 1): la ráfaga al rojo vivo pasa a pedir la mejora `redHot`; una partida
+ * que ya pasó el Big Bang la recibe comprada, para no perder la ráfaga que ya tenía.
+ * Los demás campos nuevos de cada versión los completa `decodeSave` con su default.
  */
 export const MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
   1: (envelope) => ({
     ...envelope,
     state: isRecord(envelope.state) ? { ...envelope.state, bigBangDone: true } : envelope.state,
   }),
+  2: (envelope) => {
+    const state = envelope.state;
+    // Igual que decodeSave: un bigBangDone ausente cuenta como hecho; solo `false` es el prólogo.
+    if (!isRecord(state) || state.bigBangDone === false) return envelope;
+    const unlocked = isRecord(state.unlocked) ? state.unlocked : {};
+    return {
+      ...envelope,
+      state: {
+        ...state,
+        upgrades: withId(state.upgrades, 'redHot'),
+        unlocked: { ...unlocked, upgrades: withId(unlocked.upgrades, 'redHot') },
+      },
+    };
+  },
 };
 
 /** Lleva un sobre a la versión actual; null si la versión es inválida, futura o falla. */

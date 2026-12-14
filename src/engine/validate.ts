@@ -2,6 +2,7 @@ import {
   ARCHETYPE_IDS,
   CONSTANT_IDS,
   CONSTANT_LEVELS,
+  ERA_IDS,
   PERMANENT_UPGRADE_IDS,
   TIERED_UPGRADES,
   TIERED_UPGRADE_IDS,
@@ -35,6 +36,24 @@ function knownUniqueIds(ids: readonly string[], known: readonly string[]): boole
   return ids.every((id) => known.includes(id)) && new Set(ids).size === ids.length;
 }
 
+/** Fenómenos y autocompra: contadores enteros ≥ 0, tiempos finitos y eras conocidas. */
+function phenomenaValid(state: GameState): boolean {
+  const { phenomenon, nextPhenomenonAt, phenomenaSeen, playTimeSeconds } = state.stats;
+  const { phenomenaCaught, autobuyOff } = state.prestige;
+  return (
+    Number.isInteger(phenomenaSeen) &&
+    phenomenaSeen >= 0 &&
+    (nextPhenomenonAt === null || (Number.isFinite(nextPhenomenonAt) && nextPhenomenonAt >= 0)) &&
+    (phenomenon === null ||
+      (ERA_IDS.includes(phenomenon.era) &&
+        Number.isFinite(phenomenon.appearedAt) &&
+        phenomenon.appearedAt >= 0 &&
+        phenomenon.appearedAt <= playTimeSeconds)) &&
+    ERA_IDS.every((id) => Number.isInteger(phenomenaCaught[id]) && phenomenaCaught[id] >= 0) &&
+    knownUniqueIds(autobuyOff, ERA_IDS)
+  );
+}
+
 /**
  * Invariantes: ningún número del juego es NaN, infinito o negativo; niveles enteros en rango;
  * ids de prestige conocidos y sin repetir; no hay más Singularidades que las ganadas.
@@ -42,6 +61,7 @@ function knownUniqueIds(ids: readonly string[], known: readonly string[]): boole
 export function isStateValid(state: GameState): boolean {
   const { prestige } = state;
   return (
+    phenomenaValid(state) &&
     typeof state.bigBangDone === 'boolean' &&
     (state.stats.lastBurstAt === null ||
       (Number.isFinite(state.stats.lastBurstAt) &&

@@ -1,8 +1,10 @@
-import { GENERATORS, GENERATOR_IDS, PRESTIGE_RESOURCE } from './content';
+import { advancePhenomena } from './phenomena';
+import { addProduction } from './production';
 import { updateProgress } from './progress';
-import { productionPerSecond } from './formulas';
 import type { GameState } from './state';
 import { isStateValid } from './validate';
+
+export { addProduction } from './production';
 
 export interface TickResult {
   state: GameState;
@@ -10,33 +12,28 @@ export interface TickResult {
   discarded: boolean;
 }
 
-/** Suma `seconds` de producción de todos los generadores. No toca el tiempo de juego. */
-export function addProduction(state: GameState, seconds: number): GameState {
-  const resources = { ...state.resources };
-  let starsProduced = state.stats.starsProduced;
-  for (const id of GENERATOR_IDS) {
-    const target = GENERATORS[id].produces.resource;
-    const produced = productionPerSecond(state, id).mul(seconds);
-    resources[target] = resources[target].add(produced);
-    if (target === PRESTIGE_RESOURCE) starsProduced = starsProduced.add(produced);
-  }
-  return { ...state, resources, stats: { ...state.stats, starsProduced } };
-}
-
+/**
+ * Avanza `dtSeconds` de juego. El ciclo de fenómenos solo es fiel con `dt <= PHENOMENON.visibleSeconds`:
+ * con un salto mayor se descarta el visible y se reprograma el próximo desde el final (sin
+ * fenómenos offline ni en segundo plano).
+ */
 export function tick(state: GameState, dtSeconds: number): TickResult {
   if (!state.bigBangDone) return { state, discarded: false };
   if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {
     return { state, discarded: false };
   }
   const produced = addProduction(state, dtSeconds);
-  const next = updateProgress({
-    ...produced,
-    stats: { ...produced.stats, playTimeSeconds: state.stats.playTimeSeconds + dtSeconds },
-    prestige: {
-      ...state.prestige,
-      lifetimeSeconds: state.prestige.lifetimeSeconds + dtSeconds,
-    },
-  });
+  const next = advancePhenomena(
+    updateProgress({
+      ...produced,
+      stats: { ...produced.stats, playTimeSeconds: state.stats.playTimeSeconds + dtSeconds },
+      prestige: {
+        ...state.prestige,
+        lifetimeSeconds: state.prestige.lifetimeSeconds + dtSeconds,
+      },
+    }),
+    dtSeconds,
+  );
   if (!isStateValid(next)) {
     return { state, discarded: true };
   }

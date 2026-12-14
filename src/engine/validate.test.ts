@@ -176,3 +176,34 @@ it('rejects a last burst in the future or negative', () => {
   ).toBe(false);
   expect(isStateValid({ ...s, stats: { ...s.stats, lastBurstAt: null } })).toBe(true);
 });
+
+describe('phenomena invariants', () => {
+  it('rejects broken counters, times and eras', () => {
+    const s = makeState();
+    expect(isStateValid(s)).toBe(true);
+    expect(isStateValid({ ...s, stats: { ...s.stats, phenomenaSeen: -1 } })).toBe(false);
+    expect(isStateValid({ ...s, stats: { ...s.stats, nextPhenomenonAt: NaN } })).toBe(false);
+    expect(isStateValid({ ...s, stats: { ...s.stats, nextPhenomenonAt: -1 } })).toBe(false);
+    expect(
+      isStateValid({
+        ...s,
+        stats: {
+          ...s.stats,
+          phenomenon: { era: 'quantum', appearedAt: s.stats.playTimeSeconds + 1 },
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isStateValid({
+        ...s,
+        prestige: {
+          ...s.prestige,
+          phenomenaCaught: { ...s.prestige.phenomenaCaught, quantum: 1.5 },
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isStateValid({ ...s, prestige: { ...s.prestige, autobuyOff: ['quantum', 'quantum'] } }),
+    ).toBe(false);
+  });
+});

@@ -4,7 +4,9 @@ export {
   constantLevels,
   createInitialPrestige,
   createInitialState,
+  eraCounts,
   tieredLevels,
+  type ActivePhenomenon,
   type GameState,
   type PrestigeState,
 } from './state';
@@ -18,11 +20,16 @@ export { activeArchetype, archetypeFor, pendingArchetype } from './archetypes';
 export { progressEvents, updateMilestones, updateProgress, type ProgressEvents } from './progress';
 export {
   constantEffects,
+  bulkCost,
   constantFactor,
+  eraTapMultiplier,
   generatorCost,
   generatorMultiplier,
+  hasUpgradeEffect,
+  heatCap,
   heatTapMultiplier,
   levelFactor,
+  maxAffordable,
   nextThreshold,
   offlineEfficiency,
   permanentFactor,
@@ -56,12 +63,24 @@ export { isStateValid } from './validate';
 export { cosmicTimeSeconds } from './cosmic-time';
 export { addProduction, tick, type TickResult } from './tick';
 export {
+  advancePhenomena,
+  catchPhenomenon,
+  frontierEra,
+  phenomenaEra,
+  phenomenonDelay,
+  phenomenonInterval,
+  restartPhenomena,
+} from './phenomena';
+export { AUTOBUY_ORDER, autobuyEras, autobuyStep, hasAutobuy, setAutobuy } from './autobuy';
+export {
   buyEra,
   buyGenerator,
+  buyGeneratorMany,
   buyProject,
   buyUpgrade,
   canBuyEra,
   canBuyGenerator,
+  canBuyGeneratorMany,
   canBuyProject,
   canBuyUpgrade,
   canRedHotBurst,

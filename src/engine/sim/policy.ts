@@ -2,7 +2,6 @@ import {
   CONSTANTS,
   CONSTANT_IDS,
   ERA_IDS,
-  GENERATOR_IDS,
   PERMANENT_UPGRADES,
   PERMANENT_UPGRADE_IDS,
   PROJECT_IDS,
@@ -10,7 +9,10 @@ import {
   type ConstantId,
 } from '../content';
 import { buyEra, buyGenerator, buyProject, buyUpgrade, igniteBigBang, tap } from '../actions';
+import { AUTOBUY_ORDER, autobuyStep } from '../autobuy';
 import { D, type Decimal } from '../decimal';
+import { resourceRatePerSecond, tapGains } from '../formulas';
+import { catchPhenomenon, frontierEra } from '../phenomena';
 import {
   buyPermanentUpgrade,
   canBuyPermanentUpgrade,
@@ -27,9 +29,36 @@ import { tick } from '../tick';
  */
 
 /** Primero los generadores de más arriba en la cadena, para que no los ahoguen los de abajo. */
-export const BUY_ORDER = [...GENERATOR_IDS].reverse();
+export const BUY_ORDER = AUTOBUY_ORDER;
 /** Toques por segundo del jugador simulado. */
 export const TAPS_PER_SECOND = 5;
+/**
+ * Toca mientras los toques de un segundo en la era de frente valgan al menos esta fracción de lo
+ * que esa era produce por segundo de su recurso de toque.
+ */
+export const TAP_WORTH_FRACTION = 0.1;
+
+/**
+ * Si al jugador simulado le conviene tocar: `TAPS_PER_SECOND` toques en la era de frente valen
+ * al menos `TAP_WORTH_FRACTION` de lo que produce su recurso de toque por segundo.
+ */
+export function tapIsWorthIt(state: GameState): boolean {
+  const era = frontierEra(state);
+  const gain = tapGains(state).find((g) => g.era === era);
+  if (gain === undefined) return false;
+  const rate = resourceRatePerSecond(state, gain.resource);
+  return gain.amount.mul(TAPS_PER_SECOND).gte(rate.mul(TAP_WORTH_FRACTION));
+}
+
+/** Política de caza: si el jugador simulado atrapa el fenómeno visible en este paso. */
+export type CatchPolicy = (state: GameState) => boolean;
+
+/** Caza uno de cada dos fenómenos, deterministamente: los de orden impar en el universo. */
+export const catchesPhenomenon: CatchPolicy = (state) =>
+  state.stats.phenomenon !== null && state.stats.phenomenaSeen % 2 === 1;
+
+/** Caza todos los fenómenos apenas aparecen (cota superior informativa; no es la guarda). */
+export const catchesEveryPhenomenon: CatchPolicy = (state) => state.stats.phenomenon !== null;
 /** Tolerancia para aceptar `TAPS_PER_SECOND * dtSeconds` como entero. */
 const TAP_COUNT_EPSILON = 1e-9;
 /** Tope de pasadas de compra por paso: tiene que fallar, no colgarse, si el contenido se rompe. */
@@ -57,7 +86,11 @@ export function buyEverything(state: GameState): GameState {
  * `dtSeconds` tiene que ser > 0, y `TAPS_PER_SECOND * dtSeconds` tiene que ser entero
  * (tolerancia 1e-9) para que la cantidad de toques sea exacta; si no, tira un Error.
  */
-export function playStep(state: GameState, dtSeconds: number): GameState {
+export function playStep(
+  state: GameState,
+  dtSeconds: number,
+  catches: CatchPolicy = catchesPhenomenon,
+): GameState {
   if (!(dtSeconds > 0)) throw new Error(`playStep: dt=${dtSeconds} must be > 0`);
   const exactTaps = TAPS_PER_SECOND * dtSeconds;
   const taps = Math.round(exactTaps);
@@ -67,11 +100,15 @@ export function playStep(state: GameState, dtSeconds: number): GameState {
   let s = state;
   // El jugador simulado detona el Big Bang en cuanto empieza el universo.
   if (!s.bigBangDone) s = igniteBigBang(s);
-  for (let i = 0; i < taps; i++) s = tap(s);
-  s = buyEverything(s);
+  if (tapIsWorthIt(s)) for (let i = 0; i < taps; i++) s = tap(s);
+  // Ojo: `buyEverything` ya compra todo lo que alcanza antes de `autobuyStep`, así que en el
+  // simulador la autocompra es casi un no-op. El paso 4 de la escalera mide cuándo se paga la
+  // mejora, no su efecto (el efecto real es para el jugador de carne y hueso, que no compra a
+  // cada segundo).
+  s = autobuyStep(buyEverything(s));
   const result = tick(s, dtSeconds);
   if (result.discarded) throw new Error('tick discarded');
-  return result.state;
+  return catches(result.state) ? catchPhenomenon(result.state) : result.state;
 }
 
 /** Constantes a desbloquear: hasta la última con nivel distinto de 0 (se desbloquean en orden). */

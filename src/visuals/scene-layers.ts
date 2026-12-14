@@ -62,8 +62,11 @@ export const ERA_LAYER_BUDGET = 120;
 /** Segundos que tarda una capa en aparecer completa (los elementos nacen de a poco, con tramado). */
 export const LAYER_FADE_SECONDS = 1.2;
 
-/** Exhaustivo: si se agrega una mejora sin capa, no compila. */
-export const SCENE_LAYERS: Readonly<Record<UpgradeId, SceneLayerDef>> = {
+/**
+ * Las mejoras con capa propia. Las de la escalera (frente 1) todavía no tienen: las suma el
+ * frente 2. `LAYERED_UPGRADE_IDS` lista las que sí.
+ */
+export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> = {
   strongerFluctuations: { kind: 'foam', era: 'quantum', cap: 20 },
   vacuumResonance: { kind: 'echoRings', era: 'quantum', cap: 3 },
   quarkCondensation: { kind: 'quarkTrios', era: 'quantum', cap: 8 },
@@ -81,7 +84,14 @@ export const SCENE_LAYERS: Readonly<Record<UpgradeId, SceneLayerDef>> = {
   kilonova: { kind: 'kilonovaFlashes', era: 'planet', cap: 2 },
 };
 
+/** Las mejoras que tienen capa, en el orden de `UPGRADE_IDS`. */
+export const LAYERED_UPGRADE_IDS: readonly UpgradeId[] = UPGRADE_IDS.filter(
+  (id) => SCENE_LAYERS[id] !== undefined,
+);
+
 /** Las capas de la escena de `era`: mejoras compradas de esa era, en el orden de `UPGRADE_IDS`. */
 export function sceneLayers(state: GameState, era: EraId): UpgradeId[] {
-  return UPGRADE_IDS.filter((id) => state.upgrades.includes(id) && SCENE_LAYERS[id].era === era);
+  return LAYERED_UPGRADE_IDS.filter(
+    (id) => state.upgrades.includes(id) && SCENE_LAYERS[id]?.era === era,
+  );
 }

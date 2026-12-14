@@ -1,22 +1,35 @@
 import { D, type Decimal } from './decimal';
 import {
   ERAS,
+  GENERATORS,
   PROJECTS,
   PROLOGUE_TAPS,
   RED_HOT_BURST,
-  TAP_RATE_FRACTION,
+  TAP_BASE_BY_ERA,
   TIERED_UPGRADES,
+  UPGRADES,
+  type EraId,
+  type UpgradeId,
 } from './content';
-import { resourceRatePerSecond, tapValue } from './formulas';
+import {
+  bulkCost,
+  generatorCost,
+  maxAffordable,
+  resourceRatePerSecond,
+  tapValue,
+} from './formulas';
+import { canAfford } from './afford';
 import { bigCrunch } from './prestige';
 import { tick } from './tick';
 import {
   buyGenerator,
+  buyGeneratorMany,
   buyProject,
   buyEra,
   buyUpgrade,
   canBuyEra,
   canBuyGenerator,
+  canBuyGeneratorMany,
   canBuyProject,
   canBuyUpgrade,
   canRedHotBurst,
@@ -43,44 +56,46 @@ describe('tap', () => {
 });
 
 describe('tap in every unlocked era', () => {
-  it('pays the base resource of each unlocked era at once, without choosing an era', () => {
+  const base = (era: EraId) => D(TAP_BASE_BY_ERA[era] ?? 0);
+  const factor = (id: UpgradeId) => {
+    const effect = UPGRADES[id].effect;
+    if (!('factor' in effect)) throw new Error(`${id} has no factor`);
+    return D(effect.factor);
+  };
+
+  it('pays the fixed base of each unlocked era at once, without choosing an era', () => {
     const s = tap(makeState({ era: 'stellar' }));
-    expect(s.resources.energy.toNumber()).toBe(1);
-    expect(s.resources.hydrogen.toNumber()).toBe(1);
-    expect(s.resources.gas.toNumber()).toBe(1);
+    expect(s.resources.energy.eq(base('quantum'))).toBe(true);
+    expect(s.resources.hydrogen.eq(base('nucleosynthesis'))).toBe(true);
+    expect(s.resources.gas.eq(base('stellar'))).toBe(true);
   });
 
   it('pays nothing for eras that are still locked', () => {
     const s = tap(makeState({ era: 'nucleosynthesis' }));
-    expect(s.resources.hydrogen.toNumber()).toBe(1);
-    expect(s.resources.gas.toNumber()).toBe(0);
+    expect(s.resources.hydrogen.eq(base('nucleosynthesis'))).toBe(true);
+    expect(s.resources.gas.eq(0)).toBe(true);
   });
 
-  it('scales with the production of each resource once it is worth more than 1', () => {
+  it('does not scale with production: the base stays fixed as generators grow', () => {
     const state = makeState({
       era: 'nucleosynthesis',
       generators: { fluctuation: 100, protonCapture: 400 },
     });
-    const after = tap(state);
-    for (const resource of ['energy', 'hydrogen'] as const) {
-      const rate = resourceRatePerSecond(state, resource);
-      expect(rate.gt(20)).toBe(true);
-      const gained = after.resources[resource].sub(state.resources[resource]);
-      expect(gained.eq(rate.mul(TAP_RATE_FRACTION))).toBe(true);
-    }
+    const gained = tap(state).resources.hydrogen.sub(state.resources.hydrogen);
+    expect(gained.eq(base('nucleosynthesis'))).toBe(true);
   });
 
-  it('applies the tap multipliers and the heat to every era', () => {
-    const state = makeState({
-      era: 'nucleosynthesis',
-      upgrades: ['vacuumResonance'],
-      prestige: { tieredLevels: { stellarForge: 1 } },
-    });
+  it('the ladder multiplies only its era, and heat only up to the cap of that era', () => {
+    const state = makeState({ era: 'nucleosynthesis', upgrades: ['vacuumResonance'] });
     const cold = tap(state, 0);
-    expect(cold.resources.hydrogen.toNumber()).toBe(3);
-    const hot = tap(state, 1);
-    expect(hot.resources.hydrogen.gt(cold.resources.hydrogen)).toBe(true);
-    expect(hot.resources.hydrogen.eq(hot.resources.energy)).toBe(true);
+    expect(cold.resources.energy.eq(base('quantum').mul(factor('vacuumResonance')))).toBe(true);
+    expect(cold.resources.hydrogen.eq(base('nucleosynthesis'))).toBe(true);
+    // Sin el paso 2 ni la Forja, el calor no suma nada.
+    expect(tap(state, 1).resources.energy.eq(cold.resources.energy)).toBe(true);
+    const glowing = makeState({ upgrades: ['vacuumResonance', 'glowingVacuum'] });
+    const hot = tap(glowing, 1);
+    const expected = base('quantum').mul(factor('vacuumResonance')).mul(factor('glowingVacuum'));
+    expect(hot.resources.energy.eq(expected)).toBe(true);
   });
 });
 
@@ -330,7 +345,7 @@ describe('tap with heat', () => {
 });
 
 describe('red-hot burst', () => {
-  const producing = () => makeState({ generators: { fluctuation: 5 } });
+  const producing = () => makeState({ upgrades: ['redHot'], generators: { fluctuation: 5 } });
 
   it('gives RED_HOT_BURST.seconds of current production at once', () => {
     const s = producing();
@@ -351,13 +366,23 @@ describe('red-hot burst', () => {
   });
 
   it('counts burst stars for the Big Crunch', () => {
-    const s = makeState({ era: 'stellar', generators: { stellarCollapse: 10 } });
+    const s = makeState({
+      era: 'stellar',
+      upgrades: ['redHot'],
+      generators: { stellarCollapse: 10 },
+    });
     const next = redHotBurst(s);
     expect(next.stats.starsProduced.gt(s.stats.starsProduced)).toBe(true);
   });
 
   it('does nothing before the Big Bang', () => {
     const s = makeState({ bigBangDone: false });
+    expect(redHotBurst(s)).toBe(s);
+  });
+
+  it('needs the redHot upgrade', () => {
+    const s = makeState({ generators: { fluctuation: 5 } });
+    expect(canRedHotBurst(s)).toBe(false);
     expect(redHotBurst(s)).toBe(s);
   });
 
@@ -369,7 +394,105 @@ describe('red-hot burst', () => {
   });
 
   it('a Big Crunch resets the cooldown', () => {
-    const s = redHotBurst(makeState({ starsProduced: 1e6, generators: { fluctuation: 5 } }));
+    const s = redHotBurst(
+      makeState({ starsProduced: 1e6, upgrades: ['redHot'], generators: { fluctuation: 5 } }),
+    );
     expect(bigCrunch(s).stats.lastBurstAt).toBeNull();
+  });
+});
+
+describe('bulkCost and maxAffordable', () => {
+  it('bulkCost(1) is the unit cost and bulkCost(n) the sum of buying one by one', () => {
+    const s = makeState({ generators: { fluctuation: 3 } });
+    expect(bulkCost(s, 'fluctuation', 1).eq(generatorCost(s, 'fluctuation'))).toBe(true);
+    let sum = D(0);
+    let t = s;
+    for (let i = 0; i < 10; i++) {
+      sum = sum.add(generatorCost(t, 'fluctuation'));
+      t = { ...t, generators: { ...t.generators, fluctuation: t.generators.fluctuation.add(1) } };
+    }
+    expect(bulkCost(s, 'fluctuation', 10).toNumber()).toBeCloseTo(sum.toNumber(), 6);
+  });
+
+  it('bulkCost of less than one unit is 0', () => {
+    expect(bulkCost(makeState(), 'fluctuation', 0).eq(0)).toBe(true);
+  });
+
+  it('maxAffordable is the most units the balance pays', () => {
+    const s = makeState({ resources: { energy: 1000 } });
+    const n = maxAffordable(s, 'fluctuation');
+    expect(n).toBeGreaterThan(1);
+    expect(canAfford(s.resources.energy, bulkCost(s, 'fluctuation', n))).toBe(true);
+    expect(canAfford(s.resources.energy, bulkCost(s, 'fluctuation', n + 1))).toBe(false);
+    expect(maxAffordable(makeState({ resources: { energy: 39 } }), 'fluctuation')).toBe(0);
+  });
+});
+
+describe('buyGeneratorMany', () => {
+  it('buys ×10 only if the ten are affordable', () => {
+    const cost10 = bulkCost(makeState(), 'fluctuation', 10);
+    const poor = makeState({ resources: { energy: cost10.mul(0.99) } });
+    expect(buyGeneratorMany(poor, 'fluctuation', 10)).toBe(poor);
+    const rich = makeState({ resources: { energy: cost10 } });
+    const next = buyGeneratorMany(rich, 'fluctuation', 10);
+    expect(next.generators.fluctuation.toNumber()).toBe(10);
+    expect(next.resources.energy.toNumber()).toBeCloseTo(0, 6);
+  });
+
+  it("'max' buys everything the balance pays, and nothing when it pays none", () => {
+    const s = makeState({ resources: { energy: 1000 } });
+    const n = maxAffordable(s, 'fluctuation');
+    expect(buyGeneratorMany(s, 'fluctuation', 'max').generators.fluctuation.toNumber()).toBe(n);
+    const broke = makeState();
+    expect(buyGeneratorMany(broke, 'fluctuation', 'max')).toBe(broke);
+  });
+
+  it('rejects counts that are not whole and positive, and locked generators', () => {
+    const s = makeState({ resources: { energy: 1e6 } });
+    expect(buyGeneratorMany(s, 'fluctuation', 0)).toBe(s);
+    expect(buyGeneratorMany(s, 'fluctuation', 1.5)).toBe(s);
+    expect(canBuyGeneratorMany(s, 'fluctuation', -1)).toBe(false);
+    expect(s.unlocked.generators).not.toContain('protonCapture');
+    expect(buyGeneratorMany(s, 'protonCapture', 'max')).toBe(s);
+  });
+});
+
+describe('bulkCost and maxAffordable edge cases', () => {
+  it('maxAffordable terminates with an astronomically large balance', () => {
+    const s = makeState({ resources: { energy: D('1e1e20') } });
+    const n = maxAffordable(s, 'fluctuation');
+    expect(Number.isFinite(n)).toBe(true);
+    expect(n).toBeGreaterThan(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('bulkCost with growth 1 is unit times count, without dividing by zero', () => {
+    const def = GENERATORS.fluctuation as { cost: { growth: unknown } };
+    const original = def.cost.growth;
+    def.cost.growth = 1;
+    try {
+      const s = makeState();
+      const cost = bulkCost(s, 'fluctuation', 7);
+      expect(cost.eq(generatorCost(s, 'fluctuation').mul(7))).toBe(true);
+    } finally {
+      def.cost.growth = original;
+    }
+  });
+});
+
+describe('maxAffordable with growth 1', () => {
+  it('is floor(balance / unit), verified with canAfford', () => {
+    const def = GENERATORS.fluctuation as { cost: { growth: unknown } };
+    const original = def.cost.growth;
+    def.cost.growth = 1;
+    try {
+      const unit = generatorCost(makeState(), 'fluctuation');
+      const s = makeState({ resources: { energy: unit.mul(10.5) } });
+      expect(maxAffordable(s, 'fluctuation')).toBe(10);
+      expect(
+        maxAffordable(makeState({ resources: { energy: unit.mul(0.5) } }), 'fluctuation'),
+      ).toBe(0);
+    } finally {
+      def.cost.growth = original;
+    }
   });
 });

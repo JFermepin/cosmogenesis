@@ -10,16 +10,19 @@ import {
   type ResourceId,
 } from '../content';
 import { canBuyGenerator, canBuyProject, canBuyUpgrade } from '../actions';
-import { resourceRatePerSecond, tapGains } from '../formulas';
+import { tapGains } from '../formulas';
 import { constantLevels } from '../state';
 import { eraResources, makeState } from '../testing';
 import {
   TAPS_PER_SECOND,
   buyEverything,
+  catchesEveryPhenomenon,
+  catchesPhenomenon,
   describeStuck,
   playStep,
   prestigeLeftToBuy,
   spendPrestige,
+  tapIsWorthIt,
 } from './policy';
 
 describe('buyEverything', () => {
@@ -88,11 +91,25 @@ describe('playStep', () => {
     expect(() => playStep(makeState(), NaN)).toThrow();
   });
 
-  it('keeps tapping with high automatic production: the tap adds on top of it', () => {
+  it('stops tapping once the tap is worth little next to the production', () => {
     const s = makeState({ generators: { fluctuation: 1e6 } });
-    const next = playStep(s, 5);
-    // Lo que se compra con los toques puede subir la producción: alcanza con que supere la automática.
-    expect(next.resources.energy.gt(resourceRatePerSecond(s, 'energy').mul(5))).toBe(true);
+    expect(tapIsWorthIt(s)).toBe(false);
+    expect(tapIsWorthIt(makeState())).toBe(true);
+  });
+
+  it('catches every other phenomenon, deterministically', () => {
+    const s = makeState();
+    const shown = (seen: number) => ({
+      ...s,
+      stats: {
+        ...s.stats,
+        phenomenon: { era: 'quantum' as const, appearedAt: 0 },
+        phenomenaSeen: seen,
+      },
+    });
+    expect(catchesPhenomenon(shown(1))).toBe(true);
+    expect(catchesPhenomenon(shown(2))).toBe(false);
+    expect(catchesPhenomenon(s)).toBe(false);
   });
 });
 
@@ -178,5 +195,35 @@ describe('describeStuck', () => {
     expect(text).toContain('playTime=42s');
     expect(text).toContain('crunches=2');
     expect(text).toContain('singularities=7');
+  });
+});
+
+describe('playStep and phenomena', () => {
+  it('catches the first phenomenon and lets the second one expire', () => {
+    let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
+    let firstCaught = false;
+    let secondSeen = false;
+    for (let i = 0; i < 600 && !(secondSeen && s.stats.phenomenon === null); i++) {
+      s = playStep(s, 1);
+      if (s.stats.phenomenaSeen === 1 && !firstCaught) {
+        // Cazado en el mismo paso en que apareció.
+        firstCaught = true;
+        expect(s.stats.phenomenon).toBeNull();
+        expect(s.prestige.phenomenaCaught.quantum).toBe(1);
+      }
+      if (s.stats.phenomenaSeen === 2) secondSeen = true;
+    }
+    expect(firstCaught).toBe(true);
+    expect(secondSeen).toBe(true);
+    // El segundo se fue sin cazarse.
+    expect(s.stats.phenomenon).toBeNull();
+    expect(s.prestige.phenomenaCaught.quantum).toBe(1);
+  });
+
+  it('catches every phenomenon with the catch-all policy', () => {
+    let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
+    for (let i = 0; i < 400; i++) s = playStep(s, 1, catchesEveryPhenomenon);
+    expect(s.prestige.phenomenaCaught.quantum).toBe(s.stats.phenomenaSeen);
+    expect(s.stats.phenomenaSeen).toBeGreaterThan(2);
   });
 });

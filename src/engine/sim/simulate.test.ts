@@ -1,4 +1,4 @@
-import { PERMANENT_UPGRADES } from '../content';
+import { PERMANENT_UPGRADES, PHENOMENON } from '../content';
 import { D } from '../decimal';
 import { buyPermanentUpgrade } from '../prestige';
 import { constantLevels } from '../state';
@@ -241,6 +241,10 @@ describe('simulate', () => {
     const gridSamples = short.samples.slice(0, -1);
     expect(gridSamples).toEqual(report.samples.slice(0, gridSamples.length));
     expect(report.profile).toEqual(constantLevels({ gravity: 2 }));
+  });
+
+  it('rejects a dt above visibleSeconds: the phenomena cycle would switch off', () => {
+    expect(() => simulate({ maxHours: 0.01, dt: PHENOMENON.visibleSeconds + 1 })).toThrow();
   });
 
   it('rejects a dt that is not positive', () => {

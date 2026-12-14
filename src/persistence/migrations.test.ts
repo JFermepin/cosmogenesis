@@ -1,7 +1,8 @@
 import fixtureV1 from './__fixtures__/save-v1.json';
 import fixtureV2 from './__fixtures__/save-v2.json';
+import fixtureV3 from './__fixtures__/save-v3.json';
 import { CURRENT_SAVE_VERSION, migrate } from './migrations';
-import { decodeSave, encodeSave } from './serialize';
+import { decodeSave, encodeSave, type LoadedSave } from './serialize';
 
 describe('migrate', () => {
   it('passes a current save through unchanged', () => {
@@ -50,8 +51,6 @@ describe('migrate', () => {
 
 /** Campos que la v2 agrega a un guardado v1; no estaban en el fixture. */
 function stripV2Fields(envelope: Record<string, any>): void {
-  expect(envelope.saveVersion).toBe(CURRENT_SAVE_VERSION);
-  envelope.saveVersion = 1;
   expect(envelope.state.bigBangDone).toBe(true);
   delete envelope.state.bigBangDone;
   expect(envelope.state.prestige.discoveredArchetypes).toEqual([]);
@@ -64,11 +63,55 @@ function stripV2Fields(envelope: Record<string, any>): void {
   delete envelope.state.stats.lastBurstAt;
 }
 
+/** Campos que la v3 agrega a un guardado v1 o v2 (con el Big Bang hecho); no estaban en el fixture. */
+function stripV3Fields(envelope: Record<string, any>): void {
+  expect(envelope.state.upgrades).toContain('redHot');
+  envelope.state.upgrades = envelope.state.upgrades.filter((id: string) => id !== 'redHot');
+  expect(envelope.state.stats.phenomenon).toBeNull();
+  delete envelope.state.stats.phenomenon;
+  expect(envelope.state.stats.nextPhenomenonAt).toBeNull();
+  delete envelope.state.stats.nextPhenomenonAt;
+  expect(envelope.state.stats.phenomenaSeen).toBe(0);
+  delete envelope.state.stats.phenomenaSeen;
+  expect(envelope.state.prestige.phenomenaCaught).toEqual({
+    quantum: 0,
+    nucleosynthesis: 0,
+    stellar: 0,
+    planet: 0,
+  });
+  delete envelope.state.prestige.phenomenaCaught;
+  expect(envelope.state.prestige.autobuyOff).toEqual([]);
+  delete envelope.state.prestige.autobuyOff;
+  expect(envelope.state.prestige.tieredLevels.phenomenonFrequency).toBe(0);
+  delete envelope.state.prestige.tieredLevels.phenomenonFrequency;
+}
+
+/** Carga un fixture con el código actual y lo vuelve a codificar (JSON plano). */
+function roundTrip(fixture: unknown): { loaded: LoadedSave; reEncoded: Record<string, any> } {
+  const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixture))))!;
+  expect(loaded).not.toBeNull();
+  const reEncoded = JSON.parse(
+    JSON.stringify(encodeSave(loaded, { sequence: loaded.sequence, savedAt: loaded.savedAt })),
+  );
+  return { loaded, reEncoded };
+}
+
+/**
+ * `updateProgress` puede sumar desbloqueos al cargar (p. ej. los pasos 1 de la escalera): es lo
+ * único que se tolera, y solo agregando. Saca `unlocked` de los dos después de verificarlo.
+ */
+function dropUnlocked(reEncoded: Record<string, any>, fixture: Record<string, any>): void {
+  const { upgrades: fixtureUpgrades, ...fixtureUnlocked } = fixture.state.unlocked;
+  const { upgrades: loadedUpgrades, ...loadedUnlocked } = reEncoded.state.unlocked;
+  expect(loadedUpgrades).toEqual(expect.arrayContaining(fixtureUpgrades));
+  expect(loadedUnlocked).toEqual(fixtureUnlocked);
+  delete fixture.state.unlocked;
+  delete reEncoded.state.unlocked;
+}
+
 describe('save v1 fixture', () => {
   it('still loads with the current code', () => {
-    const migrated = migrate(JSON.parse(JSON.stringify(fixtureV1)));
-    const loaded = decodeSave(migrated)!;
-    expect(loaded).not.toBeNull();
+    const { loaded } = roundTrip(fixtureV1);
     expect(loaded.sequence).toBe(7);
     expect(loaded.state.resources.energy.eq(1234.5)).toBe(true);
     expect(loaded.state.generators.fluctuation.eq(25)).toBe(true);
@@ -79,25 +122,19 @@ describe('save v1 fixture', () => {
     expect(loaded.state.unlocked.eras).toContain('nucleosynthesis');
   });
 
-  it('migrates v1 to v2 with the Big Bang already done', () => {
-    const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixtureV1))))!;
+  it('migrates v1 to v3 with the Big Bang done and the red-hot burst kept', () => {
+    const { loaded } = roundTrip(fixtureV1);
     expect(loaded.state.bigBangDone).toBe(true);
-    expect(loaded.state.unlocked.eras).toContain('nucleosynthesis');
+    expect(loaded.state.upgrades).toContain('redHot');
   });
 
   it('keeps every field of the fixture', () => {
     const fixture = JSON.parse(JSON.stringify(fixtureV1));
-    const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixtureV1))))!;
-    const reEncoded = JSON.parse(
-      JSON.stringify(encodeSave(loaded, { sequence: loaded.sequence, savedAt: loaded.savedAt })),
-    );
-    // updateProgress puede sumar desbloqueos; es lo único que se tolera, y solo agregando.
-    const { upgrades: fixtureUpgrades, ...fixtureUnlocked } = fixture.state.unlocked;
-    const { upgrades: loadedUpgrades, ...loadedUnlocked } = reEncoded.state.unlocked;
-    expect(loadedUpgrades).toEqual(expect.arrayContaining(fixtureUpgrades));
-    expect(loadedUnlocked).toEqual(fixtureUnlocked);
-    delete fixture.state.unlocked;
-    delete reEncoded.state.unlocked;
+    const { reEncoded } = roundTrip(fixtureV1);
+    dropUnlocked(reEncoded, fixture);
+    expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
+    reEncoded.saveVersion = 1;
+    stripV3Fields(reEncoded);
     stripV2Fields(reEncoded);
     expect(reEncoded).toEqual(fixture);
   });
@@ -105,8 +142,7 @@ describe('save v1 fixture', () => {
 
 describe('save v2 fixture', () => {
   it('still loads with the current code', () => {
-    const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixtureV2))))!;
-    expect(loaded).not.toBeNull();
+    const { loaded } = roundTrip(fixtureV2);
     expect(loaded.state.bigBangDone).toBe(true);
     expect(loaded.state.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar']);
     expect(loaded.state.prestige.tieredLevels.stellarForge).toBe(2);
@@ -115,11 +151,67 @@ describe('save v2 fixture', () => {
     expect(loaded.state.stats.lastBurstAt).not.toBeNull();
   });
 
+  it('migrates v2 to v3 keeping the red-hot burst', () => {
+    const { loaded } = roundTrip(fixtureV2);
+    expect(loaded.state.upgrades).toEqual(['strongerFluctuations', 'redHot']);
+    expect(loaded.state.unlocked.upgrades).toContain('redHot');
+  });
+
+  it('keeps every field of the fixture', () => {
+    const fixture = JSON.parse(JSON.stringify(fixtureV2));
+    const { reEncoded } = roundTrip(fixtureV2);
+    dropUnlocked(reEncoded, fixture);
+    expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
+    reEncoded.saveVersion = 2;
+    stripV3Fields(reEncoded);
+    expect(reEncoded).toEqual(fixture);
+  });
+});
+
+describe('v2 to v3 migration', () => {
+  it('gives redHot when bigBangDone is missing, as decodeSave takes it for done', () => {
+    const raw = JSON.parse(JSON.stringify(fixtureV2));
+    delete raw.state.bigBangDone;
+    const migrated = migrate(raw) as Record<string, any>;
+    expect(migrated.state.upgrades).toContain('redHot');
+    expect(migrated.state.unlocked.upgrades).toContain('redHot');
+  });
+
+  it('does not give redHot to a save still in the prologue', () => {
+    const raw = JSON.parse(JSON.stringify(fixtureV2));
+    raw.state.bigBangDone = false;
+    const migrated = migrate(raw) as Record<string, any>;
+    expect(migrated.state.upgrades).not.toContain('redHot');
+  });
+
+  it('does not duplicate redHot', () => {
+    const raw = JSON.parse(JSON.stringify(fixtureV2));
+    raw.state.upgrades = ['redHot'];
+    const migrated = migrate(raw) as Record<string, any>;
+    expect(migrated.state.upgrades).toEqual(['redHot']);
+  });
+});
+
+describe('save v3 fixture', () => {
+  it('loads the phenomena, the counters and the autobuy preference', () => {
+    const { loaded } = roundTrip(fixtureV3);
+    expect(loaded.state.stats.phenomenon).toEqual({ era: 'stellar', appearedAt: 3590 });
+    expect(loaded.state.stats.nextPhenomenonAt).toBeNull();
+    expect(loaded.state.stats.phenomenaSeen).toBe(7);
+    expect(loaded.state.prestige.phenomenaCaught).toEqual({
+      quantum: 12,
+      nucleosynthesis: 5,
+      stellar: 2,
+      planet: 0,
+    });
+    expect(loaded.state.prestige.autobuyOff).toEqual(['quantum']);
+    expect(loaded.state.prestige.tieredLevels).toEqual({ stellarForge: 2, phenomenonFrequency: 1 });
+  });
+
   it('re-encodes to the same JSON', () => {
-    const loaded = decodeSave(migrate(JSON.parse(JSON.stringify(fixtureV2))))!;
-    const reEncoded = JSON.parse(
-      JSON.stringify(encodeSave(loaded, { sequence: loaded.sequence, savedAt: loaded.savedAt })),
-    );
-    expect(reEncoded).toEqual(fixtureV2);
+    const fixture = JSON.parse(JSON.stringify(fixtureV3));
+    const { reEncoded } = roundTrip(fixtureV3);
+    dropUnlocked(reEncoded, fixture);
+    expect(reEncoded).toEqual(fixture);
   });
 });

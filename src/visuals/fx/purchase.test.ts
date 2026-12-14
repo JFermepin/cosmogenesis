@@ -1,4 +1,4 @@
-import { D, UPGRADE_IDS, UPGRADES, projectCost, type GameState } from '@/engine';
+import { D, UPGRADES, projectCost, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { createPurchaseFx, type PurchaseDeps } from './purchase';
@@ -64,7 +64,7 @@ describe('createPurchaseFx', () => {
 });
 
 describe('buyUpgrade layers', () => {
-  const id = UPGRADE_IDS[0];
+  const id = 'strongerFluctuations' as const;
   const unlock = UPGRADES[id].unlock;
   if (unlock.type !== 'generatorAtLeast') throw new Error('the test expects a generator unlock');
   const rich = () =>

@@ -1,4 +1,4 @@
-import { D } from '../decimal';
+import { D, type DecimalSource } from '../decimal';
 import {
   ARCHETYPES,
   ARCHETYPE_IDS,
@@ -74,12 +74,27 @@ describe('content integrity', () => {
     }
   });
 
-  it('upgrades have positive cost and multiplier factors > 1', () => {
+  it('upgrades have a positive cost, and multiplier factors > 1', () => {
     for (const id of UPGRADE_IDS) {
       const def = UPGRADES[id];
       expect(D(def.cost.amount).gt(0)).toBe(true);
-      expect(D(def.effect.factor).gt(1)).toBe(true);
+      if ('factor' in def.effect) expect(D(def.effect.factor).gt(1)).toBe(true);
     }
+  });
+
+  it('each era with generators has a full ladder of its own era: tap, heat, phenomena, autobuy', () => {
+    const ladder = ['eraTapMultiplier', 'eraHeatCap', 'phenomena', 'autobuy'];
+    for (const era of ['quantum', 'nucleosynthesis', 'stellar'] as const) {
+      const steps = UPGRADE_IDS.filter((id) => {
+        const effect = UPGRADES[id].effect;
+        return ladder.includes(effect.type) && 'era' in effect && effect.era === era;
+      });
+      expect(steps.map((id) => UPGRADES[id].effect.type).sort()).toEqual([...ladder].sort());
+      for (const id of steps) expect(UPGRADES[id].era).toBe(era);
+    }
+    expect(UPGRADE_IDS.filter((id) => UPGRADES[id].effect.type === 'redHotBurst')).toEqual([
+      'redHot',
+    ]);
   });
 
   it('milestones are keyed by id, with exactly one recombination and one mvpComplete event', () => {
@@ -118,15 +133,19 @@ describe('content integrity', () => {
     }
   });
 
-  it('tiered upgrades cost and give strictly more at each tier', () => {
+  it('tiered upgrades cost more and move their value further from 1 at each tier', () => {
     for (const id of TIERED_UPGRADE_IDS) {
-      const { tiers } = TIERED_UPGRADES[id];
+      const { tiers, effect } = TIERED_UPGRADES[id];
+      // El intervalo de los fenómenos baja con cada nivel; el techo del calor sube.
+      const down = effect === 'phenomenonInterval';
+      const better = (a: DecimalSource, b: DecimalSource) => (down ? D(a).lt(b) : D(a).gt(b));
       expect(tiers.length).toBeGreaterThan(0);
       tiers.forEach((tier, i) => {
         expect(D(tier.cost).gt(0)).toBe(true);
+        expect(better(tier.value, 1)).toBe(true);
         if (i > 0) {
           expect(D(tier.cost).gt(tiers[i - 1].cost)).toBe(true);
-          expect(D(tier.value).gt(tiers[i - 1].value)).toBe(true);
+          expect(better(tier.value, tiers[i - 1].value)).toBe(true);
         }
       });
     }

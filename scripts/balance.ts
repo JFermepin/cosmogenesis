@@ -2,6 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  LADDER_ERAS,
+  decisionsPerWindow,
+  firstTapShare,
+  ladderOf,
+  minTapShare,
+  simulateArc,
+} from '../src/engine/sim/arc';
+import { TIERED_UPGRADES } from '../src/engine/content';
+import { catchesEveryPhenomenon } from '../src/engine/sim/policy';
 import { DEFAULT_DT, simulate } from '../src/engine/sim/simulate';
 import {
   ALL_BALANCE_PROFILES,
@@ -111,6 +121,67 @@ console.table(
 
 console.log(`Pulse: ${noBaseline} thresholds without a baseline (not judged).`);
 
+/** Arco del frente 1: escalera, fracción de toque y compras del arranque (perfil base, dt = 1). */
+const arc = simulateArc(3 * 3600);
+console.log('Arc: ladder step times (min since entering the era), first universe');
+console.table(
+  LADDER_ERAS.map((era) => {
+    const entered = arc.eraEnteredAt[era];
+    const row: Record<string, string> = { era };
+    ladderOf(era).forEach((id, i) => {
+      const at = arc.upgradeAt[id];
+      row[`step ${i + 1}`] =
+        at === undefined || entered === undefined ? '—' : fixed((at - entered) / 60, 1);
+    });
+    row['1st window tap share'] = fixed(firstTapShare(arc, era), 2);
+    row['min tap share'] = fixed(minTapShare(arc, era), 2);
+    return row;
+  }),
+);
+const startWindows = decisionsPerWindow(arc, 180, 900);
+const generatorBuys = arc.purchases
+  .filter((p) => p.kind === 'generator' && p.t <= 900)
+  .reduce((n, p) => n + p.count, 0);
+console.log(
+  `Arc: first upgrade at ${fixed(Math.min(...(Object.values(arc.upgradeAt) as number[])), 0)} s; ` +
+    `upgrades or eras per 3-min window (first 15 min): ${startWindows.join(' · ')}; ` +
+    `generator units per minute: ${fixed(generatorBuys / 15, 1)}.`,
+);
+
+/**
+ * Informativo (no guarda): el perfil base si el jugador caza TODOS los fenómenos, y además con la
+ * mejora de frecuencia al tope. La guarda usa la política de uno de cada dos.
+ */
+const catchAllVariants = [
+  { policy: 'catch 1 of 2 (guard)', options: {} },
+  { policy: 'catch all', options: { catches: catchesEveryPhenomenon } },
+  {
+    policy: 'catch all + max frequency',
+    options: {
+      catches: catchesEveryPhenomenon,
+      tieredLevels: { phenomenonFrequency: TIERED_UPGRADES.phenomenonFrequency.tiers.length },
+    },
+  },
+].map(({ policy, options }) => {
+  const s = summarize(
+    simulate({
+      dt: DEFAULT_DT,
+      maxHours: MAX_HOURS,
+      sampleEverySeconds: SAMPLE_EVERY_SECONDS,
+      ...options,
+    }),
+  );
+  return { policy, firstCrunchHours: s.firstCrunchHours, planetHours: s.planetHours };
+});
+console.log('Phenomenon catching (base profile, informative: the guard is 1 of 2)');
+console.table(
+  catchAllVariants.map((v) => ({
+    policy: v.policy,
+    '1st crunch avail. (h)': fixed(v.firstCrunchHours, 2),
+    'planet (h)': fixed(v.planetHours, 2),
+  })),
+);
+
 const failures = [
   ...checkTargets(results),
   ...checkSessionTargets(sessionResults),
@@ -122,7 +193,23 @@ else console.log(`Targets missed:\n- ${failures.join('\n- ')}`);
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(
   path.join(OUT_DIR, 'report.json'),
-  `${JSON.stringify({ failures, results, sessionResults }, null, 2)}\n`,
+  `${JSON.stringify(
+    {
+      failures,
+      results,
+      sessionResults,
+      arc: {
+        eraEnteredAt: arc.eraEnteredAt,
+        upgradeAt: arc.upgradeAt,
+        tapShare: arc.tapShare,
+        startWindows,
+        firstTapShare: Object.fromEntries(LADDER_ERAS.map((era) => [era, firstTapShare(arc, era)])),
+      },
+      catchPolicies: catchAllVariants,
+    },
+    null,
+    2,
+  )}\n`,
 );
 fs.writeFileSync(
   path.join(OUT_DIR, 'report.html'),

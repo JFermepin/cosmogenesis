@@ -32,14 +32,26 @@ export const GENERATOR_IDS = [
 export type GeneratorId = (typeof GENERATOR_IDS)[number];
 
 export const UPGRADE_IDS = [
-  'strongerFluctuations',
   'vacuumResonance',
+  'glowingVacuum',
+  'redHot',
+  'strongerFluctuations',
+  'quantumFoamBursts',
+  'selfSustainingVacuum',
   'quarkCondensation',
   'gluonBinding',
+  'deuteriumSpark',
+  'primordialFurnace',
+  'fusionFlashes',
+  'fusionChain',
   'deuteriumBottleneck',
   'neutronFreezeOut',
   'photonDecoupling',
   'cosmicCooling',
+  'stellarWind',
+  'burningCores',
+  'collapsingClouds',
+  'stellarGenerations',
   'jeansInstability',
   'protostellarAccretion',
   'hoyleResonance',
@@ -100,5 +112,5 @@ export const ARCHETYPE_IDS = [
 export type ArchetypeId = (typeof ARCHETYPE_IDS)[number];
 
 /** Mejoras permanentes por niveles (Fase 6). */
-export const TIERED_UPGRADE_IDS = ['stellarForge'] as const;
+export const TIERED_UPGRADE_IDS = ['stellarForge', 'phenomenonFrequency'] as const;
 export type TieredUpgradeId = (typeof TIERED_UPGRADE_IDS)[number];

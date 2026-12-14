@@ -14,10 +14,10 @@ import {
 } from './content';
 import { canAfford, spend } from './afford';
 import { updateProgress } from './progress';
-import { generatorCost, projectCost, tapGains } from './formulas';
+import { bulkCost, hasUpgradeEffect, maxAffordable, projectCost, tapGains } from './formulas';
 import type { Decimal } from './decimal';
 import type { GameState } from './state';
-import { addProduction } from './tick';
+import { addProduction } from './production';
 import { isStateValid } from './validate';
 
 function withEntry<K extends string>(
@@ -44,21 +44,42 @@ export function tap(state: GameState, heat = 0): GameState {
 }
 
 export function canBuyGenerator(state: GameState, id: GeneratorId): boolean {
-  if (!state.unlocked.generators.includes(id)) return false;
-  return canAfford(state.resources[GENERATORS[id].cost.resource], generatorCost(state, id));
+  return canBuyGeneratorMany(state, id, 1);
+}
+
+/** Si se pueden comprar ya `count` unidades juntas (×10 solo si alcanza para las 10). */
+export function canBuyGeneratorMany(state: GameState, id: GeneratorId, count: number): boolean {
+  if (!state.unlocked.generators.includes(id) || !Number.isInteger(count) || count < 1) {
+    return false;
+  }
+  return canAfford(state.resources[GENERATORS[id].cost.resource], bulkCost(state, id, count));
 }
 
 export function buyGenerator(state: GameState, id: GeneratorId): GameState {
-  if (!canBuyGenerator(state, id)) return state;
+  return buyGeneratorMany(state, id, 1);
+}
+
+/**
+ * Compra `count` unidades juntas, o todas las que alcancen con `'max'`. Misma referencia si no
+ * alcanza (un ×10 no compra 9).
+ */
+export function buyGeneratorMany(
+  state: GameState,
+  id: GeneratorId,
+  count: number | 'max',
+): GameState {
+  if (!state.unlocked.generators.includes(id)) return state;
+  const n = count === 'max' ? maxAffordable(state, id) : count;
+  if (!canBuyGeneratorMany(state, id, n)) return state;
   const costResource = GENERATORS[id].cost.resource;
   return updateProgress({
     ...state,
     resources: withEntry(
       state.resources,
       costResource,
-      spend(state.resources[costResource], generatorCost(state, id)),
+      spend(state.resources[costResource], bulkCost(state, id, n)),
     ),
-    generators: withEntry(state.generators, id, state.generators[id].add(1)),
+    generators: withEntry(state.generators, id, state.generators[id].add(n)),
   });
 }
 
@@ -142,6 +163,7 @@ export function buyEra(state: GameState, id: EraId): GameState {
 
 export function canRedHotBurst(state: GameState): boolean {
   if (!state.bigBangDone) return false;
+  if (!hasUpgradeEffect(state, (e) => e.type === 'redHotBurst')) return false;
   const last = state.stats.lastBurstAt;
   return last === null || state.stats.playTimeSeconds - last >= RED_HOT_BURST.cooldownSeconds;
 }

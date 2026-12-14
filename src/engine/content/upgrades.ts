@@ -2,19 +2,48 @@ import type { UpgradeId } from './ids';
 import type { UpgradeDef } from './types';
 
 export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
+  // Escalera cuántica: toque → calor (y al rojo vivo) → fenómenos → autocompra.
+  vacuumResonance: {
+    id: 'vacuumResonance',
+    era: 'quantum',
+    cost: { resource: 'energy', amount: 100 },
+    effect: { type: 'eraTapMultiplier', era: 'quantum', factor: 3 },
+    unlock: { type: 'always' },
+  },
+  glowingVacuum: {
+    id: 'glowingVacuum',
+    era: 'quantum',
+    cost: { resource: 'energy', amount: 600 },
+    effect: { type: 'eraHeatCap', era: 'quantum', factor: 3 },
+    unlock: { type: 'upgradeOwned', upgrade: 'vacuumResonance' },
+  },
+  redHot: {
+    id: 'redHot',
+    era: 'quantum',
+    cost: { resource: 'energy', amount: 1500 },
+    effect: { type: 'redHotBurst' },
+    unlock: { type: 'upgradeOwned', upgrade: 'glowingVacuum' },
+  },
+  quantumFoamBursts: {
+    id: 'quantumFoamBursts',
+    era: 'quantum',
+    cost: { resource: 'quark', amount: 150 },
+    effect: { type: 'phenomena', era: 'quantum' },
+    unlock: { type: 'generatorAtLeast', generator: 'quarkField', count: 8 },
+  },
+  selfSustainingVacuum: {
+    id: 'selfSustainingVacuum',
+    era: 'quantum',
+    cost: { resource: 'hadron', amount: 1000 },
+    effect: { type: 'autobuy', era: 'quantum' },
+    unlock: { type: 'resourceAtLeast', resource: 'hadron', amount: 600 },
+  },
   strongerFluctuations: {
     id: 'strongerFluctuations',
     era: 'quantum',
     cost: { resource: 'energy', amount: 400 },
     effect: { type: 'generatorMultiplier', generator: 'fluctuation', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'fluctuation', count: 5 },
-  },
-  vacuumResonance: {
-    id: 'vacuumResonance',
-    era: 'quantum',
-    cost: { resource: 'energy', amount: 1000 },
-    effect: { type: 'tapMultiplier', factor: 3 },
-    unlock: { type: 'resourceAtLeast', resource: 'energy', amount: 600 },
   },
   quarkCondensation: {
     id: 'quarkCondensation',
@@ -29,6 +58,36 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     cost: { resource: 'hadron', amount: 200 },
     effect: { type: 'generatorMultiplier', generator: 'confinement', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'confinement', count: 5 },
+  },
+  // Escalera de la nucleosíntesis. La autocompra se cobra en hidrógeno: en átomos retrasaba
+  // ~6 min la compra de la era estelar (que también se paga en átomos).
+  deuteriumSpark: {
+    id: 'deuteriumSpark',
+    era: 'nucleosynthesis',
+    cost: { resource: 'hydrogen', amount: 500 },
+    effect: { type: 'eraTapMultiplier', era: 'nucleosynthesis', factor: 3 },
+    unlock: { type: 'always' },
+  },
+  primordialFurnace: {
+    id: 'primordialFurnace',
+    era: 'nucleosynthesis',
+    cost: { resource: 'hydrogen', amount: 2000 },
+    effect: { type: 'eraHeatCap', era: 'nucleosynthesis', factor: 3 },
+    unlock: { type: 'upgradeOwned', upgrade: 'deuteriumSpark' },
+  },
+  fusionFlashes: {
+    id: 'fusionFlashes',
+    era: 'nucleosynthesis',
+    cost: { resource: 'helium', amount: 5000 },
+    effect: { type: 'phenomena', era: 'nucleosynthesis' },
+    unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 10 },
+  },
+  fusionChain: {
+    id: 'fusionChain',
+    era: 'nucleosynthesis',
+    cost: { resource: 'hydrogen', amount: 200000 },
+    effect: { type: 'autobuy', era: 'nucleosynthesis' },
+    unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 35 },
   },
   deuteriumBottleneck: {
     id: 'deuteriumBottleneck',
@@ -57,6 +116,36 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     cost: { resource: 'atom', amount: 3750 },
     effect: { type: 'eraMultiplier', era: 'nucleosynthesis', factor: 2 },
     unlock: { type: 'resourceAtLeast', resource: 'atom', amount: 1500 },
+  },
+  // Escalera estelar. Los pasos 3 y 4 se abren por cantidad de un generador y no por saldo: el
+  // jugador gasta todo lo que tiene, así que un umbral de saldo alto no se alcanza nunca.
+  stellarWind: {
+    id: 'stellarWind',
+    era: 'stellar',
+    cost: { resource: 'gas', amount: 400 },
+    effect: { type: 'eraTapMultiplier', era: 'stellar', factor: 3 },
+    unlock: { type: 'always' },
+  },
+  burningCores: {
+    id: 'burningCores',
+    era: 'stellar',
+    cost: { resource: 'gas', amount: 2000 },
+    effect: { type: 'eraHeatCap', era: 'stellar', factor: 3 },
+    unlock: { type: 'upgradeOwned', upgrade: 'stellarWind' },
+  },
+  collapsingClouds: {
+    id: 'collapsingClouds',
+    era: 'stellar',
+    cost: { resource: 'star', amount: 8000 },
+    effect: { type: 'phenomena', era: 'stellar' },
+    unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 28 },
+  },
+  stellarGenerations: {
+    id: 'stellarGenerations',
+    era: 'stellar',
+    cost: { resource: 'oxygen', amount: 150000 },
+    effect: { type: 'autobuy', era: 'stellar' },
+    unlock: { type: 'generatorAtLeast', generator: 'oxygenFusion', count: 40 },
   },
   jeansInstability: {
     id: 'jeansInstability',

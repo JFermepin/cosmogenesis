@@ -27,11 +27,19 @@ describe('sceneInputFrom', () => {
   });
 
   it('carries the layers of the bought upgrades of the scene era', () => {
-    const state = makeState({ upgrades: [UPGRADE_IDS[1], UPGRADE_IDS[0], UPGRADE_IDS[5]] });
-    expect(sceneInputFrom(state, flags).layers).toEqual([UPGRADE_IDS[0], UPGRADE_IDS[1]]);
+    const state = makeState({
+      upgrades: ['strongerFluctuations', 'vacuumResonance', 'deuteriumBottleneck'],
+    });
+    expect(sceneInputFrom(state, flags).layers).toEqual([
+      'vacuumResonance',
+      'strongerFluctuations',
+    ]);
     // En otra era, las capas de la era vieja ya no están.
-    const later = makeState({ era: 'nucleosynthesis', upgrades: [UPGRADE_IDS[0], UPGRADE_IDS[5]] });
-    expect(sceneInputFrom(later, flags).layers).toEqual([UPGRADE_IDS[5]]);
+    const later = makeState({
+      era: 'nucleosynthesis',
+      upgrades: ['strongerFluctuations', 'deuteriumBottleneck'],
+    });
+    expect(sceneInputFrom(later, flags).layers).toEqual(['deuteriumBottleneck']);
   });
 
   it('turns shaking off with reduce motion', () => {
