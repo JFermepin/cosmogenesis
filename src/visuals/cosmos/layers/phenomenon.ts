@@ -90,7 +90,8 @@ export function fillPhenomenonUniforms(
   if (p !== null && p.era === scene.era) {
     if (track.id !== p.id) {
       track.id = p.id;
-      track.bornAt = time;
+      // La vida arranca ya con lo que lleva visible en el juego (acotado a su duración).
+      track.bornAt = time - Math.min(Math.max(p.elapsed ?? 0, 0), p.seconds);
     }
     const age = time - track.bornAt;
     const life = phenomenonLife(age, p.seconds) * keep;

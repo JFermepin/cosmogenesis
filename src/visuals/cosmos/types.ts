@@ -19,6 +19,12 @@ export interface ScenePhenomenon {
   id: number;
   /** Cuánto queda visible desde que aparece. */
   seconds: number;
+  /**
+   * Segundos que ya lleva visible, en tiempo de juego (sin el campo, 0). Lo llena la escena desde
+   * la partida (D5): ancla la vida visual al plazo real aunque la app se recargue a mitad de vida
+   * o el reloj visual se atrase.
+   */
+  elapsed?: number;
 }
 
 /** Lo que el canvas necesita de la partida y de la app. Se reemplaza entero cuando cambia. */
