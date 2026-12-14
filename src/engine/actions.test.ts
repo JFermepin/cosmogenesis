@@ -1,6 +1,7 @@
 import { D, type Decimal } from './decimal';
 import {
   ERAS,
+  GENERATORS,
   PROJECTS,
   PROLOGUE_TAPS,
   RED_HOT_BURST,
@@ -453,5 +454,27 @@ describe('buyGeneratorMany', () => {
     expect(canBuyGeneratorMany(s, 'fluctuation', -1)).toBe(false);
     expect(s.unlocked.generators).not.toContain('protonCapture');
     expect(buyGeneratorMany(s, 'protonCapture', 'max')).toBe(s);
+  });
+});
+
+describe('bulkCost and maxAffordable edge cases', () => {
+  it('maxAffordable terminates with an astronomically large balance', () => {
+    const s = makeState({ resources: { energy: D('1e1e20') } });
+    const n = maxAffordable(s, 'fluctuation');
+    expect(Number.isFinite(n)).toBe(true);
+    expect(n).toBeGreaterThan(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('bulkCost with growth 1 is unit times count, without dividing by zero', () => {
+    const def = GENERATORS.fluctuation as { cost: { growth: unknown } };
+    const original = def.cost.growth;
+    def.cost.growth = 1;
+    try {
+      const s = makeState();
+      const cost = bulkCost(s, 'fluctuation', 7);
+      expect(cost.eq(generatorCost(s, 'fluctuation').mul(7))).toBe(true);
+    } finally {
+      def.cost.growth = original;
+    }
   });
 });

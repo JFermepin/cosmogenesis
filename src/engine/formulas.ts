@@ -92,7 +92,10 @@ export function generatorCost(state: GameState, id: GeneratorId): Decimal {
 export function bulkCost(state: GameState, id: GeneratorId, count: number): Decimal {
   if (!(count >= 1)) return D(0);
   const growth = D(GENERATORS[id].cost.growth);
-  return snapDecimal(generatorCost(state, id).mul(growth.pow(count).sub(1)).div(growth.sub(1)));
+  const unit = generatorCost(state, id);
+  // Con growth 1 la suma geométrica degenera en unidad × cantidad (y dividiría por 0).
+  if (growth.eq(1)) return snapDecimal(unit.mul(count));
+  return snapDecimal(unit.mul(growth.pow(count).sub(1)).div(growth.sub(1)));
 }
 
 /** Cuántas unidades del generador alcanza a pagar el saldo actual (0 si ninguna). */
@@ -103,9 +106,15 @@ export function maxAffordable(state: GameState, id: GeneratorId): number {
   if (balance.lt(unit.mul(1 - AFFORD_TOLERANCE))) return 0;
   const g = D(growth);
   // n = floor(log_g(saldo · (g − 1) / costo + 1)); se corrige ±1 por redondeo.
-  let n = Math.max(1, Math.floor(balance.mul(g.sub(1)).div(unit).add(1).log(g).toNumber()));
-  while (n > 1 && !canAfford(balance, bulkCost(state, id, n))) n--;
-  while (canAfford(balance, bulkCost(state, id, n + 1))) n++;
+  const estimate = balance.mul(g.sub(1)).div(unit).add(1).log(g).toNumber();
+  if (!Number.isFinite(estimate)) return 1;
+  let n = Math.max(1, Math.floor(estimate));
+  // Más allá de 2^53 un entero ya no cambia al sumarle 1: no hay nada que corregir (y los
+  // bucles de abajo no terminarían).
+  if (n >= Number.MAX_SAFE_INTEGER) return n;
+  // El error del logaritmo es de ±1 unidad: unas pocas vueltas alcanzan.
+  for (let i = 0; i < 4 && n > 1 && !canAfford(balance, bulkCost(state, id, n)); i++) n--;
+  for (let i = 0; i < 4 && canAfford(balance, bulkCost(state, id, n + 1)); i++) n++;
   return n;
 }
 
