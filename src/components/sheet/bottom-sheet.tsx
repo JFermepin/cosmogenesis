@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
+  Extrapolation,
+  interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -40,6 +42,8 @@ import {
 const SHEET_SPRING = { damping: 28, stiffness: 300, mass: 1 } as const;
 /** Con movimiento reducido: un ajuste corto en lugar de resorte. */
 const REDUCED_MS = 160;
+/** Cuánto antes de llegar abajo el contenido termina de desvanecerse (px). */
+const FADE_DISTANCE = 56;
 /** Área táctil mínima de Android. */
 const HANDLE_HEIGHT = 48;
 
@@ -186,8 +190,21 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
 
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.get() }] }));
 
+  // El contenido (selector de era y cards) sigue a la hoja: se ve al subirla y se desvanece al
+  // bajarla, de modo que en reposo abajo solo queden el asa y los íconos de las secciones.
+  const contentStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      translateY.get(),
+      [lowOffset.get() - FADE_DISTANCE, lowOffset.get()],
+      [1, 0],
+      Extrapolation.CLAMP,
+    ),
+  }));
+
   const low = sheet.height === 'low';
-  const showChips = !low && (sheet.section === 'generate' || sheet.section === 'upgrades');
+  const showChips = sheet.section === 'generate' || sheet.section === 'upgrades';
+  // Arrastrando desde abajo las cards ya son tocables aunque la altura de reposo siga siendo la baja.
+  const inert = low && !dragging;
   const SectionView = SECTION_VIEWS[sheet.section];
   // Con la hoja a media altura el borde de abajo de la ventana es el de la pantalla: el scroll
   // termina ahí y no en el fondo de la hoja alta. Arrastrando, el contenido ocupa todo el alto.
@@ -229,17 +246,31 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
             />
             <View style={styles.gap} />
           </View>
-          {showChips && <EraSelector />}
+          {showChips && (
+            <Animated.View
+              style={contentStyle}
+              pointerEvents={inert ? 'none' : 'auto'}
+              accessibilityElementsHidden={low}
+              importantForAccessibility={low ? 'no-hide-descendants' : 'auto'}
+            >
+              <EraSelector />
+            </Animated.View>
+          )}
         </View>
       </GestureDetector>
-      <View
-        style={[styles.content, { marginBottom: hiddenBelow, paddingBottom: insets.bottom }]}
+      <Animated.View
+        style={[
+          styles.content,
+          { marginBottom: hiddenBelow, paddingBottom: insets.bottom },
+          contentStyle,
+        ]}
+        pointerEvents={inert ? 'none' : 'auto'}
         // Con la hoja baja las cards están fuera de pantalla: que el lector no las recorra.
         accessibilityElementsHidden={low}
         importantForAccessibility={low ? 'no-hide-descendants' : 'auto'}
       >
         <SectionView />
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
