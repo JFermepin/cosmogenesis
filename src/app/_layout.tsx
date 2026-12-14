@@ -44,10 +44,20 @@ const navigationTheme = {
 /** Si se abre directo en /settings (deep link), la pantalla principal queda debajo del modal. */
 export const unstable_settings = { anchor: 'index' };
 
+/** Cuánto después de que se va el logo entra el resumen de la ausencia (o cualquier otro aviso). */
+const NOTICES_AFTER_LOGO_MS = 450;
+
 function RootLayout() {
   const { t } = useTranslation();
   // Una vez por arranque en frío; la puerta se cierra al terminar, no al montar.
   const [logoDone, setLogoDone] = useState(() => !shouldShowLogo());
+  // Los avisos esperan al logo y entran un instante después de que se va (no encima de él).
+  const [noticesReady, setNoticesReady] = useState(() => !shouldShowLogo());
+  useEffect(() => {
+    if (!logoDone || noticesReady) return;
+    const timer = setTimeout(() => setNoticesReady(true), NOTICES_AFTER_LOGO_MS);
+    return () => clearTimeout(timer);
+  }, [logoDone, noticesReady]);
   // La partida ya está cargada (`startGame` corre antes del primer render): el perfil se fija una vez.
   const [introKind] = useState(() => introProfile(useGameStore.getState().game.bigBangDone));
   const [fontsLoaded, fontError] = useFonts({ Jersey10_400Regular });
@@ -79,7 +89,7 @@ function RootLayout() {
               options={{ presentation: 'modal', title: t('settings.title') }}
             />
           </Stack>
-          <NoticeHost />
+          <NoticeHost paused={!noticesReady} />
           {!logoDone && (
             <StudioLogo
               profile={introKind}

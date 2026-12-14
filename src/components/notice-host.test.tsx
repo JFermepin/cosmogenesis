@@ -58,6 +58,15 @@ async function show(...notices: Notice[]) {
 }
 
 describe('NoticeHost queue', () => {
+  it('while paused (the startup logo) shows nothing and keeps the queue, then shows it', async () => {
+    resetGameStore(undefined, [era]);
+    const { rerender } = await render(<NoticeHost paused />);
+    expect(screen.queryByText(eraText('nucleosynthesis'))).toBeNull();
+    expect(queued()).toHaveLength(1);
+    await rerender(<NoticeHost paused={false} />);
+    expect(screen.getByText(eraText('nucleosynthesis'))).toBeTruthy();
+  });
+
   it('shows only the first notice and the next one after dismissing it', async () => {
     await show(era, nextEra);
     expect(screen.getByText(eraText('nucleosynthesis'))).toBeOnTheScreen();

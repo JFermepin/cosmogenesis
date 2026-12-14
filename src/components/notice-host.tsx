@@ -45,13 +45,14 @@ function noticeKey(notice: Notice): string {
   }
 }
 
-export function NoticeHost() {
+export function NoticeHost({ paused = false }: { paused?: boolean }) {
   // Referencia guardada en la cola: no cambia hasta que se descarta, así que no re-renderiza a 10 Hz.
   const notice = useGameStore((s) => s.notices[0]);
   // Con Ajustes abierto la cola espera: en iOS ese modal nativo taparía al nuestro.
   // En la prueba de rendimiento también: un aviso encima falsearía la medición.
+  // `paused`: el logo del arranque va primero; los avisos (el resumen de lo ganado sin conexión) entran después.
   const pathname = usePathname();
-  const shown = pathname === '/settings' || pathname === '/perf' ? undefined : notice;
+  const shown = paused || pathname === '/settings' || pathname === '/perf' ? undefined : notice;
   const modal = shown && isModalNotice(shown) ? shown : undefined;
   const toast = shown && !isModalNotice(shown) ? shown : undefined;
 
