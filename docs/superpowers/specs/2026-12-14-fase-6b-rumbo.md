@@ -1,0 +1,45 @@
+# Fase 6b — Rumbo: progresión y contenido
+
+Documento de referencia para todos los chats de la Fase 6b. Cada frente tiene después su propio spec y plan.
+
+## Línea base (14/12/2026, `npm run balance` + medición del arranque con dt = 1 s, 5 toques/s)
+
+- Era 2 a 10,8 min · primer crunch disponible a 1,38 h · 4 crunches · planeta a 5,83 h (objetivo 6–10 h). Con sesiones de 1 h activa + 8 h offline: 4,3 h activas, ~36 h reales.
+- Arranque: primera compra 8 s, primera mejora 139 s, Era 2 a 640 s. Unas 8 compras/min, pero de 126 compras en 15 min solo 5 son mejoras y 1 es era; del minuto 8 al 15 no aparece ninguna mejora.
+- El toque aporta ~43 % del recurso base de cada era (energía, hidrógeno, gas) a los 15 min, 1 h y 4 h: nunca pierde peso. 0 % en los recursos intermedios.
+- Contenido: 11 generadores, 15 mejoras (12 son ×N de un generador), 1 mejora por niveles, 1 proyecto, 4 eras, 12 entradas del diario (todas "primer X"), 6 arquetipos.
+
+## Lo que sintió el autor
+- Hay que tocar muchísimo en cualquier era para comprar las mejoras; no se siente que la automatización reemplace el trabajo manual.
+- Tras cada compra hay que esperar un rato a la siguiente: tedioso, sobre todo al principio.
+- Falta contenido: pocas eras, mucho tiempo en cada una, termina rápido.
+- El diario se desbloquea casi entero enseguida.
+- Las mejoras son todas iguales (×2) y no se ven en el universo.
+- Falta un final animado.
+- Está bien que cada era cueste más que la anterior; no que el comienzo ya sea tedioso.
+
+## Principios del género (investigación)
+1. **De manual a automático.** El arco del género es empezar con trabajo manual y que la automatización lo reemplace; el primer automatismo es un hito que cambia cómo se juega (Clicker Heroes reemplaza el clic con héroes enseguida). Nuestro toque escala con la producción a propósito y por eso nunca libera al jugador: es lo primero a cambiar.
+2. **Arranque rápido.** Referencia (opinión de un dev, no estándar): primera mejora antes de 60 s, primer automatismo antes de 3 min.
+3. **Mejoras que cambian cómo jugás.** "Una mejora que sube un número 10 % no es significativa; una que cambia cómo jugás sí." Siempre tiene que haber algo con qué interactuar además de esperar.
+4. **Capas que se desbloquean de a poco.** Los buenos incrementales abren mecánicas nuevas a medida que dominás la anterior, no todas juntas, y dejan ver que te acercás al próximo desbloqueo.
+5. **Recompensar el juego activo** sin que sea obligatorio: el que juega activo avanza más rápido que el idle.
+6. **El tema da sentido a los números.** Cada mejora y cada era tiene que contar algo del universo, y verse.
+7. **Duración.** Cell to Singularity (comparable directo) tardaba ~2 semanas en completarse; las sesiones idle en móvil son de 6–8 min, ~5 por día. Nuestras ~36 h reales son cortas para el género.
+8. **Costos exponenciales** (modelo Pecorella/Kongregate): que cada salto cueste igual o más que el anterior es normal; la base matemática actual se mantiene.
+9. **Decidir el final temprano.**
+
+Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games"; Pecorella, "The Math of Idle Games" I–III y "Quest for Progress" (Kongregate, GDC 2016); Bugnet, "How to design an idle or incremental game"; dev.to "I built 7 idle games in 30 days"; Game Developer, "Lessons of my first incremental game"; r/incremental_games "What makes an idle game fun"; notas de parche de Cell to Singularity (SteamDB, Pocket Gamer); benchmarks de GameAnalytics para idle.
+
+## Frentes (un spec y un chat cada uno, en este orden)
+
+| # | Frente | Resuelve | Depende de |
+|---|---|---|---|
+| 1 | **De manual a automático**: toque fuerte al principio, automatismos por era que lo vuelven innecesario, el toque pasa a ser otra cosa | "Tocar muchísimo en cada era" | — |
+| 2 | **Mejoras con identidad por era**: 2–4 extra por era que cambian cómo se juega, cada una con su cambio visible en el universo | "Todas son ×2", "no se ve" | 1 |
+| 3 | **Ritmo y rebalanceo**: arranque con primera mejora < 1 min, eras cada vez más largas, guardas del simulador | Comienzo tedioso | 1, 2 |
+| 4 | **Diario progresivo**: 2–3 entradas rápidas y después espaciadas, ligadas a hitos más profundos | Diario que se agota enseguida | 2, 5 |
+| 5 | **Eras nuevas y más duración** (p. ej. galaxias, sistema solar) | Pocas eras, termina rápido | 1, 2 |
+| 6 | **Final animado**: el planeta rocoso se vuelve la Tierra, paso del tiempo | Falta un cierre | 5 |
+
+Se mantiene: `src/engine` puro con TDD, números `Decimal`, contenido como datos, todo texto por i18n, animaciones fundidas con el shader y con su botón en Ajustes > Ver animaciones.
