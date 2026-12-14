@@ -71,6 +71,7 @@ export {
   phenomenonInterval,
   restartPhenomena,
 } from './phenomena';
+export { AUTOBUY_ORDER, autobuyEras, autobuyStep, hasAutobuy, setAutobuy } from './autobuy';
 export {
   buyEra,
   buyGenerator,
