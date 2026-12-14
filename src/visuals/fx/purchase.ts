@@ -12,7 +12,6 @@ import {
   type ResourceId,
   type UpgradeId,
 } from '@/engine';
-import { soundThreshold } from '@/audio/sound-policy';
 import type { Feedback } from '@/audio/feedback';
 import { useGameStore } from '@/store/game-store';
 import { newestEra } from '../cosmos-stage';
@@ -71,7 +70,7 @@ export function createPurchaseFx(deps: PurchaseDeps) {
       if (costText) deps.spend(GENERATORS[id].cost.resource, costText);
       const celebrate = () => {
         if (plan.threshold === null) return;
-        deps.feedback.threshold(soundThreshold(plan.threshold));
+        deps.feedback.threshold(plan.threshold);
         deps.celebrate(id, plan.threshold);
       };
       if (!animate) {

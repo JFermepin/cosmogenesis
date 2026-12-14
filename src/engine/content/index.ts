@@ -7,8 +7,6 @@ export { GENERATORS } from './generators';
 export { UPGRADES } from './upgrades';
 export { PROJECTS } from './projects';
 export {
-  GENERATOR_COST_TRIM,
-  GENERATOR_SCALE,
   GENERATOR_THRESHOLDS,
   PROLOGUE_TAPS,
   RED_HOT_BURST,

@@ -1,7 +1,6 @@
 import {
   D,
   ERAS,
-  GENERATORS,
   PROJECTS,
   constantLevels,
   createInitialState,
@@ -51,9 +50,7 @@ describe('game store', () => {
   it('advance runs the tick', () => {
     resetGameStore(makeState({ generators: { fluctuation: 2 } }));
     useGameStore.getState().advance(1);
-    expect(useGameStore.getState().game.resources.energy.toNumber()).toBeCloseTo(
-      2 * Number(GENERATORS.fluctuation.produces.perSecond),
-    );
+    expect(useGameStore.getState().game.resources.energy.toNumber()).toBeCloseTo(2);
   });
 
   it('advance reports and keeps the state when the tick is discarded', () => {

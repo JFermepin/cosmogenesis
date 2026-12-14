@@ -1,5 +1,5 @@
 import { D } from './decimal';
-import { ERAS, GENERATOR_SCALE, PROJECTS } from './content';
+import { ERAS, PROJECTS } from './content';
 import { buyEra, buyGenerator, buyProject } from './actions';
 import { progressEvents, updateProgress } from './progress';
 import { eraResources, makeState } from './testing';
@@ -51,7 +51,7 @@ describe('milestones', () => {
   });
 
   it('is reached through ticks', () => {
-    const { state } = tick(makeState({ generators: { quarkField: 2 * GENERATOR_SCALE } }), 1);
+    const { state } = tick(makeState({ generators: { quarkField: 2 } }), 1);
     expect(state.milestones).toContain('firstQuark');
   });
 

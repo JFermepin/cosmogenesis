@@ -8,19 +8,8 @@ export const TAP_BASE: DecimalSource = 1;
  */
 export const TAP_RATE_FRACTION = 0.05;
 
-/**
- * Escala de los generadores: ×N generadores en el camino, cada uno cuesta 1/N y produce 1/N, y el
- * costo crece a la raíz N-ésima. Los conteos (umbrales, mejoras, generadores iniciales) se escalan igual.
- */
-export const GENERATOR_SCALE = 3;
-/**
- * Ajuste fino del costo tras reescalar, medido con el simulador: con la compra de a una unidad el
- * jugador llegaba ~11 % más tarde a la Nucleosíntesis; con 0,9 queda a ±3 % del ritmo de antes.
- */
-export const GENERATOR_COST_TRIM = 0.9;
-
 /** Cantidades de un generador que multiplican su producción por THRESHOLD_FACTOR (Fase 6). */
-export const GENERATOR_THRESHOLDS = [30, 75, 150, 300] as const;
+export const GENERATOR_THRESHOLDS = [10, 25, 50, 100] as const;
 export type GeneratorThreshold = (typeof GENERATOR_THRESHOLDS)[number];
 export const THRESHOLD_FACTOR: DecimalSource = 2;
 

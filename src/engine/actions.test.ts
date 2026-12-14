@@ -1,14 +1,13 @@
-import { D, snapDecimal, type Decimal } from './decimal';
+import { D, type Decimal } from './decimal';
 import {
   ERAS,
-  GENERATOR_SCALE,
   PROJECTS,
   PROLOGUE_TAPS,
   RED_HOT_BURST,
   TAP_RATE_FRACTION,
   TIERED_UPGRADES,
 } from './content';
-import { generatorCost, resourceRatePerSecond, tapValue } from './formulas';
+import { resourceRatePerSecond, tapValue } from './formulas';
 import { bigCrunch } from './prestige';
 import { tick } from './tick';
 import {
@@ -30,9 +29,6 @@ import {
 import { createInitialState } from './state';
 import { eraResources, makeState } from './testing';
 import { isStateValid } from './validate';
-
-/** Generadores que piden las mejoras de generador para desbloquearse (5 × escala). */
-const UNLOCK_COUNT = 5 * GENERATOR_SCALE;
 
 describe('tap', () => {
   it('adds tapValue energy', () => {
@@ -70,7 +66,7 @@ describe('tap in every unlocked era', () => {
       const rate = resourceRatePerSecond(state, resource);
       expect(rate.gt(20)).toBe(true);
       const gained = after.resources[resource].sub(state.resources[resource]);
-      expect(gained.eq(snapDecimal(rate.mul(TAP_RATE_FRACTION)))).toBe(true);
+      expect(gained.eq(rate.mul(TAP_RATE_FRACTION))).toBe(true);
     }
   });
 
@@ -90,15 +86,13 @@ describe('tap in every unlocked era', () => {
 
 describe('buyGenerator', () => {
   it('spends the cost and adds one generator', () => {
-    const cost = generatorCost(makeState(), 'fluctuation');
-    const s = buyGenerator(makeState({ resources: { energy: cost } }), 'fluctuation');
+    const s = buyGenerator(makeState({ resources: { energy: 40 } }), 'fluctuation');
     expect(s.generators.fluctuation.toNumber()).toBe(1);
     expect(s.resources.energy.eq(0)).toBe(true);
   });
 
   it('returns the same state when unaffordable', () => {
-    const cost = generatorCost(makeState(), 'fluctuation');
-    const s = makeState({ resources: { energy: cost.sub(1) } });
+    const s = makeState({ resources: { energy: 39 } });
     expect(buyGenerator(s, 'fluctuation')).toBe(s);
     expect(canBuyGenerator(s, 'fluctuation')).toBe(false);
   });
@@ -112,21 +106,15 @@ describe('buyGenerator', () => {
   });
 
   it('raises the next cost', () => {
-    const first = generatorCost(makeState(), 'fluctuation').toNumber();
-    const second = generatorCost(
-      makeState({ generators: { fluctuation: 1 } }),
-      'fluctuation',
-    ).toNumber();
-    expect(second).toBeGreaterThan(first);
     const s = buyGenerator(makeState({ resources: { energy: 400 } }), 'fluctuation');
-    expect(s.resources.energy.toNumber()).toBeCloseTo(400 - first);
+    expect(s.resources.energy.toNumber()).toBeCloseTo(360);
     const s2 = buyGenerator(s, 'fluctuation');
-    expect(s2.resources.energy.toNumber()).toBeCloseTo(400 - first - second);
+    expect(s2.resources.energy.toNumber()).toBeCloseTo(314);
   });
 
   it('applies unlocks after buying', () => {
     const s = buyGenerator(
-      makeState({ resources: { energy: 1000 }, generators: { fluctuation: UNLOCK_COUNT - 1 } }),
+      makeState({ resources: { energy: 1000 }, generators: { fluctuation: 4 } }),
       'fluctuation',
     );
     expect(s.unlocked.upgrades).toContain('strongerFluctuations');
@@ -135,19 +123,14 @@ describe('buyGenerator', () => {
 
 describe('buyGenerator (extra)', () => {
   it("pays with the generator's own cost resource", () => {
-    const cost = generatorCost(makeState(), 'confinement');
     const s = buyGenerator(makeState({ resources: { quark: 100, energy: 7 } }), 'confinement');
-    expect(s.resources.quark.eq(snapDecimal(D(100).sub(cost)))).toBe(true);
+    expect(s.resources.quark.eq(0)).toBe(true);
     expect(s.resources.energy.eq(7)).toBe(true);
     expect(s.generators.confinement.eq(1)).toBe(true);
   });
 
   it('buys at the exact grown cost and leaves exactly zero', () => {
-    const grown = makeState({ generators: { fluctuation: 2 } });
-    const s = makeState({
-      resources: { energy: generatorCost(grown, 'fluctuation') },
-      generators: { fluctuation: 2 },
-    });
+    const s = makeState({ resources: { energy: 52.9 }, generators: { fluctuation: 2 } });
     expect(canBuyGenerator(s, 'fluctuation')).toBe(true);
     const r = buyGenerator(s, 'fluctuation');
     expect(r.resources.energy.eq(0)).toBe(true);
@@ -165,10 +148,7 @@ describe('buyGenerator (extra)', () => {
 });
 
 describe('buyUpgrade', () => {
-  const ready = makeState({
-    resources: { energy: 400 },
-    generators: { fluctuation: UNLOCK_COUNT },
-  });
+  const ready = makeState({ resources: { energy: 400 }, generators: { fluctuation: 5 } });
 
   it('spends the cost and records the upgrade', () => {
     expect(canBuyUpgrade(ready, 'strongerFluctuations')).toBe(true);
@@ -179,7 +159,7 @@ describe('buyUpgrade', () => {
 
   it('cannot be bought twice', () => {
     const once = buyUpgrade(
-      makeState({ resources: { energy: 2000 }, generators: { fluctuation: UNLOCK_COUNT } }),
+      makeState({ resources: { energy: 2000 }, generators: { fluctuation: 5 } }),
       'strongerFluctuations',
     );
     expect(canBuyUpgrade(once, 'strongerFluctuations')).toBe(false);
@@ -189,18 +169,14 @@ describe('buyUpgrade', () => {
   it('returns the same state when locked or unaffordable', () => {
     const locked = makeState({ resources: { energy: 1000 } });
     expect(buyUpgrade(locked, 'strongerFluctuations')).toBe(locked);
-    const poor = makeState({
-      resources: { energy: 399 },
-      generators: { fluctuation: UNLOCK_COUNT },
-    });
+    const poor = makeState({ resources: { energy: 399 }, generators: { fluctuation: 5 } });
     expect(buyUpgrade(poor, 'strongerFluctuations')).toBe(poor);
   });
 });
 
 describe('buying with floating-point noise', () => {
   it('buys a generator when the balance is the cost minus 1e-12 and leaves zero', () => {
-    const cost = generatorCost(makeState(), 'fluctuation').toNumber();
-    const s = makeState({ resources: { energy: cost - 1e-12 } });
+    const s = makeState({ resources: { energy: 40 - 1e-12 } });
     expect(canBuyGenerator(s, 'fluctuation')).toBe(true);
     const r = buyGenerator(s, 'fluctuation');
     expect(r.generators.fluctuation.eq(1)).toBe(true);
@@ -209,10 +185,7 @@ describe('buying with floating-point noise', () => {
   });
 
   it('buys an upgrade when the balance is the cost minus 1e-12 and leaves zero', () => {
-    const s = makeState({
-      resources: { energy: 400 - 1e-12 },
-      generators: { fluctuation: UNLOCK_COUNT },
-    });
+    const s = makeState({ resources: { energy: 400 - 1e-12 }, generators: { fluctuation: 5 } });
     expect(canBuyUpgrade(s, 'strongerFluctuations')).toBe(true);
     const r = buyUpgrade(s, 'strongerFluctuations');
     expect(r.upgrades).toEqual(['strongerFluctuations']);

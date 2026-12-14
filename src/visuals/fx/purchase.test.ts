@@ -1,13 +1,4 @@
-import {
-  D,
-  GENERATOR_THRESHOLDS,
-  UPGRADE_IDS,
-  UPGRADES,
-  generatorCost,
-  projectCost,
-  type GameState,
-} from '@/engine';
-import { THRESHOLDS as SOUND_THRESHOLDS } from '@/audio/sound-policy';
+import { D, UPGRADE_IDS, UPGRADES, projectCost, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { createPurchaseFx, type PurchaseDeps } from './purchase';
@@ -126,36 +117,34 @@ describe('buyUpgrade layers', () => {
 });
 
 describe('celebrations', () => {
-  it('a loaded game with every threshold reached does not celebrate', () => {
+  it('a loaded game with 100 units does not celebrate', () => {
     const d = deps();
     createPurchaseFx(d);
-    resetGameStore(withEnergy(makeState(), { fluctuation: D(GENERATOR_THRESHOLDS[3]) }));
+    resetGameStore(withEnergy(makeState(), { fluctuation: D(100) }));
     expect(d.feedback.threshold).not.toHaveBeenCalled();
     expect(d.celebrate).not.toHaveBeenCalled();
   });
 
-  it('buying the first threshold unit celebrates once, on landing', () => {
-    const t = GENERATOR_THRESHOLDS[0];
-    resetGameStore(withEnergy(makeState(), { fluctuation: D(t - 1) }));
+  it('buying the tenth unit celebrates once, on landing', () => {
+    resetGameStore(withEnergy(makeState(), { fluctuation: D(9) }));
     const d = deps();
     const fx = createPurchaseFx(d);
     fx.buyGenerator('fluctuation', { x: 0, y: 0 });
     expect(d.feedback.threshold).not.toHaveBeenCalled();
     d.landings[0]();
-    // El sonido usa el escalón de audio del umbral; la animación, el umbral del juego.
-    expect(d.feedback.threshold).toHaveBeenCalledWith(SOUND_THRESHOLDS[0]);
-    expect(d.celebrate).toHaveBeenCalledWith('fluctuation', t);
+    expect(d.feedback.threshold).toHaveBeenCalledWith(10);
+    expect(d.celebrate).toHaveBeenCalledWith('fluctuation', 10);
     fx.buyGenerator('fluctuation', { x: 0, y: 0 });
     d.landings[1]();
     expect(d.feedback.threshold).toHaveBeenCalledTimes(1);
   });
 
   it('without motion it celebrates at once', () => {
-    resetGameStore(withEnergy(makeState(), { fluctuation: D(GENERATOR_THRESHOLDS[0] - 1) }));
+    resetGameStore(withEnergy(makeState(), { fluctuation: D(9) }));
     const d = deps();
     d.reduceMotion.mockReturnValue(true);
     createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 });
-    expect(d.feedback.threshold).toHaveBeenCalledWith(SOUND_THRESHOLDS[0]);
+    expect(d.feedback.threshold).toHaveBeenCalledWith(10);
   });
 
   it('without motion the counter still bumps once', () => {
@@ -174,8 +163,7 @@ describe('celebrations', () => {
       { x: 0, y: 0 },
       (cost) => `<${cost.toString()}>`,
     );
-    const cost = generatorCost(makeState(), 'fluctuation');
-    expect(d.spend).toHaveBeenCalledWith(expect.any(String), `<${cost.toString()}>`);
+    expect(d.spend).toHaveBeenCalledWith(expect.any(String), '<40>');
     d.landings[0]();
     expect(d.trail).toHaveBeenCalledTimes(1);
   });

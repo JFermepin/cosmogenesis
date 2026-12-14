@@ -1,4 +1,3 @@
-import { GENERATOR_SCALE } from './balance';
 import type { UpgradeId } from './ids';
 import type { UpgradeDef } from './types';
 
@@ -8,7 +7,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     era: 'quantum',
     cost: { resource: 'energy', amount: 400 },
     effect: { type: 'generatorMultiplier', generator: 'fluctuation', factor: 2 },
-    unlock: { type: 'generatorAtLeast', generator: 'fluctuation', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'fluctuation', count: 5 },
   },
   vacuumResonance: {
     id: 'vacuumResonance',
@@ -22,35 +21,35 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     era: 'quantum',
     cost: { resource: 'quark', amount: 400 },
     effect: { type: 'generatorMultiplier', generator: 'quarkField', factor: 2 },
-    unlock: { type: 'generatorAtLeast', generator: 'quarkField', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'quarkField', count: 5 },
   },
   gluonBinding: {
     id: 'gluonBinding',
     era: 'quantum',
     cost: { resource: 'hadron', amount: 200 },
     effect: { type: 'generatorMultiplier', generator: 'confinement', factor: 2 },
-    unlock: { type: 'generatorAtLeast', generator: 'confinement', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'confinement', count: 5 },
   },
   deuteriumBottleneck: {
     id: 'deuteriumBottleneck',
     era: 'nucleosynthesis',
     cost: { resource: 'hydrogen', amount: 3000 },
     effect: { type: 'generatorMultiplier', generator: 'protonCapture', factor: 2 },
-    unlock: { type: 'generatorAtLeast', generator: 'protonCapture', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'protonCapture', count: 5 },
   },
   neutronFreezeOut: {
     id: 'neutronFreezeOut',
     era: 'nucleosynthesis',
     cost: { resource: 'helium', amount: 1500 },
     effect: { type: 'generatorMultiplier', generator: 'heliumSynthesis', factor: 2 },
-    unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 5 },
   },
   photonDecoupling: {
     id: 'photonDecoupling',
     era: 'nucleosynthesis',
     cost: { resource: 'atom', amount: 750 },
     effect: { type: 'generatorMultiplier', generator: 'recombination', factor: 2 },
-    unlock: { type: 'generatorAtLeast', generator: 'recombination', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'recombination', count: 5 },
   },
   cosmicCooling: {
     id: 'cosmicCooling',
@@ -64,28 +63,28 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     era: 'stellar',
     cost: { resource: 'gas', amount: 3000 },
     effect: { type: 'generatorMultiplier', generator: 'gasCloud', factor: 2 },
-    unlock: { type: 'generatorAtLeast', generator: 'gasCloud', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'gasCloud', count: 5 },
   },
   protostellarAccretion: {
     id: 'protostellarAccretion',
     era: 'stellar',
     cost: { resource: 'star', amount: 150 },
     effect: { type: 'generatorMultiplier', generator: 'stellarCollapse', factor: 2 },
-    unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 5 },
   },
   hoyleResonance: {
     id: 'hoyleResonance',
     era: 'stellar',
     cost: { resource: 'carbon', amount: 1200 },
     effect: { type: 'generatorMultiplier', generator: 'tripleAlpha', factor: 3 },
-    unlock: { type: 'generatorAtLeast', generator: 'tripleAlpha', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'tripleAlpha', count: 5 },
   },
   heliumShellBurning: {
     id: 'heliumShellBurning',
     era: 'stellar',
     cost: { resource: 'oxygen', amount: 600 },
     effect: { type: 'generatorMultiplier', generator: 'oxygenFusion', factor: 2 },
-    unlock: { type: 'generatorAtLeast', generator: 'oxygenFusion', count: 5 * GENERATOR_SCALE },
+    unlock: { type: 'generatorAtLeast', generator: 'oxygenFusion', count: 5 },
   },
   metallicity: {
     id: 'metallicity',

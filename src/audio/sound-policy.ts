@@ -1,4 +1,3 @@
-import { GENERATOR_THRESHOLDS, type GeneratorThreshold } from '@/engine/content/balance';
 import { ERA_IDS, type EraId } from '@/engine/content/ids';
 
 /**
@@ -27,17 +26,8 @@ export const TAP_SEMITONES_PER_STEP = 2;
 /** Dos toques más juntos que esto suenan (y vibran) como uno solo. */
 export const TAP_MIN_INTERVAL_MS = 60;
 
-/**
- * Escalones de sonido de los umbrales: no cambian aunque cambie la escala de los generadores (así
- * los archivos de sonido siguen valiendo). El i-ésimo umbral del juego suena como el i-ésimo escalón.
- */
 export const THRESHOLDS = [10, 25, 50, 100] as const;
 export type Threshold = (typeof THRESHOLDS)[number];
-
-/** El escalón de sonido del umbral de generadores `threshold`. */
-export function soundThreshold(threshold: GeneratorThreshold): Threshold {
-  return THRESHOLDS[GENERATOR_THRESHOLDS.indexOf(threshold)];
-}
 
 export type SoundEvent =
   | { type: 'tap'; heat: number }
