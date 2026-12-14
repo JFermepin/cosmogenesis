@@ -183,6 +183,7 @@ describe('phenomena invariants', () => {
     expect(isStateValid(s)).toBe(true);
     expect(isStateValid({ ...s, stats: { ...s.stats, phenomenaSeen: -1 } })).toBe(false);
     expect(isStateValid({ ...s, stats: { ...s.stats, nextPhenomenonAt: NaN } })).toBe(false);
+    expect(isStateValid({ ...s, stats: { ...s.stats, nextPhenomenonAt: -1 } })).toBe(false);
     expect(
       isStateValid({
         ...s,

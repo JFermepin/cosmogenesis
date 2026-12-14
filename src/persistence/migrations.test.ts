@@ -169,6 +169,14 @@ describe('save v2 fixture', () => {
 });
 
 describe('v2 to v3 migration', () => {
+  it('gives redHot when bigBangDone is missing, as decodeSave takes it for done', () => {
+    const raw = JSON.parse(JSON.stringify(fixtureV2));
+    delete raw.state.bigBangDone;
+    const migrated = migrate(raw) as Record<string, any>;
+    expect(migrated.state.upgrades).toContain('redHot');
+    expect(migrated.state.unlocked.upgrades).toContain('redHot');
+  });
+
   it('does not give redHot to a save still in the prologue', () => {
     const raw = JSON.parse(JSON.stringify(fixtureV2));
     raw.state.bigBangDone = false;

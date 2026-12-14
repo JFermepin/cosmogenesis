@@ -30,7 +30,8 @@ export const MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
   }),
   2: (envelope) => {
     const state = envelope.state;
-    if (!isRecord(state) || state.bigBangDone !== true) return envelope;
+    // Igual que decodeSave: un bigBangDone ausente cuenta como hecho; solo `false` es el prólogo.
+    if (!isRecord(state) || state.bigBangDone === false) return envelope;
     const unlocked = isRecord(state.unlocked) ? state.unlocked : {};
     return {
       ...envelope,

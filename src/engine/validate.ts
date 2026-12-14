@@ -43,7 +43,7 @@ function phenomenaValid(state: GameState): boolean {
   return (
     Number.isInteger(phenomenaSeen) &&
     phenomenaSeen >= 0 &&
-    (nextPhenomenonAt === null || Number.isFinite(nextPhenomenonAt)) &&
+    (nextPhenomenonAt === null || (Number.isFinite(nextPhenomenonAt) && nextPhenomenonAt >= 0)) &&
     (phenomenon === null ||
       (ERA_IDS.includes(phenomenon.era) &&
         Number.isFinite(phenomenon.appearedAt) &&

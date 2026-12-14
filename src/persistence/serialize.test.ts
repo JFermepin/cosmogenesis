@@ -420,4 +420,16 @@ describe('frente 1 fields', () => {
     env.state.prestige.phenomenaCaught.quantum = 'many';
     expect(decodeSave(env)).toBeNull();
   });
+
+  it('keeps the known, unique eras of autobuyOff without dropping the slot', () => {
+    const env = JSON.parse(
+      JSON.stringify(
+        encodeSave({ state: makeState(), pendingEvents: [] }, { sequence: 1, savedAt: 1 }),
+      ),
+    );
+    env.state.prestige.autobuyOff = ['nope', 'quantum', 'quantum'];
+    const loaded = decodeSave(env);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.state.prestige.autobuyOff).toEqual(['quantum']);
+  });
 });
