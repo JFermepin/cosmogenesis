@@ -1,21 +1,14 @@
 import { PALETTES } from '@/visuals/palettes';
 import { LOGO_MS, LOGO_OUT_AT, LOGO_REDUCED_MS } from './logo-model';
 import {
-  INTRO_HINT_AFTER_MS,
   INTRO_REVEAL_S,
-  hintAt,
-  hintDelayMs,
   introProfile,
-  introRunning,
   logoDurationMs,
   logoOutAt,
   logoTint,
   revealHoldMs,
   revealSeconds,
-  type IntroRun,
 } from './intro-model';
-
-const run: IntroRun = { startedAt: 1000, holdMs: 1760, seconds: 5 };
 
 describe('introProfile', () => {
   it('sin Big Bang es prólogo; con partida en curso, retoma', () => {
@@ -48,21 +41,5 @@ describe('logoTint', () => {
   it('es el nivel más oscuro de la paleta de la era', () => {
     expect(logoTint('nucleosynthesis')).toBe(PALETTES.nucleosynthesis[0]);
     expect(logoTint('planet')).toBe(PALETTES.planet[0]);
-  });
-});
-
-describe('el "Tocá"', () => {
-  it('aparece poco después de que termina el revelado, que empieza tras la espera', () => {
-    expect(hintAt(run)).toBe(1000 + 1760 + 5000 + INTRO_HINT_AFTER_MS);
-    expect(hintDelayMs(run, 1000)).toBeCloseTo(hintAt(run) - 1000, 6);
-    expect(hintDelayMs(run, hintAt(run) + 50)).toBe(0);
-    expect(hintDelayMs(null, 1000)).toBe(0);
-  });
-
-  it('la intro corre hasta el final del revelado', () => {
-    expect(introRunning(null, 0)).toBe(false);
-    expect(introRunning(run, 1000)).toBe(true);
-    expect(introRunning(run, 1000 + 1760 + 4999)).toBe(true);
-    expect(introRunning(run, 1000 + 1760 + 5000)).toBe(false);
   });
 });

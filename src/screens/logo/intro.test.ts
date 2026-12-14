@@ -1,4 +1,3 @@
-import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { revealHoldMs, revealSeconds } from './intro-model';
 import { skipIntro, startIntro } from './intro';
 
@@ -10,16 +9,13 @@ jest.mock('@/visuals/visual-bus', () => ({
 }));
 
 beforeEach(() => {
-  resetUiStore();
   mockSet.mockClear();
   mockEmit.mockClear();
 });
 
 describe('startIntro', () => {
-  it('en el prólogo anota la corrida y le avisa al renderer con la espera del logo', () => {
+  it('en el prólogo le avisa al renderer con la espera del logo y la duración del revelado', () => {
     startIntro('prologue', false);
-    const run = useUiStore.getState().intro;
-    expect(run).toMatchObject({ holdMs: revealHoldMs(false), seconds: revealSeconds(false) });
     expect(mockSet).toHaveBeenCalledWith(
       expect.objectContaining({ holdMs: revealHoldMs(false), seconds: revealSeconds(false) }),
     );
@@ -35,16 +31,13 @@ describe('startIntro', () => {
 
   it('al retomar una partida no hay nada que revelar', () => {
     startIntro('resume', false);
-    expect(useUiStore.getState().intro).toBeNull();
     expect(mockSet).not.toHaveBeenCalled();
   });
 });
 
 describe('skipIntro', () => {
-  it('manda el salteo al renderer y borra la corrida', () => {
-    startIntro('prologue', false);
+  it('manda el salteo al renderer', () => {
     skipIntro();
     expect(mockEmit).toHaveBeenCalledWith({ type: 'introSkip' });
-    expect(useUiStore.getState().intro).toBeNull();
   });
 });

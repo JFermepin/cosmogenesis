@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { EraId } from '@/engine';
 import type { SequenceKind } from '@/visuals/visual-events';
 import { INITIAL_SHEET, type SheetState } from '@/components/sheet/sheet-model';
-import type { IntroProfile, IntroRun } from '@/screens/logo/intro-model';
+import type { IntroProfile } from '@/screens/logo/intro-model';
 
 /** Multiplicadores de tiempo del modo desarrollo (solo se ofrecen con __DEV__). */
 export const DEV_SPEEDS = [1, 10, 100] as const;
@@ -42,8 +42,6 @@ interface UiStore {
   devPreview: SequenceKind | null;
   /** Vista previa del logo del estudio pedida desde Ajustes (solo desarrollo); no toca la puerta del arranque. */
   logoPreview: IntroProfile | null;
-  /** La intro del prólogo en curso (el vacío reapareciendo): el "Tocá" espera y un toque la saltea. */
-  intro: IntroRun | null;
   selectEra: (era: EraId) => void;
   followNewestEra: () => void;
   setDevSpeed: (speed: DevSpeed) => void;
@@ -56,7 +54,6 @@ interface UiStore {
   /** Devuelve la vista previa pedida y la borra: se consume una sola vez. */
   takeDevPreview: () => SequenceKind | null;
   setLogoPreview: (profile: IntroProfile | null) => void;
-  setIntro: (intro: IntroRun | null) => void;
 }
 
 /** El modo contemplar no baja la hoja si algo lo bloquea o corre una secuencia. */
@@ -76,7 +73,6 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   sequence: null,
   devPreview: null,
   logoPreview: null,
-  intro: null,
   // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
   selectEra: (era) => {
     if (get().selectedEra !== era) set({ selectedEra: era });
@@ -112,7 +108,6 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   setLogoPreview: (logoPreview) => {
     if (get().logoPreview !== logoPreview) set({ logoPreview });
   },
-  setIntro: (intro) => set({ intro }),
 }));
 
 /** Vuelve al estado inicial (tests). */
@@ -128,6 +123,5 @@ export function resetUiStore(): void {
     sequence: null,
     devPreview: null,
     logoPreview: null,
-    intro: null,
   });
 }

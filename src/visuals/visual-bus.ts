@@ -21,6 +21,15 @@ export const sceneActors = makeMutable<Actor[]>([]);
 export const cosmosLayout = makeMutable<CosmosLayout>(EMPTY_LAYOUT);
 /** La intro del arranque: la escribe el hilo JS, el renderer la lee y ancla el revelado del vacío. */
 export const introGate = makeMutable<IntroGate>(NO_INTRO);
+/**
+ * Lo que el renderer le cuenta al prólogo del revelado del vacío: `revealing` mientras el vacío reaparece
+ * (los toques no cuentan) y `hintReady` cuando ya pasó el momento del "Tocá".
+ */
+export interface RevealState {
+  revealing: boolean;
+  hintReady: boolean;
+}
+export const revealState = makeMutable<RevealState>({ revealing: false, hintReady: false });
 export const visualQueue = makeMutable<EventQueue>(EMPTY_QUEUE);
 /** Lo escribe el canvas; lo lee la vista que sacude la interfaz. */
 export const uiShake = makeMutable<UiShake>({ x: 0, y: 0, r: 0 });

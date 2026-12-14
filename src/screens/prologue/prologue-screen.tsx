@@ -3,22 +3,24 @@ import { Pressable, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Animated, {
   cancelAnimation,
+  useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { feedback } from '@/audio';
 import { prologueTaps } from '@/engine';
 import { useGameStore } from '@/store/game-store';
-import { hintDelayMs, introRunning } from '@/screens/logo/intro-model';
 import { skipIntro } from '@/screens/logo/intro';
-import { markInteraction, useUiStore } from '@/store/ui-store';
+import { persistSeenAnimation } from '@/store/persistence';
+import { isSeen } from '@/store/seen-store';
+import { markInteraction } from '@/store/ui-store';
 import { cosmosCore } from '@/visuals/layout-registry';
-import { cosmosLayout, emitVisual } from '@/visuals/visual-bus';
+import { cosmosLayout, emitVisual, revealState } from '@/visuals/visual-bus';
 import { fonts, colors, hardShadow } from '@/theme';
 import { detonate } from './detonate';
 import { createPrologue, pressDot, progress } from './prologue-model';
@@ -56,9 +58,10 @@ export function PrologueScreen() {
   };
 
   const press = (x: number, y: number) => {
-    // Durante el revelado de la intro, el primer toque solo lo termina rápido: no cuenta para el Big Bang.
-    if (introRunning(useUiStore.getState().intro, Date.now())) {
-      skipIntro();
+    // Mientras el vacío reaparece los toques no cuentan para el Big Bang: la primera vez hay que verlo
+    // entero; después un toque lo termina rápido.
+    if (revealState.get().revealing) {
+      if (isSeen('reveal')) skipIntro();
       return;
     }
     const before = model.current;
@@ -90,23 +93,24 @@ export function PrologueScreen() {
     );
     return () => cancelAnimation(blink);
   }, [reduceMotion, blink]);
-  // En la intro el "Tocá" llega al final del revelado (o ya, si se saltea).
-  const intro = useUiStore((s) => s.intro);
-  const hintIn = useSharedValue(hintDelayMs(intro, Date.now()) > 0 ? 0 : 1);
-  useEffect(() => {
-    const delay = hintDelayMs(intro, Date.now());
-    // Arranca de 0: si no, el retraso se aplicaría sobre un valor que ya es 1 y el "Tocá" se vería desde el principio.
-    if (delay > 0) hintIn.set(0);
-    const duration = reduceMotion ? 0 : HINT_IN_MS;
-    hintIn.set(
-      delay > 0
-        ? withDelay(delay, withTiming(1, { duration }))
-        : reduceMotion
-          ? 1
-          : withTiming(1, { duration }),
-    );
-    return () => cancelAnimation(hintIn);
-  }, [intro, reduceMotion, hintIn]);
+  // El "Tocá" llega cuando el renderer avisa que el vacío ya reapareció (y pasó un instante).
+  const hintIn = useSharedValue(0);
+  useAnimatedReaction(
+    () => revealState.get().hintReady,
+    (ready) => {
+      hintIn.set(
+        reduceMotion ? (ready ? 1 : 0) : withTiming(ready ? 1 : 0, { duration: HINT_IN_MS }),
+      );
+    },
+    [reduceMotion],
+  );
+  // Un revelado que llegó hasta el final cuenta como visto: la próxima vez se podrá saltear.
+  useAnimatedReaction(
+    () => revealState.get().revealing,
+    (now, previous) => {
+      if (previous === true && !now) scheduleOnRN(persistSeenAnimation, 'reveal');
+    },
+  );
   const hintStyle = useAnimatedStyle(() => {
     const layout = cosmosLayout.get();
     return {

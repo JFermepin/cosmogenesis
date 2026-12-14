@@ -1,7 +1,8 @@
 import { useFxStore } from '@/visuals/fx/fx-store';
 import { getDirector } from '@/visuals/sequence/instance';
 import { resetGameStore } from './game-store';
-import { persistTutorialStep, saveNow } from './persistence';
+import { persistSeenReset, persistTutorialStep, saveNow } from './persistence';
+import { resetSeenStore } from './seen-store';
 import { resetTutorialStore } from '@/tutorial/tutorial-store';
 import { INITIAL_SHEET } from '@/components/sheet/sheet-model';
 import { useUiStore } from './ui-store';
@@ -26,5 +27,8 @@ export function resetProgress(): void {
   });
   resetTutorialStore(0);
   persistTutorialStep(0);
+  // Con la partida nueva, las animaciones largas vuelven a no poder saltearse (probar la primera vez).
+  resetSeenStore();
+  persistSeenReset();
   saveNow();
 }

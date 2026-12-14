@@ -3,11 +3,16 @@ import { makeState } from '@/engine/testing';
 import { getDirector, setDirector } from '@/visuals/sequence/instance';
 import { resetProgress } from './dev-reset';
 import { resetGameStore, useGameStore } from './game-store';
-import { persistTutorialStep, saveNow } from './persistence';
+import { persistSeenReset, persistTutorialStep, saveNow } from './persistence';
+import { isSeen, resetSeenStore } from './seen-store';
 import { resetTutorialStore, useTutorialStore } from '@/tutorial/tutorial-store';
 import { resetUiStore, useUiStore } from './ui-store';
 
-jest.mock('./persistence', () => ({ saveNow: jest.fn(), persistTutorialStep: jest.fn() }));
+jest.mock('./persistence', () => ({
+  saveNow: jest.fn(),
+  persistTutorialStep: jest.fn(),
+  persistSeenReset: jest.fn(),
+}));
 jest.mock('./report', () => ({ reportError: jest.fn() }));
 
 beforeEach(() => {
@@ -47,5 +52,12 @@ describe('resetProgress', () => {
     resetProgress();
     expect(useTutorialStore.getState().step).toBe(0);
     expect(persistTutorialStep).toHaveBeenCalledWith(0);
+  });
+
+  it('forgets the seen animations so the first-time locks come back', () => {
+    resetSeenStore(['reveal', 'cooling']);
+    resetProgress();
+    expect(isSeen('reveal')).toBe(false);
+    expect(persistSeenReset).toHaveBeenCalled();
   });
 });

@@ -18,6 +18,7 @@ import type { EventQueue } from './visual-events';
 import {
   cosmosLayout,
   introGate,
+  revealState,
   sceneActors,
   sceneInput,
   uiShake,
@@ -108,6 +109,16 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
         introGate.get(),
       );
       if (next === null) return;
+      const reveal = revealState.get();
+      if (
+        reveal.revealing !== state.renderer.revealing ||
+        reveal.hintReady !== state.renderer.hintReady
+      ) {
+        revealState.set({
+          revealing: state.renderer.revealing,
+          hintReady: state.renderer.hintReady,
+        });
+      }
       picture.set(next);
       commitPicture(state.renderer, next);
       const s = state.renderer.shake;

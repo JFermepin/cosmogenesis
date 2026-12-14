@@ -36,6 +36,8 @@ import {
   SEQUENCES,
   phaseProgress,
   phaseStart,
+  REVEAL_HINT_AFTER_S,
+  REVEAL_SECONDS,
 } from '../sequence/timeline';
 import type { SceneConfig } from '../perf/perf-renderer';
 import {
@@ -344,6 +346,12 @@ export interface CosmosRenderer {
   introDot: boolean;
   /** `id` de la última intro anclada (ver `IntroGate`). */
   introId: number;
+  /** El vacío del prólogo está reapareciendo (`revealState.revealing`). */
+  revealing: boolean;
+  /** Terminó el revelado y pasó el momento del "Tocá" (`revealState.hintReady`). */
+  hintReady: boolean;
+  /** `clock.time` en que terminó el revelado; -1 si no. */
+  revealDoneAt: number;
   shake: UiShake;
   seq: ActiveSequence | null;
   /** Prólogo: avance del punto (toques / meta), 0..1. */
@@ -475,6 +483,9 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     rebirthSeconds: CRUNCH_REBIRTH_SECONDS,
     introDot: false,
     introId: 0,
+    revealing: false,
+    hintReady: false,
+    revealDoneAt: -1,
     shake: { x: 0, y: 0, r: 0 },
     seq: null,
     proProgress: 0,
@@ -604,7 +615,10 @@ function enterPrologue(r: CosmosRenderer, input: SceneInput): void {
   if (fromBlack) {
     r.clock.dissolve = 1;
     // El vacío no aparece de golpe: emerge del negro (fondo, latido y luz), ver `rebirth`.
+    // Es la misma reaparición larga de la intro: fondo, estrellas una a una y el punto naciendo de una celda.
     r.rebirthAt = r.clock.time;
+    r.rebirthSeconds = REVEAL_SECONDS;
+    r.introDot = true;
     r.rebirthRush = false;
   } else {
     startDissolve(r.clock, from, r.clock.fog);
@@ -1673,6 +1687,12 @@ export function renderCosmos(
     r.rebirthSeconds = CRUNCH_REBIRTH_SECONDS;
     r.introDot = false;
   }
+  // Lo que necesita el prólogo: si el vacío todavía reaparece y si ya es hora del "Tocá".
+  r.revealing = proMode && r.rebirth < 1;
+  if (proMode && !r.revealing) {
+    if (r.revealDoneAt < 0) r.revealDoneAt = r.clock.time;
+  } else r.revealDoneAt = -1;
+  r.hintReady = r.revealDoneAt >= 0 && r.clock.time - r.revealDoneAt >= REVEAL_HINT_AFTER_S;
   if (r.seq !== null && !r.seq.done) r.seq.t += dt;
   const det = rm ? -1 : detonationMs(r);
   // Todo el universo cae hacia el punto (estrellas y partículas incluidas) y vuelve con el golpe.

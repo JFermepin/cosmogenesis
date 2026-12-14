@@ -34,6 +34,7 @@ import { CrtOverlay } from '@/visuals/crt-overlay';
 import { FxLayer } from '@/visuals/fx/fx-layer';
 import { useFxStore } from '@/visuals/fx/fx-store';
 import { SkipLayer, skipGraceMs } from '@/visuals/fx/skip-layer';
+import { useFirstViewLock } from '@/visuals/fx/use-first-view-lock';
 import { TutorialOverlay } from '@/tutorial/tutorial-overlay';
 import { useTutorial } from '@/tutorial/use-tutorial';
 import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
@@ -134,6 +135,7 @@ export function MainScreen() {
   useEffect(() => {
     if (!__DEV__ || devPreview === null || pathname !== '/') return;
     const kind = useUiStore.getState().takeDevPreview();
+    markPreview();
     const director = getDirector();
     const deps = liveDepsRef.current;
     if (kind === 'detonation') {
@@ -148,6 +150,8 @@ export function MainScreen() {
     }
     const spec = kind && previewSpec(kind, reduceMotionRef.current);
     if (spec && director && deps) playSequence(director, spec, deps);
+    // `markPreview` cambia en cada render pero solo marca un ref: no hace falta como dependencia.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [devPreview, pathname]);
 
   // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
@@ -186,6 +190,8 @@ export function MainScreen() {
   // transiciones de era) y recién después aparece el prólogo.
   const bigBangDone = useGameStore((s) => s.game.bigBangDone);
   const sequence = useUiStore((s) => s.sequence);
+  // La primera vez de cada secuencia no se puede saltear; las vistas previas de desarrollo sí.
+  const { skippable, markPreview } = useFirstViewLock(sequence, reduceMotion);
   const falling = useCrunchFall(bigBangDone, reduceMotion, sequence);
   const prologue = !bigBangDone && !falling;
 
@@ -277,7 +283,9 @@ export function MainScreen() {
           </>
         )}
       </Animated.View>
-      {sequence !== null && <SkipLayer graceMs={skipGraceMs(sequence, reduceMotion)} />}
+      {sequence !== null && skippable && (
+        <SkipLayer graceMs={skipGraceMs(sequence, reduceMotion)} />
+      )}
       {size.width > 0 && !prologue && (
         <TutorialOverlay width={size.width} height={size.height} onSkip={skipTutorial} />
       )}

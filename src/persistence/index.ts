@@ -21,9 +21,11 @@ export {
 export {
   DEFAULT_TOGGLES,
   MAX_TUTORIAL_STEP,
+  SEEN_ANIMATIONS,
   SETTINGS_KEY,
   loadSettings,
   saveSettings,
+  type SeenAnimation,
   type Settings,
   type ToggleKey,
   type Toggles,

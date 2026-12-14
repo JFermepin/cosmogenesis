@@ -11,6 +11,11 @@ export const COOLING_IMPACT_AT = 0.55;
 /** Retraso del cambio de paleta (el pico del destello) tras empezar `hit3`, en `cooling`. */
 export const COOLING_SWAP_AFTER_MS = 60;
 
+/** El vacío del prólogo reaparece del negro en este tiempo (arranque en frío y tras un Big Crunch). */
+export const REVEAL_SECONDS = 12;
+/** El "Tocá" aparece este tiempo (s) después de que termina el revelado. */
+export const REVEAL_HINT_AFTER_S = 0.8;
+
 /** En `darkAges`, cada cuántos ms se enciende la estrella siguiente (9 nudos: 1350 de los 1500 ms). */
 export const DARK_AGES_IGNITE_STEP_MS = 150;
 /** Cuántas estrellas suenan: las demás se encienden en silencio (no se amontonan los sonidos). */

@@ -1,5 +1,12 @@
 import { setLanguage, type Language } from '@/i18n';
-import { loadSettings, saveGame, saveSettings, type Settings, type ToggleKey } from '@/persistence';
+import {
+  loadSettings,
+  saveGame,
+  saveSettings,
+  type SeenAnimation,
+  type Settings,
+  type ToggleKey,
+} from '@/persistence';
 import { appStorage } from './app-storage';
 import { bootstrap } from './bootstrap';
 import { resetGameStore, useGameStore } from './game-store';
@@ -7,6 +14,7 @@ import { pendingEventsOf } from './notices';
 import { reportError } from './report';
 import { TUTORIAL_DONE, isLegacyProgress, shouldAutoComplete } from '@/tutorial/progress';
 import { useTutorialStore } from '@/tutorial/tutorial-store';
+import { useSeenStore } from './seen-store';
 import { useSettingsStore } from './settings-store';
 
 const reported = new Set<string>();
@@ -48,9 +56,10 @@ export function saveNow(now = Date.now()): void {
 export function startGame(now = Date.now()): void {
   try {
     const storage = appStorage();
-    const { language, tutorialStep, ...toggles } = loadSettings(storage);
+    const { language, tutorialStep, seenAnimations, ...toggles } = loadSettings(storage);
     useSettingsStore.setState(toggles);
     useTutorialStore.getState().setStep(tutorialStep ?? 0, now);
+    useSeenStore.getState().load(seenAnimations ?? []);
     if (language) void setLanguage(language);
     const boot = bootstrap(storage, now);
     for (const slot of boot.corruptSlots) reportError('Corrupt save slot', { slot });
@@ -99,6 +108,19 @@ export function persistLanguage(language: Language): void {
 export function persistToggle(key: ToggleKey, value: boolean): void {
   useSettingsStore.setState({ [key]: value });
   storeSettings({ [key]: value });
+}
+
+/** Marca una animación como vista (desde entonces se puede saltear) y lo guarda. */
+export function persistSeenAnimation(id: SeenAnimation): void {
+  const { seen, mark } = useSeenStore.getState();
+  if (seen.includes(id)) return;
+  mark(id);
+  storeSettings({ seenAnimations: useSeenStore.getState().seen as SeenAnimation[] });
+}
+
+/** Solo desarrollo: olvida lo visto. */
+export function persistSeenReset(): void {
+  storeSettings({ seenAnimations: [] });
 }
 
 /** Guarda el progreso del tutorial (ajuste del dispositivo, no de la partida). */

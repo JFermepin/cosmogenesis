@@ -72,3 +72,18 @@ describe('settings', () => {
     expect(loadSettings(stored(raw))).toEqual(DEFAULT_TOGGLES);
   });
 });
+
+describe('seenAnimations', () => {
+  it('guarda las animaciones vistas y descarta ids desconocidos o un valor que no es lista', () => {
+    const storage = createMemoryStorage();
+    saveSettings(storage, { ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'cooling'] });
+    expect(loadSettings(storage).seenAnimations).toEqual(['reveal', 'cooling']);
+    storage.set(
+      SETTINGS_KEY,
+      JSON.stringify({ ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'nope', 3] }),
+    );
+    expect(loadSettings(storage).seenAnimations).toEqual(['reveal']);
+    storage.set(SETTINGS_KEY, JSON.stringify({ ...DEFAULT_TOGGLES, seenAnimations: 'reveal' }));
+    expect(loadSettings(storage).seenAnimations).toBeUndefined();
+  });
+});
