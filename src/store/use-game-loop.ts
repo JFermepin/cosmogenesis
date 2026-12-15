@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { TICK_MS, computeDt } from './game-loop';
+import { TICK_MS, computeDt, devSteps } from './game-loop';
 import { useGameStore } from './game-store';
 import { useUiStore } from './ui-store';
 
@@ -20,7 +20,16 @@ export function useGameLoop(): void {
       const store = useGameStore.getState();
       const speed =
         __DEV__ && store.game.stats.phenomenon === null ? useUiStore.getState().devSpeed : 1;
-      store.advance(dt * speed);
+      if (speed === 1) {
+        store.advance(dt);
+        return;
+      }
+      // A ×100 un tick pasa de los 10 s y el engine descartaría el fenómeno: se avanza en pasos
+      // cortos y, apenas aparece uno, se corta el resto del tick (desde ahí corre a ×1).
+      for (const step of devSteps(dt * speed)) {
+        store.advance(step);
+        if (useGameStore.getState().game.stats.phenomenon !== null) break;
+      }
     }, TICK_MS);
     // Al volver, el primer dt arranca de cero (los timers pudieron quedar congelados).
     const subscription = AppState.addEventListener('change', (next) => {

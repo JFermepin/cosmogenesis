@@ -103,8 +103,9 @@ export function advancePhenomena(state: GameState, dt: number): GameState {
     // que MAX_DELAY).
     return withPhenomenon(state, null, now + phenomenonDelay(state));
   }
-  // Un próximo imposible se trata como ninguno: el caso real es un guardado corrupto o editado
-  // (`playTimeSeconds` no retrocede en el juego).
+  // Un próximo imposible se trata como ninguno: un guardado corrupto o editado, o uno de antes de
+  // que el intervalo bajara de 90 s a 45 s (su próximo puede quedar más lejos que MAX_DELAY).
+  // `playTimeSeconds` no retrocede en el juego.
   if (nextPhenomenonAt === null || nextPhenomenonAt > now + MAX_DELAY) {
     return withPhenomenon(state, null, now + phenomenonDelay(state));
   }

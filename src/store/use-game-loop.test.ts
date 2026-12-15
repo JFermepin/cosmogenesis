@@ -1,3 +1,4 @@
+import { PHENOMENON } from '@/engine';
 import { TICK_MS } from './game-loop';
 import { useGameStore } from './game-store';
 import { useUiStore } from './ui-store';
@@ -87,6 +88,33 @@ describe('useGameLoop', () => {
       useUiStore.getState().setDevSpeed(10);
       tick();
       expect(advance.mock.calls[0][0]).toBeCloseTo((TICK_MS / 1000) * 10);
+    });
+
+    it('splits a fast tick into steps shorter than the phenomenon lifetime', () => {
+      useUiStore.getState().setDevSpeed(100);
+      tick();
+      // 0,1 s reales a ×100 = 10 s de juego: nunca un solo salto que se coma un fenómeno entero.
+      const steps = advance.mock.calls.map(([dt]) => dt as number);
+      expect(steps.length).toBeGreaterThan(1);
+      expect(steps.reduce((a, b) => a + b, 0)).toBeCloseTo((TICK_MS / 1000) * 100);
+      for (const dt of steps) expect(dt).toBeLessThan(PHENOMENON.visibleSeconds);
+    });
+
+    it('stops the rest of the tick when a phenomenon appears and goes on at x1', () => {
+      useUiStore.getState().setDevSpeed(100);
+      advance.mockImplementationOnce(() => {
+        phenomenon = { era: 'quantum', appearedAt: 0 };
+      });
+      tick();
+      expect(advance).toHaveBeenCalledTimes(1);
+      tick();
+      expect(advance).toHaveBeenCalledTimes(2);
+      expect(advance.mock.calls[1][0]).toBeCloseTo(TICK_MS / 1000);
+    });
+
+    it('outside dev speed it is a single advance of dt', () => {
+      tick();
+      expect(advance).toHaveBeenCalledTimes(1);
     });
 
     it('drops to x1 while a phenomenon is visible and goes back when it leaves', () => {

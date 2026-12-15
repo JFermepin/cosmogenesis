@@ -11,7 +11,7 @@ export interface CatchDeps {
   emit: (event: VisualEvent) => void;
   /** 0..1 de la zona del cosmos → dp del canvas. */
   zoneToCanvas: (p: Point) => Point;
-  /** "+45 s" flotante en `at`. */
+  /** "+N s" flotante en `at` (N = `PHENOMENON.rewardSeconds`). */
   float: (at: Point, seconds: number) => void;
   /** Partículas de `from` al contador de `resource`, que salta al llegar. */
   trail: (from: Point, resource: ResourceId) => void;

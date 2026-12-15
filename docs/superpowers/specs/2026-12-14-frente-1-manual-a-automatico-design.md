@@ -37,7 +37,7 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 
 ### Reglas (engine, puras)
 
-- Hay fenómenos mientras esté comprada la mejora de fenómenos de la **era actual**: la más avanzada desbloqueada que tenga generadores (la era planeta, sin generadores, no corta los fenómenos de la estelar). Al entrar a una era nueva se cortan hasta comprar los de esa era: el arco vuelve a empezar, con el toque como motor.
+- Hay fenómenos mientras esté comprada la mejora de fenómenos de alguna era desbloqueada; salen los de la **más avanzada** que la tenga comprada (la era planeta, sin los suyos, conserva los de la estelar). Al entrar a una era nueva **siguen** los de la anterior hasta comprar los de la nueva (ver más abajo): el toque sigue siendo el motor del arco, pero el jugador no se queda sin fenómenos al abrir una era.
 - Aparece un fenómeno a la vez. Queda visible `PHENOMENON.visibleSeconds`; si no se toca, se va.
 - El próximo aparece `intervalo × (1 ± jitter)` segundos de juego después de que el anterior se tocó o se fue. El jitter sale de un pseudoaleatorio determinista (hash de `crunches` y de la cantidad de fenómenos de este universo): el engine sigue siendo puro y los tests son reproducibles.
 - Tocarlo paga **producción adelantada**: `PHENOMENON.rewardSeconds` de la producción de todo el universo (`addProduction`), como la ráfaga.
@@ -113,7 +113,7 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 
 ## 10. Pruebas
 
-- TDD en el engine: `tapGains` con valor fijo, `heatTapMultiplier` por era, los efectos nuevos, el ciclo de fenómenos (aparece, se va, el jitter es determinista, la recompensa, el contador, no aparece sin la mejora de la era actual, el offline lo cancela), `catchPhenomenon`, `autobuyStep` (y que respeta `autobuyOff`), `buyGeneratorMany` y `bulkCost`, `redHot` como requisito de la ráfaga, la frecuencia de prestige.
+- TDD en el engine: `tapGains` con valor fijo, `heatTapMultiplier` por era, los efectos nuevos, el ciclo de fenómenos (aparece, se va, el jitter es determinista, la recompensa, el contador, no aparece sin ninguna mejora de fenómenos, siguen los de la era anterior hasta comprar los de la nueva, el offline lo cancela), `catchPhenomenon`, `autobuyStep` (y que respeta `autobuyOff`), `buyGeneratorMany` y `bulkCost`, `redHot` como requisito de la ráfaga, la frecuencia de prestige.
 - Persistencia: la migración 2 → 3 con fixtures, ida y vuelta de los campos nuevos.
 - UI: el selector de compra, el interruptor de autocompra, cazar un fenómeno en la zona del cosmos y el botón accesible.
 - Simulador: las guardas nuevas y `npm run balance` comparado contra la línea base.
