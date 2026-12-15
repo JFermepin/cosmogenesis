@@ -13,6 +13,7 @@ import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { restartTutorial } from '@/tutorial/use-tutorial';
 import { DEV_PREVIEWS } from '@/visuals/dev-previews';
+import { PHENOMENON_ERAS } from '@/visuals/phenomenon-spot';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
 
 const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
@@ -95,6 +96,7 @@ function DevSpeedSetting() {
 function DevTools() {
   const { t } = useTranslation();
   const requestDevPreview = useUiStore((s) => s.requestDevPreview);
+  const requestPhenomenonPreview = useUiStore((s) => s.requestPhenomenonPreview);
   const setLogoPreview = useUiStore((s) => s.setLogoPreview);
   const confirmReset = () =>
     Alert.alert(t('settings.devReset'), t('settings.devResetConfirm'), [
@@ -122,6 +124,21 @@ function DevTools() {
           style={styles.testButton}
         >
           <Text style={[type.body, styles.testButtonText]}>{t(`settings.devPreview.${kind}`)}</Text>
+        </Pressable>
+      ))}
+      {PHENOMENON_ERAS.map((era) => (
+        <Pressable
+          key={`phenomenon:${era}`}
+          accessibilityRole="button"
+          onPress={() => {
+            requestPhenomenonPreview(era);
+            router.back();
+          }}
+          style={styles.testButton}
+        >
+          <Text style={[type.body, styles.testButtonText]}>
+            {t(`settings.devPreview.phenomenon.${era}`)}
+          </Text>
         </Pressable>
       ))}
       <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>

@@ -1,0 +1,200 @@
+import { INITIAL_SCENE_INPUT, type SceneInput } from '../types';
+import { PHEN_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
+import {
+  PHENOMENON_BURST_SECONDS,
+  createPhenomenonTrack,
+  fillPhenomenonUniforms,
+  phenomenonLife,
+  startPhenomenonBurst,
+} from './phenomenon';
+
+const geo = { zx: 10, zy: 20, zw: 100, zh: 200, cell: 4 };
+const AT = 3;
+const withPhenomenon = (id = 7, seconds = 10, elapsed?: number): SceneInput => ({
+  ...INITIAL_SCENE_INPUT,
+  phenomenon: { era: 'quantum', x: 0.5, y: 0.25, id, seconds, elapsed },
+});
+const fresh = () => new Array<number>(AT + PHEN_UNIFORM_FLOATS + 3).fill(5);
+
+describe('phenomenonLife', () => {
+  it('fades in, holds, fades out over the second half and is 0 outside its life', () => {
+    expect(phenomenonLife(-1, 10)).toBe(0);
+    expect(phenomenonLife(0, 10)).toBe(0);
+    expect(phenomenonLife(0.3, 10)).toBeCloseTo(0.5);
+    expect(phenomenonLife(3, 10)).toBe(1);
+    expect(phenomenonLife(7.5, 10)).toBeCloseTo(0.5);
+    expect(phenomenonLife(10, 10)).toBe(0);
+    expect(phenomenonLife(1, 0)).toBe(0);
+  });
+});
+
+describe('fillPhenomenonUniforms', () => {
+  it('writes only its block and tags it -9 with no phenomenon', () => {
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, createPhenomenonTrack(), geo, INITIAL_SCENE_INPUT, 1, false, 1);
+    expect(u.slice(0, AT)).toEqual([5, 5, 5]);
+    expect(u.slice(AT + PHEN_UNIFORM_FLOATS)).toEqual([5, 5, 5]);
+    expect(u.slice(AT, AT + PHEN_UNIFORM_FLOATS)).toEqual([0, 0, 0, 0, -9, 0, 0, 0]);
+  });
+
+  it('places the phenomenon in cells inside the zone and fades it in from when it was seen', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(), 100, false, 1);
+    // A 0,3 s de 0,6 s de fade-in: la mitad de la vida.
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(), 100.3, false, 1);
+    expect(u[AT]).toBe(10 + 0.5 * 100);
+    expect(u[AT + 1]).toBe(20 + 0.25 * 200);
+    expect(u[AT + 2]).toBeCloseTo(0.5);
+    expect(u[AT + 4]).toBe(SCENE_IDS.quantum);
+    expect(u[AT + 5]).toBe(0);
+    expect(u[AT + 6]).toBeGreaterThan(0);
+    expect(u[AT + 7]).toBeCloseTo(0.3);
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(), 103, false, 1);
+    expect(u[AT + 2]).toBe(1);
+    expect(u[AT + 7]).toBeCloseTo(3);
+  });
+
+  it('a new id starts a new life', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(1), 100, false, 1);
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(2), 150, false, 1);
+    // Dentro del fade-in del nuevo: si no se reiniciara, tendría 50 s de edad y vida 0.
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(2), 150.3, false, 1);
+    expect(u[AT + 7]).toBeCloseTo(0.3);
+    expect(u[AT + 2]).toBeCloseTo(0.5);
+  });
+
+  it('draws a first phenomenon whatever its id, including -1 and 0 (the preview ids)', () => {
+    for (const id of [-1, 0, -2, 5]) {
+      const u = fresh();
+      fillPhenomenonUniforms(
+        u,
+        AT,
+        createPhenomenonTrack(),
+        geo,
+        withPhenomenon(id, 10, 1),
+        100,
+        false,
+        1,
+      );
+      expect(u[AT + 2]).toBeGreaterThan(0);
+      expect(u[AT + 7]).toBeCloseTo(1);
+    }
+  });
+
+  it('draws a preview of another era over the scene, but never a real one', () => {
+    const base = { ...INITIAL_SCENE_INPUT, era: 'quantum' as const };
+    const of = (preview: boolean): SceneInput => ({
+      ...base,
+      phenomenon: { era: 'stellar', x: 0.5, y: 0.25, id: 3, seconds: 10, elapsed: 1, preview },
+    });
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, createPhenomenonTrack(), geo, of(true), 100, false, 1);
+    expect(u[AT + 2]).toBeGreaterThan(0);
+    expect(u[AT + 4]).toBe(SCENE_IDS.quantum);
+    expect(u[AT + 5]).toBe(2);
+    fillPhenomenonUniforms(u, AT, createPhenomenonTrack(), geo, of(false), 100, false, 1);
+    expect(u.slice(AT, AT + PHEN_UNIFORM_FLOATS)).toEqual([0, 0, 0, 0, -9, 0, 0, 0]);
+  });
+
+  it('starts a phenomenon with what it already showed in game time', () => {
+    const u = fresh();
+    fillPhenomenonUniforms(
+      u,
+      AT,
+      createPhenomenonTrack(),
+      geo,
+      withPhenomenon(9, 10, 4),
+      500,
+      false,
+      1,
+    );
+    expect(u[AT + 7]).toBeCloseTo(4);
+    expect(u[AT + 2]).toBe(1);
+  });
+
+  it('expires on its own after its seconds', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(), 100, false, 1);
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(), 110, false, 1);
+    expect(u.slice(AT, AT + PHEN_UNIFORM_FLOATS)).toEqual([0, 0, 0, 0, -9, 0, 0, 0]);
+  });
+
+  it('scales the burst with keep', () => {
+    const track = createPhenomenonTrack();
+    startPhenomenonBurst(track, 50, 30, 40, 1);
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, INITIAL_SCENE_INPUT, 50, false, 0.5);
+    expect(u[AT + 3]).toBeCloseTo(0.5);
+  });
+
+  it('with reduced motion the live phenomenon stays still and the burst never shows', () => {
+    const track = createPhenomenonTrack();
+    startPhenomenonBurst(track, 100, 30, 40, 1);
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(), 100, true, 1);
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(), 103, true, 1);
+    expect(u[AT + 2]).toBeGreaterThan(0);
+    expect(u[AT + 3]).toBe(0);
+    expect(u[AT + 7]).toBe(0);
+  });
+
+  it('a burst takes over the block even while the phenomenon is still there', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(), 100, false, 1);
+    startPhenomenonBurst(track, 103, 30, 40, 0);
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(), 103.2, false, 1);
+    expect([u[AT], u[AT + 1], u[AT + 2]]).toEqual([30, 40, 0]);
+    expect(u[AT + 3]).toBeGreaterThan(0);
+  });
+
+  it('bursts where it was caught, then fades; never with reduced motion', () => {
+    const track = createPhenomenonTrack();
+    startPhenomenonBurst(track, 50, 30, 40, 2);
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, INITIAL_SCENE_INPUT, 50, false, 1);
+    expect([u[AT], u[AT + 1], u[AT + 3], u[AT + 5]]).toEqual([30, 40, 1, 2]);
+    // Un poco después del final: 50 + 0,9 − 50 da 0,8999… en coma flotante.
+    const after = 50 + PHENOMENON_BURST_SECONDS + 0.01;
+    fillPhenomenonUniforms(u, AT, track, geo, INITIAL_SCENE_INPUT, after, false, 1);
+    expect(u[AT + 3]).toBe(0);
+    fillPhenomenonUniforms(u, AT, track, geo, INITIAL_SCENE_INPUT, 50.1, true, 1);
+    expect(u[AT + 3]).toBe(0);
+  });
+
+  it('is off in the prologue and with keep 0 (transitions)', () => {
+    const u = fresh();
+    fillPhenomenonUniforms(
+      u,
+      AT,
+      createPhenomenonTrack(),
+      geo,
+      { ...withPhenomenon(), prologue: true },
+      3,
+      false,
+      1,
+    );
+    expect(u[AT + 2]).toBe(0);
+    fillPhenomenonUniforms(u, AT, createPhenomenonTrack(), geo, withPhenomenon(), 3, false, 0);
+    expect(u[AT + 2]).toBe(0);
+  });
+
+  it('draws nothing when the phenomenon belongs to another era than the scene', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    // Fenómeno cuántico mientras la escena ya es estelar: ni brillo ni estallido nuevo.
+    const mismatched = { ...withPhenomenon(), era: 'stellar' as const };
+    fillPhenomenonUniforms(u, AT, track, geo, mismatched, 100, false, 1);
+    fillPhenomenonUniforms(u, AT, track, geo, mismatched, 103, false, 1);
+    expect(u.slice(AT, AT + PHEN_UNIFORM_FLOATS)).toEqual([0, 0, 0, 0, -9, 0, 0, 0]);
+    // Con la era de la escena igual a la del fenómeno, vuelve a dibujarse.
+    const same = { ...mismatched, era: 'quantum' as const };
+    fillPhenomenonUniforms(u, AT, track, geo, same, 104, false, 1);
+    fillPhenomenonUniforms(u, AT, track, geo, same, 106, false, 1);
+    expect(u[AT + 2]).toBeGreaterThan(0);
+  });
+});

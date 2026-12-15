@@ -19,6 +19,8 @@ export const BANG_UNIFORM_FLOATS = 6;
 export const CRUNCH_UNIFORM_FLOATS = 4;
 /** Floats del bloque de capas por mejora (`layerA`, `layerB`, `pulseA`, `pulseB`: 4 float4). */
 export const LAYER_UNIFORM_FLOATS = 16;
+/** Floats del bloque del fenómeno (`phenA`, `phenB`): va entre las capas y las transiciones. */
+export const PHEN_UNIFORM_FLOATS = 8;
 /** Float de `front`, el último uniforme (el frente de onda cuántica a nucleosíntesis de `cooling`). */
 export const FRONT_UNIFORM_FLOATS = 1;
 export const UNIFORM_COUNT =
@@ -26,6 +28,7 @@ export const UNIFORM_COUNT =
   18 +
   18 +
   LAYER_UNIFORM_FLOATS +
+  PHEN_UNIFORM_FLOATS +
   8 +
   WEB_EDGES * 4 +
   WEB_LIGHTS * 3 +
@@ -69,6 +72,8 @@ export const UNIFORM_ORDER = [
   'layerB',
   'pulseA',
   'pulseB',
+  'phenA',
+  'phenB',
   'fxA',
   'fxB',
   'webEdges',
@@ -83,8 +88,10 @@ export const UNIFORM_ORDER = [
 
 /** Índice del primer float de `layerA`: las capas van antes de las transiciones, que se limpian en cada frame. */
 export const LAYER_UNIFORM_AT = 12 + 18 + 18;
+/** Índice del primer float de `phenA`: lo escribe el renderer en cada frame (todo en 0, nada). */
+export const PHEN_UNIFORM_AT = LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS;
 /** Índice del primer float de `fxA` en el arreglo de uniformes. */
-export const FX_UNIFORM_AT = LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS;
+export const FX_UNIFORM_AT = PHEN_UNIFORM_AT + PHEN_UNIFORM_FLOATS;
 /** Índice del primer float de `diskA`. */
 export const DISK_UNIFORM_AT =
   UNIFORM_COUNT -
@@ -108,7 +115,7 @@ export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
  *
  * La escena -1 es el vacío del prólogo (antes del Big Bang). Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
  * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), layerA, layerB, pulseA, pulseB,
- * fxA, fxB, webEdges, webLit, webA, diskA, bangA, bangB, crunchA.
+ * phenA, phenB, fxA, fxB, webEdges, webLit, webA, diskA, bangA, bangB, crunchA.
  *
  * `layerA`, `layerB`, `pulseA` y `pulseB` son las capas por mejora (todo en 0, nada): las capas
  * modulan el propio fondo. layerA = (espuma, enfriamiento, nubes de gas, banda de galaxias) y
@@ -116,6 +123,11 @@ export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
  * pulsos (x, y, avance 0..1, fuerza): en la escena 0 son los ecos de un toque y en la 3 los
  * destellos de kilonova. Solo se aplican a la escena `layerB.x` (así una disolución entre eras no
  * mezcla las capas de una con la otra). Los números de cada capa están en `cosmos/layers`.
+ *
+ * `phenA` y `phenB` son el fenómeno del frente 1 (todo en 0, nada): phenA = (x, y en celdas, vida
+ * 0..1, estallido 0..1) y phenB = (escena a la que pertenece, tipo, radio en celdas, segundos desde
+ * que apareció o desde el estallido). Tipo 0: burbuja de espuma cuántica; 1: destello de fusión;
+ * 2: nube que colapsa. Ilumina el propio fondo de su escena, como las capas.
  *
  * `fxA` y `fxB` son el fondo de las transiciones (en 0, la escena de siempre): fxA = (pulso de
  * brillo, radio de la onda, fuerza de la onda, oscurecimiento) y fxB = (calor, x e y del impacto, sol).
@@ -168,6 +180,8 @@ uniform float4 layerA;
 uniform float4 layerB;
 uniform float4 pulseA;
 uniform float4 pulseB;
+uniform float4 phenA;
+uniform float4 phenB;
 uniform float4 fxA;
 uniform float4 fxB;
 uniform float4 webEdges[12];
@@ -349,6 +363,109 @@ float goldLight(float2 p) {
   return layerB.w * 0.1 * exp(-x * x) * swirl;
 }
 
+// Fenómeno (frente 1): una zona del propio fondo que respira y brilla, y estalla al cazarlo. phenB.y
+// elige el tipo: 0 burbuja de espuma, 1 destello de fusión, 2 nube que colapsa. Sin bucles ni enteros.
+// Cada tipo tiene su silueta y su movimiento: la burbuja un anillo que late (PHEN_GAIN_RING, solo ella),
+// la fusión dos núcleos que chocan y destellan en estrella y la nube dos brazos en espiral.
+// Para afinar en el celular: ganancias de luz (PHEN_GAIN_*), ritmos (PHEN_*_RATE), tamaños por tipo
+// (PHEN_SCALE_*) y el foso oscuro que recorta al fenómeno contra el fondo (fuerza por tipo, borde
+// parejo hasta INNER y suave hasta REACH, ambos en radios). El fondo se recorta a 0.999: el contraste
+// sale de foso oscuro más luz.
+const float PHEN_GAIN_RING = 1.4;
+const float PHEN_RING_WIDTH = 0.9;
+const float PHEN_GAIN_VEIL = 0.3;
+const float PHEN_GAIN_SPARK = 1.8;
+const float PHEN_GAIN_HALO = 0.6;
+const float PHEN_GAIN_SWIRL = 1.0;
+const float PHEN_GAIN_RAYS = 1.6;
+const float PHEN_FUSION_RATE = 2.2;
+const float PHEN_CLOUD_RATE = 3.5;
+const float PHEN_GAIN_CORE = 1.0;
+const float PHEN_MOAT_QUANTUM = 0.6;
+const float PHEN_MOAT_OTHER = 0.75;
+const float PHEN_MOAT_INNER = 0.5;
+const float PHEN_MOAT_REACH = 1.6;
+const float PHEN_SCALE_FUSION = 1.5;
+const float PHEN_SCALE_CLOUD = 1.6;
+const float PHEN_BREATH_BASE = 0.8;
+const float PHEN_BREATH_AMP = 0.2;
+// Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
+float phenRadius() {
+  float scale = phenB.y < 0.5 ? 1.0 : (phenB.y < 1.5 ? PHEN_SCALE_FUSION : PHEN_SCALE_CLOUD);
+  return max(phenB.z, 1.0) * scale;
+}
+float phenLight(float2 p) {
+  float2 d = p - phenA.xy;
+  float r = phenRadius();
+  float dist = length(d);
+  // El estallido usa el radio base (sin escalar por tipo): con la escala de la nube ocuparía media
+  // pantalla.
+  float rb = max(phenB.z, 1.0);
+  // Corte temprano: lo vivo llega a menos de 2 r (rayos de la fusión 1,3 r, cuerpo de la nube 1,1 r),
+  // el anillo del estallido a 4 rb, y sus colas son despreciables 12 celdas después.
+  if (dist > max(r * 2.0, rb * 4.0) + 12.0) {
+    return 0.0;
+  }
+  float t = phenB.w;
+  float breath = PHEN_BREATH_BASE + PHEN_BREATH_AMP * sin(t * 4.0);
+  float g = 0.0;
+  if (phenA.z <= 0.0) {
+    // Solo el estallido: no hace falta calcular el brillo vivo.
+    g = 0.0;
+  } else {
+    if (phenB.y < 0.5) {
+      // Burbuja: un anillo fino que late y un velo adentro.
+      float xr = (dist - r * breath) / PHEN_RING_WIDTH;
+      g = PHEN_GAIN_RING * exp(-xr * xr) + PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
+    } else if (phenB.y < 1.5) {
+      // Fusión: dos núcleos que giran, caen uno sobre el otro y destellan en una estrella de cuatro puntas.
+      float apart = abs(cos(t * PHEN_FUSION_RATE));
+      float flash = smoothstep(0.25, 0.85, 1.0 - apart);
+      float a = t * 1.7;
+      float2 o = float2(cos(a), sin(a)) * r * 0.7 * apart;
+      float2 s1 = d - o;
+      float2 s2 = d + o;
+      g = PHEN_GAIN_SPARK * (exp(-dot(s1, s1) / 10.0) + exp(-dot(s2, s2) / 10.0));
+      float2 q = abs(d);
+      float reach = r * (0.3 + 1.0 * flash);
+      float rays = max(0.0, 1.0 - q.x / reach) * exp(-q.y * q.y / 4.0)
+        + max(0.0, 1.0 - q.y / reach) * exp(-q.x * q.x / 4.0);
+      g += PHEN_GAIN_RAYS * flash * rays + PHEN_GAIN_HALO * flash * exp(-dist * dist / (r * r * 0.12));
+    } else {
+      // Nube: dos brazos de gas en espiral, con huecos oscuros, que giran y caen hacia un núcleo chico.
+      float ang = atan(d.y, d.x + 0.0001);
+      float turn = ang * 2.0 + 4.2 * log(dist / r + 0.12) + t * PHEN_CLOUD_RATE;
+      float arms = smoothstep(0.1, 0.85, 0.5 + 0.5 * cos(turn));
+      float body = 1.0 - smoothstep(r * 0.45, r * 1.1, dist);
+      g = PHEN_GAIN_SWIRL * arms * body + PHEN_GAIN_CORE * exp(-dist * dist / (r * r * 0.02));
+    }
+  }
+  float glowV = phenA.z * g;
+  // Estallido: un anillo que se expande y un destello que se apaga.
+  float burst = 0.0;
+  if (phenA.w > 0.0) {
+    float k = 1.0 - phenA.w;
+    float x = (dist - rb * (1.0 + 3.0 * k)) / (1.5 + 2.0 * k);
+    burst = phenA.w * (0.9 * exp(-x * x) + 0.8 * phenA.w * exp(-dist * dist / (rb * rb)));
+  }
+  return glowV + burst;
+}
+
+// Foso oscuro de los tres tipos: el fondo se recorta a 0.999 y sumar luz sola no se ve, así que un
+// disco más oscuro (parejo hasta INNER radios, suave hasta REACH) separa al fenómeno del fondo. Más
+// fuerte en la burbuja cuántica, cuyo campo ya llega al tope. 1.0 es "sin cambio": sin vida visible
+// (el estallido no oscurece) o fuera del foso.
+float phenShade(float2 p) {
+  if (phenA.z <= 0.0) {
+    return 1.0;
+  }
+  float r = phenRadius();
+  float dist = length(p - phenA.xy);
+  float depth = phenB.y < 0.5 ? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER;
+  float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);
+  return 1.0 - depth * phenA.z * edge;
+}
+
 // Grietas del vacío del prólogo: los bordes de una red de celdas de Voronoi (18 celdas de lado) brillan
 // y crecen desde el punto con bangA.x; cada celda nace un poco antes o después. r es la distancia al
 // punto en anchos.
@@ -497,6 +614,11 @@ float sceneValue(float id, float f, float2 cell0) {
   v = v * (1.0 - crunch * 0.6) + heat * 0.2 * hot + glow;
   // Capas de las mejoras: iluminan el propio fondo de su escena (antes de las transiciones, que las oscurecen).
   if (abs(id - layerB.x) < 0.5) v += layerLight(id, cell + 0.5) * (1.0 - crunch);
+  // Fenómeno: ilumina el propio fondo de su escena, también antes de las transiciones.
+  if ((phenA.z > 0.0 || phenA.w > 0.0) && abs(id - phenB.x) < 0.5) {
+    v *= phenShade(cell + 0.5);
+    v += phenLight(cell + 0.5) * (1.0 - crunch);
+  }
   // cooling: más contraste con el calor, el universo que se apaga, el pulso, la onda y el sol.
   if (fxB.x > 0.0) v = mix(v, clamp((v - 0.4) * (1.0 + fxB.x * 1.6) + 0.4, 0.0, 1.0), fxB.x);
   float sun = fxB.w > 0.0 ? fxB.w * max(0.0, 0.5 - length(cell + 0.5 - fxB.yz) / width * 1.7) : 0.0;

@@ -36,6 +36,7 @@ describe('sequence events', () => {
     { type: 'sequenceEnd' },
     { type: 'prologueTap', x: 10, y: 20, progress: 0.5 },
     { type: 'layerBorn', upgrade: UPGRADE_IDS[0], x: 1, y: 2 },
+    { type: 'phenomenonCaught', era: 'quantum', x: 3, y: 4 },
   ];
 
   it('travel through the queue in order', () => {
@@ -45,6 +46,7 @@ describe('sequence events', () => {
     expect(eventsAfter(queue, 2).map((item) => item.event.type)).toEqual([
       'prologueTap',
       'layerBorn',
+      'phenomenonCaught',
     ]);
   });
 });

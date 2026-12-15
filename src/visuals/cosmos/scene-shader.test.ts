@@ -12,6 +12,8 @@ import {
   LAYER_UNIFORM_FLOATS,
   FRONT_UNIFORM_AT,
   FRONT_UNIFORM_FLOATS,
+  PHEN_UNIFORM_AT,
+  PHEN_UNIFORM_FLOATS,
   UNIFORM_COUNT,
   UNIFORM_ORDER,
 } from './scene-shader';
@@ -63,7 +65,7 @@ describe('cosmos shader uniforms', () => {
     expect(declared().map((u) => u.name)).toEqual([...UNIFORM_ORDER]);
   });
 
-  it('put the layer block right before the transition blocks, which are cleared every frame', () => {
+  it('put the layer block and then the phenomenon block right before the transition blocks', () => {
     const list = declared();
     const at = list.findIndex((u) => u.name === 'layerA');
     expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(LAYER_UNIFORM_AT);
@@ -74,8 +76,11 @@ describe('cosmos shader uniforms', () => {
       'pulseB',
     ]);
     expect(list.slice(at, at + 4).reduce((n, u) => n + u.floats, 0)).toBe(LAYER_UNIFORM_FLOATS);
-    expect(LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS).toBe(FX_UNIFORM_AT);
-    expect(list[at + 4].name).toBe('fxA');
+    expect(LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS).toBe(PHEN_UNIFORM_AT);
+    expect(list.slice(at + 4, at + 6).map((u) => u.name)).toEqual(['phenA', 'phenB']);
+    expect(list.slice(at + 4, at + 6).reduce((n, u) => n + u.floats, 0)).toBe(PHEN_UNIFORM_FLOATS);
+    expect(PHEN_UNIFORM_AT + PHEN_UNIFORM_FLOATS).toBe(FX_UNIFORM_AT);
+    expect(list[at + 6].name).toBe('fxA');
   });
 
   it('add up to UNIFORM_COUNT and the transition blocks come last', () => {
@@ -198,5 +203,77 @@ describe('cosmos shader cooling front', () => {
     for (const m of main.matchAll(/for \(([^)]*)\)/g)) {
       expect(m[1]).toMatch(/^int i = 1; i < 6; \+\+i$/);
     }
+  });
+});
+
+describe('cosmos shader phenomenon', () => {
+  const phen = COSMOS_SKSL.slice(
+    COSMOS_SKSL.indexOf('// Fenómeno (frente 1)'),
+    COSMOS_SKSL.indexOf('// Grietas del vacío'),
+  );
+  // Sin comentarios: el chequeo mira solo el código.
+  const code = phen.replace(/\/\/.*$/gm, '');
+
+  it('draws the phenomenon with no loops and float-only arithmetic', () => {
+    expect(phen.length).toBeGreaterThan(0);
+    expect(code).toMatch(/float phenLight/);
+    expect(code).toMatch(/float phenShade/);
+    expect(code).not.toMatch(/\bfor\b|\bint\b/);
+    // Ningún entero suelto (los dígitos de `s1`, `float2` o `phenA` son parte de un nombre).
+    expect(code).not.toMatch(/(?<![\w.])\d+(?![\d.])/);
+  });
+
+  it('keeps the scene identical when phenA has no life and no burst', () => {
+    expect(COSMOS_SKSL).toMatch(
+      /if \(\(phenA\.z > 0\.0 \|\| phenA\.w > 0\.0\) && abs\(id - phenB\.x\) < 0\.5\)/,
+    );
+  });
+
+  it('darkens the background around every type with phenShade, inside the guard and before adding light', () => {
+    const guard = COSMOS_SKSL.slice(COSMOS_SKSL.indexOf('if ((phenA.z > 0.0 || phenA.w > 0.0)'));
+    expect(guard.indexOf('v *= phenShade(')).toBeGreaterThan(0);
+    expect(guard.indexOf('v *= phenShade(')).toBeLessThan(guard.indexOf('v += phenLight('));
+    expect(guard.indexOf('v += phenLight(')).toBeLessThan(guard.indexOf('}'));
+    // Solo mientras el fenómeno está visible (el estallido no oscurece): el resto es 1.0.
+    expect(code).toMatch(/if \(phenA\.z <= 0\.0\) \{\s+return 1\.0;/);
+    // Más fuerte en la cuántica; borde suave que llega más allá de `r`.
+    expect(code).toMatch(/phenB\.y < 0\.5 \? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER/);
+    expect(code).toMatch(/smoothstep\(r \* PHEN_MOAT_INNER, r \* PHEN_MOAT_REACH, dist\)/);
+  });
+
+  it('declares every tuning constant as a float before using it', () => {
+    const names = [...code.matchAll(/^const float (PHEN_\w+) = [\d.]+;$/gm)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThanOrEqual(10);
+    for (const name of names) {
+      expect(code.indexOf(`const float ${name}`)).toBeLessThan(code.lastIndexOf(name));
+      expect(code.lastIndexOf(name)).toBeGreaterThan(code.indexOf(`const float ${name}`));
+    }
+    // El radio escalado lo usan `phenLight` y `phenShade`; el estallido usa el radio base `rb`.
+    expect(code.match(/float r = phenRadius\(\);/g)).toHaveLength(2);
+    expect(code).toMatch(/float rb = max\(phenB\.z, 1\.0\);/);
+    expect(code).toMatch(/rb \* \(1\.0 \+ 3\.0 \* k\)/);
+    // El foso (hasta 1,6 r) lo recorta `phenShade` por su cuenta, sin pasar por el corte de `phenLight`.
+    expect(Number(code.match(/PHEN_MOAT_REACH = ([\d.]+);/)![1])).toBeLessThan(4);
+  });
+
+  it('gives each type its own silhouette: only the bubble uses the ring', () => {
+    const light = code.slice(code.indexOf('float phenLight'), code.indexOf('float phenShade'));
+    expect(code.match(/PHEN_GAIN_RING/g)).toHaveLength(2);
+    const bubble = light.indexOf('if (phenB.y < 0.5) {');
+    const fusion = light.indexOf('} else if (phenB.y < 1.5) {');
+    const ring = light.indexOf('PHEN_GAIN_RING');
+    expect(bubble).toBeGreaterThan(0);
+    expect(ring).toBeGreaterThan(bubble);
+    expect(ring).toBeLessThan(fusion);
+    // La fusión usa núcleos y estrella; la nube usa brazos en espiral.
+    expect(light.slice(fusion)).toMatch(
+      /PHEN_GAIN_SPARK[\s\S]*PHEN_GAIN_RAYS[\s\S]*PHEN_GAIN_SWIRL/,
+    );
+    expect(light.slice(fusion)).not.toMatch(/PHEN_GAIN_RING|PHEN_GAIN_VEIL/);
+  });
+
+  it('skips far pixels before any work, beyond the widest burst ring (4 rb) and the live shapes', () => {
+    expect(code).toMatch(/if \(dist > max\(r \* 2\.0, rb \* 4\.0\) \+ 12\.0\) \{\s+return 0\.0;/);
+    expect(code).toMatch(/rb \* \(1\.0 \+ 3\.0 \* k\)/);
   });
 });

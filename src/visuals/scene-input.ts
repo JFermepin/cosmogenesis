@@ -1,7 +1,7 @@
 import { GENERATORS_BY_ERA, type EraId, type GameState } from '@/engine';
 import { actorsFor, specialsFor, type Actor } from './actors';
 import { cosmosStage } from './cosmos-stage';
-import type { SceneInput } from './cosmos/types';
+import type { SceneInput, ScenePhenomenon } from './cosmos/types';
 import { sceneLayers } from './scene-layers';
 
 export interface SceneFlags {
@@ -37,8 +37,18 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
     a.prologue === b.prologue &&
     a.dimmed === b.dimmed &&
     a.reduceMotion === b.reduceMotion &&
-    a.shake === b.shake
+    a.shake === b.shake &&
+    (a.phenomenon?.id ?? null) === (b.phenomenon?.id ?? null)
   );
+}
+
+/** La vista previa de Ajustes pone su fenómeno sobre la escena sin tocar la partida. */
+export function withPreviewPhenomenon(
+  input: SceneInput,
+  phenomenon: ScenePhenomenon | null,
+): SceneInput {
+  // Nunca tapa un fenómeno real: uno que se pueda cazar tiene que verse.
+  return phenomenon === null || input.phenomenon ? input : { ...input, phenomenon };
 }
 
 /** Cambia solo si cambian las unidades de la era: sirve para no recalcular actores en cada tick. */

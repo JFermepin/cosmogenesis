@@ -1,11 +1,35 @@
 import type { EraId, UpgradeId } from '@/engine';
 import type { Stage } from '../cosmos-stage';
+import type { PhenomenonEra } from '../phenomenon-spot';
 
 export interface Rect {
   x: number;
   y: number;
   width: number;
   height: number;
+}
+
+/** El fenómeno visible, como lo dibuja la escena. */
+export interface ScenePhenomenon {
+  era: PhenomenonEra;
+  /** Lugar en la zona del cosmos, 0..1. */
+  x: number;
+  y: number;
+  /** Cambia con cada fenómeno nuevo: el renderer reinicia su vida. */
+  id: number;
+  /** Cuánto queda visible desde que aparece. */
+  seconds: number;
+  /**
+   * Segundos que ya lleva visible, en tiempo de juego (sin el campo, 0). Lo llena la escena desde
+   * la partida (D5): ancla la vida visual al plazo real aunque la app se recargue a mitad de vida
+   * o el reloj visual se atrase.
+   */
+  elapsed?: number;
+  /**
+   * Solo la vista previa de Ajustes: dibuja el tipo de su era sobre la escena actual, aunque no
+   * sea la era de la escena (un fenómeno real de otra era no se dibuja).
+   */
+  preview?: boolean;
 }
 
 /** Lo que el canvas necesita de la partida y de la app. Se reemplaza entero cuando cambia. */
@@ -16,6 +40,11 @@ export interface SceneInput {
   planetFormed: boolean;
   /** Mejoras compradas de la era de la escena: cada una suma su capa visual (ver `scene-layers`). */
   layers: readonly UpgradeId[];
+  /**
+   * El fenómeno visible, o null. Opcional hasta que la escena lo lea de la partida (frente D):
+   * sin el campo, no hay fenómeno.
+   */
+  phenomenon?: ScenePhenomenon | null;
   /** Antes del Big Bang: el prólogo (vacío, punto de luz); la escena de la era todavía no existe. */
   prologue: boolean;
   /** Otra pestaña: escena al 35 %, mitad de velocidad, sin partículas ni actores. */

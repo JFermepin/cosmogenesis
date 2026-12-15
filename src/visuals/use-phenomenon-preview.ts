@@ -1,0 +1,22 @@
+import { useEffect } from 'react';
+import { useUiStore } from '@/store/ui-store';
+import { startPhenomenonPreview, stopPhenomenonPreview } from './phenomenon-preview';
+import { zoneToCanvas } from './layout-registry';
+import { emitVisual } from './visual-bus';
+
+/**
+ * Solo desarrollo: Ajustes pide la vista previa de un fenómeno; aparece sobre la escena actual y
+ * estalla a los pocos segundos, sin tocar la partida. El ciclo de vida (timer) es de
+ * `phenomenon-preview`: el efecto solo la arranca, así que consumir el pedido no la cancela.
+ */
+export function usePhenomenonPreview(pathname: string): void {
+  const requested = useUiStore((s) => s.phenomenonPreview);
+  useEffect(() => {
+    if (!__DEV__ || requested === null || pathname !== '/') return;
+    const era = useUiStore.getState().takePhenomenonPreview();
+    if (era === null) return;
+    startPhenomenonPreview(era, { emit: emitVisual, zoneToCanvas });
+  }, [requested, pathname]);
+  // Al salir de la pantalla principal no queda nada colgado.
+  useEffect(() => stopPhenomenonPreview, []);
+}
