@@ -371,46 +371,59 @@ float goldLight(float2 p) {
 const float PHEN_GAIN_RING = 1.4;
 const float PHEN_RING_WIDTH = 0.9;
 const float PHEN_GAIN_VEIL = 0.3;
-const float PHEN_GAIN_SPARK = 1.4;
+const float PHEN_GAIN_SPARK = 1.8;
 const float PHEN_GAIN_HALO = 0.6;
-const float PHEN_GAIN_SWIRL = 0.9;
-const float PHEN_GAIN_CORE = 0.9;
+const float PHEN_GAIN_SWIRL = 1.3;
+const float PHEN_GAIN_CORE = 1.3;
 const float PHEN_MOAT_QUANTUM = 0.6;
-const float PHEN_MOAT_OTHER = 0.4;
+const float PHEN_MOAT_OTHER = 0.55;
 const float PHEN_MOAT_INNER = 0.5;
 const float PHEN_MOAT_REACH = 1.6;
+const float PHEN_SCALE_FUSION = 1.3;
+const float PHEN_SCALE_CLOUD = 1.4;
+const float PHEN_BREATH_BASE = 0.8;
+const float PHEN_BREATH_AMP = 0.2;
+// Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
+float phenRadius() {
+  float scale = phenB.y < 0.5 ? 1.0 : (phenB.y < 1.5 ? PHEN_SCALE_FUSION : PHEN_SCALE_CLOUD);
+  return max(phenB.z, 1.0) * scale;
+}
 float phenLight(float2 p) {
   float2 d = p - phenA.xy;
-  float r = max(phenB.z, 1.0);
+  float r = phenRadius();
   float dist = length(d);
   // Corte temprano: el anillo del estallido llega a 4 r y su cola es despreciable 12 celdas después.
   if (dist > r * 4.0 + 12.0) {
     return 0.0;
   }
   float t = phenB.w;
-  float breath = 0.85 + 0.15 * sin(t * 4.0);
+  float breath = PHEN_BREATH_BASE + PHEN_BREATH_AMP * sin(t * 4.0);
   float g = 0.0;
   if (phenA.z <= 0.0) {
     // Solo el estallido: no hace falta calcular el brillo vivo.
     g = 0.0;
-  } else if (phenB.y < 0.5) {
-    // Burbuja: un anillo que late y un velo adentro.
-    float x = (dist - r * breath) / PHEN_RING_WIDTH;
-    g = PHEN_GAIN_RING * exp(-x * x) + PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
-  } else if (phenB.y < 1.5) {
-    // Fusión: dos chispas que giran alrededor del centro y un halo que late.
-    float a = t * 3.0;
-    float2 o = float2(cos(a), sin(a)) * r * (0.35 + 0.25 * sin(t * 2.0));
-    float2 s1 = d - o;
-    float2 s2 = d + o;
-    g = PHEN_GAIN_SPARK * (exp(-dot(s1, s1) / 3.0) + exp(-dot(s2, s2) / 3.0))
-      + PHEN_GAIN_HALO * breath * exp(-dist * dist / (r * r * 0.5));
   } else {
-    // Nube: una mancha que gira en espiral hacia su centro, con el núcleo cada vez más brillante.
-    float ang = atan(d.y, d.x + 0.0001);
-    float swirl = 0.6 + 0.4 * sin(ang * 2.0 + dist * 0.5 - t * 2.5);
-    g = PHEN_GAIN_SWIRL * swirl * exp(-dist * dist / (r * r))
-      + PHEN_GAIN_CORE * breath * exp(-dist * dist / (r * r * 0.12));
+    // Señal común de "esto se toca": un anillo fino y nítido que late, en los tres tipos.
+    float xr = (dist - r * breath) / PHEN_RING_WIDTH;
+    g = PHEN_GAIN_RING * exp(-xr * xr);
+    if (phenB.y < 0.5) {
+      // Burbuja: un velo adentro del anillo.
+      g += PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
+    } else if (phenB.y < 1.5) {
+      // Fusión: dos chispas que giran alrededor del centro y un halo que late.
+      float a = t * 3.0;
+      float2 o = float2(cos(a), sin(a)) * r * (0.35 + 0.25 * sin(t * 2.0));
+      float2 s1 = d - o;
+      float2 s2 = d + o;
+      g += PHEN_GAIN_SPARK * (exp(-dot(s1, s1) / 3.0) + exp(-dot(s2, s2) / 3.0))
+        + PHEN_GAIN_HALO * breath * exp(-dist * dist / (r * r * 0.5));
+    } else {
+      // Nube: una mancha que gira en espiral hacia su centro, con el núcleo cada vez más brillante.
+      float ang = atan(d.y, d.x + 0.0001);
+      float swirl = 0.6 + 0.4 * sin(ang * 2.0 + dist * 0.5 - t * 2.5);
+      g += PHEN_GAIN_SWIRL * swirl * exp(-dist * dist / (r * r))
+        + PHEN_GAIN_CORE * breath * exp(-dist * dist / (r * r * 0.12));
+    }
   }
   float glowV = phenA.z * g;
   // Estallido: un anillo que se expande y un destello que se apaga.
@@ -431,7 +444,7 @@ float phenShade(float2 p) {
   if (phenA.z <= 0.0) {
     return 1.0;
   }
-  float r = max(phenB.z, 1.0);
+  float r = phenRadius();
   float dist = length(p - phenA.xy);
   float depth = phenB.y < 0.5 ? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER;
   float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);

@@ -246,8 +246,12 @@ describe('cosmos shader phenomenon', () => {
     expect(names.length).toBeGreaterThanOrEqual(10);
     for (const name of names) {
       expect(code.indexOf(`const float ${name}`)).toBeLessThan(code.lastIndexOf(name));
-      expect(code.lastIndexOf(name)).toBeGreaterThan(code.indexOf('float phenLight'));
+      expect(code.lastIndexOf(name)).toBeGreaterThan(code.indexOf(`const float ${name}`));
     }
+    // El radio escalado lo usan `phenLight` y `phenShade`, y el corte temprano y el anillo del
+    // estallido salen de ese mismo `r`: la cota cubre todo el tamaño del tipo.
+    expect(code.match(/float r = phenRadius\(\);/g)).toHaveLength(2);
+    expect(code).not.toMatch(/max\(phenB\.z, 1\.0\);\s+float dist/);
     // El foso (hasta 1,6 r) cae dentro del corte temprano de `phenLight` (4 r + 12 celdas).
     expect(Number(code.match(/PHEN_MOAT_REACH = ([\d.]+);/)![1])).toBeLessThan(4);
   });
