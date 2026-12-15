@@ -46,7 +46,14 @@ export function startPhenomenonPreview(era: PhenomenonEra, deps: PreviewDeps): v
   const id = --lastId;
   const spot = phenomenonSpot(id);
   usePreviewPhenomenon.setState({
-    phenomenon: { era, x: spot.x, y: spot.y, id, seconds: PHENOMENON_PREVIEW_SECONDS },
+    phenomenon: {
+      era,
+      x: spot.x,
+      y: spot.y,
+      id,
+      seconds: PHENOMENON_PREVIEW_SECONDS,
+      preview: true,
+    },
   });
   timer = setTimeout(() => {
     timer = null;

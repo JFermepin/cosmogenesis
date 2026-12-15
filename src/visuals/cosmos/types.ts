@@ -25,6 +25,11 @@ export interface ScenePhenomenon {
    * o el reloj visual se atrase.
    */
   elapsed?: number;
+  /**
+   * Solo la vista previa de Ajustes: dibuja el tipo de su era sobre la escena actual, aunque no
+   * sea la era de la escena (un fenómeno real de otra era no se dibuja).
+   */
+  preview?: boolean;
 }
 
 /** Lo que el canvas necesita de la partida y de la app. Se reemplaza entero cuando cambia. */

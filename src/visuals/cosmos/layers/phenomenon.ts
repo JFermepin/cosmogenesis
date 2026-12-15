@@ -88,7 +88,7 @@ export function fillPhenomenonUniforms(
   // `phenomenon` es opcional en `SceneInput` (ver B1): sin el campo, no hay fenómeno. Si la era
   // de la escena ya cambió, el fenómeno de la era anterior no se dibuja sobre la nueva.
   const p = scene.phenomenon ?? null;
-  if (p !== null && p.era === scene.era) {
+  if (p !== null && (p.preview === true || p.era === scene.era)) {
     if (track.id !== p.id) {
       track.id = p.id;
       // La vida arranca ya con lo que lleva visible en el juego (acotado a su duración).

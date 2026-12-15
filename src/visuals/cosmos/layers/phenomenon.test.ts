@@ -84,6 +84,21 @@ describe('fillPhenomenonUniforms', () => {
     }
   });
 
+  it('draws a preview of another era over the scene, but never a real one', () => {
+    const base = { ...INITIAL_SCENE_INPUT, era: 'quantum' as const };
+    const of = (preview: boolean): SceneInput => ({
+      ...base,
+      phenomenon: { era: 'stellar', x: 0.5, y: 0.25, id: 3, seconds: 10, elapsed: 1, preview },
+    });
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, createPhenomenonTrack(), geo, of(true), 100, false, 1);
+    expect(u[AT + 2]).toBeGreaterThan(0);
+    expect(u[AT + 4]).toBe(SCENE_IDS.quantum);
+    expect(u[AT + 5]).toBe(2);
+    fillPhenomenonUniforms(u, AT, createPhenomenonTrack(), geo, of(false), 100, false, 1);
+    expect(u.slice(AT, AT + PHEN_UNIFORM_FLOATS)).toEqual([0, 0, 0, 0, -9, 0, 0, 0]);
+  });
+
   it('starts a phenomenon with what it already showed in game time', () => {
     const u = fresh();
     fillPhenomenonUniforms(

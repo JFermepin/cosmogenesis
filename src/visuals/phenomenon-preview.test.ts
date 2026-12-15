@@ -23,6 +23,7 @@ describe('phenomenon preview', () => {
     startPhenomenonPreview('stellar', deps);
     const shown = usePreviewPhenomenon.getState().phenomenon;
     expect(shown?.era).toBe('stellar');
+    expect(shown?.preview).toBe(true);
     jest.advanceTimersByTime(PREVIEW_CATCH_MS - 1);
     expect(deps.emit).not.toHaveBeenCalled();
     jest.advanceTimersByTime(1);
