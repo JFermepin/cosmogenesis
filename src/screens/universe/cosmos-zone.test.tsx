@@ -11,6 +11,9 @@ import { catchPhenomenonAt, tapCosmos } from '@/visuals/tap';
 import { getLastInteractionAt, resetUiStore, useUiStore } from '@/store/ui-store';
 import { CosmosZone } from './cosmos-zone';
 
+// La pantalla principal sigue montada debajo de Ajustes: la ruta decide si está a la vista.
+let mockPathname = '/';
+jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
 jest.mock('@/visuals/tap', () => ({ tapCosmos: jest.fn(), catchPhenomenonAt: jest.fn() }));
 jest.mock('@/visuals/visual-bus', () => ({ cosmosLayout: { set: jest.fn() } }));
 
@@ -193,6 +196,7 @@ describe('CosmosZone announces a new phenomenon to the screen reader', () => {
   let announce: jest.SpyInstance;
   beforeEach(() => {
     cleanup();
+    mockPathname = '/';
     resetUiStore();
     resetGameStore(makeState());
     setCosmosZone(ZONE);
@@ -242,5 +246,36 @@ describe('CosmosZone announces a new phenomenon to the screen reader', () => {
     await act(async () => useUiStore.getState().setSequence('cooling'));
     await act(async () => useUiStore.getState().setSequence(null));
     expect(announce).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet with Settings open and announces once on return if it is still catchable', async () => {
+    resetGameStore(makeState());
+    const view = await render(<CosmosZone />);
+    mockPathname = '/settings';
+    await view.rerender(<CosmosZone />);
+    await act(async () => resetGameStore(withPhenomenon()));
+    expect(announce).not.toHaveBeenCalled();
+    mockPathname = '/';
+    await view.rerender(<CosmosZone />);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce.mock.calls[0][0]).toContain(name);
+    // Otra ida y vuelta con el mismo fenómeno: no repite.
+    mockPathname = '/settings';
+    await view.rerender(<CosmosZone />);
+    mockPathname = '/';
+    await view.rerender(<CosmosZone />);
+    expect(announce).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not announce on return if the phenomenon is already gone', async () => {
+    resetGameStore(makeState());
+    const view = await render(<CosmosZone />);
+    mockPathname = '/settings';
+    await view.rerender(<CosmosZone />);
+    await act(async () => resetGameStore(withPhenomenon()));
+    await act(async () => resetGameStore(makeState()));
+    mockPathname = '/';
+    await view.rerender(<CosmosZone />);
+    expect(announce).not.toHaveBeenCalled();
   });
 });

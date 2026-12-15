@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { D, PHENOMENON } from '@/engine';
 import { useFormat } from '@/hooks/use-format';
@@ -44,14 +45,17 @@ export function CosmosZone() {
   // TalkBack no ve el cosmos: avisa una sola vez de cada fenómeno nuevo (dura pocos segundos y
   // aparece en cualquier lado). No avisa al montar con uno ya visible, al irse ni durante una
   // cinemática (entonces no es cazable); el que reaparece tras la cinemática ya se había avisado.
+  // La pantalla principal sigue montada debajo de Ajustes: solo anuncia con la ruta a la vista. Al
+  // volver, un fenómeno todavía cazable y sin anunciar se anuncia una vez.
+  const onMain = usePathname() === '/';
   const announced = useRef<number | null>(phenomenonId);
   useEffect(() => {
-    if (phenomenonId === null || phenomenonId === announced.current) return;
+    if (!onMain || phenomenonId === null || phenomenonId === announced.current) return;
     announced.current = phenomenonId;
     AccessibilityInfo.announceForAccessibility(
       t('universe.phenomenonAppeared', { name: t(`phenomenon.${phenomenonEra as PhenomenonEra}`) }),
     );
-  }, [phenomenonId, phenomenonEra, t]);
+  }, [onMain, phenomenonId, phenomenonEra, t]);
   // La zona del cosmos cambia (HUD, rotación): el botón la sigue, como el dibujo.
   const zone = useSyncExternalStore(subscribeCosmosZone, cosmosZoneWindow);
   const spot = phenomenonId === null ? null : phenomenonSpot(phenomenonId);

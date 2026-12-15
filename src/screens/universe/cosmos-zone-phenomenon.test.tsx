@@ -11,6 +11,8 @@ import { PHENOMENON_HIT_DP } from '@/visuals/phenomenon-spot';
 import { emitVisual } from '@/visuals/visual-bus';
 import { CosmosZone } from './cosmos-zone';
 
+jest.mock('expo-router', () => ({ usePathname: () => '/' }));
+
 // El camino real: toque → `tapCosmos` → fenómeno. Solo se reemplazan el audio y el bus nativos.
 jest.mock('@/audio', () => ({
   feedback: new Proxy({}, { get: () => jest.fn() }),
