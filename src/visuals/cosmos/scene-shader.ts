@@ -622,22 +622,21 @@ float sceneValue(float id, float f, float2 cell0) {
   v = v * (1.0 - crunch * 0.6) + heat * 0.2 * hot + glow;
   // Capas de las mejoras: iluminan el propio fondo de su escena (antes de las transiciones, que las oscurecen).
   if (abs(id - layerB.x) < 0.5) v += layerLight(id, cell + 0.5) * (1.0 - crunch);
-  // Fenómenos: iluminan el propio fondo de su escena, también antes de las transiciones. Primero los
-  // fosos de todos (se multiplican) y después las luces (se suman), así dos cercanos no se borran.
+  // Fenómenos: iluminan el propio fondo de su escena, también antes de las transiciones. Los fosos de
+  // todos se multiplican y las luces se suman por separado, y recién al final se aplican (el foso
+  // primero), así dos cercanos no se borran.
   // Un carril sin vida ni estallido sale por la comprobación, antes de calcular distancias.
   float phenDark = 1.0;
+  float phenGlow = 0.0;
   for (int i = 0; i < ${PHEN_LANES}; ++i) {
-    if ((phenA[i].z > 0.0 || phenA[i].w > 0.0) && abs(id - phenB[i].x) < 0.5) {
-      phenDark *= phenShade(cell + 0.5, phenA[i], phenB[i]);
+    float4 a = phenA[i];
+    float4 b = phenB[i];
+    if ((a.z > 0.0 || a.w > 0.0) && abs(id - b.x) < 0.5) {
+      phenDark *= phenShade(cell + 0.5, a, b);
+      phenGlow += phenLight(cell + 0.5, a, b);
     }
   }
   v *= phenDark;
-  float phenGlow = 0.0;
-  for (int i = 0; i < ${PHEN_LANES}; ++i) {
-    if ((phenA[i].z > 0.0 || phenA[i].w > 0.0) && abs(id - phenB[i].x) < 0.5) {
-      phenGlow += phenLight(cell + 0.5, phenA[i], phenB[i]);
-    }
-  }
   v += phenGlow * (1.0 - crunch);
   // cooling: más contraste con el calor, el universo que se apaga, el pulso, la onda y el sol.
   if (fxB.x > 0.0) v = mix(v, clamp((v - 0.4) * (1.0 + fxB.x * 1.6) + 0.4, 0.0, 1.0), fxB.x);

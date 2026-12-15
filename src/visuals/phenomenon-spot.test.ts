@@ -1,6 +1,9 @@
 import { ERA_IDS, PHENOMENON_SLOTS, UPGRADES, phenomenaEra } from '@/engine';
 import { makeState } from '@/engine/testing';
+import { COSMOS_SKSL } from './cosmos/scene-shader';
 import {
+  PHENOMENON_BODY_RADIUS_DP,
+  PHENOMENON_BODY_SCALE,
   PHENOMENON_ERAS,
   PHENOMENON_HIT_DP,
   PHENOMENON_KIND,
@@ -42,15 +45,22 @@ describe('phenomenon-spot', () => {
     }
   });
 
-  it('places each phenomenon inside its own quadrant, away from the edges and the HUD', () => {
+  /** La zona más angosta y baja razonable (dp). */
+  const ZONE = { width: 360, height: 560 };
+  const spotsOf = (seed: number) =>
+    Array.from({ length: PHENOMENON_SLOTS }, (_, slot) => ({
+      slot,
+      ...phenomenonSpot(phenomenonSeed(seed % 7, seed), slot),
+    }));
+
+  it('places each phenomenon inside its own quadrant', () => {
     const range = (slot: number) => ({
-      x: slot % 2 === 0 ? [0.2, 0.45] : [0.55, 0.8],
-      y: slot < 2 ? [0.25, 0.45] : [0.55, 0.75],
+      x: slot % 2 === 0 ? [0.18, 0.34] : [0.66, 0.82],
+      y: slot < 2 ? [0.25, 0.4] : [0.6, 0.75],
     });
     for (let seed = 0; seed < 400; seed++) {
-      for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
-        const spot = phenomenonSpot(phenomenonSeed(seed % 7, seed), slot);
-        const r = range(slot);
+      for (const spot of spotsOf(seed)) {
+        const r = range(spot.slot);
         expect(spot.x).toBeGreaterThanOrEqual(r.x[0] - 1e-9);
         expect(spot.x).toBeLessThanOrEqual(r.x[1] + 1e-9);
         expect(spot.y).toBeGreaterThanOrEqual(r.y[0] - 1e-9);
@@ -62,19 +72,34 @@ describe('phenomenon-spot', () => {
     expect(phenomenonSpot(42, 1)).not.toEqual(phenomenonSpot(42, 2));
   });
 
-  it('leaves a gap between quadrants: two phenomena never overlap their hit circles', () => {
-    // La zona más chica razonable (dp): el hueco horizontal y vertical entre cuadrantes.
-    const zone = { width: 360, height: 560 };
-    for (let seed = 0; seed < 300; seed++) {
-      const spots = Array.from({ length: PHENOMENON_SLOTS }, (_, slot) =>
-        phenomenonSpot(phenomenonSeed(3, seed), slot),
-      );
+  it('the body size used for the layout is the cloud body of the shader', () => {
+    const scale = Number(COSMOS_SKSL.match(/PHEN_SCALE_CLOUD = ([\d.]+);/)![1]);
+    const body = Number(COSMOS_SKSL.match(/smoothstep\(r \* 0\.45, r \* ([\d.]+), dist\)/)![1]);
+    expect(PHENOMENON_BODY_SCALE).toBeCloseTo(scale * body);
+    expect(PHENOMENON_BODY_RADIUS_DP).toBeCloseTo(PHENOMENON_RADIUS_DP * scale * body);
+  });
+
+  it('centres of neighbouring quadrants are always farther apart than one cloud body radius', () => {
+    // Un fenómeno nunca tiene el centro de otro dentro de su cuerpo, así que no se ven como uno.
+    for (let seed = 0; seed < 600; seed++) {
+      const spots = spotsOf(seed);
       for (let a = 0; a < spots.length; a++) {
         for (let b = a + 1; b < spots.length; b++) {
-          const dx = (spots[a].x - spots[b].x) * zone.width;
-          const dy = (spots[a].y - spots[b].y) * zone.height;
-          expect(Math.hypot(dx, dy)).toBeGreaterThan(PHENOMENON_RADIUS_DP);
+          const dx = (spots[a].x - spots[b].x) * ZONE.width;
+          const dy = (spots[a].y - spots[b].y) * ZONE.height;
+          expect(Math.hypot(dx, dy)).toBeGreaterThan(PHENOMENON_BODY_RADIUS_DP);
         }
+      }
+    }
+  });
+
+  it('nothing is cut at the edges of a 360 dp wide zone: the body fits inside', () => {
+    for (let seed = 0; seed < 600; seed++) {
+      for (const spot of spotsOf(seed)) {
+        expect(spot.x * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
+        expect((1 - spot.x) * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
+        expect(spot.y * ZONE.height).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
+        expect((1 - spot.y) * ZONE.height).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
       }
     }
   });

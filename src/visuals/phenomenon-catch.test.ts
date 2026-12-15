@@ -144,3 +144,24 @@ describe('catching with several phenomena visible (until the scene draws them al
     expect(after.prestige.phenomenaCaught.quantum).toBe(1);
   });
 });
+
+describe('the burst event carries the quadrant of the caught phenomenon', () => {
+  it('emits the slot of the one that was caught, not a fixed one', () => {
+    const base = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
+    const s: GameState = {
+      ...base,
+      stats: {
+        ...base.stats,
+        playTimeSeconds: 40,
+        phenomenaSeen: 1,
+        phenomena: [{ era: 'quantum', appearedAt: 36, n: 1, slot: 3 }],
+      },
+    };
+    resetGameStore(s);
+    const d = deps();
+    expect(createPhenomenonCatch(d)(null)).toBe(true);
+    expect(d.emit).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'phenomenonCaught', slot: 3 }),
+    );
+  });
+});

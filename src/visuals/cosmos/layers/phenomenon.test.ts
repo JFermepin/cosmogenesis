@@ -434,3 +434,79 @@ describe('fillPhenomenonUniforms with several quadrants', () => {
     expect(B(u, 0)[3]).toBeCloseTo(6.4);
   });
 });
+
+describe('fillPhenomenonUniforms when a frozen scene still draws the one that left the quadrant', () => {
+  const sceneOf = (id: number, elapsed: number) => withPhenomenon(id, 10, elapsed);
+
+  it('the old one keeps its own clock and fades out; the new one has its real age on unfreeze', () => {
+    const track = tracks();
+    const u = fresh();
+    const old = sceneOf(1, 0);
+    fillPhenomenonUniforms(u, AT, track, geo, old, 100, false, 1, old.phenomena);
+    fillPhenomenonUniforms(u, AT, track, geo, old, 108, false, 1, sceneOf(1, 8).phenomena);
+    // Aparece otro en el mismo cuadrante mientras la escena sigue congelada con el viejo.
+    fillPhenomenonUniforms(u, AT, track, geo, old, 108.5, false, 1, sceneOf(2, 0.2).phenomena);
+    // El viejo no vuelve a empezar: lleva 8,5 s, ya en su fundido de salida.
+    expect(B(u)[3]).toBeCloseTo(8.5);
+    expect(A(u)[2]).toBeCloseTo(0.3);
+    // Se apaga solo y no reaparece a pleno brillo en los frames siguientes.
+    for (const t of [109, 110, 110.5, 111, 112]) {
+      fillPhenomenonUniforms(
+        u,
+        AT,
+        track,
+        geo,
+        old,
+        t,
+        false,
+        1,
+        sceneOf(2, 0.2 + t - 108.5).phenomena,
+      );
+      expect(A(u)[2]).toBe(t >= 110 ? 0 : A(u)[2]);
+      if (t < 110) expect(A(u)[2]).toBeLessThan(0.3);
+    }
+    // Al descongelar, la escena muestra el nuevo con su edad real.
+    fillPhenomenonUniforms(
+      u,
+      AT,
+      track,
+      geo,
+      sceneOf(2, 3.5),
+      112,
+      false,
+      1,
+      sceneOf(2, 3.5).phenomena,
+    );
+    expect(B(u)[3]).toBeCloseTo(3.7);
+    expect(A(u)[2]).toBe(1);
+  });
+
+  it('a different one drawn that never was live starts from what its scene says it showed', () => {
+    const track = tracks();
+    const u = fresh();
+    fillPhenomenonUniforms(
+      u,
+      AT,
+      track,
+      geo,
+      sceneOf(5, 4),
+      100,
+      false,
+      1,
+      sceneOf(6, 1).phenomena,
+    );
+    expect(B(u)[3]).toBeCloseTo(4);
+    fillPhenomenonUniforms(
+      u,
+      AT,
+      track,
+      geo,
+      sceneOf(5, 4),
+      101,
+      false,
+      1,
+      sceneOf(6, 2).phenomena,
+    );
+    expect(B(u)[3]).toBeCloseTo(5);
+  });
+});

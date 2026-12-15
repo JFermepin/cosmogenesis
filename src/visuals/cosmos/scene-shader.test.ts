@@ -228,40 +228,40 @@ describe('cosmos shader phenomenon', () => {
     COSMOS_SKSL.indexOf('float phenDark = 1.0;'),
     COSMOS_SKSL.indexOf('// cooling: más contraste'),
   ).replace(/\/\/.*$/gm, '');
-  const GUARD =
-    /if \(\(phenA\[i\]\.z > 0\.0 \|\| phenA\[i\]\.w > 0\.0\) && abs\(id - phenB\[i\]\.x\) < 0\.5\)/g;
+  const GUARD = /if \(\(a\.z > 0\.0 \|\| a\.w > 0\.0\) && abs\(id - b\.x\) < 0\.5\)/g;
 
   it('keeps the scene identical when no lane has life or burst', () => {
     // Cada carril sale por la comprobación de vida y estallido antes de calcular nada.
-    expect(main.match(GUARD)).toHaveLength(2);
+    expect(main.match(GUARD)).toHaveLength(1);
     expect(main).toMatch(/float phenDark = 1\.0;/);
     expect(main).toMatch(/float phenGlow = 0\.0;/);
   });
 
-  it('loops over the lanes with a constant bound and indexes the arrays only with the loop variable', () => {
+  it('loops once over the lanes with a constant bound, copying each lane like webEdges does', () => {
     const loops = [...main.matchAll(/for \(([^)]*)\)/g)].map((m) => m[1]);
-    expect(loops).toEqual([
-      `int i = 0; i < ${PHEN_LANES}; ++i`,
-      `int i = 0; i < ${PHEN_LANES}; ++i`,
-    ]);
+    expect(loops).toEqual([`int i = 0; i < ${PHEN_LANES}; ++i`]);
     expect(COSMOS_SKSL).toMatch(new RegExp(`uniform float4 phenA\\[${PHEN_LANES}\\];`));
     expect(COSMOS_SKSL).toMatch(new RegExp(`uniform float4 phenB\\[${PHEN_LANES}\\];`));
+    // Los arreglos solo se indexan con la variable del bucle, y se copian a locales.
     for (const m of main.matchAll(/phen[AB]\[([^\]]*)\]/g)) expect(m[1]).toBe('i');
+    expect(main).toMatch(/float4 a = phenA\[i\];\s+float4 b = phenB\[i\];/);
     // Sin mezclar enteros y flotantes: el entero es solo el índice del bucle.
-    expect(main.match(/\bint\b/g)).toHaveLength(2);
+    expect(main.match(/\bint\b/g)).toHaveLength(1);
     expect(main).not.toMatch(/float\(i\)|\bi [*/+-] /);
   });
 
-  it('darkens every lane first and adds the light of every lane after, inside the lane guard', () => {
-    const darkLoop = main.indexOf('phenDark *= phenShade(');
-    const darken = main.indexOf('v *= phenDark;');
-    const lightLoop = main.indexOf('phenGlow += phenLight(');
-    const light = main.indexOf('v += phenGlow * (1.0 - crunch);');
-    expect(darkLoop).toBeGreaterThan(0);
+  it('multiplies every moat and adds every light, applying the moat first, inside the lane guard', () => {
+    const guard = main.search(GUARD);
+    const dark = main.indexOf('phenDark *= phenShade(cell + 0.5, a, b);');
+    const glow = main.indexOf('phenGlow += phenLight(cell + 0.5, a, b);');
+    const apply = main.indexOf('v *= phenDark;');
+    const add = main.indexOf('v += phenGlow * (1.0 - crunch);');
+    expect(guard).toBeGreaterThan(0);
+    expect(dark).toBeGreaterThan(guard);
+    expect(glow).toBeGreaterThan(dark);
     // Los fosos de todos (se multiplican) antes que las luces de todos (se suman).
-    expect(darkLoop).toBeLessThan(darken);
-    expect(darken).toBeLessThan(lightLoop);
-    expect(lightLoop).toBeLessThan(light);
+    expect(apply).toBeGreaterThan(glow);
+    expect(add).toBeGreaterThan(apply);
     // Solo mientras el fenómeno está visible (el estallido no oscurece): el resto es 1.0.
     expect(code).toMatch(/if \(a\.z <= 0\.0\) \{\s+return 1\.0;/);
     // Más fuerte en la cuántica; borde suave que llega más allá de `r`.

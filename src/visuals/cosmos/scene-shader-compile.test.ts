@@ -8,6 +8,13 @@
 import path from 'path';
 import type { CanvasKit, RuntimeEffect } from 'canvaskit-wasm';
 import { PALETTES } from '../palettes';
+import { PHENOMENON_KIND } from '../phenomenon-spot';
+import {
+  createPhenomenonTrack,
+  fillPhenomenonUniforms,
+  startPhenomenonBurst,
+} from './layers/phenomenon';
+import { INITIAL_SCENE_INPUT, type SceneInput, type ScenePhenomenon } from './types';
 import { PHENOMENON_SLOTS } from '@/engine';
 import {
   COSMOS_SKSL,
@@ -62,12 +69,8 @@ const live = (slot: number, kind: number, time: number): Lane => ({
   time,
 });
 
-/**
- * Dibuja un cuadrito de la escena `era` con los carriles de `lanes` encendidos (los demás, en
- * "nada" como los deja el renderer). El reloj del fondo (`phase`) queda fijo: solo se mueven los
- * fenómenos.
- */
-function renderLanes(era: 'quantum' | 'nucleosynthesis' | 'stellar', lanes: Lane[]) {
+/** Los uniformes de una escena cuadrada de `SIZE` celdas, con el bloque de fenómenos en "nada". */
+function baseUniforms(era: 'quantum' | 'nucleosynthesis' | 'stellar') {
   const u = new Array<number>(UNIFORM_COUNT).fill(0);
   const palette = (PALETTES[era] as readonly unknown[]).flatMap((c) =>
     typeof c === 'string' ? hex(c) : Array.from(c as ArrayLike<number>).slice(0, 3),
@@ -87,6 +90,17 @@ function renderLanes(era: 'quantum' | 'nucleosynthesis' | 'stellar', lanes: Lane
   }
   const at = PHEN_UNIFORM_AT;
   for (let lane = 0; lane < PHEN_LANES; lane++) u[at + 4 * PHEN_LANES + 4 * lane] = -9;
+  return u;
+}
+
+/**
+ * Dibuja un cuadrito de la escena `era` con los carriles de `lanes` encendidos (los demás, en
+ * "nada" como los deja el renderer). El reloj del fondo (`phase`) queda fijo: solo se mueven los
+ * fenómenos.
+ */
+function renderLanes(era: 'quantum' | 'nucleosynthesis' | 'stellar', lanes: Lane[]) {
+  const u = baseUniforms(era);
+  const at = PHEN_UNIFORM_AT;
   for (const l of lanes) {
     const a = at + 4 * l.lane;
     const b = at + 4 * PHEN_LANES + 4 * l.lane;
@@ -247,5 +261,97 @@ describe('COSMOS_SKSL with several phenomena', () => {
   it('keeps the uniform layout in step with the block size', () => {
     expect(PHEN_UNIFORM_FLOATS).toBe(PHEN_LANES * 8);
     expect(PHEN_LANES).toBe(PHENOMENON_SLOTS * 2);
+  });
+});
+
+describe('the block that the renderer code fills, drawn with the real SkSL', () => {
+  const geo = { zx: 0, zy: 0, zw: SIZE, zh: SIZE, cell: 9 };
+  const ERAS = ['quantum', 'nucleosynthesis', 'stellar'] as const;
+  const AT = PHEN_UNIFORM_AT;
+
+  /** Un fenómeno de `era` en el cuadrante `slot`, en el punto (0,5, 0,5) de la zona. */
+  const phenomenon = (era: (typeof ERAS)[number], slot: number): ScenePhenomenon => ({
+    era,
+    slot,
+    x: 0.5,
+    y: 0.5,
+    id: 100 + slot,
+    seconds: 10,
+    elapsed: 2,
+  });
+
+  /** Llena el bloque con el código del renderer y dibuja la escena estelar (donde se ven las tres eras). */
+  function drawFilled(
+    phenomena: ScenePhenomenon[],
+    burstSlots: { slot: number; era: (typeof ERAS)[number] }[] = [],
+  ) {
+    const u = baseUniforms('stellar');
+    const track = Array.from({ length: PHENOMENON_SLOTS }, createPhenomenonTrack);
+    for (const b of burstSlots) {
+      startPhenomenonBurst(track[b.slot], 100, SIZE / 2, SIZE / 2, PHENOMENON_KIND[b.era]);
+    }
+    const scene: SceneInput = { ...INITIAL_SCENE_INPUT, era: 'stellar', phenomena };
+    fillPhenomenonUniforms(u, AT, track, geo, scene, 100.2, false, 1);
+    return draw(u);
+  }
+
+  it.each(ERAS)(
+    'a live %s phenomenon looks the same in every quadrant and unlike the others',
+    (era) => {
+      const empty = drawFilled([]);
+      const first = drawFilled([phenomenon(era, 0)]);
+      expect(differ(first, empty)).toBeGreaterThan(30);
+      for (let slot = 1; slot < PHENOMENON_SLOTS; slot++) {
+        // Mismo punto y mismo tipo: la imagen solo es la misma si el carril se lee de donde se escribe.
+        expect(differ(drawFilled([phenomenon(era, slot)]), first)).toBe(0);
+      }
+      for (const other of ERAS.filter((e) => e !== era)) {
+        expect(differ(drawFilled([phenomenon(other, 0)]), first)).toBeGreaterThan(30);
+      }
+    },
+  );
+
+  it.each(ERAS)('a %s burst looks the same from every quadrant', (era) => {
+    const empty = drawFilled([]);
+    const first = drawFilled([], [{ slot: 0, era }]);
+    expect(differ(first, empty)).toBeGreaterThan(30);
+    for (let slot = 1; slot < PHENOMENON_SLOTS; slot++) {
+      expect(differ(drawFilled([], [{ slot, era }]), first)).toBe(0);
+    }
+  });
+
+  it('every quadrant puts its phenomenon where its own spot says, with its own kind', () => {
+    // Cuatro a la vez, cada uno de un tipo distinto en su lugar: cada uno solo, en ese lugar, es lo que
+    // se ve en su región.
+    const spots = [
+      { x: 0.25, y: 0.25 },
+      { x: 0.75, y: 0.25 },
+      { x: 0.25, y: 0.75 },
+      { x: 0.75, y: 0.75 },
+    ];
+    const list = spots.map((spot, slot) => ({
+      ...phenomenon(ERAS[slot % 3], slot),
+      ...spot,
+    }));
+    const all = drawFilled(list);
+    const half = SIZE / 2;
+    const region = (img: number[], slot: number) => {
+      const out: number[] = [];
+      for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+          if (x < half === (slot % 2 === 0) && y < half === slot < 2) {
+            out.push(...img.slice(4 * (y * SIZE + x), 4 * (y * SIZE + x) + 4));
+          }
+        }
+      }
+      return out;
+    };
+    list.forEach((p, slot) => {
+      const alone = drawFilled([p]);
+      expect(differ(region(all, slot), region(alone, slot))).toBeLessThan(
+        region(alone, slot).length * 0.05,
+      );
+      expect(differ(region(alone, slot), region(drawFilled([]), slot))).toBeGreaterThan(30);
+    });
   });
 });

@@ -48,14 +48,26 @@ export const PHENOMENON_RADIUS_DP = 36;
  * estrella de la fusión (~70 dp) sobresalen un instante: no hace falta cubrirlas.
  */
 export const PHENOMENON_HIT_DP = 64;
+/**
+ * Radio del cuerpo más grande (la nube) en dp: `PHEN_SCALE_CLOUD` (1,6) veces el radio base, con el
+ * cuerpo llegando a 1,1 de ese radio (`smoothstep(r * 0.45, r * 1.1, dist)` del shader; un test lo
+ * compara con el SkSL).
+ */
+export const PHENOMENON_BODY_SCALE = 1.6 * 1.1;
+export const PHENOMENON_BODY_RADIUS_DP = PHENOMENON_RADIUS_DP * PHENOMENON_BODY_SCALE;
 /** Cuánto dura la vista previa de Ajustes (no depende del engine). */
 export const PHENOMENON_PREVIEW_SECONDS = 10;
 
 /** Márgenes de la zona del cosmos (0..1): lejos de los bordes y del HUD de arriba. */
-const MARGIN_X = 0.2;
+const MARGIN_X = 0.18;
 const MARGIN_Y = 0.25;
-/** Separación (0..1 de la zona) entre cuadrantes vecinos, para que dos fenómenos no se pisen. */
-const SLOT_GAP = 0.1;
+/**
+ * Separación (0..1 de la zona) entre cuadrantes vecinos, horizontal y vertical, para que dos
+ * fenómenos no se vean como uno: entre centros de cuadrantes vecinos quedan al menos 0,32 de ancho
+ * (~115 dp en 360) y 0,2 de alto (~112 dp en 560), más que el radio del cuerpo de la nube.
+ */
+const SLOT_GAP_X = 0.32;
+const SLOT_GAP_Y = 0.2;
 
 /** 0..1 pseudoaleatorio y determinista a partir de un entero (hash de 32 bits). */
 function unit(seed: number): number {
@@ -84,10 +96,10 @@ export function phenomenonSeed(crunches: number, n: number): number {
 export function phenomenonSpot(seed: number, slot: number): Point {
   const col = slot % 2;
   const row = Math.floor(slot / 2) % 2;
-  const x0 = col === 0 ? MARGIN_X : 0.5 + SLOT_GAP / 2;
-  const x1 = col === 0 ? 0.5 - SLOT_GAP / 2 : 1 - MARGIN_X;
-  const y0 = row === 0 ? MARGIN_Y : 0.5 + SLOT_GAP / 2;
-  const y1 = row === 0 ? 0.5 - SLOT_GAP / 2 : 1 - MARGIN_Y;
+  const x0 = col === 0 ? MARGIN_X : 0.5 + SLOT_GAP_X / 2;
+  const x1 = col === 0 ? 0.5 - SLOT_GAP_X / 2 : 1 - MARGIN_X;
+  const y0 = row === 0 ? MARGIN_Y : 0.5 + SLOT_GAP_Y / 2;
+  const y1 = row === 0 ? 0.5 - SLOT_GAP_Y / 2 : 1 - MARGIN_Y;
   return {
     x: x0 + unit(seed) * (x1 - x0),
     y: y0 + unit(seed ^ 0x9e3779b9) * (y1 - y0),

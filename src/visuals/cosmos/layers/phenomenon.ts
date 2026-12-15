@@ -34,6 +34,12 @@ export interface PhenomenonTrack {
   bornAt: number;
   /** Último `elapsed` leído de la escena: solo si cambia se vuelve a sincronizar `bornAt`. */
   seenElapsed: number;
+  /**
+   * El fenómeno que ya no es el vivo de este cuadrante pero una escena congelada todavía dibuja (su
+   * `id`, NaN: ninguno) y su propio reloj: sigue su curso y se apaga solo, sin volver a empezar.
+   */
+  drawnId: number;
+  drawnBornAt: number;
   burstAt: number;
   burstX: number;
   burstY: number;
@@ -47,6 +53,8 @@ export function createPhenomenonTrack(): PhenomenonTrack {
     id: Number.NaN,
     bornAt: 0,
     seenElapsed: 0,
+    drawnId: Number.NaN,
+    drawnBornAt: 0,
     burstAt: -1e9,
     burstX: 0,
     burstY: 0,
@@ -105,6 +113,11 @@ export function syncPhenomenonClock(
   'worklet';
   if (p === null) return;
   if (track.id !== p.id) {
+    // El anterior sigue con su reloj por si una escena congelada todavía lo dibuja.
+    if (!Number.isNaN(track.id)) {
+      track.drawnId = track.id;
+      track.drawnBornAt = track.bornAt;
+    }
     track.id = p.id;
     // La vida arranca ya con lo que lleva visible en el juego (acotado a su duración).
     track.bornAt = time - Math.min(Math.max(p.elapsed ?? 0, 0), p.seconds);
@@ -116,6 +129,21 @@ export function syncPhenomenonClock(
     const born = time - Math.min(p.elapsed, p.seconds);
     if (Math.abs(born - track.bornAt) > RESYNC_SECONDS) track.bornAt = born;
   }
+}
+
+/**
+ * Cuándo nació (en `clock.time`) el fenómeno `p` que se dibuja en el cuadrante de `track`: el vivo
+ * usa el reloj del cuadrante; uno que ya no es el vivo (escena congelada) usa el suyo, que sigue su
+ * curso. Uno que nunca se vio arranca con lo que lleva visible según su escena.
+ */
+function bornOf(track: PhenomenonTrack, p: ScenePhenomenon, time: number): number {
+  'worklet';
+  if (track.id === p.id) return track.bornAt;
+  if (track.drawnId !== p.id) {
+    track.drawnId = p.id;
+    track.drawnBornAt = time - Math.min(Math.max(p.elapsed ?? 0, 0), p.seconds);
+  }
+  return track.drawnBornAt;
 }
 
 /** El fenómeno de la lista que ocupa el cuadrante `slot`, o null. */
@@ -165,9 +193,9 @@ export function fillPhenomenonUniforms(
     // dibuja tampoco se puede cazar.
     const p = inSlot(drawn, slot);
     if (p !== null && (p.preview === true || phenomenonOnScene(p.era, scene.era))) {
-      // La escena congelada puede mostrar otro fenómeno que el vivo: ese se sincroniza al dibujarlo.
-      if (track.id !== p.id) syncPhenomenonClock(track, p, time);
-      const age = time - track.bornAt;
+      // La escena congelada puede mostrar otro fenómeno que el vivo (el del mismo cuadrante que ya
+      // se fue): ese usa su propio reloj, sin tocar el del vivo.
+      const age = time - bornOf(track, p, time);
       const life = phenomenonLife(age, p.seconds) * keep;
       if (life > 0) {
         const a = phenLaneAt(at, slot);
