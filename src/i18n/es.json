@@ -362,6 +362,7 @@
     "rockyPlanetHint": "El planeta rocoso requiere {{name}} (mejora permanente).",
     "catchPhenomenon": "Atrapar fenómeno",
     "catchPhenomenonHint": "{{name}}: +{{seconds}} s de producción",
+    "phenomenonAppeared": "Apareció un fenómeno: {{name}}. Atrapalo antes de que se vaya.",
     "autobuy": "Autocompra",
     "autobuyA11y": "Autocompra de {{era}}",
     "autobuyHint": "Compra sola los generadores de esta era",

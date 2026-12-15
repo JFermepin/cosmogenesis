@@ -362,6 +362,7 @@
     "rockyPlanetHint": "The rocky planet requires {{name}} (permanent upgrade).",
     "catchPhenomenon": "Catch phenomenon",
     "catchPhenomenonHint": "{{name}}: +{{seconds}} s of production",
+    "phenomenonAppeared": "A phenomenon appeared: {{name}}. Catch it before it leaves.",
     "autobuy": "Autobuy",
     "autobuyA11y": "{{era}} autobuy",
     "autobuyHint": "Buys this era's generators on its own",

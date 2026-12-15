@@ -1,5 +1,5 @@
-import { useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { D, PHENOMENON } from '@/engine';
 import { useFormat } from '@/hooks/use-format';
@@ -7,7 +7,7 @@ import { useGameStore } from '@/store/game-store';
 import { markInteraction, useUiStore } from '@/store/ui-store';
 import { cosmosZoneWindow, subscribeCosmosZone } from '@/visuals/layout-registry';
 import { catchablePhenomenon } from '@/visuals/phenomenon-catch';
-import { PHENOMENON_HIT_DP, phenomenonSpot } from '@/visuals/phenomenon-spot';
+import { PHENOMENON_HIT_DP, phenomenonSpot, type PhenomenonEra } from '@/visuals/phenomenon-spot';
 import { currentTapGain } from '@/visuals/tap-gain';
 import { catchPhenomenonAt, tapCosmos } from '@/visuals/tap';
 
@@ -32,11 +32,26 @@ export function CosmosZone() {
       setOrigin((current) => (current.x === x && current.y === y ? current : { x, y }));
     });
   };
-  // Selectores de valores simples. Solo el fenómeno que dibuja la escena y que se puede cazar
-  // (la misma regla que el toque); `id` cambia al aparecer o irse.
+  // Un solo selector de valor simple (un string "era:id", sin objetos nuevos): solo el fenómeno que
+  // dibuja la escena y que se puede cazar (la misma regla que el toque). Cambia al aparecer o irse.
   const sequence = useUiStore((s) => s.sequence);
-  const phenomenonId = useGameStore((s) => catchablePhenomenon(s.game, sequence)?.id ?? null);
-  const phenomenonEra = useGameStore((s) => catchablePhenomenon(s.game, sequence)?.era ?? null);
+  const phenomenonKey = useGameStore((s) => {
+    const p = catchablePhenomenon(s.game, sequence);
+    return p === null ? null : `${p.era}:${p.id}`;
+  });
+  const [phenomenonEra, rawId] = phenomenonKey === null ? [null, null] : phenomenonKey.split(':');
+  const phenomenonId = rawId === null ? null : Number(rawId);
+  // TalkBack no ve el cosmos: avisa una sola vez de cada fenómeno nuevo (dura pocos segundos y
+  // aparece en cualquier lado). No avisa al montar con uno ya visible, al irse ni durante una
+  // cinemática (entonces no es cazable); el que reaparece tras la cinemática ya se había avisado.
+  const announced = useRef<number | null>(phenomenonId);
+  useEffect(() => {
+    if (phenomenonId === null || phenomenonId === announced.current) return;
+    announced.current = phenomenonId;
+    AccessibilityInfo.announceForAccessibility(
+      t('universe.phenomenonAppeared', { name: t(`phenomenon.${phenomenonEra as PhenomenonEra}`) }),
+    );
+  }, [phenomenonId, phenomenonEra, t]);
   // La zona del cosmos cambia (HUD, rotación): el botón la sigue, como el dibujo.
   const zone = useSyncExternalStore(subscribeCosmosZone, cosmosZoneWindow);
   const spot = phenomenonId === null ? null : phenomenonSpot(phenomenonId);
@@ -46,7 +61,7 @@ export function CosmosZone() {
         accessibilityRole="button"
         accessibilityLabel={t('universe.catchPhenomenon')}
         accessibilityHint={t('universe.catchPhenomenonHint', {
-          name: t(`phenomenon.${phenomenonEra}`),
+          name: t(`phenomenon.${phenomenonEra as PhenomenonEra}`),
           seconds: PHENOMENON.rewardSeconds,
         })}
         accessibilityActions={[{ name: 'activate' }]}

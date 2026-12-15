@@ -1,5 +1,5 @@
-import { StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import { tick, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
@@ -133,5 +133,114 @@ describe('CosmosZone phenomenon button', () => {
     expect(tapCosmos).not.toHaveBeenCalled();
     expect(getLastInteractionAt()).toBe(9_000);
     now.mockRestore();
+  });
+});
+
+describe('CosmosZone phenomenon button placement with a real origin', () => {
+  const ORIGIN = { x: 30, y: 50 };
+
+  beforeEach(() => {
+    resetUiStore();
+    setCanvasFrame({ x: 0, y: 0, width: 420, height: 800 });
+    setCosmosZone(ZONE);
+  });
+
+  /** Monta la capa y simula su medición en la ventana (la instancia de test no mide sola). */
+  async function renderMeasured() {
+    await render(<CosmosZone />);
+    const root = screen.getByLabelText(es.universe.tap).parent!;
+    // La ref de la View de prueba es la instancia del componente simulado, un fiber más arriba.
+    type Fiber = { return: Fiber | null; stateNode: { measureInWindow?: jest.Mock } | null };
+    let fiber = root.unstable_fiber as unknown as Fiber | null;
+    while (fiber && typeof fiber.stateNode?.measureInWindow !== 'function') fiber = fiber.return;
+    fiber!.stateNode!.measureInWindow!.mockImplementation((cb: (...n: number[]) => void) =>
+      cb(ORIGIN.x, ORIGIN.y, 400, 700),
+    );
+    await fireEvent(root, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 700 } },
+    });
+  }
+
+  /** Centro del botón en la ventana: su `left/top` está en coordenadas de la capa. */
+  const buttonCenter = () => {
+    const style = StyleSheet.flatten(screen.getByLabelText(catchLabel).props.style);
+    return {
+      x: ORIGIN.x + style.left + PHENOMENON_HIT_DP,
+      y: ORIGIN.y + style.top + PHENOMENON_HIT_DP,
+    };
+  };
+
+  it('is centered where the phenomenon is drawn, whatever the layer origin and the zone', async () => {
+    const game = withPhenomenon();
+    resetGameStore(game);
+    await renderMeasured();
+    expect(buttonCenter().x).toBeCloseTo(centerOf(game).x);
+    expect(buttonCenter().y).toBeCloseTo(centerOf(game).y);
+  });
+
+  it('moves when the cosmos zone is measured again', async () => {
+    const game = withPhenomenon();
+    resetGameStore(game);
+    await renderMeasured();
+    const next = { x: 25, y: 160, width: 320, height: 380 };
+    await act(async () => setCosmosZone(next));
+    expect(buttonCenter().x).toBeCloseTo(centerOf(game, next).x);
+    expect(buttonCenter().y).toBeCloseTo(centerOf(game, next).y);
+  });
+});
+
+describe('CosmosZone announces a new phenomenon to the screen reader', () => {
+  let announce: jest.SpyInstance;
+  beforeEach(() => {
+    cleanup();
+    resetUiStore();
+    resetGameStore(makeState());
+    setCosmosZone(ZONE);
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation();
+    // Lo que haya disparado el armado de la prueba (la capa anterior, ya desmontada) no cuenta.
+    announce.mockClear();
+  });
+  afterEach(() => announce.mockRestore());
+
+  const name = es.phenomenon.quantum;
+
+  it('announces it once when it appears, not when it re-renders or goes away', async () => {
+    resetGameStore(makeState());
+    await render(<CosmosZone />);
+    expect(announce).not.toHaveBeenCalled();
+    const game = withPhenomenon();
+    await act(async () => resetGameStore(game));
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce.mock.calls[0][0]).toContain(name);
+    // Otro cambio de la partida con el mismo fenómeno visible: no repite.
+    await act(async () =>
+      resetGameStore({
+        ...game,
+        stats: { ...game.stats, playTimeSeconds: game.stats.playTimeSeconds + 1 },
+      }),
+    );
+    expect(announce).toHaveBeenCalledTimes(1);
+    // Se va: tampoco se anuncia.
+    await act(async () => resetGameStore(makeState()));
+    expect(announce).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not announce one that was already there when the screen mounted', async () => {
+    resetGameStore(withPhenomenon());
+    await render(<CosmosZone />);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('does not announce during a sequence, and not twice for the same one', async () => {
+    resetGameStore(makeState());
+    await render(<CosmosZone />);
+    await act(async () => useUiStore.getState().setSequence('cooling'));
+    await act(async () => resetGameStore(withPhenomenon()));
+    expect(announce).not.toHaveBeenCalled();
+    await act(async () => useUiStore.getState().setSequence(null));
+    expect(announce).toHaveBeenCalledTimes(1);
+    await act(async () => useUiStore.getState().setSequence('cooling'));
+    await act(async () => useUiStore.getState().setSequence(null));
+    expect(announce).toHaveBeenCalledTimes(1);
   });
 });
