@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { D, bulkCost, generatorCost, maxAffordable } from '@/engine';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { D, UPGRADE_IDS, UPGRADES, bulkCost, generatorCost, maxAffordable } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
@@ -129,5 +129,40 @@ describe('GeneratorRow buy amount', () => {
     );
     // Lo elegido sigue guardado.
     expect(useUiStore.getState().buyAmount).toBe(10);
+  });
+});
+
+describe('GeneratorRow with autobuy', () => {
+  // La mejora de autocompra de la era cuántica, leída del contenido.
+  const autobuyUpgrade = UPGRADE_IDS.find(
+    (id) => UPGRADES[id].effect.type === 'autobuy' && UPGRADES[id].era === 'quantum',
+  )!;
+
+  it('shows the Auto indicator instead of the buy button while autobuy is on', async () => {
+    resetGameStore(makeState({ resources: { energy: 1e6 }, upgrades: [autobuyUpgrade] }));
+    await render(<GeneratorRow id="fluctuation" index={0} />);
+    expect(screen.getByText(es.generators.auto)).toBeTruthy();
+    expect(screen.getByText(es.generators.autoNote)).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(
+      screen.getByLabelText(
+        es.generators.autoA11y.replace('{{name}}', es.generator.fluctuation.name),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('brings the buy button back when autobuy is switched off', async () => {
+    resetGameStore(makeState({ resources: { energy: 1e6 }, upgrades: [autobuyUpgrade] }));
+    await render(<GeneratorRow id="fluctuation" index={0} />);
+    await act(async () => useGameStore.getState().setAutobuy('quantum', false));
+    expect(screen.queryByText(es.generators.auto)).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('keeps the buy button when the era has no autobuy', async () => {
+    resetGameStore(makeState({ resources: { energy: 1e6 } }));
+    await render(<GeneratorRow id="fluctuation" index={0} />);
+    expect(screen.queryByText(es.generators.auto)).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 });

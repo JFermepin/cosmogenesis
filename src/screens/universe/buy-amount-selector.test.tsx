@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import i18n from '@/i18n';
-import { resetGameStore } from '@/store/game-store';
+import { resetGameStore, useGameStore } from '@/store/game-store';
+import { UPGRADE_IDS, UPGRADES } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { TUTORIAL_DONE } from '@/tutorial/progress';
@@ -42,5 +43,16 @@ describe('BuyAmountSelector', () => {
     expect(screen.queryByLabelText(i18n.t('universe.buyAmount.maxA11y'))).toBeNull();
     await act(() => resetTutorialStore(TUTORIAL_DONE));
     expect(screen.getByLabelText(i18n.t('universe.buyAmount.maxA11y'))).toBeSelected();
+  });
+
+  it('is hidden while the selected era buys on its own and returns when it is switched off', async () => {
+    const upgrade = UPGRADE_IDS.find(
+      (id) => UPGRADES[id].effect.type === 'autobuy' && UPGRADES[id].era === 'quantum',
+    )!;
+    resetGameStore(makeState({ upgrades: [upgrade] }));
+    await render(<BuyAmountSelector />);
+    expect(screen.queryByLabelText(i18n.t('universe.buyAmount.maxA11y'))).toBeNull();
+    await act(async () => useGameStore.getState().setAutobuy('quantum', false));
+    expect(screen.getByLabelText(i18n.t('universe.buyAmount.maxA11y'))).toBeTruthy();
   });
 });

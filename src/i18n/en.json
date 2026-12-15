@@ -385,7 +385,10 @@
     "nextThreshold": "Next bonus: {{at}} → ×{{factor}}",
     "nextThresholdA11y": "Next bonus at {{at}} units: production ×{{factor}}. You have {{owned}}.",
     "buyMany": "Buy ×{{amount}} · {{cost}} {{resource}}",
-    "buyManyA11y": "Buy {{amount}} {{name}} for {{cost}} {{resource}}"
+    "buyManyA11y": "Buy {{amount}} {{name}} for {{cost}} {{resource}}",
+    "auto": "Auto",
+    "autoNote": "Buys itself.",
+    "autoA11y": "{{name}}: buys itself"
   },
   "nextEra": {
     "kicker": "Next era",

@@ -385,7 +385,10 @@
     "nextThreshold": "Próximo bono: {{at}} → ×{{factor}}",
     "nextThresholdA11y": "Próximo bono a las {{at}} unidades: producción ×{{factor}}. Tenés {{owned}}.",
     "buyMany": "Comprar ×{{amount}} · {{cost}} {{resource}}",
-    "buyManyA11y": "Comprar {{amount}} {{name}} por {{cost}} {{resource}}"
+    "buyManyA11y": "Comprar {{amount}} {{name}} por {{cost}} {{resource}}",
+    "auto": "Auto",
+    "autoNote": "Se compra sola.",
+    "autoA11y": "{{name}}: se compra sola"
   },
   "nextEra": {
     "kicker": "Era siguiente",

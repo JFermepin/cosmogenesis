@@ -1,6 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { hasAutobuy } from '@/engine';
 import { useBuyAmount } from '@/hooks/use-buy-amount';
+import { useSelectedEra } from '@/hooks/use-selected-era';
+import { useGameStore } from '@/store/game-store';
 import { BUY_AMOUNTS, useUiStore, type BuyAmount } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
 
@@ -11,8 +14,13 @@ export function BuyAmountSelector() {
   const { t } = useTranslation();
   const { amount, locked } = useBuyAmount();
   const setAmount = useUiStore((s) => s.setBuyAmount);
+  const era = useSelectedEra();
+  // Con la autocompra prendida las filas no tienen botón de compra: el selector no sirve.
+  const auto = useGameStore(
+    (s) => hasAutobuy(s.game, era) && !s.game.prestige.autobuyOff.includes(era),
+  );
   // Durante el tutorial se compra de a uno: el selector aparece al terminarlo.
-  if (locked) return null;
+  if (locked || auto) return null;
   return (
     <View
       style={styles.row}

@@ -14,6 +14,7 @@ import {
   GENERATORS,
   bulkCost,
   canBuyGeneratorMany,
+  hasAutobuy,
   maxAffordable,
   productionPerSecond,
   type GameState,
@@ -25,7 +26,7 @@ import { useFormat } from '@/hooks/use-format';
 import { useBuyAmount } from '@/hooks/use-buy-amount';
 import { useGameStore } from '@/store/game-store';
 import type { BuyAmount } from '@/store/ui-store';
-import { spacing, type } from '@/theme';
+import { colors, spacing, type } from '@/theme';
 import { useTutorialAnchor } from '@/tutorial/use-tutorial-anchor';
 import { SPRINGS } from '@/visuals/fx/motion';
 import { purchaseFx } from '@/visuals/fx/purchase-fx';
@@ -50,9 +51,13 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
   const units = useGameStore((s) => unitsFor(s.game, id, amount));
   const cost = useGameStore((s) => format(bulkCost(s.game, id, units), 'ceil'));
   const affordable = useGameStore((s) => canBuyGeneratorMany(s.game, id, units));
+  // Autocompra prendida en la era del generador: no hay botón, la era compra sola.
+  const auto = useGameStore(
+    (s) => hasAutobuy(s.game, def.era) && !s.game.prestige.autobuyOff.includes(def.era),
+  );
   const buttonRef = useRef<ComponentRef<typeof View>>(null);
   const { onLayout } = useTutorialAnchor(
-    id === 'fluctuation' ? 'buy:fluctuation' : null,
+    id === 'fluctuation' && !auto ? 'buy:fluctuation' : null,
     buttonRef,
   );
   const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
@@ -78,25 +83,36 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
         {t('generators.rate', { value: rate, resource: t(`resource.${def.produces.resource}`) })}
       </Text>
       <ThresholdProgress id={id} />
-      {/* collapsable={false}: en Android hace falta para que measureInWindow mida la vista. */}
-      <View ref={buttonRef} collapsable={false} onLayout={onLayout}>
-        <PixelButton
-          ready={affordable}
-          onPress={onBuy}
-          flash={kicks.ok}
-          nope={kicks.nope}
-          label={
-            units === 1
-              ? t('generators.buy', { cost, resource })
-              : t('generators.buyMany', { amount: format(D(units)), cost, resource })
-          }
-          accessibilityLabel={
-            units === 1
-              ? t('generators.buyA11y', { name, cost, resource })
-              : t('generators.buyManyA11y', { amount: format(D(units)), name, cost, resource })
-          }
-        />
-      </View>
+      {auto ? (
+        <View
+          style={styles.auto}
+          accessible
+          accessibilityLabel={t('generators.autoA11y', { name })}
+        >
+          <Text style={[type.heading, styles.autoTag]}>{t('generators.auto')}</Text>
+          <Text style={[type.muted, styles.autoNote]}>{t('generators.autoNote')}</Text>
+        </View>
+      ) : (
+        /* collapsable={false}: en Android hace falta para que measureInWindow mida la vista. */
+        <View ref={buttonRef} collapsable={false} onLayout={onLayout}>
+          <PixelButton
+            ready={affordable}
+            onPress={onBuy}
+            flash={kicks.ok}
+            nope={kicks.nope}
+            label={
+              units === 1
+                ? t('generators.buy', { cost, resource })
+                : t('generators.buyMany', { amount: format(D(units)), cost, resource })
+            }
+            accessibilityLabel={
+              units === 1
+                ? t('generators.buyA11y', { name, cost, resource })
+                : t('generators.buyManyA11y', { amount: format(D(units)), name, cost, resource })
+            }
+          />
+        </View>
+      )}
     </Card>
   );
 }
@@ -124,4 +140,13 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   name: { flexShrink: 1, marginRight: spacing.sm },
   rate: { marginTop: spacing.xs },
+  // Misma altura mínima que el botón de compra (48 dp): la tarjeta no salta al prender o apagar.
+  auto: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  autoTag: { color: colors.accent },
+  autoNote: { flexShrink: 1 },
 });
