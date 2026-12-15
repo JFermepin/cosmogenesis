@@ -110,6 +110,67 @@ describe('UpgradesScreen', () => {
     await render(<UpgradesScreen />);
     expect(screen.getByText(es.upgrades.allBought)).toBeTruthy();
   });
+
+  it('lists the bought ones last, under a Bought header, with their description and no button', async () => {
+    resetGameStore(makeState({ upgrades: ['vacuumResonance', 'redHot'] }));
+    await render(<UpgradesScreen />);
+    const header = screen.getByRole('header', { name: es.upgrades.bought });
+    expect(header).toBeTruthy();
+    const tree = JSON.stringify(screen.toJSON());
+    const at = (text: string) => tree.indexOf(text);
+    // Disponibles y bloqueadas antes del encabezado; las compradas después, en el orden del contenido.
+    expect(at(name('glowingVacuum'))).toBeGreaterThan(-1);
+    expect(at(name('glowingVacuum'))).toBeLessThan(at(es.upgrades.bought));
+    expect(at(es.upgrades.bought)).toBeLessThan(at(name('vacuumResonance')));
+    expect(at(name('vacuumResonance'))).toBeLessThan(at(name('redHot')));
+    const card = screen.getByLabelText(new RegExp(`^Comprada: ${name('redHot')}\\. .+`));
+    expect(within(card).getByText(es.upgrade.redHot.description)).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toHaveLength(
+      screen.queryAllByLabelText(/^Comprar /).length,
+    );
+    expect(screen.queryByLabelText(new RegExp(`^Comprar ${name('vacuumResonance')}`))).toBeNull();
+    expect(screen.queryByLabelText(new RegExp(`^Comprar ${name('redHot')}`))).toBeNull();
+  });
+
+  it('has no Bought header when nothing is bought', async () => {
+    resetGameStore(makeState({}));
+    await render(<UpgradesScreen />);
+    expect(screen.queryByText(es.upgrades.bought)).toBeNull();
+  });
+
+  it('keeps the all-bought message above the bought list', async () => {
+    resetGameStore(makeState({ upgrades: [...quantum] }));
+    await render(<UpgradesScreen />);
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf(es.upgrades.allBought)).toBeLessThan(tree.indexOf(es.upgrades.bought));
+    expect(screen.getAllByLabelText(/^Comprada: /)).toHaveLength(quantum.length);
+  });
+
+  it('moves a card to the bought list when it is bought, with no repeated keys', async () => {
+    const errors = jest.spyOn(console, 'error').mockImplementation();
+    resetGameStore(makeState({ resources: { energy: 1e6 } }));
+    await render(<UpgradesScreen />);
+    await act(async () => useGameStore.getState().buyUpgrade('vacuumResonance'));
+    expect(screen.queryByLabelText(new RegExp(`^Comprar ${name('vacuumResonance')}`))).toBeNull();
+    expect(screen.getByLabelText(new RegExp(`^Comprada: ${name('vacuumResonance')}`))).toBeTruthy();
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it('keeps the text of a bought card at 4.5:1', async () => {
+    resetGameStore(makeState({ upgrades: ['vacuumResonance'] }));
+    await render(<UpgradesScreen />);
+    const card = screen.getByLabelText(new RegExp(`^Comprada: ${name('vacuumResonance')}`));
+    const alpha = parseInt(colors.surface.slice(7, 9), 16) / 255;
+    const surface = [1, 3, 5]
+      .map((i) => parseInt(colors.surfaceSolid.slice(i, i + 2), 16))
+      .map((c) => Math.round(c * alpha + 255 * (1 - alpha)));
+    const surfaceHex = '#' + surface.map((c) => c.toString(16).padStart(2, '0')).join('');
+    for (const text of within(card).getAllByText(/./)) {
+      const style = StyleSheet.flatten(text.props.style) as { color?: string };
+      expect(contrast(style.color ?? colors.text, surfaceHex)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });
 
 /** Luminancia relativa (WCAG) de un color #rrggbb. */

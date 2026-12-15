@@ -396,6 +396,8 @@
     "buyA11y": "Open {{name}}, {{time}} after the Big Bang, for {{cost}} {{resource}}"
   },
   "upgrades": {
+    "bought": "Bought",
+    "boughtA11y": "Bought: {{name}}. {{description}}",
     "allBought": "You've bought every upgrade in this era.",
     "lockedA11y": "Locked: {{name}}. {{description}} {{hint}}",
     "unlock": {
