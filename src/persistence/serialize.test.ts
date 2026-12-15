@@ -7,6 +7,8 @@ import {
   type Decimal,
   redHotBurst,
   TIERED_UPGRADES,
+  UPGRADES,
+  UPGRADE_IDS,
   type GameState,
 } from '@/engine';
 import { makeState } from '@/engine/testing';
@@ -393,6 +395,14 @@ describe('frente 1 fields', () => {
     expect(loaded.state.stats.phenomenaSeen).toBe(3);
     expect(loaded.state.prestige.phenomenaCaught.nucleosynthesis).toBe(4);
     expect(loaded.state.prestige.autobuyOff).toEqual(['quantum']);
+  });
+
+  it('loading a save does not turn autobuy back on for an owned autobuy upgrade', () => {
+    const upgrade = UPGRADE_IDS.find(
+      (id) => UPGRADES[id].effect.type === 'autobuy' && UPGRADES[id].era === 'quantum',
+    )!;
+    const s = makeState({ upgrades: [upgrade], prestige: { autobuyOff: ['quantum'] } });
+    expect(roundTrip(s)!.state.prestige.autobuyOff).toEqual(['quantum']);
   });
 
   it('repairs a phenomenon that makes no sense instead of dropping the save', () => {

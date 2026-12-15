@@ -93,8 +93,21 @@ export function canBuyUpgrade(state: GameState, id: UpgradeId): boolean {
 export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
   if (!canBuyUpgrade(state, id)) return state;
   const { resource, amount } = UPGRADES[id].cost;
+  const { effect } = UPGRADES[id];
+  // Comprar la autocompra de una era la deja prendida: la preferencia de apagado sobrevive al
+  // Big Crunch, y sin esto la mejora recomprada quedaría muda. Misma referencia si no estaba apagada.
+  const reEnable =
+    effect.type === 'autobuy' && state.prestige.autobuyOff.includes(effect.era)
+      ? {
+          prestige: {
+            ...state.prestige,
+            autobuyOff: state.prestige.autobuyOff.filter((era) => era !== effect.era),
+          },
+        }
+      : {};
   return updateProgress({
     ...state,
+    ...reEnable,
     resources: withEntry(state.resources, resource, spend(state.resources[resource], amount)),
     upgrades: [...state.upgrades, id],
   });

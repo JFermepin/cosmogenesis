@@ -189,6 +189,42 @@ describe('buyUpgrade', () => {
   });
 });
 
+describe('buyUpgrade and autobuy', () => {
+  const autobuyEntries = Object.values(UPGRADES).filter((u) => u.effect.type === 'autobuy');
+  const quantum = autobuyEntries.find((u) => u.era === 'quantum')!;
+
+  function ready(autobuyOff: EraId[]) {
+    return makeState({
+      resources: { [quantum.cost.resource]: D(quantum.cost.amount).mul(2) },
+      prestige: { autobuyOff },
+    });
+  }
+
+  it('buying the autobuy upgrade turns that era back on, leaving the others off', () => {
+    const start = ready(['quantum', 'stellar']);
+    expect(canBuyUpgrade(start, quantum.id)).toBe(true);
+    const s = buyUpgrade(start, quantum.id);
+    expect(s.upgrades).toContain(quantum.id);
+    expect(s.prestige.autobuyOff).toEqual(['stellar']);
+  });
+
+  it('keeps the same autobuyOff reference when the era was already on', () => {
+    const start = ready(['stellar']);
+    const s = buyUpgrade(start, quantum.id);
+    expect(s.prestige.autobuyOff).toBe(start.prestige.autobuyOff);
+  });
+
+  it('buying an unrelated upgrade does not touch autobuyOff', () => {
+    const start = makeState({
+      resources: { energy: 400 },
+      generators: { fluctuation: 5 },
+      prestige: { autobuyOff: ['quantum'] },
+    });
+    const s = buyUpgrade(start, 'strongerFluctuations');
+    expect(s.prestige.autobuyOff).toBe(start.prestige.autobuyOff);
+  });
+});
+
 describe('buying with floating-point noise', () => {
   it('buys a generator when the balance is the cost minus 1e-12 and leaves zero', () => {
     const s = makeState({ resources: { energy: 40 - 1e-12 } });
