@@ -1,5 +1,5 @@
 import { feedback } from '@/audio';
-import { RED_HOT_BURST, canRedHotBurst, tapGains } from '@/engine';
+import { RED_HOT_BURST, canRedHotBurst, hasUpgradeEffect, tapGains } from '@/engine';
 import i18n, { currentLanguage } from '@/i18n';
 import { useGameStore } from '@/store/game-store';
 import { formatNumber } from '@/utils/format-number';
@@ -84,7 +84,8 @@ export function tapCosmos(windowX: number, windowY: number): void {
     lastBumpAt = now;
     for (const { resource } of gains) fx.bump(resource);
   }
-  if (redHot) {
+  // Sin la mejora "Al rojo vivo" no hay celebración: queda solo el calor visual de siempre.
+  if (redHot && hasUpgradeEffect(useGameStore.getState().game, (e) => e.type === 'redHotBurst')) {
     const pay = shouldPayBurst({
       redHot,
       canBurst: canRedHotBurst(useGameStore.getState().game),
