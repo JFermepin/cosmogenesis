@@ -41,7 +41,8 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 - Aparece un fenómeno a la vez. Queda visible `PHENOMENON.visibleSeconds`; si no se toca, se va.
 - El próximo aparece `intervalo × (1 ± jitter)` segundos de juego después de que el anterior se tocó o se fue. El jitter sale de un pseudoaleatorio determinista (hash de `crunches` y de la cantidad de fenómenos de este universo): el engine sigue siendo puro y los tests son reproducibles.
 - Tocarlo paga **producción adelantada**: `PHENOMENON.rewardSeconds` de la producción de todo el universo (`addProduction`), como la ráfaga.
-- **[a revisar]** Valores iniciales: intervalo 90 s, jitter ±30 %, visible 10 s, recompensa 45 s. Cazándolos todos dan +50 % de producción; cazando la mitad, +25 %, parecido a lo que hoy da el toque. Por eso el ritmo global no se dispara.
+- **Valores (ajustados al cierre)**: intervalo 45 s (antes 90), jitter ±30 %, visible 10 s, recompensa 22 s (antes 45). La recompensa por minuto de juego se mantiene (~50 % si se cazan todos), pero los fenómenos aparecen el doble de seguido. Con el simulador (1 de 2): era 2 a 10,8 min, primer crunch disponible a 1,20 h, planeta a 5,22 h (antes 5,63 h), dentro de la guarda de ±20 %.
+- **Los fenómenos de la era anterior siguen** (decidido al cierre): `phenomenaEra` devuelve la era más avanzada desbloqueada cuya mejora de fenómenos esté comprada. Al abrir una era siguen los de la anterior hasta comprar los de la nueva (los cuánticos siguen en la nucleosíntesis hasta comprar `fusionFlashes`, los de la nucleosíntesis en la estelar hasta `collapsingClouds`). Desbloquear una era no hace desaparecer el fenómeno visible; comprar la mejora de la era nueva puede reemplazarlo. El contador `phenomenaCaught` va a la era del fenómeno, no a la de frente. En la UI, un fenómeno se dibuja y se caza si su era es igual o anterior a la de la escena (una sola regla, `phenomenonOnScene`, compartida por el renderer, el toque y el botón accesible); el estallido sale con el tipo del fenómeno sobre cualquier escena.
 - No hay fenómenos offline: si un tick avanza más que `visibleSeconds` (offline, app en segundo plano), el fenómeno activo se va y el próximo se programa desde el final del tick.
 - Se cuentan los fenómenos cazados **por era, de por vida** (sobreviven al Big Crunch). Este frente solo los registra; los usa el diario (frente 4).
 
@@ -54,13 +55,13 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 ### Frecuencia (prestige)
 
 - Nueva mejora por niveles en Singularidades, al lado de la Forja: `TieredUpgradeDef.effect` suma `phenomenonInterval` (el valor multiplica el intervalo).
-- **[a revisar]** Niveles: ×0,8 (15 ✦), ×0,65 (45 ✦), ×0,5 (120 ✦). Tope: el último nivel, con un fenómeno cada ~45 s. Los costos se verifican en `balance.test.ts` con el mismo criterio que la Forja: el nivel 1 se paga con las ✦ del primer crunch y el último no antes del tercero.
+- **[a revisar]** Niveles: ×0,8 (15 ✦), ×0,65 (45 ✦), ×0,5 (120 ✦). Tope: el último nivel, con un fenómeno cada ~22,5 s (45 s × 0,5; la fila de frecuencia muestra el intervalo redondeado: 45, 36, 29 y 23 s). Los costos se verifican en `balance.test.ts` con el mismo criterio que la Forja: el nivel 1 se paga con las ✦ del primer crunch y el último no antes del tercero.
 
 ### Visual
 
 - Destello fundido con el shader: una zona del fondo de la era que respira y brilla, y cuyo brillo se apaga a medida que se acerca el final de `visibleSeconds`. No es un objeto encima del fondo.
 - Uno propio por era: cuántica, burbuja de espuma cuántica que estalla; nucleosíntesis, destello de fusión de deuterio; estelar, nube que colapsa.
-- Al tocarlo: estalla integrado al shader, sale un "+45 s" flotante y saltan los contadores de los recursos que subieron.
+- Al tocarlo: estalla integrado al shader, sale un "+22 s" flotante y saltan los contadores de los recursos que subieron.
 - La posición la elige la UI (dato visual, no del engine), dentro de la zona del cosmos y lejos de los bordes y del HUD.
 - Toque: si cae dentro de un radio generoso alrededor del fenómeno (≥ 48 dp), lo caza; si cae afuera, es un toque normal. Accesibilidad: mientras haya un fenómeno, la zona del cosmos expone un botón accesible "Atrapar fenómeno".
 - Cada fenómeno suma su botón en Ajustes > Ver animaciones.
