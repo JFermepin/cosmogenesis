@@ -15,9 +15,12 @@ export function useGameLoop(): void {
       last = now;
       // Fuera de foreground el tiempo lo acredita usePersistence (offline): no contar dos veces.
       if (AppState.currentState !== 'active') return;
-      // Solo en desarrollo: acelera el tiempo de juego para probar las eras rápido.
-      const speed = __DEV__ ? useUiStore.getState().devSpeed : 1;
-      useGameStore.getState().advance(dt * speed);
+      // Solo en desarrollo: acelera el tiempo de juego para probar las eras rápido. Con un
+      // fenómeno a la vista corre a ×1: a ×10 dura un segundo real y no se puede probar.
+      const store = useGameStore.getState();
+      const speed =
+        __DEV__ && store.game.stats.phenomenon === null ? useUiStore.getState().devSpeed : 1;
+      store.advance(dt * speed);
     }, TICK_MS);
     // Al volver, el primer dt arranca de cero (los timers pudieron quedar congelados).
     const subscription = AppState.addEventListener('change', (next) => {
