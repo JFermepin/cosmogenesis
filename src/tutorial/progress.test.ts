@@ -48,6 +48,11 @@ describe('shouldAutoComplete', () => {
     expect(shouldAutoComplete(makeState({ prestige: { crunches: 1 } }))).toBe(true);
     expect(shouldAutoComplete(makeState())).toBe(false);
   });
+
+  it('ignores redHot when it is the only upgrade (the migration hands it out for free)', () => {
+    expect(shouldAutoComplete(makeState({ upgrades: ['redHot'] }))).toBe(false);
+    expect(shouldAutoComplete(makeState({ upgrades: ['redHot', 'vacuumResonance'] }))).toBe(true);
+  });
 });
 
 describe('tutorialActive', () => {

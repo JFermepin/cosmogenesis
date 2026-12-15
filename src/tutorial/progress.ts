@@ -12,9 +12,13 @@ export function advance(step: number, ctx: TutorialContext): number {
   return TUTORIAL_STEPS[step].isComplete(ctx) ? step + 1 : step;
 }
 
-/** Al cargar: una mejora comprada o algún Big Crunch dan el tutorial por hecho. */
+/**
+ * Al cargar: una mejora comprada o algún Big Crunch dan el tutorial por hecho. `redHot` sola no
+ * cuenta: la migración v2 → v3 se la regala a toda partida con el Big Bang hecho, aunque no haya
+ * comprado nada (en la escalera normal es la tercera, así que nunca está sola si se compró).
+ */
 export function shouldAutoComplete(game: GameState): boolean {
-  return game.upgrades.length > 0 || game.prestige.crunches > 0;
+  return game.upgrades.some((id) => id !== 'redHot') || game.prestige.crunches > 0;
 }
 
 /** Un paso temprano con generadores ya comprados: partida anterior al tutorial. */

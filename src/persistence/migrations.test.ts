@@ -2,6 +2,7 @@ import fixtureV1 from './__fixtures__/save-v1.json';
 import fixtureV2 from './__fixtures__/save-v2.json';
 import fixtureV3 from './__fixtures__/save-v3.json';
 import { CURRENT_SAVE_VERSION, migrate } from './migrations';
+import { isLegacyProgress, shouldAutoComplete } from '@/tutorial/progress';
 import { decodeSave, encodeSave, type LoadedSave } from './serialize';
 
 describe('migrate', () => {
@@ -213,5 +214,26 @@ describe('save v3 fixture', () => {
     const { reEncoded } = roundTrip(fixtureV3);
     dropUnlocked(reEncoded, fixture);
     expect(reEncoded).toEqual(fixture);
+  });
+});
+
+describe('v2 save in the middle of the tutorial', () => {
+  /** Big Bang hecho, nada comprado: la migración le da `redHot` gratis. */
+  function midTutorial() {
+    const raw = JSON.parse(JSON.stringify(fixtureV2));
+    raw.state.upgrades = [];
+    raw.state.unlocked.upgrades = [];
+    raw.state.generators = Object.fromEntries(
+      Object.keys(raw.state.generators).map((k) => [k, '0']),
+    );
+    raw.state.prestige.crunches = 0;
+    return decodeSave(migrate(raw))!;
+  }
+
+  it('gets redHot on migration but the tutorial keeps going', () => {
+    const { state } = midTutorial();
+    expect(state.upgrades).toEqual(['redHot']);
+    expect(shouldAutoComplete(state)).toBe(false);
+    expect(isLegacyProgress(0, state)).toBe(false);
   });
 });
