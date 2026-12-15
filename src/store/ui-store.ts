@@ -5,6 +5,10 @@ import type { SequenceKind } from '@/visuals/visual-events';
 import { INITIAL_SHEET, type SheetState } from '@/components/sheet/sheet-model';
 import type { IntroProfile } from '@/screens/logo/intro-model';
 
+/** Cuántas unidades compra cada botón de generador. */
+export type BuyAmount = 1 | 10 | 'max';
+export const BUY_AMOUNTS: readonly BuyAmount[] = [1, 10, 'max'];
+
 /** Multiplicadores de tiempo del modo desarrollo (solo se ofrecen con __DEV__). */
 export const DEV_SPEEDS = [1, 10, 100] as const;
 export type DevSpeed = (typeof DEV_SPEEDS)[number];
@@ -29,6 +33,8 @@ interface UiStore {
   /** Era que muestran Universo y Mejoras; null = la más nueva desbloqueada. */
   selectedEra: EraId | null;
   devSpeed: DevSpeed;
+  /** Cuántas unidades compra cada botón de generador. */
+  buyAmount: BuyAmount;
   /** Alto medido del HUD (con la barra de estado); null hasta medirlo. */
   headerHeight: number | null;
   /** Altura y sección de la hoja inferior. */
@@ -48,6 +54,7 @@ interface UiStore {
   selectEra: (era: EraId) => void;
   followNewestEra: () => void;
   setDevSpeed: (speed: DevSpeed) => void;
+  setBuyAmount: (amount: BuyAmount) => void;
   setHeaderHeight: (height: number) => void;
   setSheet: (sheet: SheetState) => void;
   setSheetDragging: (dragging: boolean) => void;
@@ -72,6 +79,7 @@ export function contemplationBlocked(
 export const useUiStore = create<UiStore>()((set, get) => ({
   selectedEra: null,
   devSpeed: 1,
+  buyAmount: 1,
   headerHeight: null,
   sheet: INITIAL_SHEET,
   sheetDragging: false,
@@ -89,6 +97,9 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   },
   setDevSpeed: (devSpeed) => {
     if (get().devSpeed !== devSpeed) set({ devSpeed });
+  },
+  setBuyAmount: (buyAmount) => {
+    if (get().buyAmount !== buyAmount) set({ buyAmount });
   },
   setHeaderHeight: (headerHeight) => {
     if (get().headerHeight !== headerHeight) set({ headerHeight });
@@ -129,6 +140,7 @@ export function resetUiStore(): void {
   useUiStore.setState({
     selectedEra: null,
     devSpeed: 1,
+    buyAmount: 1,
     headerHeight: null,
     sheet: INITIAL_SHEET,
     sheetDragging: false,

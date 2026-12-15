@@ -1,4 +1,12 @@
-import { D, UPGRADES, projectCost, type GameState } from '@/engine';
+import {
+  D,
+  UPGRADES,
+  bulkCost,
+  maxAffordable,
+  projectCost,
+  type Decimal,
+  type GameState,
+} from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { createPurchaseFx, type PurchaseDeps } from './purchase';
@@ -190,5 +198,42 @@ describe('celebrations', () => {
       'heavyElement',
       projectCost(fineTuned, 'rockyPlanet').toString(),
     );
+  });
+});
+
+describe('buyGenerator in bulk', () => {
+  it('buys ten at once with one projectile and charges the total', () => {
+    resetGameStore(withEnergy(makeState()));
+    const d = deps();
+    const format = jest.fn((cost: Decimal) => cost.toFixed(0));
+    expect(createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 }, format, 10)).toBe(true);
+    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(10);
+    expect(d.launch).toHaveBeenCalledTimes(1);
+    expect(d.spend).toHaveBeenCalledTimes(1);
+  });
+
+  it('charges the bulk cost, read from the current state', () => {
+    const state = withEnergy(makeState());
+    resetGameStore(state);
+    const d = deps();
+    const format = jest.fn((cost: Decimal) => cost.toString());
+    createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 }, format, 10);
+    expect(format).toHaveBeenCalledWith(bulkCost(state, 'fluctuation', 10));
+  });
+
+  it("buys the most it can with 'max' and fails when it affords nothing", () => {
+    resetGameStore(withEnergy(makeState()));
+    const d = deps();
+    const n = maxAffordable(useGameStore.getState().game, 'fluctuation');
+    expect(createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 }, undefined, 'max')).toBe(
+      true,
+    );
+    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(n);
+    resetGameStore(makeState());
+    const nope = deps();
+    expect(
+      createPurchaseFx(nope).buyGenerator('fluctuation', { x: 0, y: 0 }, undefined, 'max'),
+    ).toBe(false);
+    expect(nope.feedback.buyFailed).toHaveBeenCalledTimes(1);
   });
 });

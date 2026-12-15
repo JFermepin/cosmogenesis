@@ -10,16 +10,20 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import {
+  D,
   GENERATORS,
-  canBuyGenerator,
-  generatorCost,
+  bulkCost,
+  canBuyGeneratorMany,
+  maxAffordable,
   productionPerSecond,
+  type GameState,
   type GeneratorId,
 } from '@/engine';
 import { Card } from '@/components/card';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
+import { useUiStore, type BuyAmount } from '@/store/ui-store';
 import { spacing, type } from '@/theme';
 import { useTutorialAnchor } from '@/tutorial/use-tutorial-anchor';
 import { SPRINGS } from '@/visuals/fx/motion';
@@ -27,14 +31,26 @@ import { purchaseFx } from '@/visuals/fx/purchase-fx';
 import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
 import { ThresholdProgress } from './threshold-progress';
 
+/** Unidades que compra el botón ahora: con ×máx, las que alcancen (al menos 1, para mostrar el costo). */
+function unitsFor(game: GameState, id: GeneratorId, amount: BuyAmount): number {
+  return amount === 'max' ? Math.max(1, maxAffordable(game, id)) : amount;
+}
+
 export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) {
   const { t } = useTranslation();
   const format = useFormat();
   const def = GENERATORS[id];
   const owned = useGameStore((s) => format(s.game.generators[id]));
   const rate = useGameStore((s) => format(productionPerSecond(s.game, id)));
-  const cost = useGameStore((s) => format(generatorCost(s.game, id), 'ceil'));
-  const affordable = useGameStore((s) => canBuyGenerator(s.game, id));
+  const amount = useUiStore((s) => s.buyAmount);
+  // Selectores de valores simples: un objeto nuevo en cada lectura rompería el store.
+  const units = useGameStore((s) => unitsFor(s.game, id, amount));
+  const cost = useGameStore((s) =>
+    format(bulkCost(s.game, id, unitsFor(s.game, id, amount)), 'ceil'),
+  );
+  const affordable = useGameStore((s) =>
+    canBuyGeneratorMany(s.game, id, unitsFor(s.game, id, amount)),
+  );
   const buttonRef = useRef<ComponentRef<typeof View>>(null);
   const { onLayout } = useTutorialAnchor(
     id === 'fluctuation' ? 'buy:fluctuation' : null,
@@ -47,7 +63,7 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
   const onBuy = () => {
     // `from`: centro del botón, o del cosmos si no se pudo medir.
     measureBuyOrigin(buttonRef.current, (from) => {
-      const bought = purchaseFx.buyGenerator(id, from, (spent) => format(spent, 'ceil'));
+      const bought = purchaseFx.buyGenerator(id, from, (spent) => format(spent, 'ceil'), amount);
       setKicks((k) => (bought ? { ...k, ok: k.ok + 1 } : { ...k, nope: k.nope + 1 }));
     });
   };
@@ -70,8 +86,16 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
           onPress={onBuy}
           flash={kicks.ok}
           nope={kicks.nope}
-          label={t('generators.buy', { cost, resource })}
-          accessibilityLabel={t('generators.buyA11y', { name, cost, resource })}
+          label={
+            units === 1
+              ? t('generators.buy', { cost, resource })
+              : t('generators.buyMany', { amount: format(D(units)), cost, resource })
+          }
+          accessibilityLabel={
+            units === 1
+              ? t('generators.buyA11y', { name, cost, resource })
+              : t('generators.buyManyA11y', { amount: format(D(units)), name, cost, resource })
+          }
         />
       </View>
     </Card>

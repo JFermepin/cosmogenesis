@@ -1,11 +1,12 @@
 import type { Decimal } from '@/engine';
 import {
-  canBuyGenerator,
+  canBuyGeneratorMany,
   canBuyProject,
   canBuyUpgrade,
   GENERATORS,
   PROJECTS,
-  generatorCost,
+  bulkCost,
+  maxAffordable,
   projectCost,
   type GeneratorId,
   type ProjectId,
@@ -52,20 +53,29 @@ export function createPurchaseFx(deps: PurchaseDeps) {
   }
 
   return {
-    /** `from`: centro del botón en dp del canvas; `formatCost`: formatea el costo, que se calcula al comprar. Devuelve si compró. */
-    buyGenerator(id: GeneratorId, from: Point, formatCost?: (cost: Decimal) => string): boolean {
+    /**
+     * `from`: centro del botón en dp del canvas; `formatCost`: formatea el costo, que se calcula al
+     * comprar; `count`: unidades (1, 10) o `'max'`. Devuelve si compró.
+     */
+    buyGenerator(
+      id: GeneratorId,
+      from: Point,
+      formatCost?: (cost: Decimal) => string,
+      count: number | 'max' = 1,
+    ): boolean {
       const { game } = store();
-      if (!canBuyGenerator(game, id)) {
+      const n = count === 'max' ? maxAffordable(game, id) : count;
+      if (n < 1 || !canBuyGeneratorMany(game, id, n)) {
         deps.feedback.buyFailed();
         return false;
       }
       const before = game.generators[id];
       // El costo se lee antes de gastar: la fila puede tener un valor viejo.
-      const costText = formatCost?.(generatorCost(game, id));
-      const plan = planPurchase(id, before, before.add(1), newestEra(game))!;
+      const costText = formatCost?.(bulkCost(game, id, n));
+      const plan = planPurchase(id, before, before.add(n), newestEra(game))!;
       const animate = !deps.reduceMotion();
       if (animate && plan.hide.length > 0) deps.emit({ type: 'launch', hide: plan.hide });
-      store().buyGenerator(id);
+      store().buyGeneratorMany(id, n);
       deps.feedback.buy();
       if (costText) deps.spend(GENERATORS[id].cost.resource, costText);
       const celebrate = () => {

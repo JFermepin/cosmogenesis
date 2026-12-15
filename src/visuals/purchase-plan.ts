@@ -16,6 +16,9 @@ export interface PurchasePlan {
  * por eso cargar con 100 unidades no celebra. `sceneEra` es la era que dibuja el canvas: una
  * compra en una era anterior hace proyectil e impacto, pero no agrega actor.
  */
+/** Unidades nuevas que se esconden hasta el impacto, como mucho (una compra ×máx puede ser enorme). */
+export const MAX_HIDDEN_UNITS = 25;
+
 export function planPurchase(
   generator: GeneratorId,
   before: Decimal,
@@ -24,15 +27,17 @@ export function planPurchase(
 ): PurchasePlan | null {
   if (!after.gt(before)) return null;
   const threshold = crossedThreshold(before, after);
-  const index = Math.floor(before.toNumber());
-  const unit = unitActorId(generator, index);
+  const first = Math.floor(before.toNumber());
   if (GENERATORS[generator].era !== sceneEra) {
-    const spot = placeActor(`${generator}:elsewhere:${index}`);
+    const spot = placeActor(`${generator}:elsewhere:${first}`);
     return { hide: [], target: { x: spot.x, y: spot.y }, threshold };
   }
-  const spot = placeActor(unit);
+  // Compra en lote: se esconden todas las unidades nuevas (hasta el tope) y aparecen juntas.
+  const count = Math.min(MAX_HIDDEN_UNITS, Math.max(1, Math.floor(after.toNumber()) - first));
+  const units = Array.from({ length: count }, (_, i) => unitActorId(generator, first + i));
+  const spot = placeActor(units[0]);
   return {
-    hide: threshold === null ? [unit] : [unit, specialActorId(generator, threshold)],
+    hide: threshold === null ? units : [...units, specialActorId(generator, threshold)],
     target: { x: spot.x, y: spot.y },
     threshold,
   };

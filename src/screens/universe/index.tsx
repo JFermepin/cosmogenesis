@@ -5,6 +5,7 @@ import { GENERATORS_BY_ERA, PROJECTS_BY_ERA } from '@/engine';
 import { useSelectedEra } from '@/hooks/use-selected-era';
 import { useGameStore } from '@/store/game-store';
 import { spacing, type } from '@/theme';
+import { BuyAmountSelector } from './buy-amount-selector';
 import { GeneratorRow } from './generator-row';
 import { NextEraRow } from './next-era-row';
 import { ProjectRow } from './project-row';
@@ -31,6 +32,7 @@ export function UniverseScreen() {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
+        <BuyAmountSelector />
         {generators.map((id, i) => (
           <GeneratorRow key={id} id={id} index={i} />
         ))}

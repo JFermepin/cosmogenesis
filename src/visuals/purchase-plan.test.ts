@@ -1,6 +1,6 @@
 import { D, createInitialState } from '@/engine';
 import { actorsFor, specialsFor } from './actors';
-import { planPurchase } from './purchase-plan';
+import { MAX_HIDDEN_UNITS, planPurchase } from './purchase-plan';
 
 describe('planPurchase', () => {
   it('is null when nothing was bought', () => {
@@ -35,5 +35,17 @@ describe('planPurchase', () => {
     expect(plan.hide).toEqual([]);
     expect(plan.target.x).toBeGreaterThanOrEqual(0);
     expect(plan.target.x).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('planPurchase in bulk', () => {
+  it('hides every new unit, up to the cap, and celebrates the crossed threshold', () => {
+    const plan = planPurchase('fluctuation', D(5), D(15), 'quantum')!;
+    expect(plan.threshold).toBe(10);
+    expect(plan.hide.filter((id) => id.startsWith('fluctuation:'))).toHaveLength(
+      Math.min(10, MAX_HIDDEN_UNITS) + 1,
+    );
+    const big = planPurchase('fluctuation', D(0), D(500), 'quantum')!;
+    expect(big.hide.length).toBeLessThanOrEqual(MAX_HIDDEN_UNITS + 1);
   });
 });
