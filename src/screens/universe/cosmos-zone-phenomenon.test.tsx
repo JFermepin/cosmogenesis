@@ -26,6 +26,8 @@ jest.setTimeout(30_000);
 
 beforeAll(() => setLanguage('es'));
 
+/** Todos los botones de fenómeno: la etiqueta lleva el nombre y el lugar de cada uno. */
+const catchLabel = new RegExp(`^${es.universe.catchPhenomenon.split(':')[0]}`);
 const ZONE = { x: 0, y: 100, width: 400, height: 600 };
 
 function withPhenomenon(): GameState {
@@ -50,7 +52,7 @@ describe('CosmosZone catching a phenomenon for real', () => {
     const game = withPhenomenon();
     resetGameStore(game);
     await render(<CosmosZone />);
-    await fireEvent(screen.getByLabelText(es.universe.catchPhenomenon), 'pressIn', {
+    await fireEvent(screen.getByLabelText(catchLabel), 'pressIn', {
       nativeEvent: { locationX: PHENOMENON_HIT_DP, locationY: PHENOMENON_HIT_DP },
     });
     const after = useGameStore.getState().game;
@@ -73,7 +75,7 @@ describe('CosmosZone catching a phenomenon for real', () => {
     const game = withPhenomenon();
     resetGameStore(game);
     await render(<CosmosZone />);
-    await fireEvent(screen.getByLabelText(es.universe.catchPhenomenon), 'pressIn', {
+    await fireEvent(screen.getByLabelText(catchLabel), 'pressIn', {
       nativeEvent: { locationX: 0, locationY: 0 },
     });
     const after = useGameStore.getState().game;
@@ -87,14 +89,14 @@ describe('CosmosZone catching a phenomenon for real', () => {
     const game = withPhenomenon();
     resetGameStore(game);
     await render(<CosmosZone />);
-    const button = screen.getByLabelText(es.universe.catchPhenomenon);
+    const button = screen.getByLabelText(catchLabel);
     const action = { nativeEvent: { actionName: 'activate' } };
     await fireEvent(button, 'accessibilityAction', action);
     expect(useGameStore.getState().game.prestige.phenomenaCaught.quantum).toBe(1);
     expect(energy(useGameStore.getState().game)).toBe(
       energy(catchPhenomenon(game, game.stats.phenomena[0].n)),
     );
-    expect(screen.queryByLabelText(es.universe.catchPhenomenon)).toBeNull();
+    expect(screen.queryByLabelText(catchLabel)).toBeNull();
   });
 });
 
@@ -121,8 +123,8 @@ describe('CosmosZone with three phenomena visible, for real', () => {
     const game = withThree();
     resetGameStore(game);
     await render(<CosmosZone />);
-    expect(screen.getAllByLabelText(es.universe.catchPhenomenon)).toHaveLength(3);
-    const middle = screen.getAllByLabelText(es.universe.catchPhenomenon)[1];
+    expect(screen.getAllByLabelText(catchLabel)).toHaveLength(3);
+    const middle = screen.getAllByLabelText(catchLabel)[1];
     await fireEvent(middle, 'pressIn', {
       nativeEvent: { locationX: PHENOMENON_HIT_DP, locationY: PHENOMENON_HIT_DP },
     });
@@ -130,7 +132,7 @@ describe('CosmosZone with three phenomena visible, for real', () => {
     expect(after.prestige.phenomenaCaught.quantum).toBe(1);
     expect(after.stats.phenomena.map((p) => p.n)).toEqual([1, 3]);
     expect(energy(after)).toBe(energy(catchPhenomenon(game, 2)));
-    expect(screen.getAllByLabelText(es.universe.catchPhenomenon)).toHaveLength(2);
+    expect(screen.getAllByLabelText(catchLabel)).toHaveLength(2);
     const events = jest.mocked(emitVisual).mock.calls.map(([e]) => e);
     expect(events).toEqual([expect.objectContaining({ type: 'phenomenonCaught', slot: 1 })]);
   });
@@ -139,17 +141,9 @@ describe('CosmosZone with three phenomena visible, for real', () => {
     resetGameStore(withThree());
     await render(<CosmosZone />);
     const action = { nativeEvent: { actionName: 'activate' } };
-    await fireEvent(
-      screen.getAllByLabelText(es.universe.catchPhenomenon)[2],
-      'accessibilityAction',
-      action,
-    );
+    await fireEvent(screen.getAllByLabelText(catchLabel)[2], 'accessibilityAction', action);
     expect(useGameStore.getState().game.stats.phenomena.map((p) => p.n)).toEqual([1, 2]);
-    await fireEvent(
-      screen.getAllByLabelText(es.universe.catchPhenomenon)[0],
-      'accessibilityAction',
-      action,
-    );
+    await fireEvent(screen.getAllByLabelText(catchLabel)[0], 'accessibilityAction', action);
     expect(useGameStore.getState().game.stats.phenomena.map((p) => p.n)).toEqual([2]);
     expect(useGameStore.getState().game.prestige.phenomenaCaught.quantum).toBe(2);
   });
@@ -158,7 +152,7 @@ describe('CosmosZone with three phenomena visible, for real', () => {
     const game = withThree();
     resetGameStore(game);
     await render(<CosmosZone />);
-    await fireEvent(screen.getAllByLabelText(es.universe.catchPhenomenon)[0], 'pressIn', {
+    await fireEvent(screen.getAllByLabelText(catchLabel)[0], 'pressIn', {
       nativeEvent: { locationX: 0, locationY: 0 },
     });
     expect(useGameStore.getState().game.stats.phenomena).toHaveLength(3);

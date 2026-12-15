@@ -33,7 +33,7 @@ const SCENE_RANK: Readonly<Record<EraId, number>> = {
  * igual o anterior a la de la escena. Al abrir una era nueva siguen los fenómenos de la anterior
  * (el engine los mantiene hasta comprar los de la nueva; la planeta, sin los suyos, conserva los
  * de la estelar). Es LA regla de "lo que se ve es lo que se caza": la usan el renderer (dibujo) y
- * `scenePhenomenon` (toque y botón accesible).
+ * `scenePhenomena` (toque y botones accesibles).
  */
 export function phenomenonOnScene(era: EraId, sceneEra: EraId): boolean {
   'worklet';
@@ -104,11 +104,4 @@ export function phenomenonSpot(seed: number, slot: number): Point {
     x: x0 + unit(seed) * (x1 - x0),
     y: y0 + unit(seed ^ 0x9e3779b9) * (y1 - y0),
   };
-}
-
-/** Si un toque en `at` (dp del canvas) caza el fenómeno centrado en `center`. */
-export function isOnPhenomenon(at: Point, center: Point): boolean {
-  const dx = at.x - center.x;
-  const dy = at.y - center.y;
-  return dx * dx + dy * dy <= PHENOMENON_HIT_DP * PHENOMENON_HIT_DP;
 }

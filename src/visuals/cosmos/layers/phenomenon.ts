@@ -31,6 +31,11 @@ export function phenLaneBt(at: number, lane: number): number {
 export interface PhenomenonTrack {
   /** `id` del último fenómeno visto (NaN: ninguno). */
   id: number;
+  /**
+   * El `input` vivo no tuvo fenómeno en este cuadrante desde el último visto: el siguiente es
+   * nuevo aunque su id coincida (tras "Reiniciar progreso" los ids se repiten).
+   */
+  empty: boolean;
   bornAt: number;
   /** Último `elapsed` leído de la escena: solo si cambia se vuelve a sincronizar `bornAt`. */
   seenElapsed: number;
@@ -51,6 +56,7 @@ export function createPhenomenonTrack(): PhenomenonTrack {
   // NaN como "ninguno": `NaN !== x` es siempre verdadero, así que ningún id (ni -1 ni 0) lo iguala.
   return {
     id: Number.NaN,
+    empty: false,
     bornAt: 0,
     seenElapsed: 0,
     drawnId: Number.NaN,
@@ -103,7 +109,8 @@ export interface PhenomenonGeometry {
  * Sincroniza el reloj propio con el fenómeno vivo (el `input` real, no la escena congelada de una
  * cinemática). Un id nuevo arranca con lo que lleva visible en el juego; con el mismo id, un
  * `elapsed` mayor que el ya visto corrige `bornAt` si el reloj se desfasó más de medio segundo.
- * Nunca retrocede: un `elapsed` igual o menor ya se vio.
+ * Si el cuadrante estuvo vacío en el `input` vivo, el siguiente es nuevo aunque el id coincida (toma
+ * su `elapsed` real: uno que sigue vivo no reinicia su vida). Nunca retrocede: un `elapsed` igual o menor ya se vio.
  */
 export function syncPhenomenonClock(
   track: PhenomenonTrack,
@@ -111,10 +118,14 @@ export function syncPhenomenonClock(
   time: number,
 ): void {
   'worklet';
-  if (p === null) return;
-  if (track.id !== p.id) {
+  if (p === null) {
+    track.empty = true;
+    return;
+  }
+  if (track.id !== p.id || track.empty) {
+    track.empty = false;
     // El anterior sigue con su reloj por si una escena congelada todavía lo dibuja.
-    if (!Number.isNaN(track.id)) {
+    if (!Number.isNaN(track.id) && track.id !== p.id) {
       track.drawnId = track.id;
       track.drawnBornAt = track.bornAt;
     }
@@ -189,7 +200,7 @@ export function fillPhenomenonUniforms(
   for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
     const track = tracks[slot];
     // Solo se dibuja el fenómeno que corresponde a la escena (`phenomenonOnScene`: el de una era
-    // igual o anterior a la de la escena). `scenePhenomenon` aplica la misma regla: lo que no se
+    // igual o anterior a la de la escena). `scenePhenomena` aplica la misma regla: lo que no se
     // dibuja tampoco se puede cazar.
     const p = inSlot(drawn, slot);
     if (p !== null && (p.preview === true || phenomenonOnScene(p.era, scene.era))) {

@@ -4,6 +4,7 @@ import { tick, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
+import { usePreviewPhenomenon } from './phenomenon-preview';
 import { sceneInput } from './visual-bus';
 import { useCosmosHost } from './use-cosmos-host';
 
@@ -137,6 +138,35 @@ describe('useCosmosHost with several phenomena', () => {
     await view.rerender({ active: true });
     expect(elapsed()).toEqual(before.map((e) => expect.closeTo(e + 3)));
     await view.unmount();
+    spy.mockRestore();
+  });
+});
+
+describe('useCosmosHost and the dev preview', () => {
+  it('pushes a scene when the preview appears and again when it goes, without touching the game', async () => {
+    jest.mocked(sceneInput.set).mockClear();
+    resetUiStore();
+    resetGameStore(makeState());
+    usePreviewPhenomenon.setState({ phenomena: [] });
+    const spy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((() => ({ remove: jest.fn() })) as never);
+    const { unmount } = await renderHook(() => useCosmosHost(false, true));
+    const phenomena = () =>
+      (sets().at(-1)![0] as unknown as { phenomena: { id: number }[] }).phenomena.map((p) => p.id);
+    expect(phenomena()).toEqual([]);
+    await act(async () =>
+      usePreviewPhenomenon.setState({
+        phenomena: [
+          { era: 'quantum', slot: 1, x: 0.7, y: 0.3, id: -5, seconds: 5, preview: true },
+          { era: 'stellar', slot: 2, x: 0.3, y: 0.7, id: -6, seconds: 5, preview: true },
+        ],
+      }),
+    );
+    expect(phenomena()).toEqual([-5, -6]);
+    await act(async () => usePreviewPhenomenon.setState({ phenomena: [] }));
+    expect(phenomena()).toEqual([]);
+    await unmount();
     spy.mockRestore();
   });
 });

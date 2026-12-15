@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
+import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
+import { scenePhenomena } from './scene-input';
 import { startPhenomenonPreview, stopPhenomenonPreview } from './phenomenon-preview';
 import { zoneToCanvas } from './layout-registry';
 import { emitVisual } from './visual-bus';
@@ -15,7 +17,11 @@ export function usePhenomenonPreview(pathname: string): void {
     if (!__DEV__ || requested === null || pathname !== '/') return;
     const request = useUiStore.getState().takePhenomenonPreview();
     if (request === null) return;
-    startPhenomenonPreview(request, { emit: emitVisual, zoneToCanvas });
+    startPhenomenonPreview(request, {
+      emit: emitVisual,
+      zoneToCanvas,
+      occupiedSlots: () => scenePhenomena(useGameStore.getState().game).map((p) => p.slot),
+    });
   }, [requested, pathname]);
   // Al salir de la pantalla principal no queda nada colgado.
   useEffect(() => stopPhenomenonPreview, []);

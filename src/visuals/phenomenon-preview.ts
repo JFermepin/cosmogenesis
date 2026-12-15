@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { PHENOMENON_SLOTS } from '@/engine';
 import type { ScenePhenomenon } from './cosmos/types';
 import {
   PHENOMENON_ERAS,
@@ -25,6 +26,8 @@ export const PREVIEW_CATCH_MS = 3000;
 export const PREVIEW_STAGGER_MS = 1200;
 
 export interface PreviewDeps {
+  /** Cuadrantes que ocupan fenómenos reales a la vista ahora (la vista previa no los pisa). */
+  occupiedSlots: () => readonly number[];
   emit: (event: VisualEvent) => void;
   /** 0..1 de la zona del cosmos → dp del canvas. */
   zoneToCanvas: (p: Point) => Point;
@@ -50,13 +53,19 @@ export function stopPhenomenonPreview(): void {
 
 /**
  * Muestra la vista previa pedida y hace estallar cada fenómeno a su hora; reemplaza a la anterior.
- * Una era va en el primer cuadrante; "varios" pone los tres tipos en cuadrantes distintos. El
- * cuadrante que ocupa un fenómeno real no se pisa: la escena omite el de la vista previa.
+ * Elige los cuadrantes libres al arrancar (una era, el primero libre; "varios", los tres tipos en
+ * cuadrantes distintos, tantos como haya libres) y, al vencer, no estalla si un fenómeno real ocupa
+ * ya ese cuadrante. La escena omite además cualquier vista previa que caiga en uno ocupado.
  */
 export function startPhenomenonPreview(request: PhenomenonPreviewRequest, deps: PreviewDeps): void {
   stopPhenomenonPreview();
-  const eras = request === 'several' ? PHENOMENON_ERAS : [request];
-  const items = eras.map((era, slot) => {
+  const occupied = deps.occupiedSlots();
+  const free = Array.from({ length: PHENOMENON_SLOTS }, (_, slot) => slot).filter(
+    (slot) => !occupied.includes(slot),
+  );
+  const eras = (request === 'several' ? PHENOMENON_ERAS : [request]).slice(0, free.length);
+  const items = eras.map((era, i) => {
+    const slot = free[i];
     const id = --lastId;
     const spot = phenomenonSpot(id, slot);
     const phenomenon: ScenePhenomenon = {
@@ -75,8 +84,10 @@ export function startPhenomenonPreview(request: PhenomenonPreviewRequest, deps: 
     timers.push(
       setTimeout(
         () => {
-          const at = deps.zoneToCanvas({ x: p.x, y: p.y });
           usePreviewPhenomenon.setState((s) => ({ phenomena: s.phenomena.filter((q) => q !== p) }));
+          // Un fenómeno real ocupa ahora el cuadrante: el estallido saldría sobre él.
+          if (deps.occupiedSlots().includes(p.slot)) return;
+          const at = deps.zoneToCanvas({ x: p.x, y: p.y });
           deps.emit({ type: 'phenomenonCaught', era: p.era, x: at.x, y: at.y, slot: p.slot });
         },
         PREVIEW_CATCH_MS + i * PREVIEW_STAGGER_MS,

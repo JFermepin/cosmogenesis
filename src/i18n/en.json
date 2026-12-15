@@ -360,7 +360,13 @@
     "tap": "Disturb the vacuum",
     "tapHint": "+{{value}} {{resource}}",
     "rockyPlanetHint": "The rocky planet requires {{name}} (permanent upgrade).",
-    "catchPhenomenon": "Catch phenomenon",
+    "catchPhenomenon": "Catch phenomenon: {{name}}, {{place}}",
+    "phenomenonPlace": {
+      "0": "top left",
+      "1": "top right",
+      "2": "bottom left",
+      "3": "bottom right"
+    },
     "catchPhenomenonHint": "{{name}}: +{{seconds}} s of production",
     "phenomenonAppeared": "A phenomenon appeared: {{name}}. Catch it before it leaves.",
     "autobuy": "Autobuy",

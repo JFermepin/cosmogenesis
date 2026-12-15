@@ -15,7 +15,12 @@ import { useGameStore } from '@/store/game-store';
 import { markInteraction, useUiStore } from '@/store/ui-store';
 import { cosmosZoneWindow, subscribeCosmosZone } from '@/visuals/layout-registry';
 import { catchablePhenomena } from '@/visuals/phenomenon-catch';
-import { PHENOMENON_HIT_DP, phenomenonSpot, type PhenomenonEra } from '@/visuals/phenomenon-spot';
+import {
+  PHENOMENON_HIT_DP,
+  phenomenonSeed,
+  phenomenonSpot,
+  type PhenomenonEra,
+} from '@/visuals/phenomenon-spot';
 import { currentTapGain } from '@/visuals/tap-gain';
 import { catchPhenomenonById, tapCosmos } from '@/visuals/tap';
 
@@ -67,6 +72,17 @@ export function CosmosZone() {
   const onMain = usePathname() === '/';
   const announced = useRef<Set<number> | null>(null);
   announced.current ??= new Set(phenomena.map((p) => p.id));
+  // Los anunciados se podan con los fenómenos de la partida (no con los cazables, que se vacían en
+  // las cinemáticas): al reiniciar el progreso los ids se repiten y se vuelven a anunciar, y el
+  // conjunto no crece. Las referencias solo cambian cuando cambia la lista (no hay trabajo por tick).
+  const gamePhenomena = useGameStore((s) => s.game.stats.phenomena);
+  const crunches = useGameStore((s) => s.game.prestige.crunches);
+  useEffect(() => {
+    const seen = announced.current;
+    if (seen === null || seen.size === 0) return;
+    const alive = new Set(gamePhenomena.map((p) => phenomenonSeed(crunches, p.n)));
+    for (const id of seen) if (!alive.has(id)) seen.delete(id);
+  }, [gamePhenomena, crunches]);
   useEffect(() => {
     if (!onMain) return;
     const seen = announced.current;
@@ -91,7 +107,10 @@ export function CosmosZone() {
             <Pressable
               key={p.id}
               accessibilityRole="button"
-              accessibilityLabel={t('universe.catchPhenomenon')}
+              accessibilityLabel={t('universe.catchPhenomenon', {
+                name: t(`phenomenon.${p.era}`),
+                place: t(`universe.phenomenonPlace.${p.slot as 0 | 1 | 2 | 3}`),
+              })}
               accessibilityHint={t('universe.catchPhenomenonHint', {
                 name: t(`phenomenon.${p.era}`),
                 seconds: PHENOMENON.rewardSeconds,

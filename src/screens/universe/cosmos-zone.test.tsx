@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-
 import { tick, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
+import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
 import { resetGameStore } from '@/store/game-store';
 import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
@@ -45,7 +46,8 @@ function withPhenomenon(): GameState {
 }
 
 const ZONE = { x: 10, y: 100, width: 400, height: 600 };
-const catchLabel = es.universe.catchPhenomenon;
+/** Todos los botones de fenómeno: la etiqueta lleva el nombre y el lugar de cada uno. */
+const catchLabel = new RegExp(`^${es.universe.catchPhenomenon.split(':')[0]}`);
 
 /** Centro del fenómeno en coordenadas de ventana, con la zona `zone`. */
 function centerOf(game: GameState, zone = ZONE) {
@@ -190,6 +192,25 @@ describe('CosmosZone with several phenomena at once', () => {
     expect(catchPhenomenonById).toHaveBeenCalledTimes(3);
   });
 
+  it('every button says what it is and where: two of the same kind are told apart, in es and en', async () => {
+    resetGameStore(withSeveral([0, 3]));
+    await render(<CosmosZone />);
+    const labels = () =>
+      screen
+        .getAllByLabelText(/^(Atrapar fenómeno|Catch phenomenon)/)
+        .map((b) => b.props.accessibilityLabel);
+    expect(labels()).toEqual([
+      `Atrapar fenómeno: ${es.phenomenon.quantum}, ${es.universe.phenomenonPlace[0]}`,
+      `Atrapar fenómeno: ${es.phenomenon.quantum}, ${es.universe.phenomenonPlace[3]}`,
+    ]);
+    await act(async () => setLanguage('en'));
+    expect(labels()).toEqual([
+      'Catch phenomenon: ' + en.phenomenon.quantum + ', top left',
+      'Catch phenomenon: ' + en.phenomenon.quantum + ', bottom right',
+    ]);
+    await act(async () => setLanguage('es'));
+  });
+
   it('each button presses at its own spot', async () => {
     const game = withSeveral();
     resetGameStore(game);
@@ -206,6 +227,27 @@ describe('CosmosZone with several phenomena at once', () => {
         ZONE.y + spot.y * ZONE.height,
       );
     }
+  });
+
+  it('when one leaves the others are not remounted (same native view, keyed by id)', async () => {
+    resetGameStore(withSeveral());
+    await render(<CosmosZone />);
+    type Fiber = { stateNode: unknown };
+    const viewOf = (place: string): unknown =>
+      (screen.getByLabelText(new RegExp(place + '$')).unstable_fiber as unknown as Fiber).stateNode;
+    const place = (slot: number) => es.universe.phenomenonPlace[slot as 0 | 1 | 2 | 3];
+    const second = viewOf(place(1));
+    const third = viewOf(place(3));
+    expect(second).toBeTruthy();
+    const rest = withSeveral();
+    await act(async () =>
+      resetGameStore({
+        ...rest,
+        stats: { ...rest.stats, phenomena: rest.stats.phenomena.slice(1) },
+      }),
+    );
+    expect(viewOf(place(1))).toBe(second);
+    expect(viewOf(place(3))).toBe(third);
   });
 
   it('when one leaves the others keep their place and nothing else is created', async () => {
@@ -280,6 +322,38 @@ describe('CosmosZone phenomenon button placement with a real origin', () => {
   });
 });
 
+describe('CosmosZone announcements after a reset', () => {
+  let announce: jest.SpyInstance;
+  beforeEach(() => {
+    cleanup();
+    mockPathname = '/';
+    resetUiStore();
+    resetGameStore(makeState());
+    setCosmosZone(ZONE);
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation();
+    announce.mockClear();
+  });
+  afterEach(() => announce.mockRestore());
+
+  it('announces again a phenomenon with the same id once the universe was reset', async () => {
+    await render(<CosmosZone />);
+    await act(async () => resetGameStore(withSeveral([0])));
+    expect(announce).toHaveBeenCalledTimes(1);
+    // "Reiniciar progreso": nada visible y, después, el mismo (mismos crunches y n, mismo id).
+    await act(async () => resetGameStore(makeState()));
+    await act(async () => resetGameStore(withSeveral([0])));
+    expect(announce).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not announce again one that leaves the catchable list only for a sequence', async () => {
+    await render(<CosmosZone />);
+    await act(async () => resetGameStore(withSeveral([0])));
+    await act(async () => useUiStore.getState().setSequence('cooling'));
+    await act(async () => useUiStore.getState().setSequence(null));
+    expect(announce).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('CosmosZone announces several phenomena', () => {
   let announce: jest.SpyInstance;
   beforeEach(() => {
@@ -306,8 +380,10 @@ describe('CosmosZone announces several phenomena', () => {
     expect(announce).toHaveBeenCalledTimes(1);
     await act(async () => resetGameStore(upTo(3)));
     expect(announce).toHaveBeenCalledTimes(2);
-    await act(async () => resetGameStore(upTo(2)));
-    await act(async () => resetGameStore(upTo(3)));
+    // Otro cambio con los mismos tres visibles: no repite.
+    await act(async () =>
+      resetGameStore({ ...upTo(3), stats: { ...upTo(3).stats, playTimeSeconds: 41 } }),
+    );
     expect(announce).toHaveBeenCalledTimes(2);
   });
 

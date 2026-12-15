@@ -1,5 +1,7 @@
 import { INITIAL_SCENE_INPUT, type SceneInput } from '../types';
-import { PHENOMENON_SLOTS } from '@/engine';
+import { PHENOMENON_SLOTS, tick, type GameState } from '@/engine';
+import { makeState } from '@/engine/testing';
+import { sceneInputFrom, scenePhenomena } from '../../scene-input';
 import { PHEN_LANES, PHEN_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
 import {
   PHENOMENON_BURST_SECONDS,
@@ -7,10 +9,12 @@ import {
   fillPhenomenonUniforms,
   phenLaneAt,
   phenLaneBt,
+  syncPhenomenonClock,
   phenomenonLife,
   startPhenomenonBurst,
 } from './phenomenon';
 
+const FLAGS = { dimmed: false, reduceMotion: false, shake: true };
 const geo = { zx: 10, zy: 20, zw: 100, zh: 200, cell: 4 };
 const AT = 3;
 const withPhenomenon = (id = 7, seconds = 10, elapsed?: number): SceneInput => ({
@@ -508,5 +512,98 @@ describe('fillPhenomenonUniforms when a frozen scene still draws the one that le
       sceneOf(6, 2).phenomena,
     );
     expect(B(u)[3]).toBeCloseTo(5);
+  });
+});
+
+describe('fillPhenomenonUniforms after a progress reset (ids repeat with the renderer alive)', () => {
+  const quantum = () =>
+    makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
+
+  /** Corre el universo `seconds` s, dibujando cada segundo como el renderer (reloj continuo). */
+  function run(
+    start: GameState,
+    seconds: number,
+    clock: { time: number },
+    trk: ReturnType<typeof tracks>,
+    onFrame: (game: GameState, u: number[]) => void,
+    until: (game: GameState) => boolean = () => false,
+  ): GameState {
+    let game = start;
+    for (let i = 0; i < seconds && !until(game); i++) {
+      game = tick(game, 1).state;
+      clock.time += 1;
+      const input = { ...sceneInputFrom(game, FLAGS), phenomena: scenePhenomena(game) };
+      const u = fresh();
+      fillPhenomenonUniforms(u, AT, trk, geo, input, clock.time, false, 1);
+      onFrame(game, u);
+    }
+    return game;
+  }
+
+  it.each([1, 2, 3, 5, 12])(
+    'draws every phenomenon of the new universe after %i were seen before the reset',
+    (seen) => {
+      const clock = { time: 100 };
+      const trk = tracks();
+      let old = run(
+        quantum(),
+        2000,
+        clock,
+        trk,
+        () => {},
+        (g) => g.stats.phenomenaSeen >= seen,
+      );
+      expect(old.stats.phenomenaSeen).toBe(seen);
+      const lastIds = trk.map((t) => t.id);
+      // "Reiniciar progreso": el mismo universo de cero, con el renderer vivo.
+      old = quantum();
+      let checked = 0;
+      run(old, 400, clock, trk, (game, u) => {
+        for (const p of scenePhenomena(game)) {
+          // Con más de 1 s de vida el fade-in ya terminó: tiene que verse.
+          if ((p.elapsed ?? 0) >= 1 && (p.elapsed ?? 0) < 4) {
+            checked++;
+            expect(A(u, p.slot)[2]).toBeGreaterThan(0);
+          }
+        }
+      });
+      expect(checked).toBeGreaterThan(0);
+    },
+  );
+
+  it('at least one of the seen counts really repeats an id in the same quadrant', () => {
+    let repeated = 0;
+    for (const seen of [1, 2, 3, 5, 12]) {
+      const clock = { time: 100 };
+      const trk = tracks();
+      run(
+        quantum(),
+        2000,
+        clock,
+        trk,
+        () => {},
+        (g) => g.stats.phenomenaSeen >= seen,
+      );
+      const lastIds = trk.map((t) => t.id);
+      run(quantum(), 400, clock, trk, (game) => {
+        for (const p of scenePhenomena(game)) if (lastIds[p.slot] === p.id) repeated++;
+      });
+    }
+    expect(repeated).toBeGreaterThan(0);
+  });
+});
+
+describe('syncPhenomenonClock with an empty quadrant in between', () => {
+  it('the same id after an empty live input is a new life, from its real elapsed', () => {
+    const track = createPhenomenonTrack();
+    const p = (elapsed: number) => ({ ...withPhenomenon(7, 10, elapsed).phenomena[0] });
+    syncPhenomenonClock(track, p(0), 100);
+    syncPhenomenonClock(track, null, 108);
+    syncPhenomenonClock(track, p(0), 200);
+    expect(track.bornAt).toBe(200);
+    // Uno que sigue vivo y vuelve a verse toma su elapsed real, no arranca de cero.
+    syncPhenomenonClock(track, null, 201);
+    syncPhenomenonClock(track, p(4), 205);
+    expect(track.bornAt).toBe(201);
   });
 });

@@ -360,7 +360,13 @@
     "tap": "Perturbar el vacío",
     "tapHint": "+{{value}} de {{resource}}",
     "rockyPlanetHint": "El planeta rocoso requiere {{name}} (mejora permanente).",
-    "catchPhenomenon": "Atrapar fenómeno",
+    "catchPhenomenon": "Atrapar fenómeno: {{name}}, {{place}}",
+    "phenomenonPlace": {
+      "0": "arriba a la izquierda",
+      "1": "arriba a la derecha",
+      "2": "abajo a la izquierda",
+      "3": "abajo a la derecha"
+    },
     "catchPhenomenonHint": "{{name}}: +{{seconds}} s de producción",
     "phenomenonAppeared": "Apareció un fenómeno: {{name}}. Atrapalo antes de que se vaya.",
     "autobuy": "Autocompra",

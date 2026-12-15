@@ -7,7 +7,8 @@ import {
 } from './phenomenon-preview';
 import { phenomenonSpot } from './phenomenon-spot';
 
-const makeDeps = () => ({
+const makeDeps = (occupied: () => readonly number[] = () => []) => ({
+  occupiedSlots: jest.fn(occupied),
   emit: jest.fn(),
   zoneToCanvas: jest.fn((p: { x: number; y: number }) => ({ x: p.x * 100, y: p.y * 100 })),
 });
@@ -107,5 +108,37 @@ describe('phenomenon preview', () => {
     jest.advanceTimersByTime(PREVIEW_CATCH_MS * 5);
     expect(deps.emit).toHaveBeenCalledTimes(2);
     expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('picks free quadrants when it starts: a real phenomenon keeps its own', () => {
+    startPhenomenonPreview(
+      'several',
+      makeDeps(() => [0, 2]),
+    );
+    const shown = usePreviewPhenomenon.getState().phenomena;
+    expect(shown.map((p) => p.slot)).toEqual([1, 3]);
+    expect(shown.map((p) => p.era)).toEqual(['quantum', 'nucleosynthesis']);
+    startPhenomenonPreview(
+      'stellar',
+      makeDeps(() => [0]),
+    );
+    expect(usePreviewPhenomenon.getState().phenomena.map((p) => p.slot)).toEqual([1]);
+    startPhenomenonPreview(
+      'stellar',
+      makeDeps(() => [0, 1, 2, 3]),
+    );
+    expect(usePreviewPhenomenon.getState().phenomena).toEqual([]);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('does not burst where a real phenomenon took the quadrant in the meantime', () => {
+    let occupied: readonly number[] = [];
+    const deps = makeDeps(() => occupied);
+    startPhenomenonPreview('quantum', deps);
+    const slot = usePreviewPhenomenon.getState().phenomena[0].slot;
+    occupied = [slot];
+    jest.advanceTimersByTime(PREVIEW_CATCH_MS);
+    expect(deps.emit).not.toHaveBeenCalled();
+    expect(usePreviewPhenomenon.getState().phenomena).toEqual([]);
   });
 });

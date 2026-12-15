@@ -8,7 +8,6 @@ import {
   PHENOMENON_HIT_DP,
   PHENOMENON_KIND,
   PHENOMENON_RADIUS_DP,
-  isOnPhenomenon,
   isPhenomenonEra,
   phenomenonOnScene,
   phenomenonSeed,
@@ -102,13 +101,6 @@ describe('phenomenon-spot', () => {
         expect((1 - spot.y) * ZONE.height).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
       }
     }
-  });
-
-  it('a tap catches it within the hit radius and not outside', () => {
-    const center = { x: 100, y: 200 };
-    expect(isOnPhenomenon({ x: 100, y: 200 }, center)).toBe(true);
-    expect(isOnPhenomenon({ x: 100 + PHENOMENON_HIT_DP - 1, y: 200 }, center)).toBe(true);
-    expect(isOnPhenomenon({ x: 100, y: 200 + PHENOMENON_HIT_DP + 1 }, center)).toBe(false);
   });
 });
 
