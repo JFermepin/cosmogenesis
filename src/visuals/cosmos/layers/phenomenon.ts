@@ -4,7 +4,7 @@
  */
 import { PHENOMENON_KIND, PHENOMENON_RADIUS_DP, phenomenonOnScene } from '../../phenomenon-spot';
 import { PHEN_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
-import type { SceneInput } from '../types';
+import type { SceneInput, ScenePhenomenon } from '../types';
 
 /** Segundos en que el fenómeno aparece completo. */
 export const PHENOMENON_FADE_IN_SECONDS = 0.6;
@@ -78,8 +78,36 @@ export interface PhenomenonGeometry {
 }
 
 /**
+ * Sincroniza el reloj propio con el fenómeno vivo (el `input` real, no la escena congelada de una
+ * cinemática). Un id nuevo arranca con lo que lleva visible en el juego; con el mismo id, un
+ * `elapsed` mayor que el ya visto corrige `bornAt` si el reloj se desfasó más de medio segundo.
+ * Nunca retrocede: un `elapsed` igual o menor ya se vio.
+ */
+export function syncPhenomenonClock(
+  track: PhenomenonTrack,
+  p: ScenePhenomenon | null,
+  time: number,
+): void {
+  'worklet';
+  if (p === null) return;
+  if (track.id !== p.id) {
+    track.id = p.id;
+    // La vida arranca ya con lo que lleva visible en el juego (acotado a su duración).
+    track.bornAt = time - Math.min(Math.max(p.elapsed ?? 0, 0), p.seconds);
+    track.seenElapsed = p.elapsed ?? 0;
+  } else if (p.elapsed !== undefined && p.elapsed > track.seenElapsed) {
+    // El canvas se pausó (Ajustes, segundo plano) o la cinemática frenó el reloj y el juego
+    // siguió: el `input` trae un `elapsed` nuevo. Con una escena vieja no cambia y no se toca nada.
+    track.seenElapsed = p.elapsed;
+    const born = time - Math.min(p.elapsed, p.seconds);
+    if (Math.abs(born - track.bornAt) > RESYNC_SECONDS) track.bornAt = born;
+  }
+}
+
+/**
  * Escribe `phenA`/`phenB` en `u` desde `at` (`PHEN_UNIFORM_FLOATS` floats). `keep` apaga el
- * fenómeno en las transiciones (como las capas). Con movimiento reducido no respira ni estalla.
+ * fenómeno en las transiciones (como las capas). `live`: el fenómeno del `input` real (por defecto el
+ * de `scene`); con la escena congelada por una cinemática difieren. Con movimiento reducido no respira ni estalla.
  */
 export function fillPhenomenonUniforms(
   u: number[],
@@ -90,8 +118,11 @@ export function fillPhenomenonUniforms(
   time: number,
   rm: boolean,
   keep: number,
+  live: ScenePhenomenon | null = scene.phenomenon ?? null,
 ): void {
   'worklet';
+  // El reloj sigue al fenómeno vivo en cada frame, aunque la escena esté congelada o no se dibuje.
+  syncPhenomenonClock(track, live, time);
   for (let i = 0; i < PHEN_UNIFORM_FLOATS; i++) u[at + i] = 0;
   // Una escena que no coincide con ninguna: el fenómeno no toca nada.
   u[at + 4] = -9;
@@ -102,20 +133,8 @@ export function fillPhenomenonUniforms(
   // no se dibuja tampoco se puede cazar.
   const p = scene.phenomenon ?? null;
   if (p !== null && (p.preview === true || phenomenonOnScene(p.era, scene.era))) {
-    if (track.id !== p.id) {
-      track.id = p.id;
-      // La vida arranca ya con lo que lleva visible en el juego (acotado a su duración).
-      const elapsed = Math.min(Math.max(p.elapsed ?? 0, 0), p.seconds);
-      track.bornAt = time - elapsed;
-      track.seenElapsed = p.elapsed ?? 0;
-    } else if (p.elapsed !== undefined && p.elapsed !== track.seenElapsed) {
-      // El canvas se pausó (Ajustes, segundo plano, cinemática) y el juego siguió: la escena se
-      // refrescó con un `elapsed` nuevo. Si el reloj propio se desfasó, se corrige; con una escena
-      // vieja `elapsed` no cambia y no se toca nada.
-      track.seenElapsed = p.elapsed;
-      const born = time - Math.min(Math.max(p.elapsed, 0), p.seconds);
-      if (Math.abs(born - track.bornAt) > RESYNC_SECONDS) track.bornAt = born;
-    }
+    // La escena congelada puede mostrar otro fenómeno que el vivo: ese se sincroniza al dibujarlo.
+    if (track.id !== p.id) syncPhenomenonClock(track, p, time);
     const age = time - track.bornAt;
     const life = phenomenonLife(age, p.seconds) * keep;
     if (life > 0) {

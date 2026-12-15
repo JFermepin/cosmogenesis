@@ -171,6 +171,7 @@ import {
   type CosmosLayout,
   type IntroGate,
   type SceneInput,
+  type ScenePhenomenon,
   type UiShake,
 } from './types';
 
@@ -400,6 +401,8 @@ export interface CosmosRenderer {
   starHue: number;
   /** El fenómeno (frente 1): cuándo apareció el que se ve y su estallido. */
   phen: PhenomenonTrack;
+  /** El fenómeno del `input` vivo de este frame (la escena dibujada puede estar congelada). */
+  livePhen: ScenePhenomenon | null;
 }
 
 /**
@@ -521,6 +524,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     grey: 0,
     starHue: 0,
     phen: createPhenomenonTrack(),
+    livePhen: null,
   };
 }
 
@@ -1208,6 +1212,7 @@ function renderBackground(
     r.clock.time,
     scene.reduceMotion,
     layerKeep,
+    r.livePhen,
   );
   const shader = r.effect.makeShader(u);
   r.shaderPaint.setShader(shader);
@@ -1640,6 +1645,7 @@ export function renderCosmos(
   if (r.born.length > 0) r.born = r.born.filter((b) => r.clock.time - b.at < BORN_SECONDS + 0.5);
 
   const scene = r.frozen ? r.frozen.input : input;
+  r.livePhen = input.phenomenon ?? null;
   // Una mejora comprada con el universo congelado (supernova) no se ve todavía: su fundido
   // arranca al descongelar, no antes.
   if (r.frozen !== null) {

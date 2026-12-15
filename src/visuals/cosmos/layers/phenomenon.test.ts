@@ -316,3 +316,39 @@ describe('fillPhenomenonUniforms with a phenomenon carried over to a later scene
     expect(u[AT + 5]).toBe(0);
   });
 });
+
+describe('fillPhenomenonUniforms with a frozen scene (era cinematic)', () => {
+  const sceneAt = (elapsed: number) => withPhenomenon(4, 10, elapsed);
+  const liveAt = (elapsed: number) => sceneAt(elapsed).phenomenon;
+
+  it('follows the live input, not the frozen scene, when the clock was out of step', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    // Se compra la era a los 2 s de vida del fenómeno: la escena queda congelada con elapsed 2.
+    fillPhenomenonUniforms(u, AT, track, geo, sceneAt(2), 100, false, 1, liveAt(2));
+    // La cinemática frena el reloj del renderer: pasan 0,8 s mientras el juego llega a 6,4 s.
+    fillPhenomenonUniforms(u, AT, track, geo, sceneAt(2), 100.8, false, 1, liveAt(6.4));
+    expect(u[AT + 7]).toBeCloseTo(6.4);
+    // Al soltar la escena congelada no hay salto: la edad sigue su curso.
+    fillPhenomenonUniforms(u, AT, track, geo, sceneAt(6.4), 100.9, false, 1, liveAt(6.4));
+    expect(u[AT + 7]).toBeCloseTo(6.5);
+  });
+
+  it('syncs even when keep is 0 or nothing is drawn', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, sceneAt(2), 100, false, 1, liveAt(2));
+    fillPhenomenonUniforms(u, AT, track, geo, sceneAt(2), 100.8, false, 0, liveAt(6.4));
+    expect(u.slice(AT, AT + PHEN_UNIFORM_FLOATS)).toEqual([0, 0, 0, 0, -9, 0, 0, 0]);
+    fillPhenomenonUniforms(u, AT, track, geo, sceneAt(2), 100.9, false, 1, liveAt(6.4));
+    expect(u[AT + 7]).toBeCloseTo(6.5);
+  });
+
+  it('never goes back for an elapsed that is already seen or older', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, sceneAt(6.4), 100, false, 1, liveAt(6.4));
+    fillPhenomenonUniforms(u, AT, track, geo, sceneAt(2), 100.1, false, 1, liveAt(2));
+    expect(u[AT + 7]).toBeCloseTo(6.5);
+  });
+});

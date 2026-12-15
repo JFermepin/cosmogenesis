@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 import { tick, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
@@ -71,5 +72,27 @@ describe('useCosmosHost refreshes the phenomenon clock', () => {
     await act(async () => useUiStore.getState().setSequence(null));
     expect(lastElapsed()).toBeCloseTo(first + 2);
     await unmount();
+  });
+
+  it('pushes a scene with the up-to-date elapsed when the app returns from the background', async () => {
+    let listener: ((state: string) => void) | null = null;
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _: string,
+      fn: (state: string) => void,
+    ) => {
+      listener = fn;
+      return { remove: jest.fn() };
+    }) as never);
+    const { unmount } = await renderHook(() => useCosmosHost(false, true));
+    const first = lastElapsed();
+    await act(async () => advance(3));
+    const before = sets().length;
+    // Pasar a segundo plano no escribe nada; volver sí, con el elapsed al día.
+    await act(async () => listener!('background'));
+    expect(sets().length).toBe(before);
+    await act(async () => listener!('active'));
+    expect(lastElapsed()).toBeCloseTo(first + 3);
+    await unmount();
+    spy.mockRestore();
   });
 });
