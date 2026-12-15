@@ -1,12 +1,15 @@
-import { useRef, type ComponentRef } from 'react';
+import { useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { D } from '@/engine';
+import { D, PHENOMENON } from '@/engine';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
-import { markInteraction } from '@/store/ui-store';
+import { markInteraction, useUiStore } from '@/store/ui-store';
+import { cosmosZoneWindow, subscribeCosmosZone } from '@/visuals/layout-registry';
+import { catchablePhenomenon } from '@/visuals/phenomenon-catch';
+import { PHENOMENON_HIT_DP, phenomenonSpot } from '@/visuals/phenomenon-spot';
 import { currentTapGain } from '@/visuals/tap-gain';
-import { tapCosmos } from '@/visuals/tap';
+import { catchPhenomenonAt, tapCosmos } from '@/visuals/tap';
 
 /**
  * La capa de toque del cosmos: ocupa toda la pantalla, detrás del HUD y de la hoja, y deja ver el
@@ -21,13 +24,55 @@ export function CosmosZone() {
   const gainId = useGameStore((s) => currentTapGain(s.game, 0)?.resource);
   const resource = gainId === undefined ? '' : t(`resource.${gainId}`).toLowerCase();
   const ref = useRef<ComponentRef<typeof View>>(null);
-  // Origen de la capa en la ventana: el toque llega en coordenadas de la capa.
-  const origin = useRef({ x: 0, y: 0 });
+  // Origen de la capa en la ventana: el toque llega en coordenadas de la capa. Es estado y no una
+  // ref: la medición llega después del primer layout y el botón del fenómeno tiene que reubicarse.
+  const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const measure = () => {
     ref.current?.measureInWindow((x, y) => {
-      origin.current = { x, y };
+      setOrigin((current) => (current.x === x && current.y === y ? current : { x, y }));
     });
   };
+  // Selectores de valores simples. Solo el fenómeno que dibuja la escena y que se puede cazar
+  // (la misma regla que el toque); `id` cambia al aparecer o irse.
+  const sequence = useUiStore((s) => s.sequence);
+  const phenomenonId = useGameStore((s) => catchablePhenomenon(s.game, sequence)?.id ?? null);
+  const phenomenonEra = useGameStore((s) => catchablePhenomenon(s.game, sequence)?.era ?? null);
+  // La zona del cosmos cambia (HUD, rotación): el botón la sigue, como el dibujo.
+  const zone = useSyncExternalStore(subscribeCosmosZone, cosmosZoneWindow);
+  const spot = phenomenonId === null ? null : phenomenonSpot(phenomenonId);
+  const catchButton =
+    phenomenonEra === null || spot === null || zone === null ? null : (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('universe.catchPhenomenon')}
+        accessibilityHint={t('universe.catchPhenomenonHint', {
+          name: t(`phenomenon.${phenomenonEra}`),
+          seconds: PHENOMENON.rewardSeconds,
+        })}
+        accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={() => {
+          // Una acción de TalkBack no genera toques: se cuenta aparte para el modo contemplar.
+          markInteraction();
+          catchPhenomenonAt(null);
+        }}
+        // Para el dedo es lo mismo que tocar el cosmos: dentro del círculo caza, fuera es un toque
+        // normal en ese lugar (la decisión es de `tapCosmos`, sin perderlo ni contarlo doble).
+        onPressIn={({ nativeEvent }) => {
+          const now = cosmosZoneWindow() ?? zone;
+          tapCosmos(
+            now.x + spot.x * now.width - PHENOMENON_HIT_DP + nativeEvent.locationX,
+            now.y + spot.y * now.height - PHENOMENON_HIT_DP + nativeEvent.locationY,
+          );
+        }}
+        style={[
+          styles.catch,
+          {
+            left: zone.x - origin.x + spot.x * zone.width - PHENOMENON_HIT_DP,
+            top: zone.y - origin.y + spot.y * zone.height - PHENOMENON_HIT_DP,
+          },
+        ]}
+      />
+    );
 
   return (
     <View ref={ref} collapsable={false} style={StyleSheet.absoluteFill} onLayout={measure}>
@@ -44,12 +89,19 @@ export function CosmosZone() {
           ref.current?.measureInWindow((x, y, w, h) => tapCosmos(x + w / 2, y + h / 2));
         }}
         onPressIn={({ nativeEvent }) =>
-          tapCosmos(
-            origin.current.x + nativeEvent.locationX,
-            origin.current.y + nativeEvent.locationY,
-          )
+          tapCosmos(origin.x + nativeEvent.locationX, origin.y + nativeEvent.locationY)
         }
       />
+      {catchButton}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  catch: {
+    position: 'absolute',
+    width: PHENOMENON_HIT_DP * 2,
+    height: PHENOMENON_HIT_DP * 2,
+    borderRadius: PHENOMENON_HIT_DP,
+  },
+});

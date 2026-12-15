@@ -20,13 +20,30 @@ export function setCanvasFrame(rect: Rect): void {
   publish();
 }
 
+const zoneListeners = new Set<() => void>();
+
+function sameRect(a: Rect | null, b: Rect): boolean {
+  return a !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+
 export function setCosmosZone(rect: Rect): void {
-  zone = rect;
+  // Misma medida: se conserva el objeto (para que quien lo lee no se re-renderice de balde).
+  const changed = !sameRect(zone, rect);
+  if (changed) zone = rect;
   publish();
+  if (changed) zoneListeners.forEach((listener) => listener());
 }
 
 export function cosmosZoneWindow(): Rect | null {
   return zone;
+}
+
+/** Avisa cuando cambia la zona del cosmos (el botón accesible del fenómeno la sigue). */
+export function subscribeCosmosZone(listener: () => void): () => void {
+  zoneListeners.add(listener);
+  return () => {
+    zoneListeners.delete(listener);
+  };
 }
 
 export function windowToCanvas(x: number, y: number): Point {

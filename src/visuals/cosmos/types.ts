@@ -40,11 +40,8 @@ export interface SceneInput {
   planetFormed: boolean;
   /** Mejoras compradas de la era de la escena: cada una suma su capa visual (ver `scene-layers`). */
   layers: readonly UpgradeId[];
-  /**
-   * El fenómeno visible, o null. Opcional hasta que la escena lo lea de la partida (frente D):
-   * sin el campo, no hay fenómeno.
-   */
-  phenomenon?: ScenePhenomenon | null;
+  /** El fenómeno visible, o null (ver `scenePhenomenon`). */
+  phenomenon: ScenePhenomenon | null;
   /** Antes del Big Bang: el prólogo (vacío, punto de luz); la escena de la era todavía no existe. */
   prologue: boolean;
   /** Otra pestaña: escena al 35 %, mitad de velocidad, sin partículas ni actores. */
@@ -60,6 +57,7 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
   intensity: 0,
   planetFormed: false,
   layers: [],
+  phenomenon: null,
   prologue: false,
   dimmed: false,
   reduceMotion: false,

@@ -7,7 +7,8 @@ import { gainedResources, shouldPayBurst } from './burst';
 import { launchTrail } from './fx/purchase-fx';
 import { useFxStore } from './fx/fx-store';
 import { createHeatMeter } from './heat-meter';
-import { windowToCanvas } from './layout-registry';
+import { windowToCanvas, zoneToCanvas } from './layout-registry';
+import { createPhenomenonCatch } from './phenomenon-catch';
 import { currentTapGain } from './tap-gain';
 import type { Point } from './visual-events';
 import { emitVisual } from './visual-bus';
@@ -16,6 +17,23 @@ const meter = createHeatMeter();
 let lastBumpAt = 0;
 /** El contador salta como mucho cada 70 ms (como el prototipo). */
 const BUMP_EVERY_MS = 70;
+
+/** Cazar fenómenos: estallido en el fondo, "+N s" y estelas a los contadores que subieron. */
+export const catchPhenomenonAt = createPhenomenonCatch({
+  emit: emitVisual,
+  zoneToCanvas,
+  float: (at, seconds) =>
+    useFxStore.getState().add({
+      kind: 'float',
+      at,
+      text: i18n.t('fx.phenomenon', { seconds }),
+      size: 30,
+      tone: 'gain',
+    }),
+  // Con reducir movimiento `launchTrail` no lanza estela: el contador solo salta.
+  trail: (from, resource) => launchTrail(from, resource),
+  sound: () => feedback.land(),
+});
 
 /**
  * Paga la ráfaga y manda partículas desde `from` a cada contador que subió. Devuelve si pagó
@@ -40,6 +58,8 @@ function payBurst(from: Point): boolean {
 export function tapCosmos(windowX: number, windowY: number): void {
   const now = performance.now();
   const at = windowToCanvas(windowX, windowY);
+  // Un toque sobre el fenómeno lo caza y no cuenta como toque (no suma calor ni paga el toque).
+  if (catchPhenomenonAt(at)) return;
   const { heat, redHot } = meter.tap(now);
   emitVisual({ type: 'tap', x: at.x, y: at.y, heat });
   feedback.tap(heat);

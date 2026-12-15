@@ -1,0 +1,79 @@
+import { tick, type GameState } from '@/engine';
+import { makeState } from '@/engine/testing';
+import { resetGameStore, useGameStore } from '@/store/game-store';
+import { resetUiStore, useUiStore } from '@/store/ui-store';
+import { createPhenomenonCatch, phenomenonCenter } from './phenomenon-catch';
+import { PHENOMENON_HIT_DP } from './phenomenon-spot';
+
+const zone = (p: { x: number; y: number }) => ({ x: p.x * 400, y: p.y * 800 });
+
+beforeEach(() => resetUiStore());
+
+/** Cuántica con fenómenos y uno ya visible. */
+function withPhenomenon(): GameState {
+  let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
+  for (let i = 0; i < 200 && s.stats.phenomenon === null; i++) s = tick(s, 1).state;
+  if (s.stats.phenomenon === null) throw new Error('no phenomenon');
+  return s;
+}
+
+function deps() {
+  return {
+    emit: jest.fn(),
+    zoneToCanvas: jest.fn(zone),
+    float: jest.fn(),
+    trail: jest.fn(),
+    sound: jest.fn(),
+  };
+}
+
+describe('createPhenomenonCatch', () => {
+  it('catches a tap near the phenomenon: burst, "+N s" and counters', () => {
+    resetGameStore(withPhenomenon());
+    const d = deps();
+    const center = phenomenonCenter(useGameStore.getState().game, zone)!;
+    const near = { x: center.x + PHENOMENON_HIT_DP * 0.7, y: center.y };
+    expect(createPhenomenonCatch(d)(near)).toBe(true);
+    expect(useGameStore.getState().game.stats.phenomenon).toBeNull();
+    expect(useGameStore.getState().game.prestige.phenomenaCaught.quantum).toBe(1);
+    expect(d.emit).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'phenomenonCaught', era: 'quantum' }),
+    );
+    expect(d.float).toHaveBeenCalledTimes(1);
+    expect(d.trail).toHaveBeenCalled();
+  });
+
+  it('a tap far away is a normal tap', () => {
+    resetGameStore(withPhenomenon());
+    const d = deps();
+    const center = phenomenonCenter(useGameStore.getState().game, zone)!;
+    expect(createPhenomenonCatch(d)({ x: center.x + PHENOMENON_HIT_DP * 2, y: center.y })).toBe(
+      false,
+    );
+    expect(useGameStore.getState().game.stats.phenomenon).not.toBeNull();
+  });
+
+  it('the screen reader catches it without coordinates; nothing to catch is false', () => {
+    resetGameStore(withPhenomenon());
+    expect(createPhenomenonCatch(deps())(null)).toBe(true);
+    expect(createPhenomenonCatch(deps())(null)).toBe(false);
+  });
+
+  it('what is not drawn cannot be caught: another era on stage or a sequence', () => {
+    const s = withPhenomenon();
+    // La escena pasó a otra era: el renderer no dibuja el fenómeno de la anterior.
+    const elsewhere = { ...s, unlocked: makeState({ era: 'nucleosynthesis' }).unlocked };
+    resetGameStore(elsewhere);
+    const d = deps();
+    expect(phenomenonCenter(elsewhere, zone)).toBeNull();
+    expect(createPhenomenonCatch(d)(null)).toBe(false);
+    expect(useGameStore.getState().game).toBe(elsewhere);
+    // Una cinemática a pantalla completa tampoco deja cazar.
+    resetGameStore(s);
+    useUiStore.getState().setSequence('cooling');
+    expect(createPhenomenonCatch(d)(null)).toBe(false);
+    expect(d.emit).not.toHaveBeenCalled();
+    useUiStore.getState().setSequence(null);
+    expect(createPhenomenonCatch(d)(null)).toBe(true);
+  });
+});

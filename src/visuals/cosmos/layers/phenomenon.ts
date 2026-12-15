@@ -85,8 +85,8 @@ export function fillPhenomenonUniforms(
   u[at + 4] = -9;
   if (scene.prologue || keep <= 0 || geo.cell <= 0) return;
   const radius = PHENOMENON_RADIUS_DP / geo.cell;
-  // `phenomenon` es opcional en `SceneInput` (ver B1): sin el campo, no hay fenómeno. Si la era
-  // de la escena ya cambió, el fenómeno de la era anterior no se dibuja sobre la nueva.
+  // Si la era de la escena ya cambió, el fenómeno de la era anterior no se dibuja sobre la nueva
+  // (`scenePhenomenon` aplica la misma regla: lo que no se dibuja tampoco se puede cazar).
   const p = scene.phenomenon ?? null;
   if (p !== null && (p.preview === true || p.era === scene.era)) {
     if (track.id !== p.id) {
