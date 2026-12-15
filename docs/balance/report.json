@@ -5515,7 +5515,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -5568,12 +5568,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98260
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98260,
         "crunches": 3,
         "totalSeconds": 98260,
@@ -5822,7 +5822,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -5888,12 +5888,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 130290
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 130290,
         "crunches": 4,
         "totalSeconds": 130290,
@@ -6202,7 +6202,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -6239,9 +6239,9 @@
               "quantum": 68250,
               "nucleosynthesis": 68330,
               "stellar": 97225,
-              "planet": 97305
+              "planet": 97300
             },
-            "crunchAvailableAt": 97235,
+            "crunchAvailableAt": 97230,
             "endedAt": null,
             "gain": null,
             "gainAtAvailable": 2
@@ -6255,17 +6255,17 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
-          "firstWorld": 97480
+          "firstWorld": 97465
         },
-        "firstCrunchAvailableAt": 32415,
-        "planetAt": 97480,
+        "firstCrunchAvailableAt": 32410,
+        "planetAt": 97465,
         "crunches": 3,
-        "totalSeconds": 97480,
-        "activeSeconds": 11080,
-        "planetActiveSeconds": 11080,
+        "totalSeconds": 97465,
+        "activeSeconds": 11065,
+        "planetActiveSeconds": 11065,
         "stalled": false,
         "stalledAt": null,
         "samples": [
@@ -6470,7 +6470,7 @@
             "totalSingularities": 204
           },
           {
-            "t": 97480,
+            "t": 97465,
             "universe": 3,
             "totalSingularities": 204
           }
@@ -6494,7 +6494,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -6547,12 +6547,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98270
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98270,
         "crunches": 3,
         "totalSeconds": 98270,
@@ -6801,7 +6801,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -6854,12 +6854,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98280
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98280,
         "crunches": 3,
         "totalSeconds": 98280,
@@ -7108,7 +7108,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -7161,12 +7161,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98245
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98245,
         "crunches": 3,
         "totalSeconds": 98245,
@@ -7415,7 +7415,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -7468,12 +7468,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98285
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98285,
         "crunches": 3,
         "totalSeconds": 98285,
@@ -7722,7 +7722,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -7775,12 +7775,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98230
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98230,
         "crunches": 3,
         "totalSeconds": 98230,
@@ -8029,7 +8029,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -8082,12 +8082,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 97965
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 97965,
         "crunches": 3,
         "totalSeconds": 97965,
@@ -8331,7 +8331,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -8384,12 +8384,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98210
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98210,
         "crunches": 3,
         "totalSeconds": 98210,
@@ -8638,7 +8638,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -8691,12 +8691,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98210
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98210,
         "crunches": 3,
         "totalSeconds": 98210,
@@ -8945,7 +8945,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -8998,12 +8998,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98285
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98285,
         "crunches": 3,
         "totalSeconds": 98285,
@@ -9252,7 +9252,7 @@
               "stellar": 32405,
               "planet": 32745
             },
-            "crunchAvailableAt": 32415,
+            "crunchAvailableAt": 32410,
             "endedAt": 64805,
             "gain": 65,
             "gainAtAvailable": 1
@@ -9305,12 +9305,12 @@
           "firstHelium": 685,
           "lastScattering": 800,
           "darkAges": 32405,
-          "firstLight": 32415,
-          "hoyleState": 32475,
+          "firstLight": 32410,
+          "hoyleState": 32465,
           "stardust": 32740,
           "firstWorld": 98220
         },
-        "firstCrunchAvailableAt": 32415,
+        "firstCrunchAvailableAt": 32410,
         "planetAt": 98220,
         "crunches": 3,
         "totalSeconds": 98220,

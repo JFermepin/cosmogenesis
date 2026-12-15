@@ -39,7 +39,20 @@ Lo escribe el chat 1 al cerrar el plan.
 Cosmogenesis, Fase 6b, frente 2 (mejoras con identidad por era). Rama `fase-6b`.
 Leé `CLAUDE.md`, `docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md` (sección "Frente 2" y principios
 del género) y el spec del frente 1 (`2026-12-14-frente-1-manual-a-automatico-design.md`), que ya define la
-escalera de 4 pasos de cada era.
+escalera de 4 pasos de cada era. El frente 1 está cerrado y probado en el celular.
+
+Cómo quedó el frente 1 (no cambiar sus números sin mi OK):
+- Fenómenos al azar (`src/engine/phenomena.ts`): hasta 3 a la vez, uno por cuadrante, espera media 45 s,
+  recompensa de 22 s de producción. Siguen los de la era anterior hasta comprar los de la nueva. El shader
+  ya dibuja varios a la vez: el "fenómeno mejorado" tiene que convivir con eso.
+- Pestaña Mejoras: se ven todas las de la era desde el principio, en orden fijo (el del contenido);
+  bloqueadas con candado y qué falta, compradas en verde con "Ya adquirida". Las nuevas entran en esa lista:
+  elegí bien su posición en el contenido. Una condición de desbloqueo nueva necesita su texto en `unlock-hint.ts`.
+- Los fenómenos tienen que contrastar con el fondo sin parecerse entre sí, y todo cambio visual va fundido
+  con el shader y con su botón en Ajustes > Ver animaciones.
+- Balance actual ("caza 1 de 2"): era 2 a 10,8 min, primer crunch 1,19 h, planeta 4,93 h. La guarda del planeta
+  es de 4,66 h como mínimo: queda poco margen, y cada mejora que acelere lo consume. La duración final la
+  fijan los frentes 5 y 3; si hace falta mover la guarda, mostrame los números antes.
 
 Decidido: 2–3 mejoras extra por era, de cuatro tipos (sinergia, puente entre eras, abaratar, fenómeno
 mejorado). Cada mejora deja un cambio permanente y visible en el universo, con una transición breve al
@@ -82,6 +95,13 @@ Objetivos decididos: ~15–20 h activas al final (la primera vida), ~4–7 días
 primera era en ~4–5 min y cada era siguiente ~1,5–2× más larga; primera mejora en < 1 min; el toque pierde
 peso dentro de cada era; prestige que acelera cada universo. Revisar también si la autocompra debe correr
 offline y si el offline queda corto.
+
+Pendientes que dejó el frente 1 (medidos antes de los frentes 2 y 5; volver a medir):
+- Planeta a 4,93 h, cazando 1 de 2 fenómenos. Cazando todos 4,19 h, y con la frecuencia al máximo 3,40 h:
+  el juego muy atento acelera mucho.
+- Los universos siguientes duraban 34–39 min contra ~206 del primero.
+- Los fenómenos estelares tardan 33,5 min desde que se abre la era.
+- "Pulse": recuperar el ritmo tras fluctuation ×50 pide 6 compras (máximo 5).
 
 Tarea: correr `npm run balance` y comparar contra la línea base del rumbo; `superpowers:brainstorming`
 sobre qué ajustar (usar la skill `dataviz` para los gráficos del reporte), spec y `superpowers:writing-plans`.
