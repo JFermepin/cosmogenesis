@@ -5,33 +5,42 @@ import { UPGRADES_BY_ERA } from '@/engine';
 import { useSelectedEra } from '@/hooks/use-selected-era';
 import { useGameStore } from '@/store/game-store';
 import { spacing, type } from '@/theme';
+import { LockedUpgradeRow } from './locked-upgrade-row';
 import { UpgradeRow } from './upgrade-row';
 
 export function UpgradesScreen() {
   const { t } = useTranslation();
   const era = useSelectedEra();
-  const ids = useGameStore(
+  // Un desbloqueo es permanente: manda `unlocked.upgrades`, no el saldo actual.
+  const available = useGameStore(
     useShallow((s) =>
       UPGRADES_BY_ERA[era].filter(
         (id) => s.game.unlocked.upgrades.includes(id) && !s.game.upgrades.includes(id),
       ),
     ),
   );
-  const allBought = useGameStore(
-    (s) =>
-      UPGRADES_BY_ERA[era].length > 0 &&
-      UPGRADES_BY_ERA[era].every((id) => s.game.upgrades.includes(id)),
+  const locked = useGameStore(
+    useShallow((s) =>
+      UPGRADES_BY_ERA[era].filter(
+        (id) => !s.game.unlocked.upgrades.includes(id) && !s.game.upgrades.includes(id),
+      ),
+    ),
   );
 
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        {ids.length === 0 ? (
-          <Text style={[type.muted, styles.empty]}>
-            {t(allBought ? 'upgrades.allBought' : 'upgrades.empty')}
-          </Text>
+        {available.length + locked.length === 0 ? (
+          <Text style={[type.muted, styles.empty]}>{t('upgrades.allBought')}</Text>
         ) : (
-          ids.map((id, i) => <UpgradeRow key={id} id={id} index={i} />)
+          <>
+            {available.map((id, i) => (
+              <UpgradeRow key={id} id={id} index={i} />
+            ))}
+            {locked.map((id, i) => (
+              <LockedUpgradeRow key={id} id={id} index={available.length + i} />
+            ))}
+          </>
         )}
       </ScrollView>
     </View>
