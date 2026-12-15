@@ -115,6 +115,37 @@ describe('fillPhenomenonUniforms', () => {
     expect(u[AT + 2]).toBe(1);
   });
 
+  it('re-syncs the life when a refreshed scene carries a different elapsed', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(4, 10, 0), 100, false, 1);
+    // El canvas estuvo pausado: el reloj llegó a 120 y la escena trae lo que el juego ya mostró.
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(4, 10, 8), 120, false, 1);
+    expect(u[AT + 7]).toBeCloseTo(8);
+    // A los 8 s de 10, en su segunda mitad: ni brillo pleno ni cero.
+    expect(u[AT + 2]).toBeCloseTo(0.4);
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(4, 10, 8), 121, false, 1);
+    expect(u[AT + 7]).toBeCloseTo(9);
+  });
+
+  it('keeps its own clock while elapsed does not change, even if the scene is old', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(4, 10, 2), 100, false, 1);
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(4, 10, 2), 105, false, 1);
+    // Nació 2 s antes de verse (98): a los 105 lleva 7.
+    expect(u[AT + 7]).toBeCloseTo(7);
+  });
+
+  it('ignores a refreshed elapsed that differs by less than half a second', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(4, 10, 2), 100, false, 1);
+    // 3 s más tarde el juego dice 5,3: el reloj propio da 5 y la diferencia es de 0,3 s.
+    fillPhenomenonUniforms(u, AT, track, geo, withPhenomenon(4, 10, 5.3), 103, false, 1);
+    expect(u[AT + 7]).toBeCloseTo(5);
+  });
+
   it('expires on its own after its seconds', () => {
     const track = createPhenomenonTrack();
     const u = fresh();

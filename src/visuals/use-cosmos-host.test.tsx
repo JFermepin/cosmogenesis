@@ -1,0 +1,75 @@
+import { act, renderHook } from '@testing-library/react-native';
+import { tick, type GameState } from '@/engine';
+import { makeState } from '@/engine/testing';
+import { resetGameStore, useGameStore } from '@/store/game-store';
+import { resetUiStore, useUiStore } from '@/store/ui-store';
+import { sceneInput } from './visual-bus';
+import { useCosmosHost } from './use-cosmos-host';
+
+jest.mock('./visual-bus', () => ({
+  sceneInput: { set: jest.fn() },
+  sceneActors: { set: jest.fn() },
+}));
+
+function withPhenomenon(): GameState {
+  let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
+  for (let i = 0; i < 200 && s.stats.phenomenon === null; i++) s = tick(s, 1).state;
+  if (s.stats.phenomenon === null) throw new Error('no phenomenon');
+  return s;
+}
+
+const sets = () => jest.mocked(sceneInput.set).mock.calls;
+const lastElapsed = () =>
+  (sets().at(-1)![0] as { phenomenon: { elapsed: number } }).phenomenon.elapsed;
+
+/** El juego sigue sin que nadie mire: pasa `seconds` sin cerrar el fenómeno. */
+function advance(seconds: number): void {
+  const game = useGameStore.getState().game;
+  useGameStore.setState({
+    game: {
+      ...game,
+      stats: { ...game.stats, playTimeSeconds: game.stats.playTimeSeconds + seconds },
+    },
+  });
+}
+
+describe('useCosmosHost refreshes the phenomenon clock', () => {
+  beforeEach(() => {
+    jest.mocked(sceneInput.set).mockClear();
+    resetUiStore();
+    resetGameStore(withPhenomenon());
+  });
+
+  it('does not push a new scene on every game tick', async () => {
+    const { unmount } = await renderHook(() => useCosmosHost(false, true));
+    const before = sets().length;
+    for (let i = 0; i < 5; i++) await act(async () => advance(0.1));
+    expect(sets().length).toBe(before);
+    await unmount();
+  });
+
+  it('pushes a scene with the up-to-date elapsed when the canvas resumes', async () => {
+    const view = await renderHook(
+      ({ active }: { active: boolean }) => useCosmosHost(false, active),
+      {
+        initialProps: { active: true },
+      },
+    );
+    const first = lastElapsed();
+    await view.rerender({ active: false });
+    await act(async () => advance(3));
+    await view.rerender({ active: true });
+    expect(lastElapsed()).toBeCloseTo(first + 3);
+    await view.unmount();
+  });
+
+  it('pushes a scene with the up-to-date elapsed when a sequence ends', async () => {
+    const { unmount } = await renderHook(() => useCosmosHost(false, true));
+    const first = lastElapsed();
+    await act(async () => useUiStore.getState().setSequence('cooling'));
+    await act(async () => advance(2));
+    await act(async () => useUiStore.getState().setSequence(null));
+    expect(lastElapsed()).toBeCloseTo(first + 2);
+    await unmount();
+  });
+});

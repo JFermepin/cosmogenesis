@@ -8,6 +8,8 @@ import type { SceneInput } from '../types';
 
 /** Segundos en que el fenómeno aparece completo. */
 export const PHENOMENON_FADE_IN_SECONDS = 0.6;
+/** Diferencia (s) entre la vida propia y la que informa la escena a partir de la cual se corrige. */
+const RESYNC_SECONDS = 0.5;
 /** Segundos que dura el estallido al cazarlo. */
 export const PHENOMENON_BURST_SECONDS = 0.9;
 
@@ -16,6 +18,8 @@ export interface PhenomenonTrack {
   /** `id` del último fenómeno visto (NaN: ninguno). */
   id: number;
   bornAt: number;
+  /** Último `elapsed` leído de la escena: solo si cambia se vuelve a sincronizar `bornAt`. */
+  seenElapsed: number;
   burstAt: number;
   burstX: number;
   burstY: number;
@@ -25,7 +29,15 @@ export interface PhenomenonTrack {
 export function createPhenomenonTrack(): PhenomenonTrack {
   'worklet';
   // NaN como "ninguno": `NaN !== x` es siempre verdadero, así que ningún id (ni -1 ni 0) lo iguala.
-  return { id: Number.NaN, bornAt: 0, burstAt: -1e9, burstX: 0, burstY: 0, burstKind: 0 };
+  return {
+    id: Number.NaN,
+    bornAt: 0,
+    seenElapsed: 0,
+    burstAt: -1e9,
+    burstX: 0,
+    burstY: 0,
+    burstKind: 0,
+  };
 }
 
 /**
@@ -93,7 +105,16 @@ export function fillPhenomenonUniforms(
     if (track.id !== p.id) {
       track.id = p.id;
       // La vida arranca ya con lo que lleva visible en el juego (acotado a su duración).
-      track.bornAt = time - Math.min(Math.max(p.elapsed ?? 0, 0), p.seconds);
+      const elapsed = Math.min(Math.max(p.elapsed ?? 0, 0), p.seconds);
+      track.bornAt = time - elapsed;
+      track.seenElapsed = p.elapsed ?? 0;
+    } else if (p.elapsed !== undefined && p.elapsed !== track.seenElapsed) {
+      // El canvas se pausó (Ajustes, segundo plano, cinemática) y el juego siguió: la escena se
+      // refrescó con un `elapsed` nuevo. Si el reloj propio se desfasó, se corrige; con una escena
+      // vieja `elapsed` no cambia y no se toca nada.
+      track.seenElapsed = p.elapsed;
+      const born = time - Math.min(Math.max(p.elapsed, 0), p.seconds);
+      if (Math.abs(born - track.bornAt) > RESYNC_SECONDS) track.bornAt = born;
     }
     const age = time - track.bornAt;
     const life = phenomenonLife(age, p.seconds) * keep;

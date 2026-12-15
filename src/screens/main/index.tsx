@@ -65,7 +65,7 @@ export function MainScreen() {
   // Con Ajustes (u otra ruta) encima, el canvas no se ve: se pausa. La hoja translúcida ya cubre
   // el cosmos, así que el canvas nunca se atenúa.
   const active = pathname === '/';
-  useCosmosHost(false);
+  useCosmosHost(false, active);
   const { skip: skipTutorial } = useTutorial();
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
