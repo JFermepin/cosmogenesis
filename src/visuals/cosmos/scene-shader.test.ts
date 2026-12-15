@@ -248,16 +248,32 @@ describe('cosmos shader phenomenon', () => {
       expect(code.indexOf(`const float ${name}`)).toBeLessThan(code.lastIndexOf(name));
       expect(code.lastIndexOf(name)).toBeGreaterThan(code.indexOf(`const float ${name}`));
     }
-    // El radio escalado lo usan `phenLight` y `phenShade`, y el corte temprano y el anillo del
-    // estallido salen de ese mismo `r`: la cota cubre todo el tamaño del tipo.
+    // El radio escalado lo usan `phenLight` y `phenShade`; el estallido usa el radio base `rb`.
     expect(code.match(/float r = phenRadius\(\);/g)).toHaveLength(2);
-    expect(code).not.toMatch(/max\(phenB\.z, 1\.0\);\s+float dist/);
-    // El foso (hasta 1,6 r) cae dentro del corte temprano de `phenLight` (4 r + 12 celdas).
+    expect(code).toMatch(/float rb = max\(phenB\.z, 1\.0\);/);
+    expect(code).toMatch(/rb \* \(1\.0 \+ 3\.0 \* k\)/);
+    // El foso (hasta 1,6 r) lo recorta `phenShade` por su cuenta, sin pasar por el corte de `phenLight`.
     expect(Number(code.match(/PHEN_MOAT_REACH = ([\d.]+);/)![1])).toBeLessThan(4);
   });
 
-  it('skips far pixels before any work, beyond the widest burst ring (4 r)', () => {
-    expect(code).toMatch(/if \(dist > r \* 4\.0 \+ 12\.0\) \{\s+return 0\.0;/);
-    expect(code).toMatch(/r \* \(1\.0 \+ 3\.0 \* k\)/);
+  it('gives each type its own silhouette: only the bubble uses the ring', () => {
+    const light = code.slice(code.indexOf('float phenLight'), code.indexOf('float phenShade'));
+    expect(code.match(/PHEN_GAIN_RING/g)).toHaveLength(2);
+    const bubble = light.indexOf('if (phenB.y < 0.5) {');
+    const fusion = light.indexOf('} else if (phenB.y < 1.5) {');
+    const ring = light.indexOf('PHEN_GAIN_RING');
+    expect(bubble).toBeGreaterThan(0);
+    expect(ring).toBeGreaterThan(bubble);
+    expect(ring).toBeLessThan(fusion);
+    // La fusión usa núcleos y estrella; la nube usa brazos en espiral.
+    expect(light.slice(fusion)).toMatch(
+      /PHEN_GAIN_SPARK[\s\S]*PHEN_GAIN_RAYS[\s\S]*PHEN_GAIN_SWIRL/,
+    );
+    expect(light.slice(fusion)).not.toMatch(/PHEN_GAIN_RING|PHEN_GAIN_VEIL/);
+  });
+
+  it('skips far pixels before any work, beyond the widest burst ring (4 rb) and the live shapes', () => {
+    expect(code).toMatch(/if \(dist > max\(r \* 2\.0, rb \* 4\.0\) \+ 12\.0\) \{\s+return 0\.0;/);
+    expect(code).toMatch(/rb \* \(1\.0 \+ 3\.0 \* k\)/);
   });
 });

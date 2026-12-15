@@ -17,10 +17,13 @@ export function isPhenomenonEra(era: EraId): era is PhenomenonEra {
   return era === 'quantum' || era === 'nucleosynthesis' || era === 'stellar';
 }
 
-/** Radio del brillo en dp: lo que se ve. */
+/** Radio base del brillo en dp: lo que se ve (el shader lo escala por tipo, hasta ×1,6 la nube). */
 export const PHENOMENON_RADIUS_DP = 36;
-/** Radio de toque en dp (≥ 48, generoso): lo que caza. */
-export const PHENOMENON_HIT_DP = 56;
+/**
+ * Radio de toque en dp (≥ 48, generoso): lo que caza. Cubre la nube entera (su cuerpo llega a
+ * 1,1 × 1,6 × 36 ≈ 63 dp) y los núcleos de la fusión (~38 dp más su ancho).
+ */
+export const PHENOMENON_HIT_DP = 64;
 /** Cuánto dura la vista previa de Ajustes (no depende del engine). */
 export const PHENOMENON_PREVIEW_SECONDS = 10;
 

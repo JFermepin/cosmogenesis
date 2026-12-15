@@ -365,22 +365,28 @@ float goldLight(float2 p) {
 
 // Fenómeno (frente 1): una zona del propio fondo que respira y brilla, y estalla al cazarlo. phenB.y
 // elige el tipo: 0 burbuja de espuma, 1 destello de fusión, 2 nube que colapsa. Sin bucles ni enteros.
-// Para afinar en el celular: ganancias de luz (PHEN_GAIN_*), ancho del anillo cuántico y el foso oscuro
-// que recorta al fenómeno contra el fondo (fuerza por tipo, borde parejo hasta INNER y suave hasta REACH,
-// ambos en radios). El fondo se recorta a 0.999: el contraste sale de foso oscuro más luz.
+// Cada tipo tiene su silueta y su movimiento: la burbuja un anillo que late (PHEN_GAIN_RING, solo ella),
+// la fusión dos núcleos que chocan y destellan en estrella y la nube dos brazos en espiral.
+// Para afinar en el celular: ganancias de luz (PHEN_GAIN_*), ritmos (PHEN_*_RATE), tamaños por tipo
+// (PHEN_SCALE_*) y el foso oscuro que recorta al fenómeno contra el fondo (fuerza por tipo, borde
+// parejo hasta INNER y suave hasta REACH, ambos en radios). El fondo se recorta a 0.999: el contraste
+// sale de foso oscuro más luz.
 const float PHEN_GAIN_RING = 1.4;
 const float PHEN_RING_WIDTH = 0.9;
 const float PHEN_GAIN_VEIL = 0.3;
 const float PHEN_GAIN_SPARK = 1.8;
 const float PHEN_GAIN_HALO = 0.6;
-const float PHEN_GAIN_SWIRL = 1.3;
-const float PHEN_GAIN_CORE = 1.3;
+const float PHEN_GAIN_SWIRL = 1.0;
+const float PHEN_GAIN_RAYS = 1.6;
+const float PHEN_FUSION_RATE = 2.2;
+const float PHEN_CLOUD_RATE = 3.5;
+const float PHEN_GAIN_CORE = 1.0;
 const float PHEN_MOAT_QUANTUM = 0.6;
-const float PHEN_MOAT_OTHER = 0.55;
+const float PHEN_MOAT_OTHER = 0.75;
 const float PHEN_MOAT_INNER = 0.5;
 const float PHEN_MOAT_REACH = 1.6;
-const float PHEN_SCALE_FUSION = 1.3;
-const float PHEN_SCALE_CLOUD = 1.4;
+const float PHEN_SCALE_FUSION = 1.5;
+const float PHEN_SCALE_CLOUD = 1.6;
 const float PHEN_BREATH_BASE = 0.8;
 const float PHEN_BREATH_AMP = 0.2;
 // Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
@@ -392,8 +398,12 @@ float phenLight(float2 p) {
   float2 d = p - phenA.xy;
   float r = phenRadius();
   float dist = length(d);
-  // Corte temprano: el anillo del estallido llega a 4 r y su cola es despreciable 12 celdas después.
-  if (dist > r * 4.0 + 12.0) {
+  // El estallido usa el radio base (sin escalar por tipo): con la escala de la nube ocuparía media
+  // pantalla.
+  float rb = max(phenB.z, 1.0);
+  // Corte temprano: lo vivo llega a menos de 2 r (rayos de la fusión 1,3 r, cuerpo de la nube 1,1 r),
+  // el anillo del estallido a 4 rb, y sus colas son despreciables 12 celdas después.
+  if (dist > max(r * 2.0, rb * 4.0) + 12.0) {
     return 0.0;
   }
   float t = phenB.w;
@@ -403,26 +413,31 @@ float phenLight(float2 p) {
     // Solo el estallido: no hace falta calcular el brillo vivo.
     g = 0.0;
   } else {
-    // Señal común de "esto se toca": un anillo fino y nítido que late, en los tres tipos.
-    float xr = (dist - r * breath) / PHEN_RING_WIDTH;
-    g = PHEN_GAIN_RING * exp(-xr * xr);
     if (phenB.y < 0.5) {
-      // Burbuja: un velo adentro del anillo.
-      g += PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
+      // Burbuja: un anillo fino que late y un velo adentro.
+      float xr = (dist - r * breath) / PHEN_RING_WIDTH;
+      g = PHEN_GAIN_RING * exp(-xr * xr) + PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
     } else if (phenB.y < 1.5) {
-      // Fusión: dos chispas que giran alrededor del centro y un halo que late.
-      float a = t * 3.0;
-      float2 o = float2(cos(a), sin(a)) * r * (0.35 + 0.25 * sin(t * 2.0));
+      // Fusión: dos núcleos que giran, caen uno sobre el otro y destellan en una estrella de cuatro puntas.
+      float apart = abs(cos(t * PHEN_FUSION_RATE));
+      float flash = smoothstep(0.25, 0.85, 1.0 - apart);
+      float a = t * 1.7;
+      float2 o = float2(cos(a), sin(a)) * r * 0.7 * apart;
       float2 s1 = d - o;
       float2 s2 = d + o;
-      g += PHEN_GAIN_SPARK * (exp(-dot(s1, s1) / 3.0) + exp(-dot(s2, s2) / 3.0))
-        + PHEN_GAIN_HALO * breath * exp(-dist * dist / (r * r * 0.5));
+      g = PHEN_GAIN_SPARK * (exp(-dot(s1, s1) / 10.0) + exp(-dot(s2, s2) / 10.0));
+      float2 q = abs(d);
+      float reach = r * (0.3 + 1.0 * flash);
+      float rays = max(0.0, 1.0 - q.x / reach) * exp(-q.y * q.y / 4.0)
+        + max(0.0, 1.0 - q.y / reach) * exp(-q.x * q.x / 4.0);
+      g += PHEN_GAIN_RAYS * flash * rays + PHEN_GAIN_HALO * flash * exp(-dist * dist / (r * r * 0.12));
     } else {
-      // Nube: una mancha que gira en espiral hacia su centro, con el núcleo cada vez más brillante.
+      // Nube: dos brazos de gas en espiral, con huecos oscuros, que giran y caen hacia un núcleo chico.
       float ang = atan(d.y, d.x + 0.0001);
-      float swirl = 0.6 + 0.4 * sin(ang * 2.0 + dist * 0.5 - t * 2.5);
-      g += PHEN_GAIN_SWIRL * swirl * exp(-dist * dist / (r * r))
-        + PHEN_GAIN_CORE * breath * exp(-dist * dist / (r * r * 0.12));
+      float turn = ang * 2.0 + 4.2 * log(dist / r + 0.12) + t * PHEN_CLOUD_RATE;
+      float arms = smoothstep(0.1, 0.85, 0.5 + 0.5 * cos(turn));
+      float body = 1.0 - smoothstep(r * 0.45, r * 1.1, dist);
+      g = PHEN_GAIN_SWIRL * arms * body + PHEN_GAIN_CORE * exp(-dist * dist / (r * r * 0.02));
     }
   }
   float glowV = phenA.z * g;
@@ -430,8 +445,8 @@ float phenLight(float2 p) {
   float burst = 0.0;
   if (phenA.w > 0.0) {
     float k = 1.0 - phenA.w;
-    float x = (dist - r * (1.0 + 3.0 * k)) / (1.5 + 2.0 * k);
-    burst = phenA.w * (0.9 * exp(-x * x) + 0.8 * phenA.w * exp(-dist * dist / (r * r)));
+    float x = (dist - rb * (1.0 + 3.0 * k)) / (1.5 + 2.0 * k);
+    burst = phenA.w * (0.9 * exp(-x * x) + 0.8 * phenA.w * exp(-dist * dist / (rb * rb)));
   }
   return glowV + burst;
 }
