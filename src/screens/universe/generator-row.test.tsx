@@ -81,8 +81,6 @@ describe('GeneratorRow buy amount', () => {
       expect.any(Function),
       10,
     );
-    // El row no compra por su cuenta: el engine rechaza el lote entero.
-    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(0);
   });
 
   it('max with nothing affordable shows the cost of one and is not ready', async () => {
@@ -101,8 +99,6 @@ describe('GeneratorRow buy amount', () => {
         .replace('{{resource}}', es.resource.energy),
     });
     expect(button.props.accessibilityState).toEqual({ disabled: true });
-    await fireEvent.press(button);
-    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(0);
   });
 
   it('passes the chosen amount to the purchase on tap', async () => {

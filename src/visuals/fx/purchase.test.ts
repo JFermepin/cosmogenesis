@@ -2,6 +2,7 @@ import {
   D,
   UPGRADES,
   bulkCost,
+  generatorCost,
   maxAffordable,
   projectCost,
   type Decimal,
@@ -9,6 +10,7 @@ import {
 } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
+import * as purchasePlan from '../purchase-plan';
 import { createPurchaseFx, type PurchaseDeps } from './purchase';
 
 function deps(): jest.Mocked<PurchaseDeps> & { landings: (() => void)[] } {
@@ -201,6 +203,25 @@ describe('celebrations', () => {
   });
 });
 
+describe('buyGenerator with no plan', () => {
+  it('fails without spending when the purchase adds no units', () => {
+    const state = withEnergy(makeState());
+    resetGameStore(state);
+    const spy = jest.spyOn(purchasePlan, 'planPurchase').mockReturnValueOnce(null);
+    const d = deps();
+    try {
+      expect(createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 })).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(d.feedback.buyFailed).toHaveBeenCalledTimes(1);
+    expect(d.feedback.buy).not.toHaveBeenCalled();
+    expect(d.emit).not.toHaveBeenCalled();
+    expect(d.spend).not.toHaveBeenCalled();
+    expect(useGameStore.getState().game).toBe(state);
+  });
+});
+
 describe('buyGenerator in bulk', () => {
   it('buys ten at once with one projectile and charges the total', () => {
     resetGameStore(withEnergy(makeState()));
@@ -219,6 +240,19 @@ describe('buyGenerator in bulk', () => {
     const format = jest.fn((cost: Decimal) => cost.toString());
     createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 }, format, 10);
     expect(format).toHaveBeenCalledWith(bulkCost(state, 'fluctuation', 10));
+  });
+
+  it('is all or nothing: without balance for ten it buys none and fails', () => {
+    const state = makeState();
+    const energy = generatorCost(state, 'fluctuation').mul(2);
+    resetGameStore({ ...state, resources: { ...state.resources, energy } });
+    const d = deps();
+    expect(createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 }, undefined, 10)).toBe(
+      false,
+    );
+    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(0);
+    expect(d.feedback.buyFailed).toHaveBeenCalledTimes(1);
+    expect(d.spend).not.toHaveBeenCalled();
   });
 
   it("buys the most it can with 'max' and fails when it affords nothing", () => {

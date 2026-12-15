@@ -791,12 +791,28 @@ describe('autobuy thresholds', () => {
     expect(d.celebrate).toHaveBeenCalledTimes(1);
   });
 
-  it('uses the monotonic clock by default and still throttles', () => {
-    const d = { ...deps(), celebrate: jest.fn() };
-    const handler = createLiveHandler(d);
-    handler(change({ [first]: 12 }));
-    handler(change({ [first]: 12 }));
-    expect(d.celebrate).toHaveBeenCalledTimes(1);
+  it('by default it follows the monotonic clock, not the wall clock', () => {
+    let wall = 1_700_000_000_000;
+    let mono = 1000;
+    const wallSpy = jest.spyOn(Date, 'now').mockImplementation(() => wall);
+    const monoSpy = jest.spyOn(performance, 'now').mockImplementation(() => mono);
+    try {
+      const d = { ...deps(), celebrate: jest.fn() };
+      const handler = createLiveHandler(d);
+      handler(change({ [first]: 12 }));
+      // Dentro del intervalo: callada.
+      mono += TITLE_MS.threshold - 1;
+      handler(change({ [first]: 12 }));
+      expect(d.celebrate).toHaveBeenCalledTimes(1);
+      // El reloj del teléfono se atrasa una hora; el monotónico ya pasó el intervalo.
+      wall -= 3_600_000;
+      mono += 1;
+      handler(change({ [first]: 12 }));
+      expect(d.celebrate).toHaveBeenCalledTimes(2);
+    } finally {
+      wallSpy.mockRestore();
+      monoSpy.mockRestore();
+    }
   });
 
   it('waits one threshold title between automatic celebrations', () => {
