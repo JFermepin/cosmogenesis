@@ -21,7 +21,8 @@ export function isPhenomenonEra(era: EraId): era is PhenomenonEra {
 export const PHENOMENON_RADIUS_DP = 36;
 /**
  * Radio de toque en dp (≥ 48, generoso): lo que caza. Cubre la nube entera (su cuerpo llega a
- * 1,1 × 1,6 × 36 ≈ 63 dp) y los núcleos de la fusión (~38 dp más su ancho).
+ * 1,1 × 1,6 × 36 ≈ 63 dp) y los núcleos de la fusión (~38 dp más su ancho). Las puntas de la
+ * estrella de la fusión (~70 dp) sobresalen un instante: no hace falta cubrirlas.
  */
 export const PHENOMENON_HIT_DP = 64;
 /** Cuánto dura la vista previa de Ajustes (no depende del engine). */
