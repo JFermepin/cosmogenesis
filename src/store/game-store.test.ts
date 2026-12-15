@@ -568,7 +568,7 @@ describe('frente 1 actions', () => {
     useGameStore.getState().setAutobuy('quantum', false);
     expect(useGameStore.getState().game.prestige.autobuyOff).toEqual(['quantum']);
     const before = useGameStore.getState().game;
-    useGameStore.getState().catchPhenomenon();
+    useGameStore.getState().catchPhenomenon(1);
     // Sin fenómeno visible no cambia nada (misma referencia).
     expect(useGameStore.getState().game).toBe(before);
   });
@@ -578,15 +578,20 @@ describe('frente 1 actions', () => {
       ...makeState({ resources: { energy: 10 }, generators: { fluctuation: 10 } }),
       stats: {
         ...makeState().stats,
-        phenomenon: { era: 'quantum', appearedAt: 0 },
+        phenomena: [
+          { era: 'quantum', appearedAt: 0, n: 1, slot: 0 },
+          { era: 'quantum', appearedAt: 0, n: 2, slot: 3 },
+        ],
+        phenomenaSeen: 2,
       },
     });
     const before = useGameStore.getState().game;
-    useGameStore.getState().catchPhenomenon();
+    useGameStore.getState().catchPhenomenon(2);
     const game = useGameStore.getState().game;
     expect(game.resources.energy.gt(before.resources.energy)).toBe(true);
     expect(game.prestige.phenomenaCaught.quantum).toBe(1);
-    expect(game.stats.phenomenon).toBeNull();
+    // Cazó el 2; el 1 sigue a la vista.
+    expect(game.stats.phenomena.map((p) => p.n)).toEqual([1]);
   });
 
   it('advance respects autobuyOff', () => {

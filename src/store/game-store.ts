@@ -54,8 +54,8 @@ interface GameStore {
   buyGenerator: (id: GeneratorId) => void;
   /** Compra `count` unidades juntas, o todas las que alcancen con `'max'`. */
   buyGeneratorMany: (id: GeneratorId, count: number | 'max') => void;
-  /** Atrapa el fenómeno visible (si hay). */
-  catchPhenomenon: () => void;
+  /** Atrapa el fenómeno visible número `n` (si está). */
+  catchPhenomenon: (n: number) => void;
   /** Prende o apaga la autocompra de una era. */
   setAutobuy: (era: EraId, on: boolean) => void;
   buyUpgrade: (id: UpgradeId) => void;
@@ -112,7 +112,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     redHotBurst: () => apply(redHotBurst),
     buyGenerator: (id) => apply((game) => buyGenerator(game, id)),
     buyGeneratorMany: (id, count) => apply((game) => buyGeneratorMany(game, id, count)),
-    catchPhenomenon: () => apply(catchPhenomenon),
+    catchPhenomenon: (n) => apply((game) => catchPhenomenon(game, n)),
     setAutobuy: (era, on) => apply((game) => setAutobuy(game, era, on)),
     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
     buyProject: (id) => apply((game) => buyProject(game, id)),

@@ -133,7 +133,7 @@ describe('simulate', () => {
   // de balance. dt = 10 desvía los tiempos ~1% (ver SimOptions.dt), no la estructura que se
   // verifica acá, y ahorra algo de tiempo. G = 2 ejercita las constantes activas desde el
   // segundo universo.
-  const OPTIONS = { dt: 10, maxHours: 5.2, profile: { gravity: 2 } } as const;
+  const OPTIONS = { dt: 10, maxHours: 5, profile: { gravity: 2 } } as const;
   let report: SimReport;
   beforeAll(() => {
     report = simulate(OPTIONS);
@@ -142,7 +142,7 @@ describe('simulate', () => {
 
   it('stops at the horizon without reaching the planet or stalling', () => {
     expect(report.stalled).toBe(false);
-    // El planeta cae a ~5,3 h o más: con este horizonte la corrida termina por tiempo.
+    // El planeta cae a ~5,2 h o más: con este horizonte la corrida termina por tiempo.
     expect(report.totalSeconds).toBeLessThanOrEqual(OPTIONS.maxHours * 3600);
     expect(report.planetAt).toBeNull();
   });

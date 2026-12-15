@@ -1,8 +1,8 @@
-import { ERA_IDS, GENERATORS_BY_ERA, PHENOMENON, type EraId } from './content';
+import { ERA_IDS, GENERATORS_BY_ERA, PHENOMENON, PHENOMENON_SLOTS, type EraId } from './content';
 import { hasUpgradeEffect, tierValue } from './formulas';
 import { addProduction } from './production';
 import { updateProgress } from './progress';
-import type { GameState } from './state';
+import type { ActivePhenomenon, GameState } from './state';
 import { isStateValid } from './validate';
 
 /**
@@ -35,9 +35,6 @@ export function phenomenaEra(state: GameState): EraId | null {
   return null;
 }
 
-/** La espera más larga posible: el intervalo base con el jitter al tope (la mejora solo lo baja). */
-const MAX_DELAY = PHENOMENON.intervalSeconds * (1 + PHENOMENON.jitter);
-
 /** Intervalo medio entre fenómenos: el base por la mejora de frecuencia (×1 en el nivel 0). */
 export function phenomenonInterval(state: GameState): number {
   return tierValue(state, 'phenomenonFrequency', 1).mul(PHENOMENON.intervalSeconds).toNumber();
@@ -54,73 +51,112 @@ export function phenomenonRandom(crunches: number, seen: number): number {
   return (h >>> 0) / 4294967296;
 }
 
-/** Espera hasta el próximo fenómeno: intervalo × (1 ± jitter), determinista. */
-export function phenomenonDelay(state: GameState): number {
-  const u = phenomenonRandom(state.prestige.crunches, state.stats.phenomenaSeen);
-  return phenomenonInterval(state) * (1 + PHENOMENON.jitter * (2 * u - 1));
-}
-
-function withPhenomenon(
-  state: GameState,
-  phenomenon: GameState['stats']['phenomenon'],
-  nextPhenomenonAt: number | null,
-  phenomenaSeen = state.stats.phenomenaSeen,
-): GameState {
-  return { ...state, stats: { ...state.stats, phenomenon, nextPhenomenonAt, phenomenaSeen } };
+/** La espera más larga que puede programarse ahora (la mejora de frecuencia la baja). */
+function maxDelay(state: GameState): number {
+  return Math.max(
+    PHENOMENON.firstDelaySeconds,
+    phenomenonInterval(state) * PHENOMENON.maxDelayFactor,
+  );
 }
 
 /**
- * Sin fenómeno visible y el próximo programado desde ahora (o ninguno si ninguna era abierta
+ * Espera hasta el próximo cuando `seen` fenómenos ya aparecieron en el universo: ninguno todavía,
+ * `firstDelaySeconds`; después una exponencial de media `phenomenonInterval` (determinista),
+ * acotada a [`minDelaySeconds`, `maxDelayFactor` × media].
+ */
+function delayAfter(state: GameState, seen: number): number {
+  if (seen === 0) return PHENOMENON.firstDelaySeconds;
+  const mean = phenomenonInterval(state);
+  const u = phenomenonRandom(state.prestige.crunches, seen);
+  const wait = -Math.log(1 - u) * mean;
+  return Math.min(Math.max(wait, PHENOMENON.minDelaySeconds), mean * PHENOMENON.maxDelayFactor);
+}
+
+/** Espera hasta el próximo fenómeno con los que ya aparecieron en este universo. */
+export function phenomenonDelay(state: GameState): number {
+  return delayAfter(state, state.stats.phenomenaSeen);
+}
+
+function withPhenomena(
+  state: GameState,
+  phenomena: readonly ActivePhenomenon[],
+  nextPhenomenonAt: number | null,
+  phenomenaSeen = state.stats.phenomenaSeen,
+): GameState {
+  return { ...state, stats: { ...state.stats, phenomena, nextPhenomenonAt, phenomenaSeen } };
+}
+
+/**
+ * Sin fenómenos visibles y el próximo programado desde ahora (o ninguno si ninguna era abierta
  * tiene los suyos). Lo usan los saltos de tiempo: un tick largo o el progreso offline.
  */
 export function restartPhenomena(state: GameState): GameState {
   const now = state.stats.playTimeSeconds;
   const next = phenomenaEra(state) === null ? null : now + phenomenonDelay(state);
-  const { phenomenon, nextPhenomenonAt } = state.stats;
-  if (phenomenon === null && nextPhenomenonAt === next) return state;
-  return withPhenomenon(state, null, next);
+  const { phenomena, nextPhenomenonAt } = state.stats;
+  if (phenomena.length === 0 && nextPhenomenonAt === next) return state;
+  return withPhenomena(state, [], next);
+}
+
+/** Un cuadrante libre, al azar (determinista por universo y orden), o null si no queda ninguno. */
+function freeSlot(state: GameState, taken: readonly ActivePhenomenon[], n: number): number | null {
+  const free: number[] = [];
+  for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
+    if (!taken.some((p) => p.slot === slot)) free.push(slot);
+  }
+  if (free.length === 0) return null;
+  const u = phenomenonRandom(state.prestige.crunches ^ 0x5bd1e995, n);
+  return free[Math.floor(u * free.length)];
 }
 
 /**
  * Avanza el ciclo de fenómenos después de un tick de `dt` segundos (con `playTimeSeconds` ya
- * actualizado): aparecer, irse, programar el próximo. Misma referencia si no cambia nada.
+ * actualizado): se van los vencidos y los de una era cerrada, y aparece el próximo si le toca
+ * (como mucho uno por llamada). Cada fenómeno llega por su cuenta: el próximo se programa cuando
+ * aparece uno, no cuando se va. Misma referencia si no cambia nada.
  */
 export function advancePhenomena(state: GameState, dt: number): GameState {
   const era = phenomenaEra(state);
-  const { phenomenon, nextPhenomenonAt, phenomenaSeen } = state.stats;
+  const { phenomena, nextPhenomenonAt, phenomenaSeen } = state.stats;
   if (era === null) {
-    return phenomenon === null && nextPhenomenonAt === null
+    return phenomena.length === 0 && nextPhenomenonAt === null
       ? state
-      : withPhenomenon(state, null, null);
+      : withPhenomena(state, [], null);
   }
   // Sin fenómenos offline ni en segundo plano: un salto largo los reprograma desde el final.
   if (dt > PHENOMENON.visibleSeconds) return restartPhenomena(state);
   const now = state.stats.playTimeSeconds;
-  if (phenomenon !== null) {
-    const goneAt = phenomenon.appearedAt + PHENOMENON.visibleSeconds;
-    if (phenomenon.era === era && now < goneAt) return state;
-    // Vencido o de otra era: se va ahora y el próximo se programa desde ahora (nunca más lejos
-    // que MAX_DELAY).
-    return withPhenomenon(state, null, now + phenomenonDelay(state));
+  const alive = phenomena.filter(
+    (p) => now < p.appearedAt + PHENOMENON.visibleSeconds && state.unlocked.eras.includes(p.era),
+  );
+  let visible = alive.length === phenomena.length ? phenomena : alive;
+  let next = nextPhenomenonAt;
+  let seen = phenomenaSeen;
+  if (next === null || !Number.isFinite(next) || next > now + maxDelay(state)) {
+    // Un próximo imposible se trata como ninguno: un guardado corrupto o editado, o uno de antes
+    // de que los números cambiaran (su próximo puede quedar más lejos que la espera máxima).
+    // `playTimeSeconds` no retrocede en el juego.
+    next = now + delayAfter(state, seen);
+  } else if (now >= next) {
+    seen += 1;
+    const slot = visible.length < PHENOMENON.maxVisible ? freeSlot(state, visible, seen) : null;
+    // Sin lugar, este se pierde igual: cuenta como aparecido y se programa el siguiente.
+    if (slot !== null) visible = [...visible, { era, appearedAt: now, n: seen, slot }];
+    next = now + delayAfter(state, seen);
   }
-  // Un próximo imposible se trata como ninguno: un guardado corrupto o editado, o uno de antes de
-  // que el intervalo bajara de 90 s a 45 s (su próximo puede quedar más lejos que MAX_DELAY).
-  // `playTimeSeconds` no retrocede en el juego.
-  if (nextPhenomenonAt === null || nextPhenomenonAt > now + MAX_DELAY) {
-    return withPhenomenon(state, null, now + phenomenonDelay(state));
-  }
-  if (now < nextPhenomenonAt) return state;
-  return withPhenomenon(state, { era, appearedAt: now }, null, phenomenaSeen + 1);
+  if (visible === phenomena && next === nextPhenomenonAt && seen === phenomenaSeen) return state;
+  return withPhenomena(state, visible, next, seen);
 }
 
 /**
- * Atrapa el fenómeno visible: paga `PHENOMENON.rewardSeconds` de la producción de todo el
- * universo, lo cuenta en `prestige.phenomenaCaught` y programa el próximo. Misma referencia si
- * no hay fenómeno visible.
+ * Atrapa el fenómeno visible número `n`: paga `PHENOMENON.rewardSeconds` de la producción de
+ * todo el universo y lo cuenta en `prestige.phenomenaCaught`. No toca a los demás ni cuándo llega
+ * el próximo. Misma referencia si ese no está, ya venció o su era no está abierta.
  */
-export function catchPhenomenon(state: GameState): GameState {
-  const { phenomenon } = state.stats;
-  if (phenomenon === null) return state;
+export function catchPhenomenon(state: GameState, n: number): GameState {
+  const { phenomena } = state.stats;
+  const phenomenon = phenomena.find((p) => p.n === n);
+  if (phenomenon === undefined) return state;
   // Un fenómeno de una era que no está abierta (guardado raro) no cuenta ni paga.
   if (!state.unlocked.eras.includes(phenomenon.era)) return state;
   // Uno que ya venció (se fue y todavía no se avanzó el ciclo) no se puede atrapar.
@@ -131,11 +167,7 @@ export function catchPhenomenon(state: GameState): GameState {
   const caught = state.prestige.phenomenaCaught;
   const next = updateProgress({
     ...produced,
-    stats: {
-      ...produced.stats,
-      phenomenon: null,
-      nextPhenomenonAt: state.stats.playTimeSeconds + phenomenonDelay(state),
-    },
+    stats: { ...produced.stats, phenomena: phenomena.filter((p) => p !== phenomenon) },
     prestige: {
       ...produced.prestige,
       phenomenaCaught: { ...caught, [phenomenon.era]: caught[phenomenon.era] + 1 },

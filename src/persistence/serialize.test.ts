@@ -5,6 +5,8 @@ import {
   createInitialPrestige,
   createInitialState,
   type Decimal,
+  PHENOMENON,
+  isStateValid,
   redHotBurst,
   TIERED_UPGRADES,
   UPGRADES,
@@ -13,6 +15,11 @@ import {
 } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { decodeSave, encodeSave, parseDecimal } from './serialize';
+
+const withStats = (state: GameState, stats: Partial<GameState['stats']>): GameState => ({
+  ...state,
+  stats: { ...state.stats, ...stats },
+});
 
 /** Pasa por JSON como en el storage real. */
 const viaJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
@@ -376,7 +383,7 @@ describe('frente 1 fields', () => {
       ),
     );
 
-  it('round-trips the phenomenon, the counters and the autobuy preference', () => {
+  it('round-trips the visible phenomena, the counters and the autobuy preference', () => {
     const s = makeState({
       prestige: { phenomenaCaught: { nucleosynthesis: 4 }, autobuyOff: ['quantum'] },
     });
@@ -385,13 +392,18 @@ describe('frente 1 fields', () => {
       stats: {
         ...s.stats,
         playTimeSeconds: 50,
-        phenomenon: { era: 'quantum', appearedAt: 45 },
-        nextPhenomenonAt: null,
+        phenomena: [
+          { era: 'quantum' as const, appearedAt: 41, n: 1, slot: 2 },
+          { era: 'quantum' as const, appearedAt: 45, n: 2, slot: 0 },
+          { era: 'quantum' as const, appearedAt: 49, n: 3, slot: 3 },
+        ],
+        nextPhenomenonAt: 70,
         phenomenaSeen: 3,
       },
     };
     const loaded = roundTrip(busy)!;
-    expect(loaded.state.stats.phenomenon).toEqual({ era: 'quantum', appearedAt: 45 });
+    expect(loaded.state.stats.phenomena).toEqual(busy.stats.phenomena);
+    expect(loaded.state.stats.nextPhenomenonAt).toBe(70);
     expect(loaded.state.stats.phenomenaSeen).toBe(3);
     expect(loaded.state.prestige.phenomenaCaught.nucleosynthesis).toBe(4);
     expect(loaded.state.prestige.autobuyOff).toEqual(['quantum']);
@@ -405,20 +417,101 @@ describe('frente 1 fields', () => {
     expect(roundTrip(s)!.state.prestige.autobuyOff).toEqual(['quantum']);
   });
 
-  it('repairs a phenomenon that makes no sense instead of dropping the save', () => {
+  it('repairs phenomena that make no sense instead of dropping the save', () => {
     const env = JSON.parse(
       JSON.stringify(
         encodeSave({ state: makeState(), pendingEvents: [] }, { sequence: 1, savedAt: 1 }),
       ),
     );
-    env.state.stats.phenomenon = { era: 'nope', appearedAt: 1 };
+    env.state.stats.phenomena = [{ era: 'nope', appearedAt: 1, n: 1, slot: 0 }];
     env.state.stats.nextPhenomenonAt = 'soon';
     env.state.stats.phenomenaSeen = -2;
     const loaded = decodeSave(env)!;
     expect(loaded).not.toBeNull();
-    expect(loaded.state.stats.phenomenon).toBeNull();
+    expect(loaded.state.stats.phenomena).toEqual([]);
     expect(loaded.state.stats.nextPhenomenonAt).toBeNull();
     expect(loaded.state.stats.phenomenaSeen).toBe(0);
+  });
+
+  describe('visible phenomena with corrupt data', () => {
+    const good = { era: 'quantum', appearedAt: 40, n: 1, slot: 0 };
+    const load = (phenomena: unknown, extra: Record<string, unknown> = {}) => {
+      const env = JSON.parse(
+        JSON.stringify(
+          encodeSave(
+            {
+              state: withStats(makeState(), { playTimeSeconds: 50, phenomenaSeen: 5 }),
+              pendingEvents: [],
+            },
+            { sequence: 1, savedAt: 1 },
+          ),
+        ),
+      );
+      env.state.stats.phenomena = phenomena;
+      Object.assign(env.state.stats, extra);
+      const loaded = decodeSave(env);
+      expect(loaded).not.toBeNull();
+      return loaded!.state.stats.phenomena;
+    };
+
+    it('keeps each good element and drops each bad one separately', () => {
+      expect(
+        load([
+          good,
+          { ...good, n: 2, slot: 9 },
+          { ...good, n: 2.5, slot: 1 },
+          { ...good, n: 0, slot: 1 },
+          { ...good, n: 6, slot: 1 },
+          { ...good, n: 2, slot: 1, appearedAt: 51 },
+          { ...good, n: 2, slot: 1, appearedAt: -3 },
+          { ...good, n: 2, slot: 1, appearedAt: 'x' },
+          { ...good, n: 2, slot: 1, era: 'stellarr' },
+          null,
+          7,
+          'three',
+          { ...good, n: 3, slot: 2 },
+        ]),
+      ).toEqual([good, { ...good, n: 3, slot: 2 }]);
+    });
+
+    it('drops a repeated n or a repeated quadrant, and what exceeds maxVisible', () => {
+      expect(load([good, { ...good, slot: 1 }])).toEqual([good]);
+      expect(load([good, { ...good, n: 2 }])).toEqual([good]);
+      const four = [0, 1, 2, 3].map((i) => ({ ...good, n: i + 1, slot: i }));
+      expect(load(four)).toEqual(four.slice(0, PHENOMENON.maxVisible));
+    });
+
+    it('a missing or non-array list loads as none', () => {
+      expect(load(undefined)).toEqual([]);
+      expect(load('many')).toEqual([]);
+      expect(load({ 0: good })).toEqual([]);
+    });
+
+    it('a save with the old single `phenomenon` field loads with the progress intact', () => {
+      const env = JSON.parse(
+        JSON.stringify(
+          encodeSave(
+            {
+              state: makeState({
+                generators: { fluctuation: 12 },
+                upgrades: ['quantumFoamBursts'],
+              }),
+              pendingEvents: [],
+            },
+            { sequence: 1, savedAt: 1 },
+          ),
+        ),
+      );
+      delete env.state.stats.phenomena;
+      env.state.stats.phenomenon = { era: 'quantum', appearedAt: 0 };
+      const loaded = decodeSave(env)!;
+      expect(loaded).not.toBeNull();
+      expect(loaded.state.stats.phenomena).toEqual([]);
+      expect(loaded.state.generators.fluctuation.toNumber()).toBe(12);
+      expect(loaded.state.upgrades).toEqual(['quantumFoamBursts']);
+      expect(isStateValid(loaded.state)).toBe(true);
+      expect('phenomenon' in loaded.state.stats).toBe(false);
+    });
   });
 
   it('drops the slot when a lifetime counter is corrupt', () => {

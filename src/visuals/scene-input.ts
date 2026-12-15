@@ -1,4 +1,10 @@
-import { GENERATORS_BY_ERA, PHENOMENON, type EraId, type GameState } from '@/engine';
+import {
+  GENERATORS_BY_ERA,
+  PHENOMENON,
+  type ActivePhenomenon,
+  type EraId,
+  type GameState,
+} from '@/engine';
 import { actorsFor, specialsFor, type Actor } from './actors';
 import { cosmosStage } from './cosmos-stage';
 import type { SceneInput, ScenePhenomenon } from './cosmos/types';
@@ -18,6 +24,23 @@ export interface SceneFlags {
 }
 
 /**
+ * El fenómeno que cuenta ahora: el primero de la lista (por orden de aparición) que se dibuja en
+ * la escena de `sceneEra`. Dibujo, toque y botón accesible parten de este mismo. Mientras la
+ * escena y la caza no soporten varios a la vez, es el único que se ve y se caza.
+ */
+export function sceneActivePhenomenon(
+  state: GameState,
+  sceneEra: EraId = cosmosStage(state).era,
+): ActivePhenomenon | null {
+  if (!state.bigBangDone) return null;
+  return (
+    state.stats.phenomena.find(
+      (p) => isPhenomenonEra(p.era) && phenomenonOnScene(p.era, sceneEra),
+    ) ?? null
+  );
+}
+
+/**
  * El fenómeno visible como lo dibuja la escena: su era, su lugar en la zona, su id y cuánto lleva
  * visible. Es LA regla de "lo que se ve es lo que se caza": el dibujo, el toque y el botón
  * accesible salen de acá. El renderer solo dibuja el fenómeno que corresponde a la escena (el de
@@ -28,15 +51,8 @@ export function scenePhenomenon(
   state: GameState,
   sceneEra: EraId = cosmosStage(state).era,
 ): ScenePhenomenon | null {
-  const p = state.stats.phenomenon;
-  if (
-    p === null ||
-    !state.bigBangDone ||
-    !isPhenomenonEra(p.era) ||
-    !phenomenonOnScene(p.era, sceneEra)
-  ) {
-    return null;
-  }
+  const p = sceneActivePhenomenon(state, sceneEra);
+  if (p === null || !isPhenomenonEra(p.era)) return null;
   const id = phenomenonSeed(state.prestige.crunches, p.appearedAt);
   const spot = phenomenonSpot(id);
   // Siempre finito y dentro de su vida: un reloj raro no rompe la escena.

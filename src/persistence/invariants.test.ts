@@ -47,6 +47,10 @@ interface Counters {
   autobuyToggles: number;
   offline: number;
   roundTrips: number;
+  /** Cuántos fenómenos hubo a la vez como máximo. */
+  mostVisible: number;
+  /** Guardados con más de un fenómeno a la vista: el viaje de ida y vuelta los trajo intactos. */
+  roundTripsWithSeveral: number;
 }
 
 /** Juega al azar con las acciones de la Fase 6b; guarda y carga cada tanto y compara byte a byte. */
@@ -63,6 +67,8 @@ function run(
     autobuyToggles: 0,
     offline: 0,
     roundTrips: 0,
+    mostVisible: 0,
+    roundTripsWithSeveral: 0,
   };
   let state = start;
   for (let i = 0; i < steps; i++) {
@@ -79,8 +85,14 @@ function run(
     } else if (roll < 0.56) {
       state = setAutobuy(state, pick(ERA_IDS), random() < 0.7);
       counters.autobuyToggles++;
-    } else if (roll < 0.6) state = catchPhenomenon(state);
-    else if (roll < 0.62) state = redHotBurst(state);
+    } else if (roll < 0.6) {
+      // Caza uno al azar de los visibles (o uno que no está: no cambia nada).
+      const seen = state.stats.phenomena;
+      state = catchPhenomenon(
+        state,
+        seen.length > 0 && random() < 0.9 ? pick(seen).n : state.stats.phenomenaSeen + 1,
+      );
+    } else if (roll < 0.62) state = redHotBurst(state);
     else if (roll < 0.63) state = buyTier(state, pick(TIERED_UPGRADE_IDS));
     else if (roll < 0.635) {
       const crunched = bigCrunch(state);
@@ -99,15 +111,18 @@ function run(
       state = result.state;
     }
     if (!isStateValid(state)) throw new Error(`invalid state at ${where}`);
+    counters.mostVisible = Math.max(counters.mostVisible, state.stats.phenomena.length);
     if (caught(state) < caught(before) && state.prestige.crunches === before.prestige.crunches) {
       throw new Error(`phenomena caught went down at ${where}`);
     }
     if (caught(state) > caught(before)) counters.catches++;
-    if (i % 25 === 0) {
+    // Además, con varios fenómenos a la vista se guarda más seguido: ese es el caso a cubrir.
+    if (i % 25 === 0 || state.stats.phenomena.length > 1) {
       const json = encode(state);
       const loaded = decodeSave(migrate(JSON.parse(json)));
       if (loaded === null) throw new Error(`save did not load at ${where}`);
       if (encode(loaded.state) !== json) throw new Error(`save round trip differs at ${where}`);
+      if (state.stats.phenomena.length > 1) counters.roundTripsWithSeveral++;
       counters.roundTrips++;
     }
   }
@@ -130,7 +145,9 @@ describe('Phase 6b actions: random play with save round trips', () => {
     expect(counters.offline).toBeGreaterThan(0);
   });
 
-  it('exercised catches and Big Crunches across the seeds', () => {
+  it('exercised several phenomena at once, catches and Big Crunches across the seeds', () => {
+    expect(Math.max(...all.map((c) => c.mostVisible))).toBeGreaterThan(1);
+    expect(all.reduce((n, c) => n + c.roundTripsWithSeveral, 0)).toBeGreaterThan(0);
     expect(all.reduce((n, c) => n + c.catches, 0)).toBeGreaterThan(0);
     expect(all.reduce((n, c) => n + c.crunches, 0)).toBeGreaterThan(0);
   });

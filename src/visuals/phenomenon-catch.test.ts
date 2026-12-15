@@ -12,8 +12,8 @@ beforeEach(() => resetUiStore());
 /** Cuántica con fenómenos y uno ya visible. */
 function withPhenomenon(): GameState {
   let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
-  for (let i = 0; i < 200 && s.stats.phenomenon === null; i++) s = tick(s, 1).state;
-  if (s.stats.phenomenon === null) throw new Error('no phenomenon');
+  for (let i = 0; i < 200 && s.stats.phenomena.length === 0; i++) s = tick(s, 1).state;
+  if (s.stats.phenomena.length === 0) throw new Error('no phenomenon');
   return s;
 }
 
@@ -34,7 +34,7 @@ describe('createPhenomenonCatch', () => {
     const center = phenomenonCenter(useGameStore.getState().game, zone)!;
     const near = { x: center.x + PHENOMENON_HIT_DP * 0.7, y: center.y };
     expect(createPhenomenonCatch(d)(near)).toBe(true);
-    expect(useGameStore.getState().game.stats.phenomenon).toBeNull();
+    expect(useGameStore.getState().game.stats.phenomena).toEqual([]);
     expect(useGameStore.getState().game.prestige.phenomenaCaught.quantum).toBe(1);
     expect(d.emit).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'phenomenonCaught', era: 'quantum' }),
@@ -50,7 +50,7 @@ describe('createPhenomenonCatch', () => {
     expect(createPhenomenonCatch(d)({ x: center.x + PHENOMENON_HIT_DP * 2, y: center.y })).toBe(
       false,
     );
-    expect(useGameStore.getState().game.stats.phenomenon).not.toBeNull();
+    expect(useGameStore.getState().game.stats.phenomena).toHaveLength(1);
   });
 
   it('the screen reader catches it without coordinates; nothing to catch is false', () => {
@@ -64,7 +64,11 @@ describe('createPhenomenonCatch', () => {
     // Un fenómeno de una era que la escena todavía no alcanzó no se dibuja, así que no se caza.
     const early: GameState = {
       ...s,
-      stats: { ...s.stats, phenomenon: { era: 'stellar', appearedAt: s.stats.playTimeSeconds } },
+      stats: {
+        ...s.stats,
+        phenomena: [{ era: 'stellar', appearedAt: s.stats.playTimeSeconds, n: 1, slot: 0 }],
+        phenomenaSeen: 1,
+      },
     };
     resetGameStore(early);
     const d = deps();
@@ -101,7 +105,8 @@ describe('catching in the planet era', () => {
       stats: {
         ...base.stats,
         playTimeSeconds: 40,
-        phenomenon: { era: 'stellar', appearedAt: 35 },
+        phenomena: [{ era: 'stellar', appearedAt: 35, n: 1, slot: 0 }],
+        phenomenaSeen: 1,
       },
     };
     resetGameStore(s);
@@ -112,5 +117,30 @@ describe('catching in the planet era', () => {
     expect(d.emit).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'phenomenonCaught', era: 'stellar' }),
     );
+  });
+});
+
+describe('catching with several phenomena visible (until the scene draws them all)', () => {
+  it('draws, taps and the button all agree: the first one on the scene, caught by its own number', () => {
+    const base = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
+    const s: GameState = {
+      ...base,
+      stats: {
+        ...base.stats,
+        playTimeSeconds: 40,
+        phenomenaSeen: 3,
+        // El primero es de una era que la escena cuántica no dibuja: no cuenta.
+        phenomena: [
+          { era: 'stellar', appearedAt: 35, n: 1, slot: 0 },
+          { era: 'quantum', appearedAt: 36, n: 2, slot: 1 },
+          { era: 'quantum', appearedAt: 37, n: 3, slot: 3 },
+        ],
+      },
+    };
+    resetGameStore(s);
+    expect(createPhenomenonCatch(deps())(null)).toBe(true);
+    const after = useGameStore.getState().game;
+    expect(after.stats.phenomena.map((p) => p.n)).toEqual([1, 3]);
+    expect(after.prestige.phenomenaCaught.quantum).toBe(1);
   });
 });

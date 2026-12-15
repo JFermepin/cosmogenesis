@@ -4,12 +4,14 @@ import {
   CONSTANT_LEVELS,
   ERA_IDS,
   PERMANENT_UPGRADE_IDS,
+  PHENOMENON,
+  PHENOMENON_SLOTS,
   TIERED_UPGRADES,
   TIERED_UPGRADE_IDS,
   type TieredUpgradeId,
 } from './content';
 import { isValidDecimal, type Decimal } from './decimal';
-import type { GameState } from './state';
+import type { ActivePhenomenon, GameState } from './state';
 
 function allValidAndNonNegative(values: Decimal[]): boolean {
   return values.every((v) => isValidDecimal(v) && v.gte(0));
@@ -36,19 +38,44 @@ function knownUniqueIds(ids: readonly string[], known: readonly string[]): boole
   return ids.every((id) => known.includes(id)) && new Set(ids).size === ids.length;
 }
 
+/**
+ * Los fenómenos a la vista: como mucho `maxVisible`, cada uno de una era conocida, aparecido ya
+ * y numerado dentro de lo visto, en un cuadrante que existe; ni `n` ni cuadrante repetidos.
+ */
+function visiblePhenomenaValid(
+  phenomena: readonly ActivePhenomenon[],
+  seen: number,
+  playTimeSeconds: number,
+): boolean {
+  return (
+    phenomena.length <= PHENOMENON.maxVisible &&
+    phenomena.every(
+      (p) =>
+        ERA_IDS.includes(p.era) &&
+        Number.isFinite(p.appearedAt) &&
+        p.appearedAt >= 0 &&
+        p.appearedAt <= playTimeSeconds &&
+        Number.isInteger(p.n) &&
+        p.n >= 1 &&
+        p.n <= seen &&
+        Number.isInteger(p.slot) &&
+        p.slot >= 0 &&
+        p.slot < PHENOMENON_SLOTS,
+    ) &&
+    new Set(phenomena.map((p) => p.n)).size === phenomena.length &&
+    new Set(phenomena.map((p) => p.slot)).size === phenomena.length
+  );
+}
+
 /** Fenómenos y autocompra: contadores enteros ≥ 0, tiempos finitos y eras conocidas. */
 function phenomenaValid(state: GameState): boolean {
-  const { phenomenon, nextPhenomenonAt, phenomenaSeen, playTimeSeconds } = state.stats;
+  const { phenomena, nextPhenomenonAt, phenomenaSeen, playTimeSeconds } = state.stats;
   const { phenomenaCaught, autobuyOff } = state.prestige;
   return (
     Number.isInteger(phenomenaSeen) &&
     phenomenaSeen >= 0 &&
     (nextPhenomenonAt === null || (Number.isFinite(nextPhenomenonAt) && nextPhenomenonAt >= 0)) &&
-    (phenomenon === null ||
-      (ERA_IDS.includes(phenomenon.era) &&
-        Number.isFinite(phenomenon.appearedAt) &&
-        phenomenon.appearedAt >= 0 &&
-        phenomenon.appearedAt <= playTimeSeconds)) &&
+    visiblePhenomenaValid(phenomena, phenomenaSeen, playTimeSeconds) &&
     ERA_IDS.every((id) => Number.isInteger(phenomenaCaught[id]) && phenomenaCaught[id] >= 0) &&
     knownUniqueIds(autobuyOff, ERA_IDS)
   );

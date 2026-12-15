@@ -4,7 +4,7 @@ import { useUiStore } from '@/store/ui-store';
 import { gainedResources } from './burst';
 import type { ScenePhenomenon } from './cosmos/types';
 import { isOnPhenomenon } from './phenomenon-spot';
-import { scenePhenomenon } from './scene-input';
+import { sceneActivePhenomenon, scenePhenomenon } from './scene-input';
 import type { Point, SequenceKind, VisualEvent } from './visual-events';
 
 export interface CatchDeps {
@@ -48,7 +48,10 @@ export function createPhenomenonCatch(deps: CatchDeps) {
     if (p === null) return false;
     const center = deps.zoneToCanvas({ x: p.x, y: p.y });
     if (at !== null && !isOnPhenomenon(at, center)) return false;
-    store.catchPhenomenon();
+    // El mismo que dibuja la escena (`catchablePhenomenon`), por su número de orden.
+    const active = sceneActivePhenomenon(before);
+    if (active === null) return false;
+    store.catchPhenomenon(active.n);
     const after = useGameStore.getState().game;
     if (after === before) return false;
     deps.emit({ type: 'phenomenonCaught', era: p.era, x: center.x, y: center.y });

@@ -30,8 +30,8 @@ const ZONE = { x: 0, y: 100, width: 400, height: 600 };
 
 function withPhenomenon(): GameState {
   let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
-  for (let i = 0; i < 200 && s.stats.phenomenon === null; i++) s = tick(s, 1).state;
-  if (s.stats.phenomenon === null) throw new Error('no phenomenon');
+  for (let i = 0; i < 200 && s.stats.phenomena.length === 0; i++) s = tick(s, 1).state;
+  if (s.stats.phenomena.length === 0) throw new Error('no phenomenon');
   return s;
 }
 
@@ -55,9 +55,9 @@ describe('CosmosZone catching a phenomenon for real', () => {
     });
     const after = useGameStore.getState().game;
     expect(after.prestige.phenomenaCaught.quantum).toBe(1);
-    expect(after.stats.phenomenon).toBeNull();
+    expect(after.stats.phenomena).toEqual([]);
     // Exactamente la recompensa del engine: ni un toque más.
-    expect(energy(after)).toBe(energy(catchPhenomenon(game)));
+    expect(energy(after)).toBe(energy(catchPhenomenon(game, game.stats.phenomena[0].n)));
     const items = useFxStore.getState().items;
     expect(
       items.some(
@@ -77,7 +77,7 @@ describe('CosmosZone catching a phenomenon for real', () => {
       nativeEvent: { locationX: 0, locationY: 0 },
     });
     const after = useGameStore.getState().game;
-    expect(after.stats.phenomenon).not.toBeNull();
+    expect(after.stats.phenomena).toHaveLength(1);
     expect(after.prestige.phenomenaCaught.quantum).toBe(0);
     expect(energy(after)).toBe(energy(tap(game, 0)));
     expect(jest.mocked(emitVisual).mock.calls.map(([e]) => e.type)).toEqual(['tap']);
@@ -91,7 +91,9 @@ describe('CosmosZone catching a phenomenon for real', () => {
     const action = { nativeEvent: { actionName: 'activate' } };
     await fireEvent(button, 'accessibilityAction', action);
     expect(useGameStore.getState().game.prestige.phenomenaCaught.quantum).toBe(1);
-    expect(energy(useGameStore.getState().game)).toBe(energy(catchPhenomenon(game)));
+    expect(energy(useGameStore.getState().game)).toBe(
+      energy(catchPhenomenon(game, game.stats.phenomena[0].n)),
+    );
     expect(screen.queryByLabelText(es.universe.catchPhenomenon)).toBeNull();
   });
 });

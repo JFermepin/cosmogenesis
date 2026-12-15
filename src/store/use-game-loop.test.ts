@@ -28,17 +28,18 @@ jest.mock('react-native', () => ({
 
 let now = 0;
 let advance: jest.Mock;
-let phenomenon: unknown = null;
+let phenomena: { era: string; appearedAt: number; n: number; slot: number }[] = [];
+const shown = (n: number, slot = n - 1) => ({ era: 'quantum', appearedAt: 0, n, slot });
 beforeEach(() => {
   jest.useFakeTimers();
   now = 0;
-  phenomenon = null;
+  phenomena = [];
   jest.spyOn(performance, 'now').mockImplementation(() => now);
   advance = jest.fn();
   jest.spyOn(useGameStore, 'getState').mockReturnValue({
     advance,
     get game() {
-      return { stats: { phenomenon } };
+      return { stats: { phenomena } };
     },
   } as never);
   mockAppState.currentState = 'active';
@@ -103,7 +104,7 @@ describe('useGameLoop', () => {
     it('stops the rest of the tick when a phenomenon appears and goes on at x1', () => {
       useUiStore.getState().setDevSpeed(100);
       advance.mockImplementationOnce(() => {
-        phenomenon = { era: 'quantum', appearedAt: 0 };
+        phenomena = [shown(1)];
       });
       tick();
       expect(advance).toHaveBeenCalledTimes(1);
@@ -119,10 +120,10 @@ describe('useGameLoop', () => {
 
     it('drops to x1 while a phenomenon is visible and goes back when it leaves', () => {
       useUiStore.getState().setDevSpeed(10);
-      phenomenon = { era: 'quantum', appearedAt: 0 };
+      phenomena = [shown(1), shown(2)];
       tick();
       expect(advance.mock.calls[0][0]).toBeCloseTo(TICK_MS / 1000);
-      phenomenon = null;
+      phenomena = [];
       tick();
       expect(advance.mock.calls[1][0]).toBeCloseTo((TICK_MS / 1000) * 10);
     });

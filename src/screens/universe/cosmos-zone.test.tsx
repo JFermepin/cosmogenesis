@@ -39,8 +39,8 @@ describe('CosmosZone', () => {
 /** Cuántica con fenómenos y uno ya visible. */
 function withPhenomenon(): GameState {
   let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
-  for (let i = 0; i < 200 && s.stats.phenomenon === null; i++) s = tick(s, 1).state;
-  if (s.stats.phenomenon === null) throw new Error('no phenomenon');
+  for (let i = 0; i < 200 && s.stats.phenomena.length === 0; i++) s = tick(s, 1).state;
+  if (s.stats.phenomena.length === 0) throw new Error('no phenomenon');
   return s;
 }
 
@@ -49,7 +49,7 @@ const catchLabel = es.universe.catchPhenomenon;
 
 /** Centro del fenómeno en coordenadas de ventana, con la zona `zone`. */
 function centerOf(game: GameState, zone = ZONE) {
-  const p = game.stats.phenomenon!;
+  const p = game.stats.phenomena[0];
   const spot = phenomenonSpot(phenomenonSeed(game.prestige.crunches, p.appearedAt));
   return { x: zone.x + spot.x * zone.width, y: zone.y + spot.y * zone.height };
 }
@@ -101,7 +101,7 @@ describe('CosmosZone phenomenon button', () => {
       ...game,
       stats: {
         ...game.stats,
-        phenomenon: { era: 'stellar', appearedAt: game.stats.phenomenon!.appearedAt },
+        phenomena: [{ ...game.stats.phenomena[0], era: 'stellar' }],
       },
     });
     await render(<CosmosZone />);

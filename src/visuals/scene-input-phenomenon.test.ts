@@ -54,7 +54,12 @@ function busy(appearedAt: number, now: number, era: 'quantum' | 'nucleosynthesis
   const s = makeState();
   return {
     ...s,
-    stats: { ...s.stats, playTimeSeconds: now, phenomenon: { era, appearedAt } },
+    stats: {
+      ...s.stats,
+      playTimeSeconds: now,
+      phenomena: [{ era, appearedAt, n: 1, slot: 0 }],
+      phenomenaSeen: 1,
+    },
   } as GameState;
 }
 
@@ -100,7 +105,10 @@ describe('scenePhenomenon', () => {
     expect(scenePhenomenon({ ...busy(33, 40), bigBangDone: false })).toBeNull();
     const early = {
       ...busy(33, 40),
-      stats: { ...busy(33, 40).stats, phenomenon: { era: 'stellar' as const, appearedAt: 33 } },
+      stats: {
+        ...busy(33, 40).stats,
+        phenomena: [{ era: 'stellar' as const, appearedAt: 33, n: 1, slot: 0 }],
+      },
     };
     expect(scenePhenomenon(early)).toBeNull();
   });
@@ -114,7 +122,8 @@ describe('scenePhenomenon in the planet era', () => {
       stats: {
         ...s.stats,
         playTimeSeconds: 40,
-        phenomenon: { era: 'stellar' as const, appearedAt: 35 },
+        phenomena: [{ era: 'stellar' as const, appearedAt: 35, n: 1, slot: 0 }],
+        phenomenaSeen: 1,
       },
     } as GameState;
     expect(sceneInputFrom(state, flags).era).toBe('planet');
@@ -122,7 +131,10 @@ describe('scenePhenomenon in the planet era', () => {
     // Uno de una era anterior también sigue (hasta comprar los de la nueva).
     const old = {
       ...state,
-      stats: { ...state.stats, phenomenon: { era: 'quantum' as const, appearedAt: 35 } },
+      stats: {
+        ...state.stats,
+        phenomena: [{ era: 'quantum' as const, appearedAt: 35, n: 1, slot: 0 }],
+      },
     };
     expect(scenePhenomenon(old)).toEqual(expect.objectContaining({ era: 'quantum' }));
   });

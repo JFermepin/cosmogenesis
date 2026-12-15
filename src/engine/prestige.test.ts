@@ -391,7 +391,10 @@ describe('Big Crunch and the frente 1 state', () => {
       stats: {
         ...s.stats,
         playTimeSeconds: 100,
-        phenomenon: { era: 'quantum' as const, appearedAt: 95 },
+        phenomena: [
+          { era: 'quantum' as const, appearedAt: 95, n: 3, slot: 1 },
+          { era: 'quantum' as const, appearedAt: 96, n: 4, slot: 2 },
+        ],
         nextPhenomenonAt: null,
         phenomenaSeen: 4,
       },
@@ -399,7 +402,7 @@ describe('Big Crunch and the frente 1 state', () => {
     const next = bigCrunch(busy);
     expect(next.prestige.phenomenaCaught.quantum).toBe(3);
     expect(next.prestige.autobuyOff).toEqual(['stellar']);
-    expect(next.stats.phenomenon).toBeNull();
+    expect(next.stats.phenomena).toEqual([]);
     expect(next.stats.nextPhenomenonAt).toBeNull();
     expect(next.stats.phenomenaSeen).toBe(0);
   });

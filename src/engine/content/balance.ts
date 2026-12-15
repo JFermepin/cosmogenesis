@@ -14,15 +14,24 @@ export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> = 
 };
 
 /**
- * Fenómenos: cada cuánto aparecen (segundos de juego, ± jitter), cuánto quedan visibles y
- * cuántos segundos de producción de todo el universo paga atrapar uno.
+ * Fenómenos al azar: cada uno llega por su cuenta. `intervalSeconds` es la espera media (la
+ * mejora de frecuencia la multiplica); la espera real es exponencial, acotada a
+ * [`minDelaySeconds`, `maxDelayFactor` × media]. El primero de cada universo llega a los
+ * `firstDelaySeconds`. Hay como mucho `maxVisible` a la vez, cada uno visible `visibleSeconds`, y
+ * atrapar uno paga `rewardSeconds` de producción de todo el universo.
  */
 export const PHENOMENON = {
   intervalSeconds: 45,
-  jitter: 0.3,
+  minDelaySeconds: 2,
+  maxDelayFactor: 3,
+  firstDelaySeconds: 10,
+  maxVisible: 3,
   visibleSeconds: 10,
   rewardSeconds: 22,
 } as const;
+
+/** Cuadrantes en que se divide la zona del cosmos: cada fenómeno visible ocupa uno distinto. */
+export const PHENOMENON_SLOTS = 4;
 
 /** Cantidades de un generador que multiplican su producción por THRESHOLD_FACTOR (Fase 6). */
 export const GENERATOR_THRESHOLDS = [10, 25, 50, 100] as const;

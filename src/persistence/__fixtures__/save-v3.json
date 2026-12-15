@@ -50,8 +50,11 @@
       "playTimeSeconds": 3600,
       "starsProduced": "50",
       "lastBurstAt": 3500,
-      "phenomenon": { "era": "stellar", "appearedAt": 3590 },
-      "nextPhenomenonAt": null,
+      "phenomena": [
+        { "era": "stellar", "appearedAt": 3590, "n": 6, "slot": 2 },
+        { "era": "stellar", "appearedAt": 3595, "n": 7, "slot": 0 }
+      ],
+      "nextPhenomenonAt": 3640,
       "phenomenaSeen": 7
     },
     "prestige": {

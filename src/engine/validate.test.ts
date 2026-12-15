@@ -1,5 +1,6 @@
+import { PHENOMENON, PHENOMENON_SLOTS } from './content';
 import { D } from './decimal';
-import { createInitialState } from './state';
+import { createInitialState, type GameState } from './state';
 import { makeState } from './testing';
 import { isStateValid } from './validate';
 
@@ -184,15 +185,33 @@ describe('phenomena invariants', () => {
     expect(isStateValid({ ...s, stats: { ...s.stats, phenomenaSeen: -1 } })).toBe(false);
     expect(isStateValid({ ...s, stats: { ...s.stats, nextPhenomenonAt: NaN } })).toBe(false);
     expect(isStateValid({ ...s, stats: { ...s.stats, nextPhenomenonAt: -1 } })).toBe(false);
+    const withPhenomena = (phenomena: GameState['stats']['phenomena'], seen = 3): GameState => ({
+      ...s,
+      stats: { ...s.stats, playTimeSeconds: 50, phenomenaSeen: seen, phenomena },
+    });
+    const ok = { era: 'quantum', appearedAt: 45, n: 1, slot: 0 } as const;
+    expect(isStateValid(withPhenomena([]))).toBe(true);
     expect(
-      isStateValid({
-        ...s,
-        stats: {
-          ...s.stats,
-          phenomenon: { era: 'quantum', appearedAt: s.stats.playTimeSeconds + 1 },
-        },
-      }),
-    ).toBe(false);
+      isStateValid(withPhenomena([ok, { ...ok, n: 2, slot: 1 }, { ...ok, n: 3, slot: 3 }])),
+    ).toBe(true);
+    expect(isStateValid(withPhenomena([{ ...ok, appearedAt: 51 }]))).toBe(false);
+    expect(isStateValid(withPhenomena([{ ...ok, appearedAt: -1 }]))).toBe(false);
+    expect(isStateValid(withPhenomena([{ ...ok, era: 'nope' as never }]))).toBe(false);
+    expect(isStateValid(withPhenomena([{ ...ok, n: 0 }]))).toBe(false);
+    expect(isStateValid(withPhenomena([{ ...ok, n: 1.5 }]))).toBe(false);
+    expect(isStateValid(withPhenomena([{ ...ok, n: 4 }]))).toBe(false);
+    expect(isStateValid(withPhenomena([{ ...ok, slot: PHENOMENON_SLOTS }]))).toBe(false);
+    expect(isStateValid(withPhenomena([{ ...ok, slot: -1 }]))).toBe(false);
+    expect(isStateValid(withPhenomena([{ ...ok, slot: 0.5 }]))).toBe(false);
+    // `n` o cuadrante repetidos, o más de los que caben.
+    expect(isStateValid(withPhenomena([ok, { ...ok, slot: 1 }]))).toBe(false);
+    expect(isStateValid(withPhenomena([ok, { ...ok, n: 2 }]))).toBe(false);
+    const many = Array.from({ length: PHENOMENON.maxVisible + 1 }, (_, i) => ({
+      ...ok,
+      n: i + 1,
+      slot: i,
+    }));
+    expect(isStateValid(withPhenomena(many, many.length))).toBe(false);
     expect(
       isStateValid({
         ...s,

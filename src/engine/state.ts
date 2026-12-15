@@ -56,10 +56,14 @@ export interface PrestigeState {
   autobuyOff: readonly EraId[];
 }
 
-/** Un fenómeno visible: de qué era es y cuándo apareció (tiempo de juego del universo). */
+/** Un fenómeno visible: de qué era es, cuándo apareció (tiempo de juego del universo) y dónde. */
 export interface ActivePhenomenon {
   era: EraId;
   appearedAt: number;
+  /** Número de orden en el universo (`phenomenaSeen` al aparecer): lo identifica. */
+  n: number;
+  /** Cuadrante que ocupa, 0..PHENOMENON_SLOTS - 1. Dos visibles nunca comparten. */
+  slot: number;
 }
 
 export interface GameState {
@@ -91,11 +95,11 @@ export interface GameState {
     starsProduced: Decimal;
     /** playTimeSeconds de la última ráfaga al rojo vivo; null si no hubo en este universo. */
     lastBurstAt: number | null;
-    /** Fenómeno visible ahora; null si no hay. */
-    phenomenon: ActivePhenomenon | null;
+    /** Fenómenos visibles ahora, por orden de aparición (como mucho `PHENOMENON.maxVisible`). */
+    phenomena: readonly ActivePhenomenon[];
     /** Cuándo aparece el próximo (tiempo de juego); null si no hay uno programado. */
     nextPhenomenonAt: number | null;
-    /** Fenómenos que aparecieron en este universo (semilla del jitter). */
+    /** Fenómenos que aparecieron en este universo (semilla de la espera y del lugar). */
     phenomenaSeen: number;
   };
   prestige: PrestigeState;
@@ -161,7 +165,7 @@ export function createInitialState(): GameState {
       playTimeSeconds: 0,
       starsProduced: D(0),
       lastBurstAt: null,
-      phenomenon: null,
+      phenomena: [],
       nextPhenomenonAt: null,
       phenomenaSeen: 0,
     },

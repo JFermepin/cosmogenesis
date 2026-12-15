@@ -1,4 +1,12 @@
-import { GENERATORS, GENERATOR_IDS, PHENOMENON, TIERED_UPGRADES, type ResourceId } from './content';
+import {
+  GENERATORS,
+  GENERATOR_IDS,
+  PHENOMENON,
+  PHENOMENON_SLOTS,
+  TIERED_UPGRADES,
+  type EraId,
+  type ResourceId,
+} from './content';
 import { D } from './decimal';
 import { productionPerSecond, resourceRatePerSecond } from './formulas';
 import { simulateOffline } from './offline';
@@ -13,7 +21,7 @@ import {
   restartPhenomena,
 } from './phenomena';
 import { bigCrunch, buyTier } from './prestige';
-import type { GameState } from './state';
+import type { ActivePhenomenon, GameState } from './state';
 import { makeState, type StateOverrides } from './testing';
 import { tick } from './tick';
 
@@ -21,15 +29,48 @@ import { tick } from './tick';
 const withFoam = (overrides: StateOverrides = {}) =>
   makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 }, ...overrides });
 
-/** Avanza de a 1 s hasta que aparezca un fenómeno (falla a los 200 s). */
-function untilPhenomenon(state: GameState): GameState {
+/** La espera más larga posible con la frecuencia base. */
+const MAX_DELAY = PHENOMENON.intervalSeconds * PHENOMENON.maxDelayFactor;
+
+const withStats = (state: GameState, stats: Partial<GameState['stats']>): GameState => ({
+  ...state,
+  stats: { ...state.stats, ...stats },
+});
+
+const phen = (
+  n: number,
+  slot: number,
+  appearedAt: number,
+  era: EraId = 'quantum',
+): ActivePhenomenon => ({ era, appearedAt, n, slot });
+
+/** Un estado en el segundo `now` con fenómenos ya a la vista y el próximo programado. */
+const shownAt = (
+  now: number,
+  phenomena: readonly ActivePhenomenon[],
+  nextPhenomenonAt: number | null,
+  overrides: StateOverrides = {},
+): GameState =>
+  withStats(withFoam(overrides), {
+    playTimeSeconds: now,
+    phenomena,
+    phenomenaSeen: phenomena.reduce((m, p) => Math.max(m, p.n), 0),
+    nextPhenomenonAt,
+  });
+
+/** Avanza de a `step` s hasta que aparezca un fenómeno (falla a los 400 s). */
+function untilPhenomenon(state: GameState, step = 1): GameState {
   let s = state;
-  for (let i = 0; i < 200; i++) {
-    s = tick(s, 1).state;
-    if (s.stats.phenomenon !== null) return s;
+  for (let i = 0; i < 400 / step; i++) {
+    s = tick(s, step).state;
+    if (s.stats.phenomena.length > 0) return s;
   }
-  throw new Error('no phenomenon in 200 s');
+  throw new Error('no phenomenon in 400 s');
 }
+
+/** Un paso barato del ciclo (sin producción): avanza el reloj y el ciclo de fenómenos. */
+const cycle = (state: GameState, dt: number): GameState =>
+  advancePhenomena(withStats(state, { playTimeSeconds: state.stats.playTimeSeconds + dt }), dt);
 
 const shownFrom = (state: GameState) => untilPhenomenon(tick(state, 1).state);
 
@@ -78,16 +119,39 @@ describe('phenomenon timing', () => {
     expect(phenomenonRandom(0, 0)).not.toBe(phenomenonRandom(0, 1));
   });
 
-  it('waits the interval ± jitter', () => {
+  it('the first phenomenon of a universe waits exactly firstDelaySeconds', () => {
     const s = withFoam();
-    for (let seen = 0; seen < 30; seen++) {
-      const d = phenomenonDelay({ ...s, stats: { ...s.stats, phenomenaSeen: seen } });
-      expect(d).toBeGreaterThanOrEqual(PHENOMENON.intervalSeconds * (1 - PHENOMENON.jitter));
-      expect(d).toBeLessThanOrEqual(PHENOMENON.intervalSeconds * (1 + PHENOMENON.jitter));
-    }
+    expect(s.stats.phenomenaSeen).toBe(0);
+    expect(phenomenonDelay(s)).toBe(PHENOMENON.firstDelaySeconds);
+    // También con la mejora de frecuencia: quien la compra ve enseguida qué compró.
+    const fast = withFoam({ prestige: { tieredLevels: { phenomenonFrequency: 3 } } });
+    expect(phenomenonDelay(fast)).toBe(PHENOMENON.firstDelaySeconds);
   });
 
-  it('the frequency upgrade multiplies the interval by its tier value', () => {
+  it('the later waits are exponential: mean near the interval, clamped to [min, max]', () => {
+    const s = withFoam();
+    const delays: number[] = [];
+    for (let crunches = 0; crunches < 20; crunches++) {
+      for (let seen = 1; seen <= 200; seen++) {
+        const state = withStats(withFoam({ prestige: { crunches } }), { phenomenaSeen: seen });
+        delays.push(phenomenonDelay(state));
+      }
+    }
+    expect(phenomenonDelay(withStats(s, { phenomenaSeen: 5 }))).toBe(
+      phenomenonDelay(withStats(s, { phenomenaSeen: 5 })),
+    );
+    expect(Math.min(...delays)).toBe(PHENOMENON.minDelaySeconds);
+    expect(Math.max(...delays)).toBe(MAX_DELAY);
+    const mean = delays.reduce((a, b) => a + b, 0) / delays.length;
+    // Acotar a [2, 3 × media] deja la media un poco por debajo de la nominal.
+    expect(mean).toBeGreaterThan(PHENOMENON.intervalSeconds * 0.85);
+    expect(mean).toBeLessThan(PHENOMENON.intervalSeconds * 1.05);
+    // Hay esperas muy cortas y muy largas: el ritmo no es regular.
+    expect(delays.filter((d) => d < 6).length / delays.length).toBeGreaterThan(0.05);
+    expect(delays.filter((d) => d > 100).length / delays.length).toBeGreaterThan(0.05);
+  });
+
+  it('the frequency upgrade multiplies the interval and the delays by its tier value', () => {
     const { tiers } = TIERED_UPGRADES.phenomenonFrequency;
     const rich = withFoam({ prestige: { singularities: D(1e6), totalSingularities: D(1e6) } });
     expect(phenomenonInterval(rich)).toBe(PHENOMENON.intervalSeconds);
@@ -96,6 +160,12 @@ describe('phenomenon timing', () => {
     expect(phenomenonInterval(one)).toBeCloseTo(
       PHENOMENON.intervalSeconds * Number(tiers[0].value),
     );
+    const longest = Math.max(
+      ...Array.from({ length: 400 }, (_, seen) =>
+        phenomenonDelay(withStats(one, { phenomenaSeen: seen + 1 })),
+      ),
+    );
+    expect(longest).toBeCloseTo(phenomenonInterval(one) * PHENOMENON.maxDelayFactor);
   });
 });
 
@@ -103,95 +173,211 @@ describe('phenomenon cycle in tick', () => {
   it('never appears without the phenomena upgrade of the current era', () => {
     let s = makeState({ generators: { fluctuation: 10 } });
     for (let i = 0; i < 300; i++) s = tick(s, 1).state;
-    expect(s.stats.phenomenon).toBeNull();
+    expect(s.stats.phenomena).toEqual([]);
     expect(s.stats.nextPhenomenonAt).toBeNull();
   });
 
-  it('schedules, appears within the jittered interval and counts what it showed', () => {
+  it('schedules the first one at firstDelaySeconds and shows it exactly then', () => {
     const scheduled = tick(withFoam(), 1).state;
-    expect(scheduled.stats.nextPhenomenonAt).not.toBeNull();
+    expect(scheduled.stats.nextPhenomenonAt).toBe(1 + PHENOMENON.firstDelaySeconds);
     const shown = untilPhenomenon(scheduled);
-    expect(shown.stats.phenomenon).toEqual({
-      era: 'quantum',
-      appearedAt: shown.stats.playTimeSeconds,
-    });
+    expect(shown.stats.playTimeSeconds).toBe(1 + PHENOMENON.firstDelaySeconds);
+    expect(shown.stats.phenomena).toEqual([
+      {
+        era: 'quantum',
+        appearedAt: shown.stats.playTimeSeconds,
+        n: 1,
+        slot: expect.any(Number),
+      },
+    ]);
     expect(shown.stats.phenomenaSeen).toBe(1);
-    expect(shown.stats.nextPhenomenonAt).toBeNull();
-    expect(shown.stats.playTimeSeconds).toBeLessThanOrEqual(
-      2 + PHENOMENON.intervalSeconds * (1 + PHENOMENON.jitter),
+    // El próximo se programa al aparecer uno, no al irse.
+    expect(shown.stats.nextPhenomenonAt!).toBeGreaterThanOrEqual(
+      shown.stats.playTimeSeconds + PHENOMENON.minDelaySeconds,
+    );
+    expect(shown.stats.nextPhenomenonAt!).toBeLessThanOrEqual(
+      shown.stats.playTimeSeconds + MAX_DELAY,
     );
   });
 
-  it('leaves after visibleSeconds and schedules the next one after that', () => {
+  it('leaves after visibleSeconds without touching the schedule', () => {
     let s = shownFrom(withFoam());
-    const appearedAt = s.stats.phenomenon!.appearedAt;
+    const { appearedAt } = s.stats.phenomena[0];
+    const next = s.stats.nextPhenomenonAt;
+    // Si el próximo cae dentro de la vida del primero, el test no mide solo la partida del primero.
+    expect(next).not.toBeNull();
+    s = withStats(s, { nextPhenomenonAt: appearedAt + 100 });
     for (let i = 0; i < PHENOMENON.visibleSeconds - 1; i++) s = tick(s, 1).state;
-    expect(s.stats.phenomenon).not.toBeNull();
+    expect(s.stats.phenomena).toHaveLength(1);
     s = tick(s, 1).state;
-    expect(s.stats.phenomenon).toBeNull();
-    expect(s.stats.nextPhenomenonAt!).toBeGreaterThan(appearedAt + PHENOMENON.visibleSeconds);
+    expect(s.stats.phenomena).toEqual([]);
+    expect(s.stats.nextPhenomenonAt).toBe(appearedAt + 100);
   });
 
-  it('varies the delay between universes but keeps it within the jitter', () => {
-    const delays = Array.from({ length: 30 }, (_, crunches) =>
-      phenomenonDelay(withFoam({ prestige: { crunches } })),
-    );
-    for (const d of delays) {
-      expect(d).toBeGreaterThanOrEqual(PHENOMENON.intervalSeconds * (1 - PHENOMENON.jitter));
-      expect(d).toBeLessThanOrEqual(PHENOMENON.intervalSeconds * (1 + PHENOMENON.jitter));
-    }
-    expect(new Set(delays).size).toBeGreaterThan(1);
-  });
-
-  it('keeps a phenomenon when the tick is exactly visibleSeconds, drops it above', () => {
-    const s = tick(withFoam(), 1).state;
-    const due: GameState = {
-      ...s,
-      stats: { ...s.stats, nextPhenomenonAt: s.stats.playTimeSeconds + 5 },
+  it('is deterministic: the same universe plays out the same way', () => {
+    const run = () => {
+      let s = withFoam();
+      const log: unknown[] = [];
+      for (let i = 0; i < 600; i++) {
+        s = cycle(s, 0.5);
+        log.push([s.stats.phenomena, s.stats.nextPhenomenonAt, s.stats.phenomenaSeen]);
+      }
+      return JSON.stringify(log);
     };
+    expect(run()).toBe(run());
+  });
+
+  it('is random: several at once, long gaps, never more than maxVisible, distinct quadrants', () => {
+    let maxAtOnce = 0;
+    let longestGap = 0;
+    let shortestGap = Infinity;
+    let appearances = 0;
+    for (const crunches of [0, 1, 2]) {
+      let s = withFoam({ prestige: { crunches } });
+      let lastSeen = s.stats.phenomenaSeen;
+      let lastAppearedAt = 0;
+      for (let i = 0; i < 60_000; i++) {
+        s = cycle(s, 0.5);
+        const { phenomena } = s.stats;
+        const slots = phenomena.map((p) => p.slot);
+        if (
+          phenomena.length > PHENOMENON.maxVisible ||
+          new Set(slots).size !== slots.length ||
+          slots.some((slot) => !(Number.isInteger(slot) && slot >= 0 && slot < PHENOMENON_SLOTS))
+        ) {
+          throw new Error(`bad visible list at ${s.stats.playTimeSeconds}`);
+        }
+        maxAtOnce = Math.max(maxAtOnce, phenomena.length);
+        if (s.stats.phenomenaSeen !== lastSeen) {
+          const now = s.stats.playTimeSeconds;
+          if (lastSeen > 0) {
+            longestGap = Math.max(longestGap, now - lastAppearedAt);
+            shortestGap = Math.min(shortestGap, now - lastAppearedAt);
+          }
+          appearances++;
+          lastSeen = s.stats.phenomenaSeen;
+          lastAppearedAt = now;
+        }
+      }
+    }
+    expect(appearances).toBeGreaterThan(1000);
+    expect(maxAtOnce).toBeGreaterThanOrEqual(2);
+    expect(longestGap).toBeGreaterThan(100);
+    expect(shortestGap).toBeLessThan(PHENOMENON.visibleSeconds / 2);
+  });
+
+  it('at max frequency three can be visible together', () => {
+    const levels = TIERED_UPGRADES.phenomenonFrequency.tiers.length;
+    let s = withFoam({ prestige: { tieredLevels: { phenomenonFrequency: levels } } });
+    let maxAtOnce = 0;
+    for (let i = 0; i < 40_000; i++) {
+      s = cycle(s, 0.5);
+      maxAtOnce = Math.max(maxAtOnce, s.stats.phenomena.length);
+    }
+    expect(maxAtOnce).toBe(PHENOMENON.maxVisible);
+  });
+
+  it('keeps a phenomenon when the tick is exactly visibleSeconds, drops everything above', () => {
+    const s = tick(withFoam(), 1).state;
+    const due = withStats(s, { nextPhenomenonAt: s.stats.playTimeSeconds + 5 });
     const exact = tick(due, PHENOMENON.visibleSeconds).state;
-    expect(exact.stats.phenomenon).toEqual({
-      era: 'quantum',
-      appearedAt: exact.stats.playTimeSeconds,
-    });
+    expect(exact.stats.phenomena).toHaveLength(1);
+    expect(exact.stats.phenomena[0].appearedAt).toBe(exact.stats.playTimeSeconds);
     const longer = tick(due, PHENOMENON.visibleSeconds + 0.5).state;
-    expect(longer.stats.phenomenon).toBeNull();
+    expect(longer.stats.phenomena).toEqual([]);
   });
 
-  it('a long tick (offline, background) drops the visible one and schedules from the end', () => {
-    const shown = shownFrom(withFoam());
-    const after = tick(shown, PHENOMENON.visibleSeconds + 5).state;
-    expect(after.stats.phenomenon).toBeNull();
+  it('a long tick (offline, background) drops all the visible ones and schedules from the end', () => {
+    const s = shownAt(100, [phen(1, 0, 95), phen(2, 1, 98)], 120);
+    const after = tick(s, PHENOMENON.visibleSeconds + 5).state;
+    expect(after.stats.phenomena).toEqual([]);
     expect(after.stats.nextPhenomenonAt!).toBeGreaterThan(after.stats.playTimeSeconds);
+    expect(after.stats.nextPhenomenonAt!).toBeLessThanOrEqual(
+      after.stats.playTimeSeconds + MAX_DELAY,
+    );
   });
 
-  it('unlocking a newer era keeps the visible phenomenon and the cycle going', () => {
-    const shown = shownFrom(withFoam());
+  it('never creates more than one phenomenon per call, even when far behind', () => {
+    const s = shownAt(100, [], 1);
+    const next = advancePhenomena(s, 0.1);
+    expect(next.stats.phenomena).toHaveLength(1);
+    expect(next.stats.phenomenaSeen).toBe(1);
+    expect(next.stats.nextPhenomenonAt!).toBeGreaterThan(100);
+  });
+
+  it('the next one is scheduled when one appears, whether or not the others were caught', () => {
+    const s = shownAt(100, [phen(1, 0, 95)], 100);
+    const next = advancePhenomena(s, 0.1);
+    expect(next.stats.phenomena.map((p) => p.n)).toEqual([1, 2]);
+    expect(next.stats.nextPhenomenonAt!).toBeGreaterThanOrEqual(100 + PHENOMENON.minDelaySeconds);
+  });
+
+  it('each new one takes a free quadrant: never the busy ones', () => {
+    for (let crunches = 0; crunches < 30; crunches++) {
+      const s = shownAt(100, [phen(1, 0, 95), phen(2, 3, 96)], 100, { prestige: { crunches } });
+      const next = advancePhenomena(s, 0.1);
+      expect(next.stats.phenomena).toHaveLength(3);
+      expect([1, 2]).toContain(next.stats.phenomena[2].slot);
+    }
+    const slots = new Set<number>();
+    for (let crunches = 0; crunches < 60; crunches++) {
+      const next = advancePhenomena(shownAt(100, [], 100, { prestige: { crunches } }), 0.1);
+      slots.add(next.stats.phenomena[0].slot);
+    }
+    // Al azar: sobre muchos universos se usan todos los cuadrantes.
+    expect(slots.size).toBe(PHENOMENON_SLOTS);
+  });
+
+  it('when there is no room the due one is lost and the next is scheduled', () => {
+    const full = [phen(1, 0, 95), phen(2, 1, 96), phen(3, 2, 97)];
+    const s = shownAt(100, full, 100);
+    const next = advancePhenomena(s, 0.1);
+    expect(next.stats.phenomena).toEqual(full);
+    expect(next.stats.phenomenaSeen).toBe(4);
+    expect(next.stats.nextPhenomenonAt!).toBeGreaterThanOrEqual(100 + PHENOMENON.minDelaySeconds);
+    expect(next.stats.nextPhenomenonAt!).toBeLessThanOrEqual(100 + MAX_DELAY);
+  });
+
+  it('a phenomenon that expired leaves; the others stay', () => {
+    const s = shownAt(105, [phen(1, 0, 95), phen(2, 1, 100)], 200);
+    const next = advancePhenomena(s, 0.1);
+    expect(next.stats.phenomena.map((p) => p.n)).toEqual([2]);
+    expect(next.stats.nextPhenomenonAt).toBe(200);
+  });
+
+  it('unlocking a newer era keeps the visible phenomena and the cycle going', () => {
+    const shown = shownAt(100, [phen(1, 0, 98), phen(2, 2, 99)], 150);
     const moved: GameState = {
       ...shown,
       unlocked: { ...shown.unlocked, eras: [...shown.unlocked.eras, 'nucleosynthesis'] },
     };
-    const next = advancePhenomena(moved, 0.1);
-    expect(next).toBe(moved);
-    expect(next.stats.phenomenon?.era).toBe('quantum');
+    expect(advancePhenomena(moved, 0.1)).toBe(moved);
   });
 
-  it('buying the newer era upgrade replaces the visible phenomenon', () => {
-    const shown = shownFrom(withFoam());
+  it('buying the newer era upgrade does not evict the visible ones; the next come from the new era', () => {
+    const shown = shownAt(100, [phen(1, 0, 98)], 100);
     const moved: GameState = {
       ...shown,
       upgrades: [...shown.upgrades, 'fusionFlashes'],
       unlocked: { ...shown.unlocked, eras: [...shown.unlocked.eras, 'nucleosynthesis'] },
     };
     const next = advancePhenomena(moved, 0.1);
-    expect(next.stats.phenomenon).toBeNull();
-    expect(next.stats.nextPhenomenonAt).not.toBeNull();
+    expect(next.stats.phenomena.map((p) => [p.n, p.era])).toEqual([
+      [1, 'quantum'],
+      [2, 'nucleosynthesis'],
+    ]);
+  });
+
+  it('drops a visible phenomenon of an era that is not open', () => {
+    const s = shownAt(100, [phen(1, 0, 99, 'stellar'), phen(2, 1, 99)], 150);
+    const next = advancePhenomena(s, 0.1);
+    expect(next.stats.phenomena.map((p) => p.n)).toEqual([2]);
   });
 
   it('counts a carried-over phenomenon in its own era, not the frontier one', () => {
     const shown = shownFrom(withFoam({ era: 'nucleosynthesis' }));
-    expect(shown.stats.phenomenon?.era).toBe('quantum');
-    const caught = catchPhenomenon(shown);
+    expect(shown.stats.phenomena[0].era).toBe('quantum');
+    const caught = catchPhenomenon(shown, shown.stats.phenomena[0].n);
     expect(caught.prestige.phenomenaCaught.quantum).toBe(1);
     expect(caught.prestige.phenomenaCaught.nucleosynthesis).toBe(0);
   });
@@ -200,6 +386,16 @@ describe('phenomenon cycle in tick', () => {
     const s = makeState();
     expect(advancePhenomena(s, 1)).toBe(s);
     expect(restartPhenomena(s)).toBe(s);
+    const busy = shownAt(100, [phen(1, 0, 98), phen(2, 2, 99)], 150);
+    expect(advancePhenomena(busy, 0.1)).toBe(busy);
+  });
+
+  it('a state with a past phenomenon list but no era clears it', () => {
+    const s = shownAt(100, [phen(1, 0, 98)], 150);
+    const without = { ...s, upgrades: [] };
+    const next = advancePhenomena(without, 0.1);
+    expect(next.stats.phenomena).toEqual([]);
+    expect(next.stats.nextPhenomenonAt).toBeNull();
   });
 });
 
@@ -207,33 +403,47 @@ describe('offline', () => {
   it('never shows a phenomenon and schedules the next one from the return', () => {
     const shown = shownFrom(withFoam());
     const { state } = simulateOffline(shown, 3600);
-    expect(state.stats.phenomenon).toBeNull();
+    expect(state.stats.phenomena).toEqual([]);
     expect(state.stats.nextPhenomenonAt!).toBeGreaterThan(state.stats.playTimeSeconds);
   });
 });
 
 describe('catchPhenomenon', () => {
-  it('pays rewardSeconds of the whole production, counts it and schedules the next', () => {
+  it('pays rewardSeconds of the whole production, counts it and leaves the schedule alone', () => {
     const shown = shownFrom(withFoam());
     const rate = resourceRatePerSecond(shown, 'energy');
-    const caught = catchPhenomenon(shown);
+    const { n } = shown.stats.phenomena[0];
+    const caught = catchPhenomenon(shown, n);
     const gained = caught.resources.energy.sub(shown.resources.energy);
     expect(gained.toNumber()).toBeCloseTo(rate.mul(PHENOMENON.rewardSeconds).toNumber(), 6);
-    expect(caught.stats.phenomenon).toBeNull();
-    expect(caught.stats.nextPhenomenonAt!).toBeGreaterThan(caught.stats.playTimeSeconds);
+    expect(caught.stats.phenomena).toEqual([]);
+    expect(caught.stats.nextPhenomenonAt).toBe(shown.stats.nextPhenomenonAt);
     expect(caught.prestige.phenomenaCaught.quantum).toBe(1);
   });
 
-  it('returns the same reference without a visible phenomenon', () => {
-    const s = withFoam();
-    expect(catchPhenomenon(s)).toBe(s);
+  it('catching one does not alter the others, their quadrants or the next arrival', () => {
+    const s = shownAt(100, [phen(1, 0, 95), phen(2, 2, 97), phen(3, 3, 99)], 140);
+    const caught = catchPhenomenon(s, 2);
+    expect(caught.stats.phenomena).toEqual([phen(1, 0, 95), phen(3, 3, 99)]);
+    expect(caught.stats.nextPhenomenonAt).toBe(140);
+    expect(caught.stats.phenomenaSeen).toBe(s.stats.phenomenaSeen);
+    expect(caught.prestige.phenomenaCaught.quantum).toBe(1);
+  });
+
+  it('returns the same reference when that phenomenon is not visible', () => {
+    const s = shownAt(100, [phen(1, 0, 95)], 140);
+    expect(catchPhenomenon(s, 7)).toBe(s);
+    const none = withFoam();
+    expect(catchPhenomenon(none, 1)).toBe(none);
   });
 
   it('the count survives a Big Crunch; the cycle does not', () => {
-    const caught = catchPhenomenon(shownFrom(withFoam({ starsProduced: 1e6 })));
+    const shown = shownFrom(withFoam({ starsProduced: 1e6 }));
+    const caught = catchPhenomenon(shown, shown.stats.phenomena[0].n);
     const next = bigCrunch(untilPhenomenon(caught));
     expect(next.prestige.phenomenaCaught.quantum).toBe(1);
-    expect(next.stats.phenomenon).toBeNull();
+    expect(next.stats.phenomena).toEqual([]);
+    expect(next.stats.nextPhenomenonAt).toBeNull();
     expect(next.stats.phenomenaSeen).toBe(0);
   });
 });
@@ -241,48 +451,63 @@ describe('catchPhenomenon', () => {
 describe('repairs', () => {
   it('reschedules a nextPhenomenonAt that is absurdly far away (clock went back, corrupt value)', () => {
     const s = withFoam();
-    const absurd: GameState = { ...s, stats: { ...s.stats, nextPhenomenonAt: 1e9 } };
-    const next = advancePhenomena({ ...absurd, stats: { ...absurd.stats, playTimeSeconds: 5 } }, 1);
+    const absurd = withStats(s, { nextPhenomenonAt: 1e9, playTimeSeconds: 5 });
+    const next = advancePhenomena(absurd, 1);
     expect(next.stats.nextPhenomenonAt).not.toBeNull();
-    expect(next.stats.nextPhenomenonAt!).toBeLessThanOrEqual(
-      5 + PHENOMENON.intervalSeconds * (1 + PHENOMENON.jitter),
-    );
+    expect(next.stats.nextPhenomenonAt!).toBeLessThanOrEqual(5 + MAX_DELAY);
     // Uno dentro del rango normal no se toca.
-    const ok: GameState = {
-      ...s,
-      stats: { ...s.stats, playTimeSeconds: 5, nextPhenomenonAt: 5 + PHENOMENON.intervalSeconds },
-    };
+    const ok = withStats(s, {
+      playTimeSeconds: 5,
+      nextPhenomenonAt: 5 + PHENOMENON.intervalSeconds,
+    });
     expect(advancePhenomena(ok, 1)).toBe(ok);
   });
 
+  it('reschedules a next beyond the longest possible wait (a save from before the numbers changed)', () => {
+    const s = withStats(withFoam(), {
+      playTimeSeconds: 5,
+      phenomenaSeen: 3,
+      nextPhenomenonAt: 5 + MAX_DELAY + 1,
+    });
+    const next = advancePhenomena(s, 1);
+    expect(next.stats.nextPhenomenonAt!).toBeLessThanOrEqual(5 + MAX_DELAY);
+    expect(next.stats.nextPhenomenonAt!).toBeGreaterThanOrEqual(5 + PHENOMENON.minDelaySeconds);
+    // Con la mejora de frecuencia la espera máxima baja: un próximo viejo y lejano se reprograma.
+    const fast = withStats(withFoam({ prestige: { tieredLevels: { phenomenonFrequency: 3 } } }), {
+      playTimeSeconds: 5,
+      phenomenaSeen: 3,
+      nextPhenomenonAt: 5 + MAX_DELAY,
+    });
+    expect(advancePhenomena(fast, 1).stats.nextPhenomenonAt!).toBeLessThanOrEqual(
+      5 + phenomenonInterval(fast) * PHENOMENON.maxDelayFactor,
+    );
+  });
+
+  it('schedules from nothing when there is no next (loaded save, missing field)', () => {
+    const s = withStats(withFoam(), { playTimeSeconds: 30, phenomenaSeen: 4 });
+    const next = advancePhenomena(s, 0.1);
+    expect(next.stats.nextPhenomenonAt!).toBeGreaterThan(30);
+    expect(next.stats.phenomena).toEqual([]);
+  });
+
   it('does not count a phenomenon of an era that is not unlocked', () => {
-    const s = withFoam();
-    const odd: GameState = {
-      ...s,
-      stats: { ...s.stats, phenomenon: { era: 'stellar', appearedAt: 0 } },
-    };
-    expect(catchPhenomenon(odd)).toBe(odd);
+    const odd = shownAt(100, [phen(1, 0, 99, 'stellar')], 150);
+    expect(catchPhenomenon(odd, 1)).toBe(odd);
   });
 });
 
 describe('catching, hardened', () => {
-  const maxDelay = PHENOMENON.intervalSeconds * (1 + PHENOMENON.jitter);
-
   it('a second catch over the same phenomenon changes nothing', () => {
-    const caught = catchPhenomenon(shownFrom(withFoam()));
-    expect(catchPhenomenon(caught)).toBe(caught);
+    const shown = shownFrom(withFoam());
+    const caught = catchPhenomenon(shown, shown.stats.phenomena[0].n);
+    expect(catchPhenomenon(caught, shown.stats.phenomena[0].n)).toBe(caught);
   });
 
-  it('does not pay a phenomenon that already expired', () => {
-    const shown = shownFrom(withFoam());
-    const late: GameState = {
-      ...shown,
-      stats: {
-        ...shown.stats,
-        playTimeSeconds: shown.stats.phenomenon!.appearedAt + PHENOMENON.visibleSeconds,
-      },
-    };
-    expect(catchPhenomenon(late)).toBe(late);
+  it('does not pay a phenomenon that just expired', () => {
+    const late = shownAt(95 + PHENOMENON.visibleSeconds, [phen(1, 0, 95)], 300);
+    expect(catchPhenomenon(late, 1)).toBe(late);
+    const justBefore = shownAt(95 + PHENOMENON.visibleSeconds - 0.1, [phen(1, 0, 95)], 300);
+    expect(catchPhenomenon(justBefore, 1)).not.toBe(justBefore);
   });
 
   it('pays rewardSeconds of the generators of every era, derived from their production', () => {
@@ -293,8 +518,8 @@ describe('catching, hardened', () => {
         generators: { fluctuation: 10, quarkField: 3, protonCapture: 7, heliumSynthesis: 12 },
       }),
     );
-    expect(shown.stats.phenomenon).not.toBeNull();
-    const caught = catchPhenomenon(shown);
+    expect(shown.stats.phenomena.length).toBeGreaterThan(0);
+    const caught = catchPhenomenon(shown, shown.stats.phenomena[0].n);
     const expected = new Map<ResourceId, number>();
     for (const id of GENERATOR_IDS) {
       const target = GENERATORS[id].produces.resource;
@@ -309,32 +534,10 @@ describe('catching, hardened', () => {
     expect(caught.prestige.phenomenaCaught.nucleosynthesis).toBe(1);
   });
 
-  it('schedules the next one within the maximum delay after catching', () => {
-    const caught = catchPhenomenon(shownFrom(withFoam()));
-    expect(caught.stats.nextPhenomenonAt!).toBeLessThanOrEqual(
-      caught.stats.playTimeSeconds + maxDelay,
-    );
-  });
-
   it('schedules the next one within the maximum delay after offline progress', () => {
     const { state } = simulateOffline(shownFrom(withFoam()), 3600);
     expect(state.stats.nextPhenomenonAt!).toBeLessThanOrEqual(
-      state.stats.playTimeSeconds + maxDelay,
+      state.stats.playTimeSeconds + MAX_DELAY,
     );
-  });
-
-  it('a phenomenon of another era leaves and reschedules within the maximum delay', () => {
-    const shown = shownFrom(withFoam());
-    const moved: GameState = {
-      ...shown,
-      stats: {
-        ...shown.stats,
-        phenomenon: { era: 'nucleosynthesis', appearedAt: shown.stats.playTimeSeconds },
-      },
-      unlocked: { ...shown.unlocked, eras: ['quantum'] },
-    };
-    const next = advancePhenomena(moved, 1);
-    expect(next.stats.phenomenon).toBeNull();
-    expect(next.stats.nextPhenomenonAt!).toBeLessThanOrEqual(next.stats.playTimeSeconds + maxDelay);
   });
 });

@@ -68,8 +68,8 @@ function stripV2Fields(envelope: Record<string, any>): void {
 function stripV3Fields(envelope: Record<string, any>): void {
   expect(envelope.state.upgrades).toContain('redHot');
   envelope.state.upgrades = envelope.state.upgrades.filter((id: string) => id !== 'redHot');
-  expect(envelope.state.stats.phenomenon).toBeNull();
-  delete envelope.state.stats.phenomenon;
+  expect(envelope.state.stats.phenomena).toEqual([]);
+  delete envelope.state.stats.phenomena;
   expect(envelope.state.stats.nextPhenomenonAt).toBeNull();
   delete envelope.state.stats.nextPhenomenonAt;
   expect(envelope.state.stats.phenomenaSeen).toBe(0);
@@ -196,8 +196,11 @@ describe('v2 to v3 migration', () => {
 describe('save v3 fixture', () => {
   it('loads the phenomena, the counters and the autobuy preference', () => {
     const { loaded } = roundTrip(fixtureV3);
-    expect(loaded.state.stats.phenomenon).toEqual({ era: 'stellar', appearedAt: 3590 });
-    expect(loaded.state.stats.nextPhenomenonAt).toBeNull();
+    expect(loaded.state.stats.phenomena).toEqual([
+      { era: 'stellar', appearedAt: 3590, n: 6, slot: 2 },
+      { era: 'stellar', appearedAt: 3595, n: 7, slot: 0 },
+    ]);
+    expect(loaded.state.stats.nextPhenomenonAt).toBe(3640);
     expect(loaded.state.stats.phenomenaSeen).toBe(7);
     expect(loaded.state.prestige.phenomenaCaught).toEqual({
       quantum: 12,

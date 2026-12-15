@@ -14,8 +14,8 @@ jest.mock('./visual-bus', () => ({
 
 function withPhenomenon(): GameState {
   let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
-  for (let i = 0; i < 200 && s.stats.phenomenon === null; i++) s = tick(s, 1).state;
-  if (s.stats.phenomenon === null) throw new Error('no phenomenon');
+  for (let i = 0; i < 200 && s.stats.phenomena.length === 0; i++) s = tick(s, 1).state;
+  if (s.stats.phenomena.length === 0) throw new Error('no phenomenon');
   return s;
 }
 

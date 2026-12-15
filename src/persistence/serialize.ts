@@ -8,6 +8,8 @@ import {
   MILESTONES,
   MILESTONE_IDS,
   PERMANENT_UPGRADE_IDS,
+  PHENOMENON,
+  PHENOMENON_SLOTS,
   PROJECT_IDS,
   RESOURCE_IDS,
   TIERED_UPGRADES,
@@ -60,7 +62,7 @@ export interface SerializedState {
     playTimeSeconds: number;
     starsProduced: string;
     lastBurstAt: number | null;
-    phenomenon: { era: string; appearedAt: number } | null;
+    phenomena: { era: string; appearedAt: number; n: number; slot: number }[];
     nextPhenomenonAt: number | null;
     phenomenaSeen: number;
   };
@@ -117,7 +119,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         playTimeSeconds: state.stats.playTimeSeconds,
         starsProduced: str(state.stats.starsProduced),
         lastBurstAt: state.stats.lastBurstAt,
-        phenomenon: state.stats.phenomenon && { ...state.stats.phenomenon },
+        phenomena: state.stats.phenomena.map((p) => ({ ...p })),
         nextPhenomenonAt: state.stats.nextPhenomenonAt,
         phenomenaSeen: state.stats.phenomenaSeen,
       },
@@ -235,16 +237,32 @@ function eraCounters(raw: unknown): Record<EraId, number> {
 }
 
 /**
- * El fenómeno visible: no es progreso, así que uno sin sentido (era desconocida, tiempo inválido o
- * "en el futuro") se descarta en vez de invalidar el slot.
+ * Los fenómenos visibles: no son progreso. Cada elemento se valida por separado y el que no tiene
+ * sentido (era desconocida, tiempo inválido o "en el futuro", `n` o cuadrante fuera de rango o
+ * repetidos, o de más) se descarta en vez de invalidar el slot. Un guardado con el campo viejo de
+ * un solo fenómeno (`phenomenon`) carga sin fenómenos visibles.
  */
-function phenomenonOrNull(raw: unknown, playTimeSeconds: number): ActivePhenomenon | null {
-  if (!isRecord(raw)) return null;
-  const era = ERA_IDS.find((id) => id === raw.era);
-  const at = raw.appearedAt;
-  if (era === undefined || typeof at !== 'number' || !Number.isFinite(at)) return null;
-  if (at < 0 || at > playTimeSeconds) return null;
-  return { era, appearedAt: at };
+function phenomenaFrom(
+  raw: unknown,
+  playTimeSeconds: number,
+  seen: number,
+): readonly ActivePhenomenon[] {
+  if (!Array.isArray(raw)) return [];
+  const kept: ActivePhenomenon[] = [];
+  for (const item of raw) {
+    if (kept.length >= PHENOMENON.maxVisible) break;
+    if (!isRecord(item)) continue;
+    const era = ERA_IDS.find((id) => id === item.era);
+    const { appearedAt: at, n, slot } = item;
+    if (era === undefined || typeof at !== 'number' || !Number.isFinite(at)) continue;
+    if (at < 0 || at > playTimeSeconds) continue;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > seen) continue;
+    if (typeof slot !== 'number' || !Number.isInteger(slot)) continue;
+    if (slot < 0 || slot >= PHENOMENON_SLOTS) continue;
+    if (kept.some((p) => p.n === n || p.slot === slot)) continue;
+    kept.push({ era, appearedAt: at, n, slot });
+  }
+  return kept;
 }
 
 /** Un tiempo opcional: si no es un número finito ≥ 0, null (se reprograma solo). */
@@ -321,6 +339,7 @@ function decodeState(raw: unknown): GameState {
   const stats = raw.stats === undefined ? {} : raw.stats;
   if (!isRecord(stats)) throw new Corrupt();
   const playTimeSeconds = seconds(stats.playTimeSeconds);
+  const phenomenaSeen = countOrZero(stats.phenomenaSeen);
   const burst = stats.lastBurstAt;
   if (
     burst !== undefined &&
@@ -349,9 +368,9 @@ function decodeState(raw: unknown): GameState {
       playTimeSeconds,
       starsProduced: decimalOr(stats.starsProduced, fresh.stats.starsProduced),
       lastBurstAt,
-      phenomenon: phenomenonOrNull(stats.phenomenon, playTimeSeconds),
+      phenomena: phenomenaFrom(stats.phenomena, playTimeSeconds, phenomenaSeen),
       nextPhenomenonAt: timeOrNull(stats.nextPhenomenonAt),
-      phenomenaSeen: countOrZero(stats.phenomenaSeen),
+      phenomenaSeen,
     },
     prestige: decodePrestige(raw.prestige),
   };

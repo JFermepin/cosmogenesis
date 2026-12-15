@@ -20,7 +20,7 @@ import {
   setPendingConstant,
   unlockConstant,
 } from '../prestige';
-import type { GameState } from '../state';
+import type { ActivePhenomenon, GameState } from '../state';
 import { tick } from '../tick';
 
 /**
@@ -50,15 +50,14 @@ export function tapIsWorthIt(state: GameState): boolean {
   return gain.amount.mul(TAPS_PER_SECOND).gte(rate.mul(TAP_WORTH_FRACTION));
 }
 
-/** Política de caza: si el jugador simulado atrapa el fenómeno visible en este paso. */
-export type CatchPolicy = (state: GameState) => boolean;
+/** Política de caza: si el jugador simulado atrapa este fenómeno visible en este paso. */
+export type CatchPolicy = (phenomenon: ActivePhenomenon) => boolean;
 
 /** Caza uno de cada dos fenómenos, deterministamente: los de orden impar en el universo. */
-export const catchesPhenomenon: CatchPolicy = (state) =>
-  state.stats.phenomenon !== null && state.stats.phenomenaSeen % 2 === 1;
+export const catchesPhenomenon: CatchPolicy = (phenomenon) => phenomenon.n % 2 === 1;
 
 /** Caza todos los fenómenos apenas aparecen (cota superior informativa; no es la guarda). */
-export const catchesEveryPhenomenon: CatchPolicy = (state) => state.stats.phenomenon !== null;
+export const catchesEveryPhenomenon: CatchPolicy = () => true;
 /** Tolerancia para aceptar `TAPS_PER_SECOND * dtSeconds` como entero. */
 const TAP_COUNT_EPSILON = 1e-9;
 /** Tope de pasadas de compra por paso: tiene que fallar, no colgarse, si el contenido se rompe. */
@@ -108,7 +107,12 @@ export function playStep(
   s = autobuyStep(buyEverything(s));
   const result = tick(s, dtSeconds);
   if (result.discarded) throw new Error('tick discarded');
-  return catches(result.state) ? catchPhenomenon(result.state) : result.state;
+  // Cada fenómeno visible se caza o no por su cuenta (cazar uno no cambia a los demás).
+  let caught = result.state;
+  for (const p of result.state.stats.phenomena) {
+    if (catches(p)) caught = catchPhenomenon(caught, p.n);
+  }
+  return caught;
 }
 
 /** Constantes a desbloquear: hasta la última con nivel distinto de 0 (se desbloquean en orden). */

@@ -97,19 +97,12 @@ describe('playStep', () => {
     expect(tapIsWorthIt(makeState())).toBe(true);
   });
 
-  it('catches every other phenomenon, deterministically', () => {
-    const s = makeState();
-    const shown = (seen: number) => ({
-      ...s,
-      stats: {
-        ...s.stats,
-        phenomenon: { era: 'quantum' as const, appearedAt: 0 },
-        phenomenaSeen: seen,
-      },
-    });
+  it('catches the odd-numbered phenomena, one by one, deterministically', () => {
+    const shown = (n: number) => ({ era: 'quantum' as const, appearedAt: 0, n, slot: 0 });
     expect(catchesPhenomenon(shown(1))).toBe(true);
     expect(catchesPhenomenon(shown(2))).toBe(false);
-    expect(catchesPhenomenon(s)).toBe(false);
+    expect(catchesPhenomenon(shown(3))).toBe(true);
+    expect(catchesEveryPhenomenon(shown(2))).toBe(true);
   });
 });
 
@@ -199,25 +192,25 @@ describe('describeStuck', () => {
 });
 
 describe('playStep and phenomena', () => {
-  it('catches the first phenomenon and lets the second one expire', () => {
+  it('catches the odd ones and lets the even ones expire', () => {
     let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
-    let firstCaught = false;
-    let secondSeen = false;
-    for (let i = 0; i < 600 && !(secondSeen && s.stats.phenomenon === null); i++) {
+    let evenSeen = false;
+    for (
+      let i = 0;
+      i < 1500 && !(s.stats.phenomenaSeen >= 4 && s.stats.phenomena.length === 0);
+      i++
+    ) {
       s = playStep(s, 1);
-      if (s.stats.phenomenaSeen === 1 && !firstCaught) {
-        // Cazado en el mismo paso en que apareció.
-        firstCaught = true;
-        expect(s.stats.phenomenon).toBeNull();
-        expect(s.prestige.phenomenaCaught.quantum).toBe(1);
+      // Los impares se cazan en el mismo paso en que aparecen; solo los pares pueden quedar a la vista.
+      for (const p of s.stats.phenomena) {
+        expect(p.n % 2).toBe(0);
+        evenSeen = true;
       }
-      if (s.stats.phenomenaSeen === 2) secondSeen = true;
     }
-    expect(firstCaught).toBe(true);
-    expect(secondSeen).toBe(true);
-    // El segundo se fue sin cazarse.
-    expect(s.stats.phenomenon).toBeNull();
-    expect(s.prestige.phenomenaCaught.quantum).toBe(1);
+    expect(evenSeen).toBe(true);
+    expect(s.stats.phenomenaSeen).toBeGreaterThanOrEqual(4);
+    // Cazó solo los impares (los que alcanzaron lugar: aparecidos menos los pares).
+    expect(s.prestige.phenomenaCaught.quantum).toBe(Math.ceil(s.stats.phenomenaSeen / 2));
   });
 
   it('catches every phenomenon with the catch-all policy', () => {
