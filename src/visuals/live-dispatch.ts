@@ -26,7 +26,7 @@ export interface LiveDeps {
   sound: (cue: SoundCue) => void;
   /** Título y sonido del umbral de un generador que cruzó la autocompra (sin proyectil). */
   celebrate?: (generator: GeneratorId, threshold: Threshold) => void;
-  /** Reloj en ms (inyectable para los tests); por defecto `Date.now`. */
+  /** Reloj monotónico en ms (inyectable para los tests); por defecto `performance.now`. */
   now?: () => number;
   schedule: (run: () => void, ms: number) => void;
   /** Termina la secuencia en curso (si hay) antes de reiniciar el universo. */
@@ -99,7 +99,7 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
       }
     }
     if (best === null) return;
-    const now = (deps.now ?? Date.now)();
+    const now = (deps.now ?? (() => performance.now()))();
     if (now - lastAutoCelebrationAt < TITLE_MS.threshold) return;
     lastAutoCelebrationAt = now;
     deps.celebrate(best.id, best.threshold);

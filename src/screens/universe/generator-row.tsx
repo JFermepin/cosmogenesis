@@ -22,8 +22,9 @@ import {
 import { Card } from '@/components/card';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
+import { useBuyAmount } from '@/hooks/use-buy-amount';
 import { useGameStore } from '@/store/game-store';
-import { useUiStore, type BuyAmount } from '@/store/ui-store';
+import type { BuyAmount } from '@/store/ui-store';
 import { spacing, type } from '@/theme';
 import { useTutorialAnchor } from '@/tutorial/use-tutorial-anchor';
 import { SPRINGS } from '@/visuals/fx/motion';
@@ -42,15 +43,13 @@ export function GeneratorRow({ id, index }: { id: GeneratorId; index: number }) 
   const def = GENERATORS[id];
   const owned = useGameStore((s) => format(s.game.generators[id]));
   const rate = useGameStore((s) => format(productionPerSecond(s.game, id)));
-  const amount = useUiStore((s) => s.buyAmount);
-  // Selectores de valores simples: un objeto nuevo en cada lectura rompería el store.
+  const { amount } = useBuyAmount();
+  // Selectores de valores simples: un objeto nuevo en cada lectura rompería el store. `maxAffordable`
+  // corre una sola vez por cambio (en `units`); el costo y el saldo salen de ese valor, que en el
+  // mismo render ya es el nuevo, así que no queda un costo desfasado en pantalla.
   const units = useGameStore((s) => unitsFor(s.game, id, amount));
-  const cost = useGameStore((s) =>
-    format(bulkCost(s.game, id, unitsFor(s.game, id, amount)), 'ceil'),
-  );
-  const affordable = useGameStore((s) =>
-    canBuyGeneratorMany(s.game, id, unitsFor(s.game, id, amount)),
-  );
+  const cost = useGameStore((s) => format(bulkCost(s.game, id, units), 'ceil'));
+  const affordable = useGameStore((s) => canBuyGeneratorMany(s.game, id, units));
   const buttonRef = useRef<ComponentRef<typeof View>>(null);
   const { onLayout } = useTutorialAnchor(
     id === 'fluctuation' ? 'buy:fluctuation' : null,

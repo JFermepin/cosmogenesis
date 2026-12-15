@@ -785,6 +785,20 @@ describe('autobuy thresholds', () => {
     expect(d.celebrate).not.toHaveBeenCalled();
   });
 
+  it('the first celebration is never silenced by a clock that starts near zero', () => {
+    const d = { ...deps(), celebrate: jest.fn(), now: () => 0 };
+    createLiveHandler(d)(change({ [first]: 12 }));
+    expect(d.celebrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the monotonic clock by default and still throttles', () => {
+    const d = { ...deps(), celebrate: jest.fn() };
+    const handler = createLiveHandler(d);
+    handler(change({ [first]: 12 }));
+    handler(change({ [first]: 12 }));
+    expect(d.celebrate).toHaveBeenCalledTimes(1);
+  });
+
   it('waits one threshold title between automatic celebrations', () => {
     let now = 1000;
     const d = { ...deps(), celebrate: jest.fn(), now: () => now };

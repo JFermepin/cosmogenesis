@@ -72,7 +72,12 @@ export function createPurchaseFx(deps: PurchaseDeps) {
       const before = game.generators[id];
       // El costo se lee antes de gastar: la fila puede tener un valor viejo.
       const costText = formatCost?.(bulkCost(game, id, n));
-      const plan = planPurchase(id, before, before.add(n), newestEra(game))!;
+      const plan = planPurchase(id, before, before.add(n), newestEra(game));
+      // Sin unidades nuevas (cantidad tan grande que no cambia el total) no hay nada que comprar.
+      if (plan === null) {
+        deps.feedback.buyFailed();
+        return false;
+      }
       const animate = !deps.reduceMotion();
       if (animate && plan.hide.length > 0) deps.emit({ type: 'launch', hide: plan.hide });
       store().buyGeneratorMany(id, n);

@@ -11,14 +11,14 @@ export interface PurchasePlan {
   threshold: Threshold | null;
 }
 
+/** Unidades nuevas que se esconden hasta el impacto, como mucho (una compra ×máx puede ser enorme). */
+export const MAX_HIDDEN_UNITS = 25;
+
 /**
  * Qué anima una compra de generador. Solo la llama una compra (nunca la carga de una partida):
  * por eso cargar con 100 unidades no celebra. `sceneEra` es la era que dibuja el canvas: una
  * compra en una era anterior hace proyectil e impacto, pero no agrega actor.
  */
-/** Unidades nuevas que se esconden hasta el impacto, como mucho (una compra ×máx puede ser enorme). */
-export const MAX_HIDDEN_UNITS = 25;
-
 export function planPurchase(
   generator: GeneratorId,
   before: Decimal,

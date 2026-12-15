@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useBuyAmount } from '@/hooks/use-buy-amount';
 import { BUY_AMOUNTS, useUiStore, type BuyAmount } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
 
@@ -8,8 +9,10 @@ const LABEL = { 1: 'one', 10: 'ten', max: 'max' } as const;
 /** Selector ×1 / ×10 / ×máx: afecta a todos los botones de generador. */
 export function BuyAmountSelector() {
   const { t } = useTranslation();
-  const amount = useUiStore((s) => s.buyAmount);
+  const { amount, locked } = useBuyAmount();
   const setAmount = useUiStore((s) => s.setBuyAmount);
+  // Durante el tutorial se compra de a uno: el selector aparece al terminarlo.
+  if (locked) return null;
   return (
     <View
       style={styles.row}
