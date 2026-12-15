@@ -365,6 +365,20 @@ float goldLight(float2 p) {
 
 // Fenómeno (frente 1): una zona del propio fondo que respira y brilla, y estalla al cazarlo. phenB.y
 // elige el tipo: 0 burbuja de espuma, 1 destello de fusión, 2 nube que colapsa. Sin bucles ni enteros.
+// Para afinar en el celular: ganancias de luz (PHEN_GAIN_*), ancho del anillo cuántico y el foso oscuro
+// que recorta al fenómeno contra el fondo (fuerza por tipo, borde parejo hasta INNER y suave hasta REACH,
+// ambos en radios). El fondo se recorta a 0.999: el contraste sale de foso oscuro más luz.
+const float PHEN_GAIN_RING = 1.4;
+const float PHEN_RING_WIDTH = 0.9;
+const float PHEN_GAIN_VEIL = 0.3;
+const float PHEN_GAIN_SPARK = 1.4;
+const float PHEN_GAIN_HALO = 0.6;
+const float PHEN_GAIN_SWIRL = 0.9;
+const float PHEN_GAIN_CORE = 0.9;
+const float PHEN_MOAT_QUANTUM = 0.7;
+const float PHEN_MOAT_OTHER = 0.4;
+const float PHEN_MOAT_INNER = 0.5;
+const float PHEN_MOAT_REACH = 1.6;
 float phenLight(float2 p) {
   float2 d = p - phenA.xy;
   float r = max(phenB.z, 1.0);
@@ -381,22 +395,22 @@ float phenLight(float2 p) {
     g = 0.0;
   } else if (phenB.y < 0.5) {
     // Burbuja: un anillo que late y un velo adentro.
-    float x = (dist - r * breath) / 1.4;
-    g = 0.9 * exp(-x * x) + 0.25 * max(0.0, 1.0 - dist / (r * breath));
+    float x = (dist - r * breath) / PHEN_RING_WIDTH;
+    g = PHEN_GAIN_RING * exp(-x * x) + PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
   } else if (phenB.y < 1.5) {
     // Fusión: dos chispas que giran alrededor del centro y un halo que late.
     float a = t * 3.0;
     float2 o = float2(cos(a), sin(a)) * r * (0.35 + 0.25 * sin(t * 2.0));
     float2 s1 = d - o;
     float2 s2 = d + o;
-    g = 0.9 * (exp(-dot(s1, s1) / 3.0) + exp(-dot(s2, s2) / 3.0))
-      + 0.35 * breath * exp(-dist * dist / (r * r * 0.5));
+    g = PHEN_GAIN_SPARK * (exp(-dot(s1, s1) / 3.0) + exp(-dot(s2, s2) / 3.0))
+      + PHEN_GAIN_HALO * breath * exp(-dist * dist / (r * r * 0.5));
   } else {
     // Nube: una mancha que gira en espiral hacia su centro, con el núcleo cada vez más brillante.
     float ang = atan(d.y, d.x + 0.0001);
     float swirl = 0.6 + 0.4 * sin(ang * 2.0 + dist * 0.5 - t * 2.5);
-    g = 0.55 * swirl * exp(-dist * dist / (r * r))
-      + 0.5 * breath * exp(-dist * dist / (r * r * 0.12));
+    g = PHEN_GAIN_SWIRL * swirl * exp(-dist * dist / (r * r))
+      + PHEN_GAIN_CORE * breath * exp(-dist * dist / (r * r * 0.12));
   }
   float glowV = phenA.z * g;
   // Estallido: un anillo que se expande y un destello que se apaga.
@@ -409,16 +423,19 @@ float phenLight(float2 p) {
   return glowV + burst;
 }
 
-// Sombra de la burbuja cuántica: el campo cuántico ya llega al tope de claridad en el núcleo, así que
-// sumar luz no se ve; un disco de vacío más quieto (más oscuro) da el contraste. 1.0 es "sin cambio":
-// otros tipos, sin vida visible o fuera del disco.
+// Foso oscuro de los tres tipos: el fondo se recorta a 0.999 y sumar luz sola no se ve, así que un
+// disco más oscuro (parejo hasta INNER radios, suave hasta REACH) separa al fenómeno del fondo. Más
+// fuerte en la burbuja cuántica, cuyo campo ya llega al tope. 1.0 es "sin cambio": sin vida visible
+// (el estallido no oscurece) o fuera del foso.
 float phenShade(float2 p) {
-  if (phenB.y >= 0.5 || phenA.z <= 0.0) {
+  if (phenA.z <= 0.0) {
     return 1.0;
   }
   float r = max(phenB.z, 1.0);
   float dist = length(p - phenA.xy);
-  return 1.0 - 0.45 * phenA.z * (1.0 - smoothstep(0.0, r, dist));
+  float depth = phenB.y < 0.5 ? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER;
+  float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);
+  return 1.0 - depth * phenA.z * edge;
 }
 
 // Grietas del vacío del prólogo: los bordes de una red de celdas de Voronoi (18 celdas de lado) brillan

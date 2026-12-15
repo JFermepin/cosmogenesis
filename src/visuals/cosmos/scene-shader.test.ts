@@ -208,7 +208,7 @@ describe('cosmos shader cooling front', () => {
 
 describe('cosmos shader phenomenon', () => {
   const phen = COSMOS_SKSL.slice(
-    COSMOS_SKSL.indexOf('float phenLight'),
+    COSMOS_SKSL.indexOf('// Fenómeno (frente 1)'),
     COSMOS_SKSL.indexOf('// Grietas del vacío'),
   );
   // Sin comentarios: el chequeo mira solo el código.
@@ -229,14 +229,27 @@ describe('cosmos shader phenomenon', () => {
     );
   });
 
-  it('darkens the quantum bubble with phenShade, inside the same guard and before adding light', () => {
+  it('darkens the background around every type with phenShade, inside the guard and before adding light', () => {
     const guard = COSMOS_SKSL.slice(COSMOS_SKSL.indexOf('if ((phenA.z > 0.0 || phenA.w > 0.0)'));
     expect(guard.indexOf('v *= phenShade(')).toBeGreaterThan(0);
     expect(guard.indexOf('v *= phenShade(')).toBeLessThan(guard.indexOf('v += phenLight('));
     expect(guard.indexOf('v += phenLight(')).toBeLessThan(guard.indexOf('}'));
-    // Solo la burbuja cuántica y solo mientras está visible: el resto es 1.0 (sin cambio).
-    expect(code).toMatch(/if \(phenB\.y >= 0\.5 \|\| phenA\.z <= 0\.0\) \{\s+return 1\.0;/);
-    expect(code).toMatch(/smoothstep\(0\.0, r, dist\)/);
+    // Solo mientras el fenómeno está visible (el estallido no oscurece): el resto es 1.0.
+    expect(code).toMatch(/if \(phenA\.z <= 0\.0\) \{\s+return 1\.0;/);
+    // Más fuerte en la cuántica; borde suave que llega más allá de `r`.
+    expect(code).toMatch(/phenB\.y < 0\.5 \? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER/);
+    expect(code).toMatch(/smoothstep\(r \* PHEN_MOAT_INNER, r \* PHEN_MOAT_REACH, dist\)/);
+  });
+
+  it('declares every tuning constant as a float before using it', () => {
+    const names = [...code.matchAll(/^const float (PHEN_\w+) = [\d.]+;$/gm)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThanOrEqual(10);
+    for (const name of names) {
+      expect(code.indexOf(`const float ${name}`)).toBeLessThan(code.lastIndexOf(name));
+      expect(code.lastIndexOf(name)).toBeGreaterThan(code.indexOf('float phenLight'));
+    }
+    // El foso (hasta 1,6 r) cae dentro del corte temprano de `phenLight` (4 r + 12 celdas).
+    expect(Number(code.match(/PHEN_MOAT_REACH = ([\d.]+);/)![1])).toBeLessThan(4);
   });
 
   it('skips far pixels before any work, beyond the widest burst ring (4 r)', () => {

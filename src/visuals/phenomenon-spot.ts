@@ -18,7 +18,7 @@ export function isPhenomenonEra(era: EraId): era is PhenomenonEra {
 }
 
 /** Radio del brillo en dp: lo que se ve. */
-export const PHENOMENON_RADIUS_DP = 30;
+export const PHENOMENON_RADIUS_DP = 36;
 /** Radio de toque en dp (≥ 48, generoso): lo que caza. */
 export const PHENOMENON_HIT_DP = 56;
 /** Cuánto dura la vista previa de Ajustes (no depende del engine). */
