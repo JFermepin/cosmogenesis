@@ -1,4 +1,4 @@
-import { ERA_IDS, frontierEra } from '@/engine';
+import { ERA_IDS, UPGRADES, phenomenaEra } from '@/engine';
 import { makeState } from '@/engine/testing';
 import {
   PHENOMENON_ERAS,
@@ -54,22 +54,35 @@ describe('phenomenon-spot', () => {
 });
 
 describe('phenomenonOnScene', () => {
-  it('matches the engine: the frontier-era phenomenon belongs to the scene of each era', () => {
+  it('matches the engine: what it can generate on a scene is drawn and caught there', () => {
     for (const sceneEra of ERA_IDS) {
-      const frontier = frontierEra(makeState({ era: sceneEra }));
-      expect(frontier).not.toBeNull();
-      // Lo que el engine genera en esa escena se dibuja y se caza en ella...
-      expect(phenomenonOnScene(frontier!, sceneEra)).toBe(true);
-      // ...y ningún otro fenómeno.
-      for (const era of ERA_IDS) {
-        if (era !== frontier) expect(phenomenonOnScene(era, sceneEra)).toBe(false);
+      for (const era of PHENOMENON_ERAS) {
+        // Estado con esa era en escena y los fenómenos de `era` comprados (si esa era está abierta).
+        const upgrade = Object.values(UPGRADES).find(
+          (u) => u.effect.type === 'phenomena' && u.effect.era === era,
+        )!;
+        const state = makeState({ era: sceneEra, upgrades: [upgrade.id] });
+        const generated = phenomenaEra(state);
+        if (state.unlocked.eras.includes(era)) {
+          // Con la mejora de `era` como única, el engine genera esos fenómenos en esa escena...
+          expect(generated).toBe(era);
+          // ...y la escena los dibuja y los caza.
+          expect(phenomenonOnScene(era, sceneEra)).toBe(true);
+        } else {
+          // Una era que todavía no se abrió no genera nada, y su fenómeno no se dibuja antes.
+          expect(generated).toBeNull();
+          expect(phenomenonOnScene(era, sceneEra)).toBe(false);
+        }
       }
     }
   });
 
-  it('the planet scene keeps the stellar phenomena, and nothing else crosses scenes', () => {
+  it('earlier phenomena stay on later scenes, later ones never show on earlier scenes', () => {
+    expect(phenomenonOnScene('quantum', 'nucleosynthesis')).toBe(true);
+    expect(phenomenonOnScene('nucleosynthesis', 'stellar')).toBe(true);
     expect(phenomenonOnScene('stellar', 'planet')).toBe(true);
-    expect(phenomenonOnScene('quantum', 'nucleosynthesis')).toBe(false);
+    expect(phenomenonOnScene('quantum', 'planet')).toBe(true);
     expect(phenomenonOnScene('stellar', 'quantum')).toBe(false);
+    expect(phenomenonOnScene('nucleosynthesis', 'quantum')).toBe(false);
   });
 });

@@ -88,14 +88,21 @@ describe('scenePhenomenon', () => {
     expect(sameSceneInput(a, b)).toBe(true);
   });
 
-  it('is not drawn (nor catchable) when the scene shows another era or the prologue', () => {
-    // Fenómeno de la cuántica con la escena ya en nucleosíntesis: el renderer lo filtra.
+  it('stays drawn and catchable when a newer era opens (it keeps going until its upgrade)', () => {
     const moved = {
       ...busy(33, 40),
       unlocked: { ...makeState({ era: 'nucleosynthesis' }).unlocked },
     };
-    expect(scenePhenomenon(moved)).toBeNull();
+    expect(scenePhenomenon(moved)).toEqual(expect.objectContaining({ era: 'quantum' }));
+  });
+
+  it('is not drawn (nor catchable) in the prologue or when it is of a later era than the scene', () => {
     expect(scenePhenomenon({ ...busy(33, 40), bigBangDone: false })).toBeNull();
+    const early = {
+      ...busy(33, 40),
+      stats: { ...busy(33, 40).stats, phenomenon: { era: 'stellar' as const, appearedAt: 33 } },
+    };
+    expect(scenePhenomenon(early)).toBeNull();
   });
 });
 
@@ -112,11 +119,11 @@ describe('scenePhenomenon in the planet era', () => {
     } as GameState;
     expect(sceneInputFrom(state, flags).era).toBe('planet');
     expect(scenePhenomenon(state)).toEqual(expect.objectContaining({ era: 'stellar', elapsed: 5 }));
-    // Uno de una era anterior sigue sin dibujarse ni poder cazarse.
+    // Uno de una era anterior también sigue (hasta comprar los de la nueva).
     const old = {
       ...state,
       stats: { ...state.stats, phenomenon: { era: 'quantum' as const, appearedAt: 35 } },
     };
-    expect(scenePhenomenon(old)).toBeNull();
+    expect(scenePhenomenon(old)).toEqual(expect.objectContaining({ era: 'quantum' }));
   });
 });

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { catchPhenomenon, tap, tick, type GameState } from '@/engine';
+import { PHENOMENON, catchPhenomenon, tap, tick, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
@@ -61,7 +61,9 @@ describe('CosmosZone catching a phenomenon for real', () => {
     const items = useFxStore.getState().items;
     expect(
       items.some(
-        (i) => i.kind === 'float' && i.text === es.fx.phenomenon.replace('{{seconds}}', '45'),
+        (i) =>
+          i.kind === 'float' &&
+          i.text === es.fx.phenomenon.replace('{{seconds}}', String(PHENOMENON.rewardSeconds)),
       ),
     ).toBe(true);
     expect(jest.mocked(emitVisual).mock.calls.map(([e]) => e.type)).toEqual(['phenomenonCaught']);

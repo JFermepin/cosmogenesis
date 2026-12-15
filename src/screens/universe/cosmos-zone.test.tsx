@@ -94,10 +94,16 @@ describe('CosmosZone phenomenon button', () => {
     expect(style.top).toBeCloseTo(centerOf(game, next).y - PHENOMENON_HIT_DP);
   });
 
-  it('has no button for a phenomenon that is not drawn: another era on stage or a sequence', async () => {
+  it('has no button for a phenomenon that is not drawn: a later era than the scene or a sequence', async () => {
     const game = withPhenomenon();
-    // La escena ya está en otra era: el renderer no dibuja el fenómeno de la anterior.
-    resetGameStore({ ...game, unlocked: makeState({ era: 'nucleosynthesis' }).unlocked });
+    // Un fenómeno de una era que la escena todavía no alcanzó: el renderer no lo dibuja.
+    resetGameStore({
+      ...game,
+      stats: {
+        ...game.stats,
+        phenomenon: { era: 'stellar', appearedAt: game.stats.phenomenon!.appearedAt },
+      },
+    });
     await render(<CosmosZone />);
     expect(screen.queryByLabelText(catchLabel)).toBeNull();
     await act(async () => resetGameStore(game));

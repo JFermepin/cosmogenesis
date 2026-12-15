@@ -18,25 +18,26 @@ export function isPhenomenonEra(era: EraId): era is PhenomenonEra {
 }
 
 /**
- * Qué fenómenos se dibujan (y se cazan) en la escena de cada era: los de la era de frente del
- * engine (`frontierEra`) cuando esa era es la que está en escena. La era planeta no tiene
- * generadores, así que no corta los fenómenos de la estelar. Objeto plano: se lee en un worklet.
- * Un test lo compara contra `frontierEra` para todas las eras.
+ * Orden de las eras en la escena. Objeto plano: se lee en un worklet. Un test lo compara contra
+ * el engine (`phenomenaEra`) para todas las eras.
  */
-export const PHENOMENON_ERA_OF_SCENE: Readonly<Record<EraId, PhenomenonEra>> = {
-  quantum: 'quantum',
-  nucleosynthesis: 'nucleosynthesis',
-  stellar: 'stellar',
-  planet: 'stellar',
+const SCENE_RANK: Readonly<Record<EraId, number>> = {
+  quantum: 0,
+  nucleosynthesis: 1,
+  stellar: 2,
+  planet: 3,
 };
 
 /**
- * Si un fenómeno de `era` corresponde a la escena de `sceneEra`. Es LA regla de "lo que se ve es
- * lo que se caza": la usan el renderer (dibujo) y `scenePhenomenon` (toque y botón accesible).
+ * Si un fenómeno de `era` se dibuja (y se caza) en la escena de `sceneEra`: cuando su era es
+ * igual o anterior a la de la escena. Al abrir una era nueva siguen los fenómenos de la anterior
+ * (el engine los mantiene hasta comprar los de la nueva; la planeta, sin los suyos, conserva los
+ * de la estelar). Es LA regla de "lo que se ve es lo que se caza": la usan el renderer (dibujo) y
+ * `scenePhenomenon` (toque y botón accesible).
  */
 export function phenomenonOnScene(era: EraId, sceneEra: EraId): boolean {
   'worklet';
-  return PHENOMENON_ERA_OF_SCENE[sceneEra] === era;
+  return SCENE_RANK[era] <= SCENE_RANK[sceneEra];
 }
 
 /** Radio base del brillo en dp: lo que se ve (el shader lo escala por tipo, hasta ×1,6 la nube). */

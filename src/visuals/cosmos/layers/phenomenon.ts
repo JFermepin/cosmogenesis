@@ -97,8 +97,8 @@ export function fillPhenomenonUniforms(
   u[at + 4] = -9;
   if (scene.prologue || keep <= 0 || geo.cell <= 0) return;
   const radius = PHENOMENON_RADIUS_DP / geo.cell;
-  // Solo se dibuja el fenómeno que corresponde a la escena (`phenomenonOnScene`: el de la era de
-  // frente; la planeta conserva los de la estelar). `scenePhenomenon` aplica la misma regla: lo que
+  // Solo se dibuja el fenómeno que corresponde a la escena (`phenomenonOnScene`: el de una era igual
+  // o anterior a la de la escena). `scenePhenomenon` aplica la misma regla: lo que
   // no se dibuja tampoco se puede cazar.
   const p = scene.phenomenon ?? null;
   if (p !== null && (p.preview === true || phenomenonOnScene(p.era, scene.era))) {

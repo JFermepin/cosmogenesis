@@ -59,15 +59,19 @@ describe('createPhenomenonCatch', () => {
     expect(createPhenomenonCatch(deps())(null)).toBe(false);
   });
 
-  it('what is not drawn cannot be caught: another era on stage or a sequence', () => {
+  it('what is not drawn cannot be caught: a later era than the scene or a sequence', () => {
     const s = withPhenomenon();
-    // La escena pasó a otra era: el renderer no dibuja el fenómeno de la anterior.
-    const elsewhere = { ...s, unlocked: makeState({ era: 'nucleosynthesis' }).unlocked };
-    resetGameStore(elsewhere);
+    // Un fenómeno de una era que la escena todavía no alcanzó no se dibuja, así que no se caza.
+    const early: GameState = {
+      ...s,
+      stats: { ...s.stats, phenomenon: { era: 'stellar', appearedAt: s.stats.playTimeSeconds } },
+    };
+    resetGameStore(early);
     const d = deps();
-    expect(phenomenonCenter(elsewhere, zone)).toBeNull();
+    expect(phenomenonCenter(early, zone)).toBeNull();
     expect(createPhenomenonCatch(d)(null)).toBe(false);
-    expect(useGameStore.getState().game).toBe(elsewhere);
+    expect(useGameStore.getState().game).toBe(early);
+    resetGameStore(s);
     // Una cinemática a pantalla completa tampoco deja cazar.
     resetGameStore(s);
     useUiStore.getState().setSequence('cooling');
@@ -75,6 +79,17 @@ describe('createPhenomenonCatch', () => {
     expect(d.emit).not.toHaveBeenCalled();
     useUiStore.getState().setSequence(null);
     expect(createPhenomenonCatch(d)(null)).toBe(true);
+  });
+});
+
+describe('catching a phenomenon carried over to a newer era', () => {
+  it('the quantum one is caught on the nucleosynthesis scene and counts for quantum', () => {
+    const s = withPhenomenon();
+    const moved = { ...s, unlocked: makeState({ era: 'nucleosynthesis' }).unlocked };
+    resetGameStore(moved);
+    expect(phenomenonCenter(moved, zone)).not.toBeNull();
+    expect(createPhenomenonCatch(deps())(null)).toBe(true);
+    expect(useGameStore.getState().game.prestige.phenomenaCaught.quantum).toBe(1);
   });
 });
 

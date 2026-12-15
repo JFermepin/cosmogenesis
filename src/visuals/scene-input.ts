@@ -21,8 +21,8 @@ export interface SceneFlags {
  * El fenómeno visible como lo dibuja la escena: su era, su lugar en la zona, su id y cuánto lleva
  * visible. Es LA regla de "lo que se ve es lo que se caza": el dibujo, el toque y el botón
  * accesible salen de acá. El renderer solo dibuja el fenómeno que corresponde a la escena (el de
- * la era de frente: la planeta conserva los de la estelar) y nunca en el prólogo; uno de otra era
- * (p. ej. el cuántico con la escena ya en nucleosíntesis) es invisible y tampoco se puede cazar.
+ * una era igual o anterior a la de la escena: al abrir una era siguen los de la anterior) y nunca
+ * en el prólogo; uno de una era posterior a la escena es invisible y tampoco se puede cazar.
  */
 export function scenePhenomenon(
   state: GameState,
