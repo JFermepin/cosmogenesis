@@ -365,6 +365,7 @@
     "autobuy": "Autocompra",
     "autobuyA11y": "Autocompra de {{era}}",
     "autobuyHint": "Compra sola los generadores de esta era",
+    "autobuyNote": "Apagala para ahorrar o comprar a mano.",
     "buyAmount": {
       "label": "Cantidad a comprar",
       "one": "×1",

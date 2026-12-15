@@ -365,6 +365,7 @@
     "autobuy": "Autobuy",
     "autobuyA11y": "{{era}} autobuy",
     "autobuyHint": "Buys this era's generators on its own",
+    "autobuyNote": "Turn it off to save up or buy by hand.",
     "buyAmount": {
       "label": "Amount to buy",
       "one": "×1",
