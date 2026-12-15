@@ -54,7 +54,7 @@ export function createPhenomenonCatch(deps: CatchDeps) {
     store.catchPhenomenon(active.n);
     const after = useGameStore.getState().game;
     if (after === before) return false;
-    deps.emit({ type: 'phenomenonCaught', era: p.era, x: center.x, y: center.y });
+    deps.emit({ type: 'phenomenonCaught', era: p.era, x: center.x, y: center.y, slot: p.slot });
     deps.sound();
     deps.float(center, PHENOMENON.rewardSeconds);
     for (const resource of gainedResources(before, after)) deps.trail(center, resource);

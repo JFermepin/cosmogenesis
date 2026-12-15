@@ -1,9 +1,11 @@
 /**
- * El fenómeno en el fondo (frente 1): el renderer recuerda cuándo vio aparecer cada uno y cuándo
- * estalló, y escribe `phenA`/`phenB` (ver `COSMOS_SKSL`). Todo son worklets y deterministas.
+ * Los fenómenos en el fondo (frente 1): el renderer recuerda, por cuadrante, cuándo vio aparecer
+ * cada uno y cuándo estalló, y escribe `phenA[]`/`phenB[]` (ver `COSMOS_SKSL`). Todo son worklets y
+ * deterministas.
  */
+import { PHENOMENON_SLOTS } from '@/engine';
 import { PHENOMENON_KIND, PHENOMENON_RADIUS_DP, phenomenonOnScene } from '../../phenomenon-spot';
-import { PHEN_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
+import { PHEN_LANES, PHEN_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
 import type { SceneInput, ScenePhenomenon } from '../types';
 
 /** Segundos en que el fenómeno aparece completo. */
@@ -13,7 +15,19 @@ const RESYNC_SECONDS = 0.5;
 /** Segundos que dura el estallido al cazarlo. */
 export const PHENOMENON_BURST_SECONDS = 0.9;
 
-/** Lo que el renderer recuerda del fenómeno (posiciones en celdas, tiempos en `clock.time`). */
+/** Índice en `u` del `phenA` del carril `lane` (los `PHEN_LANES` phenA van primero). */
+export function phenLaneAt(at: number, lane: number): number {
+  'worklet';
+  return at + 4 * lane;
+}
+
+/** Índice en `u` del `phenB` del carril `lane` (después de todos los phenA). */
+export function phenLaneBt(at: number, lane: number): number {
+  'worklet';
+  return at + 4 * PHEN_LANES + 4 * lane;
+}
+
+/** Lo que el renderer recuerda de un cuadrante (posiciones en celdas, tiempos en `clock.time`). */
 export interface PhenomenonTrack {
   /** `id` del último fenómeno visto (NaN: ninguno). */
   id: number;
@@ -104,58 +118,82 @@ export function syncPhenomenonClock(
   }
 }
 
+/** El fenómeno de la lista que ocupa el cuadrante `slot`, o null. */
+function inSlot(list: readonly ScenePhenomenon[], slot: number): ScenePhenomenon | null {
+  'worklet';
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].slot === slot) return list[i];
+  }
+  return null;
+}
+
 /**
- * Escribe `phenA`/`phenB` en `u` desde `at` (`PHEN_UNIFORM_FLOATS` floats). `keep` apaga el
- * fenómeno en las transiciones (como las capas). `live`: el fenómeno del `input` real (por defecto el
- * de `scene`); con la escena congelada por una cinemática difieren. Con movimiento reducido no respira ni estalla.
+ * Escribe `phenA[]`/`phenB[]` en `u` desde `at` (`PHEN_UNIFORM_FLOATS` floats): un carril vivo por
+ * cuadrante (carriles 0..PHENOMENON_SLOTS - 1) y uno de estallido por cuadrante (los siguientes), así un
+ * estallido y un fenómeno nuevo del mismo cuadrante se ven a la vez. `tracks` tiene un seguimiento por
+ * cuadrante. `keep` apaga todo en las transiciones (como las capas). `live`: los fenómenos del `input`
+ * real (por defecto los de `scene`); con la escena congelada por una cinemática difieren. Con
+ * movimiento reducido no respiran ni estallan.
  */
 export function fillPhenomenonUniforms(
   u: number[],
   at: number,
-  track: PhenomenonTrack,
+  tracks: readonly PhenomenonTrack[],
   geo: PhenomenonGeometry,
   scene: SceneInput,
   time: number,
   rm: boolean,
   keep: number,
-  live: ScenePhenomenon | null = scene.phenomenon ?? null,
+  live: readonly ScenePhenomenon[] = scene.phenomena ?? [],
 ): void {
   'worklet';
-  // El reloj sigue al fenómeno vivo en cada frame, aunque la escena esté congelada o no se dibuje.
-  syncPhenomenonClock(track, live, time);
+  // Los relojes siguen a los fenómenos vivos en cada frame, aunque la escena esté congelada o no se
+  // dibuje.
+  for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
+    syncPhenomenonClock(tracks[slot], inSlot(live, slot), time);
+  }
   for (let i = 0; i < PHEN_UNIFORM_FLOATS; i++) u[at + i] = 0;
-  // Una escena que no coincide con ninguna: el fenómeno no toca nada.
-  u[at + 4] = -9;
+  // Una escena que no coincide con ninguna: ningún carril toca nada.
+  for (let lane = 0; lane < PHEN_LANES; lane++) u[phenLaneBt(at, lane)] = -9;
   if (scene.prologue || keep <= 0 || geo.cell <= 0) return;
   const radius = PHENOMENON_RADIUS_DP / geo.cell;
-  // Solo se dibuja el fenómeno que corresponde a la escena (`phenomenonOnScene`: el de una era igual
-  // o anterior a la de la escena). `scenePhenomenon` aplica la misma regla: lo que
-  // no se dibuja tampoco se puede cazar.
-  const p = scene.phenomenon ?? null;
-  if (p !== null && (p.preview === true || phenomenonOnScene(p.era, scene.era))) {
-    // La escena congelada puede mostrar otro fenómeno que el vivo: ese se sincroniza al dibujarlo.
-    if (track.id !== p.id) syncPhenomenonClock(track, p, time);
-    const age = time - track.bornAt;
-    const life = phenomenonLife(age, p.seconds) * keep;
-    if (life > 0) {
-      u[at] = geo.zx + p.x * geo.zw;
-      u[at + 1] = geo.zy + p.y * geo.zh;
-      u[at + 2] = life;
-      u[at + 4] = SCENE_IDS[scene.era];
-      u[at + 5] = PHENOMENON_KIND[p.era];
-      u[at + 6] = radius;
-      u[at + 7] = rm ? 0 : age;
+  const drawn = scene.phenomena ?? [];
+  for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
+    const track = tracks[slot];
+    // Solo se dibuja el fenómeno que corresponde a la escena (`phenomenonOnScene`: el de una era
+    // igual o anterior a la de la escena). `scenePhenomenon` aplica la misma regla: lo que no se
+    // dibuja tampoco se puede cazar.
+    const p = inSlot(drawn, slot);
+    if (p !== null && (p.preview === true || phenomenonOnScene(p.era, scene.era))) {
+      // La escena congelada puede mostrar otro fenómeno que el vivo: ese se sincroniza al dibujarlo.
+      if (track.id !== p.id) syncPhenomenonClock(track, p, time);
+      const age = time - track.bornAt;
+      const life = phenomenonLife(age, p.seconds) * keep;
+      if (life > 0) {
+        const a = phenLaneAt(at, slot);
+        const bt = phenLaneBt(at, slot);
+        u[a] = geo.zx + p.x * geo.zw;
+        u[a + 1] = geo.zy + p.y * geo.zh;
+        u[a + 2] = life;
+        u[bt] = SCENE_IDS[scene.era];
+        u[bt + 1] = PHENOMENON_KIND[p.era];
+        u[bt + 2] = radius;
+        u[bt + 3] = rm ? 0 : age;
+      }
     }
-  }
-  const burstAge = time - track.burstAt;
-  if (!rm && burstAge >= 0 && burstAge < PHENOMENON_BURST_SECONDS) {
-    u[at] = track.burstX;
-    u[at + 1] = track.burstY;
-    u[at + 2] = 0;
-    u[at + 3] = (1 - burstAge / PHENOMENON_BURST_SECONDS) * keep;
-    u[at + 4] = SCENE_IDS[scene.era];
-    u[at + 5] = track.burstKind;
-    u[at + 6] = radius;
-    u[at + 7] = burstAge;
+    const burstAge = time - track.burstAt;
+    if (!rm && burstAge >= 0 && burstAge < PHENOMENON_BURST_SECONDS) {
+      const lane = PHENOMENON_SLOTS + slot;
+      const a = phenLaneAt(at, lane);
+      const bt = phenLaneBt(at, lane);
+      u[a] = track.burstX;
+      u[a + 1] = track.burstY;
+      u[a + 2] = 0;
+      u[a + 3] = (1 - burstAge / PHENOMENON_BURST_SECONDS) * keep;
+      u[bt] = SCENE_IDS[scene.era];
+      u[bt + 1] = track.burstKind;
+      u[bt + 2] = radius;
+      u[bt + 3] = burstAge;
+    }
   }
 }

@@ -38,9 +38,10 @@ export function CosmosZone() {
   const sequence = useUiStore((s) => s.sequence);
   const phenomenonKey = useGameStore((s) => {
     const p = catchablePhenomenon(s.game, sequence);
-    return p === null ? null : `${p.era}:${p.id}`;
+    return p === null ? null : `${p.era}:${p.id}:${p.slot}`;
   });
-  const [phenomenonEra, rawId] = phenomenonKey === null ? [null, null] : phenomenonKey.split(':');
+  const [phenomenonEra, rawId, rawSlot] =
+    phenomenonKey === null ? [null, null, null] : phenomenonKey.split(':');
   const phenomenonId = rawId === null ? null : Number(rawId);
   // TalkBack no ve el cosmos: avisa una sola vez de cada fenómeno nuevo (dura pocos segundos y
   // aparece en cualquier lado). No avisa al montar con uno ya visible, al irse ni durante una
@@ -58,7 +59,10 @@ export function CosmosZone() {
   }, [onMain, phenomenonId, phenomenonEra, t]);
   // La zona del cosmos cambia (HUD, rotación): el botón la sigue, como el dibujo.
   const zone = useSyncExternalStore(subscribeCosmosZone, cosmosZoneWindow);
-  const spot = phenomenonId === null ? null : phenomenonSpot(phenomenonId);
+  const spot =
+    phenomenonId === null || rawSlot === null
+      ? null
+      : phenomenonSpot(phenomenonId, Number(rawSlot));
   const catchButton =
     phenomenonEra === null || spot === null || zone === null ? null : (
       <Pressable

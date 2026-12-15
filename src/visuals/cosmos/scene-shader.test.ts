@@ -12,6 +12,7 @@ import {
   LAYER_UNIFORM_FLOATS,
   FRONT_UNIFORM_AT,
   FRONT_UNIFORM_FLOATS,
+  PHEN_LANES,
   PHEN_UNIFORM_AT,
   PHEN_UNIFORM_FLOATS,
   UNIFORM_COUNT,
@@ -223,21 +224,48 @@ describe('cosmos shader phenomenon', () => {
     expect(code).not.toMatch(/(?<![\w.])\d+(?![\d.])/);
   });
 
-  it('keeps the scene identical when phenA has no life and no burst', () => {
-    expect(COSMOS_SKSL).toMatch(
-      /if \(\(phenA\.z > 0\.0 \|\| phenA\.w > 0\.0\) && abs\(id - phenB\.x\) < 0\.5\)/,
-    );
+  const main = COSMOS_SKSL.slice(
+    COSMOS_SKSL.indexOf('float phenDark = 1.0;'),
+    COSMOS_SKSL.indexOf('// cooling: más contraste'),
+  ).replace(/\/\/.*$/gm, '');
+  const GUARD =
+    /if \(\(phenA\[i\]\.z > 0\.0 \|\| phenA\[i\]\.w > 0\.0\) && abs\(id - phenB\[i\]\.x\) < 0\.5\)/g;
+
+  it('keeps the scene identical when no lane has life or burst', () => {
+    // Cada carril sale por la comprobación de vida y estallido antes de calcular nada.
+    expect(main.match(GUARD)).toHaveLength(2);
+    expect(main).toMatch(/float phenDark = 1\.0;/);
+    expect(main).toMatch(/float phenGlow = 0\.0;/);
   });
 
-  it('darkens the background around every type with phenShade, inside the guard and before adding light', () => {
-    const guard = COSMOS_SKSL.slice(COSMOS_SKSL.indexOf('if ((phenA.z > 0.0 || phenA.w > 0.0)'));
-    expect(guard.indexOf('v *= phenShade(')).toBeGreaterThan(0);
-    expect(guard.indexOf('v *= phenShade(')).toBeLessThan(guard.indexOf('v += phenLight('));
-    expect(guard.indexOf('v += phenLight(')).toBeLessThan(guard.indexOf('}'));
+  it('loops over the lanes with a constant bound and indexes the arrays only with the loop variable', () => {
+    const loops = [...main.matchAll(/for \(([^)]*)\)/g)].map((m) => m[1]);
+    expect(loops).toEqual([
+      `int i = 0; i < ${PHEN_LANES}; ++i`,
+      `int i = 0; i < ${PHEN_LANES}; ++i`,
+    ]);
+    expect(COSMOS_SKSL).toMatch(new RegExp(`uniform float4 phenA\\[${PHEN_LANES}\\];`));
+    expect(COSMOS_SKSL).toMatch(new RegExp(`uniform float4 phenB\\[${PHEN_LANES}\\];`));
+    for (const m of main.matchAll(/phen[AB]\[([^\]]*)\]/g)) expect(m[1]).toBe('i');
+    // Sin mezclar enteros y flotantes: el entero es solo el índice del bucle.
+    expect(main.match(/\bint\b/g)).toHaveLength(2);
+    expect(main).not.toMatch(/float\(i\)|\bi [*/+-] /);
+  });
+
+  it('darkens every lane first and adds the light of every lane after, inside the lane guard', () => {
+    const darkLoop = main.indexOf('phenDark *= phenShade(');
+    const darken = main.indexOf('v *= phenDark;');
+    const lightLoop = main.indexOf('phenGlow += phenLight(');
+    const light = main.indexOf('v += phenGlow * (1.0 - crunch);');
+    expect(darkLoop).toBeGreaterThan(0);
+    // Los fosos de todos (se multiplican) antes que las luces de todos (se suman).
+    expect(darkLoop).toBeLessThan(darken);
+    expect(darken).toBeLessThan(lightLoop);
+    expect(lightLoop).toBeLessThan(light);
     // Solo mientras el fenómeno está visible (el estallido no oscurece): el resto es 1.0.
-    expect(code).toMatch(/if \(phenA\.z <= 0\.0\) \{\s+return 1\.0;/);
+    expect(code).toMatch(/if \(a\.z <= 0\.0\) \{\s+return 1\.0;/);
     // Más fuerte en la cuántica; borde suave que llega más allá de `r`.
-    expect(code).toMatch(/phenB\.y < 0\.5 \? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER/);
+    expect(code).toMatch(/b\.y < 0\.5 \? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER/);
     expect(code).toMatch(/smoothstep\(r \* PHEN_MOAT_INNER, r \* PHEN_MOAT_REACH, dist\)/);
   });
 
@@ -249,8 +277,8 @@ describe('cosmos shader phenomenon', () => {
       expect(code.lastIndexOf(name)).toBeGreaterThan(code.indexOf(`const float ${name}`));
     }
     // El radio escalado lo usan `phenLight` y `phenShade`; el estallido usa el radio base `rb`.
-    expect(code.match(/float r = phenRadius\(\);/g)).toHaveLength(2);
-    expect(code).toMatch(/float rb = max\(phenB\.z, 1\.0\);/);
+    expect(code.match(/float r = phenRadius\(b\);/g)).toHaveLength(2);
+    expect(code).toMatch(/float rb = max\(b\.z, 1\.0\);/);
     expect(code).toMatch(/rb \* \(1\.0 \+ 3\.0 \* k\)/);
     // El foso (hasta 1,6 r) lo recorta `phenShade` por su cuenta, sin pasar por el corte de `phenLight`.
     expect(Number(code.match(/PHEN_MOAT_REACH = ([\d.]+);/)![1])).toBeLessThan(4);
@@ -259,8 +287,8 @@ describe('cosmos shader phenomenon', () => {
   it('gives each type its own silhouette: only the bubble uses the ring', () => {
     const light = code.slice(code.indexOf('float phenLight'), code.indexOf('float phenShade'));
     expect(code.match(/PHEN_GAIN_RING/g)).toHaveLength(2);
-    const bubble = light.indexOf('if (phenB.y < 0.5) {');
-    const fusion = light.indexOf('} else if (phenB.y < 1.5) {');
+    const bubble = light.indexOf('if (b.y < 0.5) {');
+    const fusion = light.indexOf('} else if (b.y < 1.5) {');
     const ring = light.indexOf('PHEN_GAIN_RING');
     expect(bubble).toBeGreaterThan(0);
     expect(ring).toBeGreaterThan(bubble);

@@ -44,10 +44,13 @@ export function stopPhenomenonPreview(): void {
 export function startPhenomenonPreview(era: PhenomenonEra, deps: PreviewDeps): void {
   stopPhenomenonPreview();
   const id = --lastId;
-  const spot = phenomenonSpot(id);
+  // La vista previa usa siempre el primer cuadrante (nunca se muestra con uno real a la vista).
+  const slot = 0;
+  const spot = phenomenonSpot(id, slot);
   usePreviewPhenomenon.setState({
     phenomenon: {
       era,
+      slot,
       x: spot.x,
       y: spot.y,
       id,
@@ -59,6 +62,6 @@ export function startPhenomenonPreview(era: PhenomenonEra, deps: PreviewDeps): v
     timer = null;
     const at = deps.zoneToCanvas(spot);
     usePreviewPhenomenon.setState({ phenomenon: null });
-    deps.emit({ type: 'phenomenonCaught', era, x: at.x, y: at.y });
+    deps.emit({ type: 'phenomenonCaught', era, x: at.x, y: at.y, slot });
   }, PREVIEW_CATCH_MS);
 }

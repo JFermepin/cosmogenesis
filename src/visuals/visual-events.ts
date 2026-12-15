@@ -56,8 +56,8 @@ export type VisualEvent =
   | { type: 'introSkip' }
   /** La capa de una mejora recién comprada nace en (x, y) dp del canvas. */
   | { type: 'layerBorn'; upgrade: UpgradeId; x: number; y: number }
-  /** Se cazó un fenómeno en (x, y) dp del canvas: estalla integrado al fondo. */
-  | { type: 'phenomenonCaught'; era: EraId; x: number; y: number };
+  /** Se cazó un fenómeno del cuadrante `slot` en (x, y) dp del canvas: estalla integrado al fondo. */
+  | { type: 'phenomenonCaught'; era: EraId; x: number; y: number; slot: number };
 
 export interface QueuedEvent {
   id: number;

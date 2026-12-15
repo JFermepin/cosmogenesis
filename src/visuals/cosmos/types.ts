@@ -9,9 +9,11 @@ export interface Rect {
   height: number;
 }
 
-/** El fenómeno visible, como lo dibuja la escena. */
+/** Un fenómeno visible, como lo dibuja la escena. */
 export interface ScenePhenomenon {
   era: PhenomenonEra;
+  /** Cuadrante de la zona que ocupa (0..PHENOMENON_SLOTS - 1): un seguimiento y un carril propios. */
+  slot: number;
   /** Lugar en la zona del cosmos, 0..1. */
   x: number;
   y: number;
@@ -40,8 +42,8 @@ export interface SceneInput {
   planetFormed: boolean;
   /** Mejoras compradas de la era de la escena: cada una suma su capa visual (ver `scene-layers`). */
   layers: readonly UpgradeId[];
-  /** El fenómeno visible, o null (ver `scenePhenomenon`). */
-  phenomenon: ScenePhenomenon | null;
+  /** Los fenómenos visibles que se dibujan, uno por cuadrante (ver `scenePhenomenon`). */
+  phenomena: readonly ScenePhenomenon[];
   /** Antes del Big Bang: el prólogo (vacío, punto de luz); la escena de la era todavía no existe. */
   prologue: boolean;
   /** Otra pestaña: escena al 35 %, mitad de velocidad, sin partículas ni actores. */
@@ -57,7 +59,7 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
   intensity: 0,
   planetFormed: false,
   layers: [],
-  phenomenon: null,
+  phenomena: [],
   prologue: false,
   dimmed: false,
   reduceMotion: false,

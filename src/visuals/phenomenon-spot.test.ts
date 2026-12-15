@@ -1,4 +1,4 @@
-import { ERA_IDS, UPGRADES, phenomenaEra } from '@/engine';
+import { ERA_IDS, PHENOMENON_SLOTS, UPGRADES, phenomenaEra } from '@/engine';
 import { makeState } from '@/engine/testing';
 import {
   PHENOMENON_ERAS,
@@ -25,24 +25,58 @@ describe('phenomenon-spot', () => {
     expect(PHENOMENON_HIT_DP).toBeGreaterThan(PHENOMENON_RADIUS_DP);
   });
 
-  it('derives a stable seed from the universe and the moment it appeared', () => {
-    expect(phenomenonSeed(0, 33)).toBe(phenomenonSeed(0, 33));
-    expect(phenomenonSeed(0, 33)).not.toBe(phenomenonSeed(1, 33));
-    expect(phenomenonSeed(0, 33)).not.toBe(phenomenonSeed(0, 34));
-    expect(Number.isInteger(phenomenonSeed(5, 1234.5678))).toBe(true);
-    expect(phenomenonSeed(5, 1234.5678)).toBeGreaterThanOrEqual(0);
+  it('derives a stable, unique id from the universe and the number of the phenomenon', () => {
+    expect(phenomenonSeed(0, 3)).toBe(phenomenonSeed(0, 3));
+    expect(phenomenonSeed(0, 3)).not.toBe(phenomenonSeed(1, 3));
+    expect(phenomenonSeed(0, 3)).not.toBe(phenomenonSeed(0, 4));
+    // Único dentro de cada universo, y entre universos mientras no pasen de 100003 fenómenos.
+    const ids = new Set<number>();
+    for (let crunches = 0; crunches < 40; crunches++) {
+      for (let n = 1; n <= 500; n++) ids.add(phenomenonSeed(crunches, n));
+    }
+    expect(ids.size).toBe(40 * 500);
+    for (const id of ids) {
+      expect(Number.isInteger(id)).toBe(true);
+      // Sin signo: las vistas previas usan negativos y no chocan.
+      expect(id).toBeGreaterThanOrEqual(0);
+    }
   });
 
-  it('places the phenomenon away from the edges and the HUD, the same way every time', () => {
-    for (let seed = 0; seed < 500; seed++) {
-      const spot = phenomenonSpot(phenomenonSeed(seed % 7, seed * 13.7));
-      expect(spot.x).toBeGreaterThanOrEqual(0.2);
-      expect(spot.x).toBeLessThanOrEqual(0.8);
-      expect(spot.y).toBeGreaterThanOrEqual(0.25);
-      expect(spot.y).toBeLessThanOrEqual(0.75);
+  it('places each phenomenon inside its own quadrant, away from the edges and the HUD', () => {
+    const range = (slot: number) => ({
+      x: slot % 2 === 0 ? [0.2, 0.45] : [0.55, 0.8],
+      y: slot < 2 ? [0.25, 0.45] : [0.55, 0.75],
+    });
+    for (let seed = 0; seed < 400; seed++) {
+      for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
+        const spot = phenomenonSpot(phenomenonSeed(seed % 7, seed), slot);
+        const r = range(slot);
+        expect(spot.x).toBeGreaterThanOrEqual(r.x[0] - 1e-9);
+        expect(spot.x).toBeLessThanOrEqual(r.x[1] + 1e-9);
+        expect(spot.y).toBeGreaterThanOrEqual(r.y[0] - 1e-9);
+        expect(spot.y).toBeLessThanOrEqual(r.y[1] + 1e-9);
+      }
     }
-    expect(phenomenonSpot(42)).toEqual(phenomenonSpot(42));
-    expect(phenomenonSpot(42)).not.toEqual(phenomenonSpot(43));
+    expect(phenomenonSpot(42, 1)).toEqual(phenomenonSpot(42, 1));
+    expect(phenomenonSpot(42, 1)).not.toEqual(phenomenonSpot(43, 1));
+    expect(phenomenonSpot(42, 1)).not.toEqual(phenomenonSpot(42, 2));
+  });
+
+  it('leaves a gap between quadrants: two phenomena never overlap their hit circles', () => {
+    // La zona más chica razonable (dp): el hueco horizontal y vertical entre cuadrantes.
+    const zone = { width: 360, height: 560 };
+    for (let seed = 0; seed < 300; seed++) {
+      const spots = Array.from({ length: PHENOMENON_SLOTS }, (_, slot) =>
+        phenomenonSpot(phenomenonSeed(3, seed), slot),
+      );
+      for (let a = 0; a < spots.length; a++) {
+        for (let b = a + 1; b < spots.length; b++) {
+          const dx = (spots[a].x - spots[b].x) * zone.width;
+          const dy = (spots[a].y - spots[b].y) * zone.height;
+          expect(Math.hypot(dx, dy)).toBeGreaterThan(PHENOMENON_RADIUS_DP);
+        }
+      }
+    }
   });
 
   it('a tap catches it within the hit radius and not outside', () => {

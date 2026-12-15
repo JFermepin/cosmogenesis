@@ -36,7 +36,7 @@ describe('sequence events', () => {
     { type: 'sequenceEnd' },
     { type: 'prologueTap', x: 10, y: 20, progress: 0.5 },
     { type: 'layerBorn', upgrade: UPGRADE_IDS[0], x: 1, y: 2 },
-    { type: 'phenomenonCaught', era: 'quantum', x: 3, y: 4 },
+    { type: 'phenomenonCaught', era: 'quantum', x: 3, y: 4, slot: 2 },
   ];
 
   it('travel through the queue in order', () => {

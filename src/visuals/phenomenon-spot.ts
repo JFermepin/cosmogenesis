@@ -54,6 +54,8 @@ export const PHENOMENON_PREVIEW_SECONDS = 10;
 /** Márgenes de la zona del cosmos (0..1): lejos de los bordes y del HUD de arriba. */
 const MARGIN_X = 0.2;
 const MARGIN_Y = 0.25;
+/** Separación (0..1 de la zona) entre cuadrantes vecinos, para que dos fenómenos no se pisen. */
+const SLOT_GAP = 0.1;
 
 /** 0..1 pseudoaleatorio y determinista a partir de un entero (hash de 32 bits). */
 function unit(seed: number): number {
@@ -65,18 +67,30 @@ function unit(seed: number): number {
 }
 
 /**
- * Id visual del fenómeno: el mismo universo (`crunches`) y el mismo momento de aparición dan
- * siempre el mismo lugar, en la app y en los tests. Entero de 32 bits sin signo.
+ * Id visual del fenómeno número `n` del universo `crunches`: el mismo par da siempre el mismo id,
+ * en la app y en los tests, y dos fenómenos de un universo nunca lo comparten. Entero de 32 bits
+ * sin signo (las vistas previas usan negativos, así que nunca chocan). Entre universos solo
+ * podría repetirse pasados 100003 fenómenos en uno solo.
  */
-export function phenomenonSeed(crunches: number, appearedAt: number): number {
-  return (Math.imul(crunches + 1, 100003) + Math.round(appearedAt * 1000)) >>> 0;
+export function phenomenonSeed(crunches: number, n: number): number {
+  return (Math.imul(crunches + 1, 100003) + n) >>> 0;
 }
 
-/** Lugar del fenómeno en la zona del cosmos (0..1), dentro de los márgenes. */
-export function phenomenonSpot(seed: number): Point {
+/**
+ * Lugar del fenómeno `seed` dentro del cuadrante `slot` de la zona del cosmos (0..1). Los
+ * cuadrantes se numeran de izquierda a derecha y de arriba a abajo; entre ellos queda un margen
+ * (`SLOT_GAP`), además de los márgenes exteriores.
+ */
+export function phenomenonSpot(seed: number, slot: number): Point {
+  const col = slot % 2;
+  const row = Math.floor(slot / 2) % 2;
+  const x0 = col === 0 ? MARGIN_X : 0.5 + SLOT_GAP / 2;
+  const x1 = col === 0 ? 0.5 - SLOT_GAP / 2 : 1 - MARGIN_X;
+  const y0 = row === 0 ? MARGIN_Y : 0.5 + SLOT_GAP / 2;
+  const y1 = row === 0 ? 0.5 - SLOT_GAP / 2 : 1 - MARGIN_Y;
   return {
-    x: MARGIN_X + unit(seed) * (1 - 2 * MARGIN_X),
-    y: MARGIN_Y + unit(seed ^ 0x9e3779b9) * (1 - 2 * MARGIN_Y),
+    x: x0 + unit(seed) * (x1 - x0),
+    y: y0 + unit(seed ^ 0x9e3779b9) * (y1 - y0),
   };
 }
 

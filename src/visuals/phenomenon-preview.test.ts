@@ -27,13 +27,14 @@ describe('phenomenon preview', () => {
     jest.advanceTimersByTime(PREVIEW_CATCH_MS - 1);
     expect(deps.emit).not.toHaveBeenCalled();
     jest.advanceTimersByTime(1);
-    const spot = phenomenonSpot(shown!.id);
+    const spot = phenomenonSpot(shown!.id, shown!.slot);
     expect(deps.emit).toHaveBeenCalledTimes(1);
     expect(deps.emit).toHaveBeenCalledWith({
       type: 'phenomenonCaught',
       era: 'stellar',
       x: spot.x * 100,
       y: spot.y * 100,
+      slot: 0,
     });
     expect(usePreviewPhenomenon.getState().phenomenon).toBeNull();
   });
@@ -63,7 +64,7 @@ describe('phenomenon preview', () => {
   it('uses negative ids, which never collide with the unsigned ids of real phenomena', () => {
     startPhenomenonPreview('quantum', makeDeps());
     expect(usePreviewPhenomenon.getState().phenomenon!.id).toBeLessThan(0);
-    const spot = phenomenonSpot(usePreviewPhenomenon.getState().phenomenon!.id);
+    const spot = phenomenonSpot(usePreviewPhenomenon.getState().phenomenon!.id, 0);
     expect(spot.x).toBeGreaterThanOrEqual(0.2);
     expect(spot.x).toBeLessThanOrEqual(0.8);
   });

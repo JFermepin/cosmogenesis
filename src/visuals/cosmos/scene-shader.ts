@@ -1,4 +1,4 @@
-import type { EraId } from '@/engine';
+import { PHENOMENON_SLOTS, type EraId } from '@/engine';
 
 /** Escena de cada era en el shader. */
 export const SCENE_IDS: Readonly<Record<EraId, number>> = {
@@ -19,8 +19,14 @@ export const BANG_UNIFORM_FLOATS = 6;
 export const CRUNCH_UNIFORM_FLOATS = 4;
 /** Floats del bloque de capas por mejora (`layerA`, `layerB`, `pulseA`, `pulseB`: 4 float4). */
 export const LAYER_UNIFORM_FLOATS = 16;
-/** Floats del bloque del fenómeno (`phenA`, `phenB`): va entre las capas y las transiciones. */
-export const PHEN_UNIFORM_FLOATS = 8;
+/**
+ * Carriles del fenómeno en el shader: uno vivo por cuadrante y, aparte, uno de estallido por
+ * cuadrante (los primeros `PHENOMENON_SLOTS` son los vivos; los siguientes, los estallidos). Separar
+ * los estallidos deja que uno que dura 0,9 s y un fenómeno nuevo del mismo cuadrante se vean a la vez.
+ */
+export const PHEN_LANES = PHENOMENON_SLOTS * 2;
+/** Floats del bloque del fenómeno (`phenA[]`, `phenB[]`): va entre las capas y las transiciones. */
+export const PHEN_UNIFORM_FLOATS = PHEN_LANES * 8;
 /** Float de `front`, el último uniforme (el frente de onda cuántica a nucleosíntesis de `cooling`). */
 export const FRONT_UNIFORM_FLOATS = 1;
 export const UNIFORM_COUNT =
@@ -124,10 +130,12 @@ export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
  * destellos de kilonova. Solo se aplican a la escena `layerB.x` (así una disolución entre eras no
  * mezcla las capas de una con la otra). Los números de cada capa están en `cosmos/layers`.
  *
- * `phenA` y `phenB` son el fenómeno del frente 1 (todo en 0, nada): phenA = (x, y en celdas, vida
- * 0..1, estallido 0..1) y phenB = (escena a la que pertenece, tipo, radio en celdas, segundos desde
- * que apareció o desde el estallido). Tipo 0: burbuja de espuma cuántica; 1: destello de fusión;
- * 2: nube que colapsa. Ilumina el propio fondo de su escena, como las capas.
+ * `phenA[]` y `phenB[]` son los fenómenos del frente 1 (todo en 0, nada), `PHEN_LANES` carriles de
+ * cada uno (primero los `PHENOMENON_SLOTS` vivos, uno por cuadrante, y después sus estallidos): phenA =
+ * (x, y en celdas, vida 0..1, estallido 0..1) y phenB = (escena a la que pertenece, tipo, radio en
+ * celdas, segundos desde que apareció o desde el estallido). En la memoria de uniformes primero van
+ * los `PHEN_LANES` phenA y después los `PHEN_LANES` phenB. Tipo 0: burbuja de espuma cuántica; 1:
+ * destello de fusión; 2: nube que colapsa. Iluminan el propio fondo de su escena, como las capas.
  *
  * `fxA` y `fxB` son el fondo de las transiciones (en 0, la escena de siempre): fxA = (pulso de
  * brillo, radio de la onda, fuerza de la onda, oscurecimiento) y fxB = (calor, x e y del impacto, sol).
@@ -180,8 +188,8 @@ uniform float4 layerA;
 uniform float4 layerB;
 uniform float4 pulseA;
 uniform float4 pulseB;
-uniform float4 phenA;
-uniform float4 phenB;
+uniform float4 phenA[${PHEN_LANES}];
+uniform float4 phenB[${PHEN_LANES}];
 uniform float4 fxA;
 uniform float4 fxB;
 uniform float4 webEdges[12];
@@ -363,8 +371,8 @@ float goldLight(float2 p) {
   return layerB.w * 0.1 * exp(-x * x) * swirl;
 }
 
-// Fenómeno (frente 1): una zona del propio fondo que respira y brilla, y estalla al cazarlo. phenB.y
-// elige el tipo: 0 burbuja de espuma, 1 destello de fusión, 2 nube que colapsa. Sin bucles ni enteros.
+// Fenómeno (frente 1): una zona del propio fondo que respira y brilla, y estalla al cazarlo. b.y
+// elige el tipo: 0 burbuja de espuma, 1 destello de fusión, 2 nube que colapsa. Sin bucles ni enteros: cada carril le pasa sus dos float4.
 // Cada tipo tiene su silueta y su movimiento: la burbuja un anillo que late (PHEN_GAIN_RING, solo ella),
 // la fusión dos núcleos que chocan y destellan en estrella y la nube dos brazos en espiral.
 // Para afinar en el celular: ganancias de luz (PHEN_GAIN_*), ritmos (PHEN_*_RATE), tamaños por tipo
@@ -390,34 +398,34 @@ const float PHEN_SCALE_CLOUD = 1.6;
 const float PHEN_BREATH_BASE = 0.8;
 const float PHEN_BREATH_AMP = 0.2;
 // Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
-float phenRadius() {
-  float scale = phenB.y < 0.5 ? 1.0 : (phenB.y < 1.5 ? PHEN_SCALE_FUSION : PHEN_SCALE_CLOUD);
-  return max(phenB.z, 1.0) * scale;
+float phenRadius(float4 b) {
+  float scale = b.y < 0.5 ? 1.0 : (b.y < 1.5 ? PHEN_SCALE_FUSION : PHEN_SCALE_CLOUD);
+  return max(b.z, 1.0) * scale;
 }
-float phenLight(float2 p) {
-  float2 d = p - phenA.xy;
-  float r = phenRadius();
+float phenLight(float2 p, float4 a, float4 b) {
+  float2 d = p - a.xy;
+  float r = phenRadius(b);
   float dist = length(d);
   // El estallido usa el radio base (sin escalar por tipo): con la escala de la nube ocuparía media
   // pantalla.
-  float rb = max(phenB.z, 1.0);
+  float rb = max(b.z, 1.0);
   // Corte temprano: lo vivo llega a menos de 2 r (rayos de la fusión 1,3 r, cuerpo de la nube 1,1 r),
   // el anillo del estallido a 4 rb, y sus colas son despreciables 12 celdas después.
   if (dist > max(r * 2.0, rb * 4.0) + 12.0) {
     return 0.0;
   }
-  float t = phenB.w;
+  float t = b.w;
   float breath = PHEN_BREATH_BASE + PHEN_BREATH_AMP * sin(t * 4.0);
   float g = 0.0;
-  if (phenA.z <= 0.0) {
+  if (a.z <= 0.0) {
     // Solo el estallido: no hace falta calcular el brillo vivo.
     g = 0.0;
   } else {
-    if (phenB.y < 0.5) {
+    if (b.y < 0.5) {
       // Burbuja: un anillo fino que late y un velo adentro.
       float xr = (dist - r * breath) / PHEN_RING_WIDTH;
       g = PHEN_GAIN_RING * exp(-xr * xr) + PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
-    } else if (phenB.y < 1.5) {
+    } else if (b.y < 1.5) {
       // Fusión: dos núcleos que giran, caen uno sobre el otro y destellan en una estrella de cuatro puntas.
       float apart = abs(cos(t * PHEN_FUSION_RATE));
       float flash = smoothstep(0.25, 0.85, 1.0 - apart);
@@ -440,13 +448,13 @@ float phenLight(float2 p) {
       g = PHEN_GAIN_SWIRL * arms * body + PHEN_GAIN_CORE * exp(-dist * dist / (r * r * 0.02));
     }
   }
-  float glowV = phenA.z * g;
+  float glowV = a.z * g;
   // Estallido: un anillo que se expande y un destello que se apaga.
   float burst = 0.0;
-  if (phenA.w > 0.0) {
-    float k = 1.0 - phenA.w;
+  if (a.w > 0.0) {
+    float k = 1.0 - a.w;
     float x = (dist - rb * (1.0 + 3.0 * k)) / (1.5 + 2.0 * k);
-    burst = phenA.w * (0.9 * exp(-x * x) + 0.8 * phenA.w * exp(-dist * dist / (rb * rb)));
+    burst = a.w * (0.9 * exp(-x * x) + 0.8 * a.w * exp(-dist * dist / (rb * rb)));
   }
   return glowV + burst;
 }
@@ -455,15 +463,15 @@ float phenLight(float2 p) {
 // disco más oscuro (parejo hasta INNER radios, suave hasta REACH) separa al fenómeno del fondo. Más
 // fuerte en la burbuja cuántica, cuyo campo ya llega al tope. 1.0 es "sin cambio": sin vida visible
 // (el estallido no oscurece) o fuera del foso.
-float phenShade(float2 p) {
-  if (phenA.z <= 0.0) {
+float phenShade(float2 p, float4 a, float4 b) {
+  if (a.z <= 0.0) {
     return 1.0;
   }
-  float r = phenRadius();
-  float dist = length(p - phenA.xy);
-  float depth = phenB.y < 0.5 ? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER;
+  float r = phenRadius(b);
+  float dist = length(p - a.xy);
+  float depth = b.y < 0.5 ? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER;
   float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);
-  return 1.0 - depth * phenA.z * edge;
+  return 1.0 - depth * a.z * edge;
 }
 
 // Grietas del vacío del prólogo: los bordes de una red de celdas de Voronoi (18 celdas de lado) brillan
@@ -614,11 +622,23 @@ float sceneValue(float id, float f, float2 cell0) {
   v = v * (1.0 - crunch * 0.6) + heat * 0.2 * hot + glow;
   // Capas de las mejoras: iluminan el propio fondo de su escena (antes de las transiciones, que las oscurecen).
   if (abs(id - layerB.x) < 0.5) v += layerLight(id, cell + 0.5) * (1.0 - crunch);
-  // Fenómeno: ilumina el propio fondo de su escena, también antes de las transiciones.
-  if ((phenA.z > 0.0 || phenA.w > 0.0) && abs(id - phenB.x) < 0.5) {
-    v *= phenShade(cell + 0.5);
-    v += phenLight(cell + 0.5) * (1.0 - crunch);
+  // Fenómenos: iluminan el propio fondo de su escena, también antes de las transiciones. Primero los
+  // fosos de todos (se multiplican) y después las luces (se suman), así dos cercanos no se borran.
+  // Un carril sin vida ni estallido sale por la comprobación, antes de calcular distancias.
+  float phenDark = 1.0;
+  for (int i = 0; i < ${PHEN_LANES}; ++i) {
+    if ((phenA[i].z > 0.0 || phenA[i].w > 0.0) && abs(id - phenB[i].x) < 0.5) {
+      phenDark *= phenShade(cell + 0.5, phenA[i], phenB[i]);
+    }
   }
+  v *= phenDark;
+  float phenGlow = 0.0;
+  for (int i = 0; i < ${PHEN_LANES}; ++i) {
+    if ((phenA[i].z > 0.0 || phenA[i].w > 0.0) && abs(id - phenB[i].x) < 0.5) {
+      phenGlow += phenLight(cell + 0.5, phenA[i], phenB[i]);
+    }
+  }
+  v += phenGlow * (1.0 - crunch);
   // cooling: más contraste con el calor, el universo que se apaga, el pulso, la onda y el sol.
   if (fxB.x > 0.0) v = mix(v, clamp((v - 0.4) * (1.0 + fxB.x * 1.6) + 0.4, 0.0, 1.0), fxB.x);
   float sun = fxB.w > 0.0 ? fxB.w * max(0.0, 0.5 - length(cell + 0.5 - fxB.yz) / width * 1.7) : 0.0;

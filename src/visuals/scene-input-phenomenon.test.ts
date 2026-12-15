@@ -9,22 +9,19 @@ import {
   withPreviewPhenomenon,
 } from './scene-input';
 
-const preview: ScenePhenomenon = { era: 'stellar', x: 0.5, y: 0.4, id: 7, seconds: 10 };
+const preview: ScenePhenomenon = { era: 'stellar', slot: 0, x: 0.5, y: 0.4, id: 7, seconds: 10 };
 const flags = { dimmed: false, reduceMotion: false, shake: true };
 
 describe('SceneInput.phenomenon', () => {
   it('starts without a phenomenon', () => {
-    expect(INITIAL_SCENE_INPUT.phenomenon).toBeNull();
-    expect(sceneInputFrom(makeState(), flags).phenomenon).toBeNull();
+    expect(INITIAL_SCENE_INPUT.phenomena).toEqual([]);
+    expect(sceneInputFrom(makeState(), flags).phenomena).toEqual([]);
   });
 
   it('a preview phenomenon shows on top of the scene without changing the rest', () => {
     const shown = withPreviewPhenomenon(INITIAL_SCENE_INPUT, preview);
-    expect(shown.phenomenon).toEqual(preview);
-    expect({ ...shown, phenomenon: undefined }).toEqual({
-      ...INITIAL_SCENE_INPUT,
-      phenomenon: undefined,
-    });
+    expect(shown.phenomena).toEqual([preview]);
+    expect({ ...shown, phenomena: [] }).toEqual(INITIAL_SCENE_INPUT);
     expect(withPreviewPhenomenon(INITIAL_SCENE_INPUT, null)).toBe(INITIAL_SCENE_INPUT);
   });
 
@@ -42,10 +39,10 @@ describe('SceneInput.phenomenon', () => {
 describe('withPreviewPhenomenon and a real phenomenon', () => {
   it('never covers a real phenomenon with the preview', () => {
     const real = { ...preview, id: 99 };
-    const input = { ...INITIAL_SCENE_INPUT, phenomenon: real };
+    const input = { ...INITIAL_SCENE_INPUT, phenomena: [real] };
     expect(withPreviewPhenomenon(input, { ...preview, id: -1 })).toBe(input);
-    const none = { ...INITIAL_SCENE_INPUT, phenomenon: null };
-    expect(withPreviewPhenomenon(none, preview).phenomenon).toEqual(preview);
+    const none = { ...INITIAL_SCENE_INPUT, phenomena: [] };
+    expect(withPreviewPhenomenon(none, preview).phenomena).toEqual([preview]);
   });
 });
 
@@ -66,14 +63,14 @@ function busy(appearedAt: number, now: number, era: 'quantum' | 'nucleosynthesis
 describe('scenePhenomenon', () => {
   it('places the visible phenomenon deterministically and has none otherwise', () => {
     const s = makeState();
-    expect(sceneInputFrom(s, flags).phenomenon).toBeNull();
+    expect(sceneInputFrom(s, flags).phenomena).toEqual([]);
     const state = busy(33, 40);
-    const a = sceneInputFrom(state, flags).phenomenon!;
+    const a = sceneInputFrom(state, flags).phenomena[0];
     expect(a.era).toBe('quantum');
     expect(a.x).toBeGreaterThan(0);
     expect(a.x).toBeLessThan(1);
     expect(a.seconds).toBe(PHENOMENON.visibleSeconds);
-    expect(sceneInputFrom(state, flags).phenomenon).toEqual(a);
+    expect(sceneInputFrom(state, flags).phenomena).toEqual([a]);
     expect(sameSceneInput(sceneInputFrom(state, flags), sceneInputFrom(s, flags))).toBe(false);
   });
 
@@ -89,7 +86,7 @@ describe('scenePhenomenon', () => {
   it('does not make the scene change on every tick', () => {
     const a = sceneInputFrom(busy(33, 34), flags);
     const b = sceneInputFrom(busy(33, 36), flags);
-    expect(a.phenomenon!.elapsed).not.toBe(b.phenomenon!.elapsed);
+    expect(a.phenomena[0].elapsed).not.toBe(b.phenomena[0].elapsed);
     expect(sameSceneInput(a, b)).toBe(true);
   });
 

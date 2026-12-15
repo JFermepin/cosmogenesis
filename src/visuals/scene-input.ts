@@ -53,25 +53,49 @@ export function scenePhenomenon(
 ): ScenePhenomenon | null {
   const p = sceneActivePhenomenon(state, sceneEra);
   if (p === null || !isPhenomenonEra(p.era)) return null;
-  const id = phenomenonSeed(state.prestige.crunches, p.appearedAt);
-  const spot = phenomenonSpot(id);
+  const id = phenomenonSeed(state.prestige.crunches, p.n);
+  const spot = phenomenonSpot(id, p.slot);
   // Siempre finito y dentro de su vida: un reloj raro no rompe la escena.
   const raw = state.stats.playTimeSeconds - p.appearedAt;
   const elapsed = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), PHENOMENON.visibleSeconds) : 0;
-  return { era: p.era, x: spot.x, y: spot.y, id, seconds: PHENOMENON.visibleSeconds, elapsed };
+  return {
+    era: p.era,
+    slot: p.slot,
+    x: spot.x,
+    y: spot.y,
+    id,
+    seconds: PHENOMENON.visibleSeconds,
+    elapsed,
+  };
 }
+
+/**
+ * Los fenómenos que dibuja la escena. Hasta que el toque y el botón cacen varios (E3) es uno solo,
+ * el mismo que se puede cazar: lo que se ve es lo que se caza.
+ */
+export function scenePhenomena(state: GameState, sceneEra?: EraId): readonly ScenePhenomenon[] {
+  const p = scenePhenomenon(state, sceneEra);
+  return p === null ? NO_PHENOMENA : [p];
+}
+
+const NO_PHENOMENA: readonly ScenePhenomenon[] = [];
 
 export function sceneInputFrom(state: GameState, flags: SceneFlags): SceneInput {
   const stage = cosmosStage(state);
   return {
     ...stage,
     layers: sceneLayers(state, stage.era),
-    phenomenon: scenePhenomenon(state, stage.era),
+    phenomena: scenePhenomena(state, stage.era),
     prologue: !state.bigBangDone,
     dimmed: flags.dimmed,
     reduceMotion: flags.reduceMotion,
     shake: flags.shake && !flags.reduceMotion,
   };
+}
+
+/** Las mismas listas de fenómenos: mismos ids en el mismo orden (el paso del tiempo no cuenta). */
+function sameIds(a: readonly ScenePhenomenon[], b: readonly ScenePhenomenon[]): boolean {
+  return a.length === b.length && a.every((p, i) => p.id === b[i].id);
 }
 
 function sameLayers(a: readonly string[], b: readonly string[]): boolean {
@@ -89,7 +113,7 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
     a.dimmed === b.dimmed &&
     a.reduceMotion === b.reduceMotion &&
     a.shake === b.shake &&
-    (a.phenomenon?.id ?? null) === (b.phenomenon?.id ?? null)
+    sameIds(a.phenomena, b.phenomena)
   );
 }
 
@@ -99,7 +123,9 @@ export function withPreviewPhenomenon(
   phenomenon: ScenePhenomenon | null,
 ): SceneInput {
   // Nunca tapa un fenómeno real: uno que se pueda cazar tiene que verse.
-  return phenomenon === null || input.phenomenon ? input : { ...input, phenomenon };
+  return phenomenon === null || input.phenomena.length > 0
+    ? input
+    : { ...input, phenomena: [phenomenon] };
 }
 
 /** Cambia solo si cambian las unidades de la era: sirve para no recalcular actores en cada tick. */

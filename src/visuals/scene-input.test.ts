@@ -13,7 +13,7 @@ describe('sceneInputFrom', () => {
       intensity: 0,
       planetFormed: false,
       layers: [],
-      phenomenon: null,
+      phenomena: [],
       prologue: true,
       dimmed: false,
       reduceMotion: false,

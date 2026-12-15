@@ -21,7 +21,7 @@ function withPhenomenon(): GameState {
 
 const sets = () => jest.mocked(sceneInput.set).mock.calls;
 const lastElapsed = () =>
-  (sets().at(-1)![0] as { phenomenon: { elapsed: number } }).phenomenon.elapsed;
+  (sets().at(-1)![0] as unknown as { phenomena: { elapsed: number }[] }).phenomena[0].elapsed;
 
 /** El juego sigue sin que nadie mire: pasa `seconds` sin cerrar el fenómeno. */
 function advance(seconds: number): void {

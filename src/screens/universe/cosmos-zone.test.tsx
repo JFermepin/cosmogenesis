@@ -50,7 +50,7 @@ const catchLabel = es.universe.catchPhenomenon;
 /** Centro del fenómeno en coordenadas de ventana, con la zona `zone`. */
 function centerOf(game: GameState, zone = ZONE) {
   const p = game.stats.phenomena[0];
-  const spot = phenomenonSpot(phenomenonSeed(game.prestige.crunches, p.appearedAt));
+  const spot = phenomenonSpot(phenomenonSeed(game.prestige.crunches, p.n), p.slot);
   return { x: zone.x + spot.x * zone.width, y: zone.y + spot.y * zone.height };
 }
 

@@ -22,7 +22,7 @@ import {
   type SkRuntimeEffect,
   type SkSurface,
 } from '@shopify/react-native-skia';
-import type { EraId } from '@/engine';
+import { PHENOMENON_SLOTS, type EraId } from '@/engine';
 import type { Actor } from '../actors';
 import type { Stage } from '../cosmos-stage';
 import { PALETTES } from '../palettes';
@@ -399,10 +399,10 @@ export interface CosmosRenderer {
   /** Cuánto de `greyDrift` y `starColors` ya apareció (0..1): cambian cómo se dibujan los actores. */
   grey: number;
   starHue: number;
-  /** El fenómeno (frente 1): cuándo apareció el que se ve y su estallido. */
-  phen: PhenomenonTrack;
-  /** El fenómeno del `input` vivo de este frame (la escena dibujada puede estar congelada). */
-  livePhen: ScenePhenomenon | null;
+  /** Los fenómenos (frente 1): por cuadrante, cuándo apareció el que se ve y su estallido. */
+  phens: PhenomenonTrack[];
+  /** Los fenómenos del `input` vivo de este frame (la escena dibujada puede estar congelada). */
+  livePhens: readonly ScenePhenomenon[];
 }
 
 /**
@@ -523,8 +523,8 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     scratch: new Array<number>(SCRATCH_SIZE).fill(0),
     grey: 0,
     starHue: 0,
-    phen: createPhenomenonTrack(),
-    livePhen: null,
+    phens: Array.from({ length: PHENOMENON_SLOTS }, createPhenomenonTrack),
+    livePhens: [],
   };
 }
 
@@ -1060,7 +1060,9 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       const x = event.x / r.cell;
       const y = event.y / r.cell;
       const kind = isPhenomenonEra(event.era) ? PHENOMENON_KIND[event.era] : 0;
-      startPhenomenonBurst(r.phen, r.clock.time, x, y, kind);
+      // Al cuadrante del fenómeno cazado, aunque ya no esté en la escena.
+      const track = r.phens[event.slot];
+      if (track !== undefined) startPhenomenonBurst(track, r.clock.time, x, y, kind);
       burst(r.pool, x, y, 30, 22, BURST_COLORS, 0.8);
       r.clock.punch = Math.max(r.clock.punch, 0.5);
       kick(r, input, 0.25);
@@ -1206,13 +1208,13 @@ function renderBackground(
   fillPhenomenonUniforms(
     u,
     PHEN_UNIFORM_AT,
-    r.phen,
+    r.phens,
     r,
     scene,
     r.clock.time,
     scene.reduceMotion,
     layerKeep,
-    r.livePhen,
+    r.livePhens,
   );
   const shader = r.effect.makeShader(u);
   r.shaderPaint.setShader(shader);
@@ -1645,7 +1647,7 @@ export function renderCosmos(
   if (r.born.length > 0) r.born = r.born.filter((b) => r.clock.time - b.at < BORN_SECONDS + 0.5);
 
   const scene = r.frozen ? r.frozen.input : input;
-  r.livePhen = input.phenomenon ?? null;
+  r.livePhens = input.phenomena ?? [];
   // Una mejora comprada con el universo congelado (supernova) no se ve todavía: su fundido
   // arranca al descongelar, no antes.
   if (r.frozen !== null) {

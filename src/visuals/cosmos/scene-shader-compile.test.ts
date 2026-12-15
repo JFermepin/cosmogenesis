@@ -8,7 +8,15 @@
 import path from 'path';
 import type { CanvasKit, RuntimeEffect } from 'canvaskit-wasm';
 import { PALETTES } from '../palettes';
-import { COSMOS_SKSL, PHEN_UNIFORM_AT, SCENE_IDS, UNIFORM_COUNT } from './scene-shader';
+import { PHENOMENON_SLOTS } from '@/engine';
+import {
+  COSMOS_SKSL,
+  PHEN_LANES,
+  PHEN_UNIFORM_AT,
+  PHEN_UNIFORM_FLOATS,
+  SCENE_IDS,
+  UNIFORM_COUNT,
+} from './scene-shader';
 
 jest.setTimeout(60_000);
 
@@ -31,17 +39,35 @@ beforeAll(async () => {
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
+/** Un carril del shader: (x, y) en celdas, vida, estallido, tipo, radio y segundos. */
+interface Lane {
+  lane: number;
+  x: number;
+  y: number;
+  life?: number;
+  burst?: number;
+  kind: number;
+  radius?: number;
+  time: number;
+}
+
+/** Un fenómeno vivo en el cuadrante `slot`, con su centro en el cuadrante de un cuadradito. */
+const live = (slot: number, kind: number, time: number): Lane => ({
+  lane: slot,
+  x: SIZE * (slot % 2 === 0 ? 0.25 : 0.75),
+  y: SIZE * (slot < 2 ? 0.25 : 0.75),
+  life: 1,
+  kind,
+  radius: 6,
+  time,
+});
+
 /**
- * Dibuja un cuadrito de la escena `era` con un fenómeno `kind` (0, 1, 2) en su centro, a los `time`
- * segundos de su vida (`phenB.w`). El reloj del fondo (`phase`) queda fijo: solo se mueve el
- * fenómeno. Sin `withPhenomenon`, el bloque queda en "nada" (como lo deja el renderer).
+ * Dibuja un cuadrito de la escena `era` con los carriles de `lanes` encendidos (los demás, en
+ * "nada" como los deja el renderer). El reloj del fondo (`phase`) queda fijo: solo se mueven los
+ * fenómenos.
  */
-function render(
-  era: 'quantum' | 'nucleosynthesis' | 'stellar',
-  kind: number,
-  time: number,
-  withPhenomenon = true,
-) {
+function renderLanes(era: 'quantum' | 'nucleosynthesis' | 'stellar', lanes: Lane[]) {
   const u = new Array<number>(UNIFORM_COUNT).fill(0);
   const palette = (PALETTES[era] as readonly unknown[]).flatMap((c) =>
     typeof c === 'string' ? hex(c) : Array.from(c as ArrayLike<number>).slice(0, 3),
@@ -60,16 +86,39 @@ function render(
     u[30 + i] = palette[i];
   }
   const at = PHEN_UNIFORM_AT;
-  u[at + 4] = -9;
-  if (withPhenomenon) {
-    u[at] = SIZE / 2;
-    u[at + 1] = SIZE / 2;
-    u[at + 2] = 1;
-    u[at + 4] = u[6];
-    u[at + 5] = kind;
-    u[at + 6] = 9;
-    u[at + 7] = time;
+  for (let lane = 0; lane < PHEN_LANES; lane++) u[at + 4 * PHEN_LANES + 4 * lane] = -9;
+  for (const l of lanes) {
+    const a = at + 4 * l.lane;
+    const b = at + 4 * PHEN_LANES + 4 * l.lane;
+    u[a] = l.x;
+    u[a + 1] = l.y;
+    u[a + 2] = l.life ?? 0;
+    u[a + 3] = l.burst ?? 0;
+    u[b] = u[6];
+    u[b + 1] = l.kind;
+    u[b + 2] = l.radius ?? 9;
+    u[b + 3] = l.time;
   }
+  return draw(u);
+}
+
+/**
+ * Dibuja un cuadrito de la escena `era` con un fenómeno `kind` (0, 1, 2) en su centro, a los `time`
+ * segundos de su vida. Sin `withPhenomenon`, el bloque queda en "nada" (como lo deja el renderer).
+ */
+function render(
+  era: 'quantum' | 'nucleosynthesis' | 'stellar',
+  kind: number,
+  time: number,
+  withPhenomenon = true,
+) {
+  return renderLanes(
+    era,
+    withPhenomenon ? [{ lane: 0, x: SIZE / 2, y: SIZE / 2, life: 1, kind, radius: 9, time }] : [],
+  );
+}
+
+function draw(u: number[]) {
   const surface = ck.MakeSurface(SIZE, SIZE)!;
   const paint = new ck.Paint();
   const shader = effect!.makeShader(u);
@@ -116,5 +165,87 @@ describe('COSMOS_SKSL compiled by Skia', () => {
   it.each([0, 1, 2])('type %i is drawn at t = 0 (reduced motion), unlike no phenomenon', (kind) => {
     const without = render('nucleosynthesis', kind, 0, false);
     expect(differ(render('nucleosynthesis', kind, 0), without)).toBeGreaterThan(50);
+  });
+});
+
+describe('COSMOS_SKSL with several phenomena', () => {
+  const eras = ['quantum', 'nucleosynthesis', 'stellar'] as const;
+
+  it('reads every lane from where the renderer writes it (live and burst lanes)', () => {
+    for (const era of eras) {
+      const empty = renderLanes(era, []);
+      for (let lane = 0; lane < PHEN_LANES; lane++) {
+        const isBurst = lane >= PHENOMENON_SLOTS;
+        const one = renderLanes(era, [
+          isBurst
+            ? { lane, x: SIZE / 2, y: SIZE / 2, burst: 0.8, kind: 1, time: 0.2 }
+            : { lane, x: SIZE / 2, y: SIZE / 2, life: 1, kind: lane % 3, time: 1.2 },
+        ]);
+        expect(differ(one, empty)).toBeGreaterThan(20);
+      }
+    }
+  });
+
+  it('draws three at once, each in its own quadrant, in every scene', () => {
+    for (const era of eras) {
+      const empty = renderLanes(era, []);
+      const a = live(0, 0, 1.2);
+      const b = live(3, 1, 1.2);
+      const c = live(1, 2, 1.2);
+      const all = renderLanes(era, [a, b, c]);
+      for (const one of [a, b, c]) {
+        expect(differ(renderLanes(era, [one]), empty)).toBeGreaterThan(30);
+      }
+      // Con los tres, cada cuadrante tiene los píxeles de su fenómeno solo: se suman, no se borran.
+      const px = (img: number[], slot: number) => {
+        const out: number[] = [];
+        for (let y = 0; y < SIZE; y++) {
+          for (let x = 0; x < SIZE; x++) {
+            const inSlot =
+              (slot % 2 === 0 ? x < SIZE / 2 : x >= SIZE / 2) &&
+              (slot < 2 ? y < SIZE / 2 : y >= SIZE / 2);
+            if (inSlot) out.push(...img.slice(4 * (y * SIZE + x), 4 * (y * SIZE + x) + 4));
+          }
+        }
+        return out;
+      };
+      for (const one of [a, b, c]) {
+        // Dentro de su cuadrante, el dibujo con los tres es el del fenómeno solo (los vecinos no llegan).
+        const alone = px(renderLanes(era, [one]), one.lane);
+        const together = px(all, one.lane);
+        expect(differ(alone, together)).toBeLessThan(alone.length * 0.1);
+        expect(differ(together, px(empty, one.lane))).toBeGreaterThan(30);
+      }
+    }
+  });
+
+  it('two near each other both keep their dark moat and their light', () => {
+    const near = (slot: number, x: number): Lane => ({ ...live(slot, 0, 1.2), x, y: SIZE / 2 });
+    const both = renderLanes('nucleosynthesis', [near(0, SIZE * 0.4), near(1, SIZE * 0.6)]);
+    const first = renderLanes('nucleosynthesis', [near(0, SIZE * 0.4)]);
+    const second = renderLanes('nucleosynthesis', [near(1, SIZE * 0.6)]);
+    // El conjunto no se parece a ninguno solo: el otro no se borra ni queda tapado.
+    expect(differ(both, first)).toBeGreaterThan(30);
+    expect(differ(both, second)).toBeGreaterThan(30);
+  });
+
+  it('a burst lane and a live lane of the same quadrant show together', () => {
+    const live0 = live(0, 0, 1.2);
+    const burst0: Lane = {
+      lane: PHENOMENON_SLOTS,
+      x: SIZE * 0.4,
+      y: SIZE * 0.4,
+      burst: 0.9,
+      kind: 0,
+      time: 0.1,
+    };
+    const both = renderLanes('quantum', [live0, burst0]);
+    expect(differ(both, renderLanes('quantum', [live0]))).toBeGreaterThan(20);
+    expect(differ(both, renderLanes('quantum', [burst0]))).toBeGreaterThan(20);
+  });
+
+  it('keeps the uniform layout in step with the block size', () => {
+    expect(PHEN_UNIFORM_FLOATS).toBe(PHEN_LANES * 8);
+    expect(PHEN_LANES).toBe(PHENOMENON_SLOTS * 2);
   });
 });
