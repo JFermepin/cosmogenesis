@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { D, UPGRADE_IDS, UPGRADES, bulkCost, generatorCost, maxAffordable } from '@/engine';
 import { makeState } from '@/engine/testing';
@@ -164,5 +165,31 @@ describe('GeneratorRow with autobuy', () => {
     await render(<GeneratorRow id="fluctuation" index={0} />);
     expect(screen.queryByText(es.generators.auto)).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+});
+
+describe('GeneratorRow Auto indicator layout', () => {
+  const autobuyUpgrade = UPGRADE_IDS.find(
+    (id) => UPGRADES[id].effect.type === 'autobuy' && UPGRADES[id].era === 'quantum',
+  )!;
+  const spaceOf = (node: { props: { style?: unknown } }) => {
+    const style = StyleSheet.flatten(node.props.style as never) as {
+      marginTop?: number;
+      minHeight?: number;
+    };
+    return (style.marginTop ?? 0) + (style.minHeight ?? 0);
+  };
+
+  it('takes the same vertical space as the buy button, margin included', async () => {
+    resetGameStore(makeState({ resources: { energy: 1e6 } }));
+    const withButton = await render(<GeneratorRow id="fluctuation" index={0} />);
+    const buttonSpace = spaceOf(screen.getAllByRole('button')[0]);
+    await withButton.unmount();
+    resetGameStore(makeState({ resources: { energy: 1e6 }, upgrades: [autobuyUpgrade] }));
+    await render(<GeneratorRow id="fluctuation" index={0} />);
+    const auto = screen.getByLabelText(
+      es.generators.autoA11y.replace('{{name}}', es.generator.fluctuation.name),
+    );
+    expect(spaceOf(auto)).toBe(buttonSpace);
   });
 });

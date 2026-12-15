@@ -50,14 +50,10 @@ export function LockedUpgradeRow({ id, index }: { id: UpgradeId; index: number }
   const description = t(`upgrade.${id}.description`, effectText(def.effect, format));
   return (
     <Card index={index}>
-      <View
-        style={styles.dimmed}
-        accessible
-        accessibilityLabel={t('upgrades.lockedA11y', { name, description, hint })}
-      >
+      <View accessible accessibilityLabel={t('upgrades.lockedA11y', { name, description, hint })}>
         <View style={styles.title}>
           <PixelIcon grid={LOCK_ICON} color={colors.textMuted} size={18} testID={`lock-${id}`} />
-          <Text style={[type.heading, styles.name]}>{name}</Text>
+          <Text style={[type.heading, styles.name, styles.dimTitle]}>{name}</Text>
         </View>
         <Text style={type.muted}>{description}</Text>
         <Text style={[type.muted, styles.hint]}>{hint}</Text>
@@ -67,8 +63,9 @@ export function LockedUpgradeRow({ id, index }: { id: UpgradeId; index: number }
 }
 
 const styles = StyleSheet.create({
-  dimmed: { opacity: 0.6 },
   title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   name: { flexShrink: 1 },
+  // Se atenúa solo el título (con el candado): una opacidad global bajaría la descripción a 3,4:1.
+  dimTitle: { color: colors.textMuted },
   hint: { marginTop: spacing.sm, color: colors.text },
 });

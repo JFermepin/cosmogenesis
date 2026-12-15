@@ -1,8 +1,10 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { D, UPGRADES, UPGRADES_BY_ERA } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
+import { colors } from '@/theme';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { resetUiStore } from '@/store/ui-store';
 import { resetTutorialStore } from '@/tutorial/tutorial-store';
@@ -107,5 +109,47 @@ describe('UpgradesScreen', () => {
     resetGameStore(makeState({ upgrades: [...quantum] }));
     await render(<UpgradesScreen />);
     expect(screen.getByText(es.upgrades.allBought)).toBeTruthy();
+  });
+});
+
+/** Luminancia relativa (WCAG) de un color #rrggbb. */
+function luminance(hex: string): number {
+  const channel = (i: number) => {
+    const v = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
+}
+const contrast = (a: string, b: string) => {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+describe('locked upgrade legibility', () => {
+  it('keeps every text at 4.5:1 even over a light cosmos, with no global dimming', async () => {
+    resetGameStore(makeState({}));
+    await render(<UpgradesScreen />);
+    const label = new RegExp(`^Bloqueada: ${name('glowingVacuum')}`);
+    const card = screen.getByLabelText(label);
+    const texts = within(card).getAllByText(/./);
+    expect(texts.length).toBe(3);
+    // Peor caso: la tarjeta (semitransparente) sobre un fondo claro.
+    const alpha = parseInt(colors.surface.slice(7, 9), 16) / 255;
+    const surface = [1, 3, 5]
+      .map((i) => parseInt(colors.surfaceSolid.slice(i, i + 2), 16))
+      .map((c) => Math.round(c * alpha + 255 * (1 - alpha)));
+    const surfaceHex = '#' + surface.map((c) => c.toString(16).padStart(2, '0')).join('');
+    for (const text of texts) {
+      const style = StyleSheet.flatten(text.props.style) as { color?: string };
+      expect(contrast(style.color ?? colors.text, surfaceHex)).toBeGreaterThanOrEqual(4.5);
+    }
+    // Nada atenúa por opacidad (bajaría el contraste): se lee bloqueada por el candado y el título.
+    let node: typeof card | null = card;
+    while (node) {
+      const opacity = (StyleSheet.flatten(node.props.style) as { opacity?: number } | undefined)
+        ?.opacity;
+      expect(opacity === undefined || opacity === 1).toBe(true);
+      node = node.parent;
+    }
   });
 });

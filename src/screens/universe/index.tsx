@@ -33,8 +33,9 @@ export function UniverseScreen() {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <BuyAmountSelector />
+        {/* El interruptor va primero: no se mueve cuando el selector aparece o se oculta. */}
         <AutobuyToggle />
+        <BuyAmountSelector />
         {generators.map((id, i) => (
           <GeneratorRow key={id} id={id} index={i} />
         ))}

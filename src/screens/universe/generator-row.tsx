@@ -141,7 +141,9 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1, marginRight: spacing.sm },
   rate: { marginTop: spacing.xs },
   // Misma altura mínima que el botón de compra (48 dp): la tarjeta no salta al prender o apagar.
+  // Mismo espacio que el botón de compra: su margen superior (spacing.sm) y su altura mínima (48 dp).
   auto: {
+    marginTop: spacing.sm,
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',

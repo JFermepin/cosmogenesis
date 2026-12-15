@@ -387,8 +387,8 @@
     "buyMany": "Comprar ×{{amount}} · {{cost}} {{resource}}",
     "buyManyA11y": "Comprar {{amount}} {{name}} por {{cost}} {{resource}}",
     "auto": "Auto",
-    "autoNote": "Se compra sola.",
-    "autoA11y": "{{name}}: se compra sola"
+    "autoNote": "Compra automática.",
+    "autoA11y": "{{name}}: compra automática"
   },
   "nextEra": {
     "kicker": "Era siguiente",
