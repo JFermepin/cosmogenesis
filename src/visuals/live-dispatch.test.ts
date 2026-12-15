@@ -1,4 +1,6 @@
-import { createInitialState } from '@/engine';
+import { GENERATOR_IDS, createInitialState, type GeneratorId } from '@/engine';
+import { TITLE_MS } from './fx/title-timing';
+import type { Director } from './sequence/director';
 import { createDirector } from './sequence/director';
 import { createScheduler } from './live-schedule';
 import { createLiveHandler, type LiveDeps } from './live-dispatch';
@@ -717,16 +719,82 @@ describe('a Big Crunch as a sequence', () => {
 });
 
 describe('autobuy thresholds', () => {
+  const [first, second, third] = GENERATOR_IDS;
+  /** Un cambio de autocompra que suma `adds` unidades a cada generador indicado. */
+  const change = (adds: Partial<Record<GeneratorId, number>>, extra = {}) => {
+    const generators = { ...base.generators };
+    for (const [id, n] of Object.entries(adds)) {
+      generators[id as GeneratorId] = generators[id as GeneratorId].add(n);
+    }
+    return {
+      prev: base,
+      next: { ...base, generators },
+      events: { eras: [], milestones: [] },
+      crunch: false,
+      autobuy: true,
+      ...extra,
+    };
+  };
+
   it('celebrates the thresholds crossed by the autobuy, and only those', () => {
     const d = { ...deps(), celebrate: jest.fn() };
-    const next = {
-      ...base,
-      generators: { ...base.generators, fluctuation: base.generators.fluctuation.add(12) },
-    };
-    const change = { prev: base, next, events: { eras: [], milestones: [] }, crunch: false };
-    createLiveHandler(d)(change);
+    createLiveHandler(d)(change({ [first]: 12 }, { autobuy: false }));
     expect(d.celebrate).not.toHaveBeenCalled();
-    createLiveHandler(d)({ ...change, autobuy: true });
-    expect(d.celebrate).toHaveBeenCalledWith('fluctuation', 10);
+    createLiveHandler(d)(change({ [first]: 12 }));
+    expect(d.celebrate).toHaveBeenCalledWith(first, 10);
+  });
+
+  it('celebrates only the highest threshold of a change', () => {
+    const d = { ...deps(), celebrate: jest.fn() };
+    createLiveHandler(d)(change({ [first]: 12, [second]: 30, [third]: 10 }));
+    expect(d.celebrate).toHaveBeenCalledTimes(1);
+    expect(d.celebrate).toHaveBeenCalledWith(second, 25);
+  });
+
+  it('breaks a tie with the most advanced generator', () => {
+    const d = { ...deps(), celebrate: jest.fn() };
+    createLiveHandler(d)(change({ [first]: 12, [third]: 10 }));
+    expect(d.celebrate).toHaveBeenCalledTimes(1);
+    expect(d.celebrate).toHaveBeenCalledWith(third, 10);
+  });
+
+  it('does not celebrate while a sequence is playing', () => {
+    const d = {
+      ...deps(),
+      celebrate: jest.fn(),
+      director: () => ({ active: () => 'cooling' }) as unknown as Director,
+    };
+    createLiveHandler(d)(change({ [first]: 12 }));
+    expect(d.celebrate).not.toHaveBeenCalled();
+  });
+
+  it('does not celebrate over the title of an era or a milestone in the same change', () => {
+    const d = { ...deps(), celebrate: jest.fn() };
+    createLiveHandler(d)(
+      change({ [first]: 12 }, { events: { eras: [], milestones: ['firstHadron'] } }),
+    );
+    createLiveHandler(d)(
+      change({ [first]: 12 }, { events: { eras: ['quantum'], milestones: [] } }),
+    );
+    expect(d.celebrate).not.toHaveBeenCalled();
+  });
+
+  it('does not celebrate when the universe is not live', () => {
+    const d = { ...deps(false), celebrate: jest.fn() };
+    createLiveHandler(d)(change({ [first]: 12 }));
+    expect(d.celebrate).not.toHaveBeenCalled();
+  });
+
+  it('waits one threshold title between automatic celebrations', () => {
+    let now = 1000;
+    const d = { ...deps(), celebrate: jest.fn(), now: () => now };
+    const handler = createLiveHandler(d);
+    handler(change({ [first]: 12 }));
+    now += TITLE_MS.threshold - 1;
+    handler(change({ [first]: 12 }));
+    expect(d.celebrate).toHaveBeenCalledTimes(1);
+    now += 1;
+    handler(change({ [first]: 12 }));
+    expect(d.celebrate).toHaveBeenCalledTimes(2);
   });
 });

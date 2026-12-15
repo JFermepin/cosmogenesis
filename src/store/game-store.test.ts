@@ -528,6 +528,8 @@ describe('live handler', () => {
 });
 
 describe('frente 1 actions', () => {
+  afterEach(() => setLiveHandler(null));
+
   it('advance runs the autobuy before the tick and tells the live handler', () => {
     const changes: LiveChange[] = [];
     setLiveHandler((change) => {
@@ -546,7 +548,6 @@ describe('frente 1 actions', () => {
     expect(game.generators.fluctuation.gt(10)).toBe(true);
     for (const id of GENERATORS_BY_ERA.quantum) expect(canBuyGenerator(game, id)).toBe(false);
     expect(changes.at(-1)?.autobuy).toBe(true);
-    setLiveHandler(null);
   });
 
   it('advance does not flag autobuy when nothing was bought', () => {
@@ -558,7 +559,6 @@ describe('frente 1 actions', () => {
     resetGameStore(makeState({ generators: { fluctuation: 2 } }));
     useGameStore.getState().advance(1);
     expect(changes.at(-1)?.autobuy).toBe(false);
-    setLiveHandler(null);
   });
 
   it('buyGeneratorMany, setAutobuy and catchPhenomenon go through the engine', () => {
@@ -571,5 +571,60 @@ describe('frente 1 actions', () => {
     useGameStore.getState().catchPhenomenon();
     // Sin fenómeno visible no cambia nada (misma referencia).
     expect(useGameStore.getState().game).toBe(before);
+  });
+
+  it('catchPhenomenon pays the reward and counts the catch', () => {
+    resetGameStore({
+      ...makeState({ resources: { energy: 10 }, generators: { fluctuation: 10 } }),
+      stats: {
+        ...makeState().stats,
+        phenomenon: { era: 'quantum', appearedAt: 0 },
+      },
+    });
+    const before = useGameStore.getState().game;
+    useGameStore.getState().catchPhenomenon();
+    const game = useGameStore.getState().game;
+    expect(game.resources.energy.gt(before.resources.energy)).toBe(true);
+    expect(game.prestige.phenomenaCaught.quantum).toBe(1);
+    expect(game.stats.phenomenon).toBeNull();
+  });
+
+  it('advance respects autobuyOff', () => {
+    resetGameStore(
+      makeState({
+        upgrades: ['selfSustainingVacuum'],
+        resources: { energy: 1e6 },
+        generators: { fluctuation: 10 },
+        prestige: { autobuyOff: ['quantum'] },
+      }),
+    );
+    useGameStore.getState().advance(0.1);
+    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(10);
+  });
+
+  it('applyOffline does not autobuy', () => {
+    const changes: LiveChange[] = [];
+    setLiveHandler((change) => {
+      changes.push(change);
+      return { eras: [], milestones: [] };
+    });
+    resetGameStore(
+      makeState({
+        upgrades: ['selfSustainingVacuum'],
+        resources: { energy: 1e6 },
+        generators: { fluctuation: 10 },
+      }),
+    );
+    useGameStore.getState().applyOffline(60);
+    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(10);
+    expect(changes).toEqual([]);
+  });
+
+  it("buyGeneratorMany with 'max' buys everything affordable", () => {
+    resetGameStore(makeState({ resources: { energy: 1e6 } }));
+    useGameStore.getState().buyGeneratorMany('fluctuation', 'max');
+    const game = useGameStore.getState().game;
+    expect(game.generators.fluctuation.gt(10)).toBe(true);
+    expect(canBuyGenerator(game, 'fluctuation')).toBe(false);
   });
 });

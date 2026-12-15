@@ -1,8 +1,9 @@
 import { GENERATOR_IDS, type GeneratorId, type ProgressEvents } from '@/engine';
-import type { LiveHandler } from '@/store/live-handler';
+import type { LiveChange, LiveHandler } from '@/store/live-handler';
 import type { Notice } from '@/store/notices';
 import { crossedThreshold, type Threshold } from './celebrations';
 import type { FlashKind } from './flash-limiter';
+import { TITLE_MS } from './fx/title-timing';
 import {
   liveEffects,
   type LiveStep,
@@ -25,6 +26,8 @@ export interface LiveDeps {
   sound: (cue: SoundCue) => void;
   /** Título y sonido del umbral de un generador que cruzó la autocompra (sin proyectil). */
   celebrate?: (generator: GeneratorId, threshold: Threshold) => void;
+  /** Reloj en ms (inyectable para los tests); por defecto `Date.now`. */
+  now?: () => number;
   schedule: (run: () => void, ms: number) => void;
   /** Termina la secuencia en curso (si hay) antes de reiniciar el universo. */
   skipSequence?: () => void;
@@ -80,6 +83,27 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
   // (si no, la era `planet` del universo viejo pisaría a la `quantum` del nuevo).
   let generation = 0;
   const isLive = (crunch: boolean) => (crunch ? deps.isActive() : deps.isLive());
+  // Hora de la última celebración automática: no se encima con la anterior (solo la autocompra).
+  let lastAutoCelebrationAt = -Infinity;
+  const celebrateAutobuy = (change: LiveChange) => {
+    if (!deps.celebrate) return;
+    // Ni sobre una cinemática ni sobre el título de una era o un hito del mismo cambio.
+    if (deps.director?.()?.active() != null) return;
+    if (change.events.eras.length > 0 || change.events.milestones.length > 0) return;
+    // Una sola celebración por cambio: el umbral más alto; a igualdad, el generador más avanzado.
+    let best: { id: GeneratorId; threshold: Threshold } | null = null;
+    for (const id of GENERATOR_IDS) {
+      const threshold = crossedThreshold(change.prev.generators[id], change.next.generators[id]);
+      if (threshold !== null && (best === null || threshold >= best.threshold)) {
+        best = { id, threshold };
+      }
+    }
+    if (best === null) return;
+    const now = (deps.now ?? Date.now)();
+    if (now - lastAutoCelebrationAt < TITLE_MS.threshold) return;
+    lastAutoCelebrationAt = now;
+    deps.celebrate(best.id, best.threshold);
+  };
   const startSequence = (spec: SequenceSpec, scheduledIn: number) => {
     const runCue = cueRunner(deps);
     const director = deps.director?.() ?? null;
@@ -117,12 +141,7 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
     }
     if (!isLive(change.crunch)) return NONE;
     // La autocompra no lanza proyectiles, pero sus umbrales (×10, ×25…) sí se celebran.
-    if (change.autobuy && deps.celebrate) {
-      for (const id of GENERATOR_IDS) {
-        const threshold = crossedThreshold(change.prev.generators[id], change.next.generators[id]);
-        if (threshold !== null) deps.celebrate(id, threshold);
-      }
-    }
+    if (change.autobuy) celebrateAutobuy(change);
     const scheduledIn = generation;
     const { steps, handled } = liveEffects(change, deps.reduceMotion());
     for (const step of steps) {

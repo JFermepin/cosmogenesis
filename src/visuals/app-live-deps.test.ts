@@ -30,6 +30,7 @@ beforeEach(() => {
   feedback.newEra.mockClear();
   feedback.milestone.mockClear();
   feedback.bigCrunch.mockClear();
+  feedback.threshold.mockClear();
   scheduler = createScheduler(jest.fn());
   resetGameStore();
   setLiveHandler(
@@ -180,5 +181,23 @@ describe('rolling time labels', () => {
         lng === 'es' ? '380.000 años' : '380,000 years',
       );
     }
+  });
+});
+
+describe('autobuy celebration wiring', () => {
+  it('plays the threshold feedback and adds the title', () => {
+    useFxStore.setState({ items: [], waitingTitles: [] });
+    const state = makeState({
+      upgrades: ['selfSustainingVacuum'],
+      resources: { energy: 1e6 },
+      generators: { fluctuation: 9 },
+    });
+    // Con el hito de la primera compra ya alcanzado, su título no tapa la celebración.
+    resetGameStore({ ...state, milestones: [...state.milestones, 'firstQuark'] });
+    useGameStore.getState().advance(0.1);
+    // La autocompra compra de a muchas: una sola celebración, la del umbral más alto.
+    expect(feedback.threshold).toHaveBeenCalledTimes(1);
+    const { items } = useFxStore.getState();
+    expect(items.some((i) => i.kind === 'title' && i.tone === 'threshold')).toBe(true);
   });
 });
