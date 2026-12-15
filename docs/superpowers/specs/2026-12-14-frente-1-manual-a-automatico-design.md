@@ -29,6 +29,7 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 - Eras con escalera en este frente: cuántica, nucleosíntesis y estelar (la era planeta no tiene generadores; las eras nuevas del frente 5 traen su escalera).
 - La mejora existente `vacuumResonance` (×3 al toque, cuántica) pasa a ser el paso 1 cuántico: efecto `eraTapMultiplier`, más barata.
 - **Ráfaga al rojo vivo**: deja de ser gratis. Se desbloquea con una mejora única de la era cuántica, `redHot` (efecto `redHotBurst`), que aparece poco después del paso 2 cuántico. `canRedHotBurst` exige tenerla.
+- **Mejoras bloqueadas a la vista** (decidido al cierre): la pestaña Mejoras muestra desde el principio todas las no compradas de la era elegida: primero las disponibles y después las bloqueadas, cada grupo en el orden del contenido. Una bloqueada es una tarjeta atenuada pero legible, con candado, nombre, descripción y, en lugar del botón de compra, qué falta para desbloquearla con el progreso ("Llegá a 8 de Campo de quarks (5/8)", "Juntá 600 de hadrones (120/600)", "Comprá primero …"), acotado al objetivo. Manda `unlocked.upgrades`: un desbloqueo es permanente aunque después baje el saldo. Para el lector de pantalla es un solo elemento ("Bloqueada: nombre, descripción, condición"). La función pura `unlockHint` cubre todos los tipos de `Condition` con un switch exhaustivo. El mensaje "todavía no hay mejoras" se eliminó: ninguna era está vacía.
 - Total: 11 mejoras nuevas de escalera + `redHot`. Nombres con tema físico (ejemplos de la cuántica: "Resonancia del vacío", "Vacío incandescente", "Espuma cuántica", "El vacío se sostiene solo", "Al rojo vivo"); los nombres definitivos y sus descripciones van en el plan, en es y en.
 - **[a revisar]** Costos y condiciones de desbloqueo: se fijan en el plan con el simulador, con estos objetivos por era: paso 1 en < 60 s de entrar a la era, paso 2 a los ~2–3 min, paso 3 cuando el toque de la era aporta menos de ~15 % de su recurso de toque, paso 4 en el último tercio de la era.
 
@@ -53,7 +54,7 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 ### Frecuencia (prestige)
 
 - Nueva mejora por niveles en Singularidades, al lado de la Forja: `TieredUpgradeDef.effect` suma `phenomenonInterval` (el valor multiplica el intervalo).
-- **[a revisar]** Niveles: ×0,8 (15 ✦), ×0,65 (40 ✦), ×0,5 (100 ✦). Tope: el último nivel, con un fenómeno cada ~45 s. Los costos se verifican en `balance.test.ts` con el mismo criterio que la Forja: el nivel 1 se paga con las ✦ del primer crunch y el último no antes del tercero.
+- **[a revisar]** Niveles: ×0,8 (15 ✦), ×0,65 (45 ✦), ×0,5 (120 ✦). Tope: el último nivel, con un fenómeno cada ~45 s. Los costos se verifican en `balance.test.ts` con el mismo criterio que la Forja: el nivel 1 se paga con las ✦ del primer crunch y el último no antes del tercero.
 
 ### Visual
 
@@ -67,7 +68,7 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 ## 4. Calor y Forja
 
 - El calor (racha visual, 0..1) multiplica el toque de cada era: `1 + calor × (techo − 1)`, con `techo = factor del paso 2 de esa era (1 si no se compró) × valor de la Forja (1 en el nivel 0)`. En el primer universo el calor empieza a importar con el paso 2; la Forja lo potencia en los universos siguientes.
-- La ráfaga sigue disparándose al llegar al rojo vivo, si tenés `redHot`.
+- La ráfaga sigue disparándose al llegar al rojo vivo, si tenés `redHot`. **Sin `redHot` comprada** no salen título, destello, sonido ni evento visual de "¡Al rojo vivo!": queda solo el calor visual de siempre. Con la mejora, todo igual, también durante el enfriamiento.
 
 ## 5. Autocompra
 
@@ -76,6 +77,8 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 - La aplica una función pura, `autobuyStep(state)`, que llaman el bucle de juego de la app y el simulador antes de cada tick. **[a revisar]** **No corre offline**: el offline sigue siendo un solo tick exacto. El frente 3 puede revisarlo si el offline queda corto.
 - Visual: las compras automáticas no lanzan el proyectil de compra (sería ruido); los umbrales (×10, ×25…) sí se celebran.
 - La autocompra no compra mejoras, eras ni proyectos: eso sigue siendo decisión del jugador.
+- **Fila "Auto"** (decidido al cierre): con la autocompra de la era prendida, cada fila de generador muestra un indicador "Auto" con "Se compra sola." en lugar del botón de compra (misma altura mínima de 48 dp, así la tarjeta no salta); al apagarla vuelve el botón. Mientras la autocompra de la era elegida esté prendida, el selector ×1/×10/×máx se oculta porque no queda ningún botón de compra de generador a la vista.
+- **Recomprar la autocompra** (decidido al cierre): como `autobuyOff` sobrevive al Big Crunch, comprar la mejora de autocompra de una era (`buyUpgrade`) saca esa era de `autobuyOff`, para que no quede apagada sin que el jugador lo sepa. Si no estaba apagada, el estado no cambia (misma referencia). Cargar una partida no lo dispara.
 
 ## 6. Compra ×1 / ×10 / ×máx
 
@@ -85,7 +88,7 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 ## 7. Guardado
 
 - `CURRENT_SAVE_VERSION` 2 → 3, con un fixture v3 nuevo (los viejos no se tocan).
-- Migración 2 → 3: si la partida ya pasó el Big Bang, se le agrega `redHot` a las mejoras, para que nadie pierda la ráfaga que ya tenía. Los demás campos nuevos los completa `decodeSave` con su default (`phenomenon: null`, `nextPhenomenonAt: null`, `phenomenaCaught` en 0, `autobuyOff: []`, nivel 0 de la mejora de frecuencia).
+- Migración 2 → 3: si la partida ya pasó el Big Bang, se le agrega `redHot` a las mejoras, para que nadie pierda la ráfaga que ya tenía. Como esa mejora llega gratis, `shouldAutoComplete` del tutorial ignora `redHot` cuando es la única: una partida a medio tutorial lo sigue haciendo. Los demás campos nuevos los completa `decodeSave` con su default (`phenomenon: null`, `nextPhenomenonAt: null`, `phenomenaCaught` en 0, `autobuyOff: []`, nivel 0 de la mejora de frecuencia).
 - Ids de mejora desconocidos o efectos viejos: se mantiene el comportamiento actual de `decodeSave`.
 
 ## 8. Simulador de balance
