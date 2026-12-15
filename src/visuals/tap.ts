@@ -19,7 +19,7 @@ let lastBumpAt = 0;
 const BUMP_EVERY_MS = 70;
 
 /** Cazar fenómenos: estallido en el fondo, "+N s" y estelas a los contadores que subieron. */
-export const catchPhenomenonAt = createPhenomenonCatch({
+const phenomenonCatch = createPhenomenonCatch({
   emit: emitVisual,
   zoneToCanvas,
   float: (at, seconds) =>
@@ -34,6 +34,9 @@ export const catchPhenomenonAt = createPhenomenonCatch({
   trail: (from, resource) => launchTrail(from, resource),
   sound: () => feedback.land(),
 });
+
+/** Caza el fenómeno visible concreto `id` (botón accesible: el lector de pantalla no da coordenadas). */
+export const catchPhenomenonById = phenomenonCatch.byId;
 
 /**
  * Paga la ráfaga y manda partículas desde `from` a cada contador que subió. Devuelve si pagó
@@ -58,8 +61,8 @@ function payBurst(from: Point): boolean {
 export function tapCosmos(windowX: number, windowY: number): void {
   const now = performance.now();
   const at = windowToCanvas(windowX, windowY);
-  // Un toque sobre el fenómeno lo caza y no cuenta como toque (no suma calor ni paga el toque).
-  if (catchPhenomenonAt(at)) return;
+  // Un toque sobre un fenómeno (el más cercano) lo caza y no cuenta como toque (no suma calor ni paga el toque).
+  if (phenomenonCatch.atPoint(at)) return;
   const { heat, redHot } = meter.tap(now);
   emitVisual({ type: 'tap', x: at.x, y: at.y, heat });
   feedback.tap(heat);

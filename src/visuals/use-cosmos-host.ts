@@ -12,7 +12,7 @@ import {
   sameSceneInput,
   sceneActorsFor,
   sceneInputFrom,
-  withPreviewPhenomenon,
+  withPreviewPhenomena,
 } from './scene-input';
 import { sceneActors, sceneInput } from './visual-bus';
 
@@ -33,9 +33,9 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
     let last: SceneInput | null = null;
     let lastKey = '';
     const sync = (game: GameState) => {
-      const next = withPreviewPhenomenon(
+      const next = withPreviewPhenomena(
         sceneInputFrom(game, flags),
-        usePreviewPhenomenon.getState().phenomenon,
+        usePreviewPhenomenon.getState().phenomena,
       );
       if (last === null || !sameSceneInput(last, next)) {
         last = next;
@@ -56,7 +56,7 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
     const offGame = useGameStore.subscribe((state, previous) => {
       if (state.game !== previous.game) sync(state.game);
     });
-    // La vista previa de un fenómeno (Ajustes) cambia la escena sin tocar la partida.
+    // La vista previa de fenómenos (Ajustes) cambia la escena sin tocar la partida.
     const offPreview = usePreviewPhenomenon.subscribe(() => sync(useGameStore.getState().game));
     // Termina una secuencia: durante ella el canvas no mostraba el fenómeno.
     const offSequence = useUiStore.subscribe((state, previous) => {

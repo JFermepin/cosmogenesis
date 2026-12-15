@@ -96,3 +96,47 @@ describe('useCosmosHost refreshes the phenomenon clock', () => {
     spy.mockRestore();
   });
 });
+
+describe('useCosmosHost with several phenomena', () => {
+  it('refreshes the clock of every visible phenomenon when the canvas resumes', async () => {
+    jest.mocked(sceneInput.set).mockClear();
+    resetUiStore();
+    const spy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((() => ({ remove: jest.fn() })) as never);
+    const game = withPhenomenon();
+    const first = game.stats.phenomena[0];
+    resetGameStore({
+      ...game,
+      stats: {
+        ...game.stats,
+        phenomenaSeen: game.stats.phenomenaSeen + 1,
+        phenomena: [
+          first,
+          {
+            ...first,
+            n: first.n + 1,
+            slot: (first.slot + 1) % 4,
+            appearedAt: first.appearedAt - 1,
+          },
+        ],
+      },
+    });
+    const view = await renderHook(
+      ({ active }: { active: boolean }) => useCosmosHost(false, active),
+      { initialProps: { active: true } },
+    );
+    const elapsed = () =>
+      (sets().at(-1)![0] as unknown as { phenomena: { elapsed: number }[] }).phenomena.map(
+        (p) => p.elapsed,
+      );
+    const before = elapsed();
+    expect(before).toHaveLength(2);
+    await view.rerender({ active: false });
+    await act(async () => advance(3));
+    await view.rerender({ active: true });
+    expect(elapsed()).toEqual(before.map((e) => expect.closeTo(e + 3)));
+    await view.unmount();
+    spy.mockRestore();
+  });
+});

@@ -141,6 +141,19 @@ function DevTools() {
           </Text>
         </Pressable>
       ))}
+      <Pressable
+        key="phenomenon:several"
+        accessibilityRole="button"
+        onPress={() => {
+          requestPhenomenonPreview('several');
+          router.back();
+        }}
+        style={styles.testButton}
+      >
+        <Text style={[type.body, styles.testButtonText]}>
+          {t('settings.devPreview.phenomenonSeveral')}
+        </Text>
+      </Pressable>
       <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
       {(['prologue', 'resume'] as const).map((profile) => (
         <Pressable

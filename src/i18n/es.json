@@ -518,8 +518,8 @@
       "max": "Nivel máximo"
     },
     "frequency": {
-      "interval": "Un fenómeno cada ~{{value}} s",
-      "nextInterval": "Próximo nivel: cada ~{{value}} s"
+      "interval": "En promedio, un fenómeno cada ~{{value}} s (pueden coincidir varios)",
+      "nextInterval": "Próximo nivel: en promedio cada ~{{value}} s"
     }
   },
   "crunch": {
@@ -576,7 +576,8 @@
         "quantum": "Fenómeno: burbuja de espuma",
         "nucleosynthesis": "Fenómeno: destello de fusión",
         "stellar": "Fenómeno: nube que colapsa"
-      }
+      },
+      "phenomenonSeveral": "Fenómenos: varios a la vez"
     },
     "devIntro": {
       "prologue": "Intro: prólogo (en un universo nuevo)",

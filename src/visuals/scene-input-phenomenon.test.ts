@@ -5,11 +5,15 @@ import { INITIAL_SCENE_INPUT, type ScenePhenomenon } from './cosmos/types';
 import {
   sameSceneInput,
   sceneInputFrom,
-  scenePhenomenon,
-  withPreviewPhenomenon,
+  scenePhenomena,
+  withPreviewPhenomena,
 } from './scene-input';
 
 const preview: ScenePhenomenon = { era: 'stellar', slot: 0, x: 0.5, y: 0.4, id: 7, seconds: 10 };
+/** El primero de la lista que dibuja la escena (o null). */
+const scenePhenomenon = (s: GameState) => scenePhenomena(s)[0] ?? null;
+const withPreviewPhenomenon = (input: typeof INITIAL_SCENE_INPUT, p: ScenePhenomenon | null) =>
+  withPreviewPhenomena(input, p === null ? [] : [p]);
 const flags = { dimmed: false, reduceMotion: false, shake: true };
 
 describe('SceneInput.phenomenon', () => {
@@ -134,5 +138,55 @@ describe('scenePhenomenon in the planet era', () => {
       },
     };
     expect(scenePhenomenon(old)).toEqual(expect.objectContaining({ era: 'quantum' }));
+  });
+});
+
+describe('scenePhenomena with several at once', () => {
+  const several = (): GameState => {
+    const s = makeState();
+    return {
+      ...s,
+      stats: {
+        ...s.stats,
+        playTimeSeconds: 40,
+        phenomenaSeen: 3,
+        phenomena: [
+          { era: 'quantum' as const, appearedAt: 35, n: 4, slot: 2 },
+          { era: 'stellar' as const, appearedAt: 36, n: 5, slot: 0 },
+          { era: 'quantum' as const, appearedAt: 37, n: 6, slot: 3 },
+        ],
+      },
+    } as GameState;
+  };
+
+  it('returns every drawable one in order, each with its own quadrant, id and number', () => {
+    const list = scenePhenomena(several());
+    // El de la era estelar no se dibuja en la escena cuántica.
+    expect(list.map((p) => [p.n, p.slot])).toEqual([
+      [4, 2],
+      [6, 3],
+    ]);
+    expect(new Set(list.map((p) => p.id)).size).toBe(2);
+    expect(list.map((p) => p.elapsed)).toEqual([5, 3]);
+  });
+
+  it('a scene differs when one appears or leaves, not when time passes', () => {
+    const a = sceneInputFrom(several(), flags);
+    const later = { ...several(), stats: { ...several().stats, playTimeSeconds: 42 } };
+    expect(sameSceneInput(a, sceneInputFrom(later, flags))).toBe(true);
+    const fewer = {
+      ...several(),
+      stats: { ...several().stats, phenomena: several().stats.phenomena.slice(0, 1) },
+    };
+    expect(sameSceneInput(a, sceneInputFrom(fewer, flags))).toBe(false);
+  });
+
+  it('the preview never takes the quadrant of a real phenomenon, and never hides one', () => {
+    const input = sceneInputFrom(several(), flags);
+    const free: ScenePhenomenon = { ...preview, id: -1, slot: 0 };
+    const taken: ScenePhenomenon = { ...preview, id: -2, slot: 2 };
+    const merged = withPreviewPhenomena(input, [free, taken]);
+    expect(merged.phenomena.map((p) => p.id)).toEqual([...input.phenomena.map((p) => p.id), -1]);
+    expect(withPreviewPhenomena(input, [taken])).toBe(input);
   });
 });

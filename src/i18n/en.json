@@ -518,8 +518,8 @@
       "max": "Maximum level"
     },
     "frequency": {
-      "interval": "One phenomenon every ~{{value}} s",
-      "nextInterval": "Next level: every ~{{value}} s"
+      "interval": "On average, one phenomenon every ~{{value}} s (several can overlap)",
+      "nextInterval": "Next level: on average every ~{{value}} s"
     }
   },
   "crunch": {
@@ -576,7 +576,8 @@
         "quantum": "Phenomenon: foam bubble",
         "nucleosynthesis": "Phenomenon: fusion flash",
         "stellar": "Phenomenon: collapsing cloud"
-      }
+      },
+      "phenomenonSeveral": "Phenomena: several at once"
     },
     "devIntro": {
       "prologue": "Intro: prologue (in a new universe)",

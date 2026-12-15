@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { EraId } from '@/engine';
-import type { PhenomenonEra } from '@/visuals/phenomenon-spot';
+import type { PhenomenonPreviewRequest } from '@/visuals/phenomenon-preview';
 import type { SequenceKind } from '@/visuals/visual-events';
 import { INITIAL_SHEET, type SheetState } from '@/components/sheet/sheet-model';
 import type { IntroProfile } from '@/screens/logo/intro-model';
@@ -48,7 +48,7 @@ interface UiStore {
   /** Vista previa de una transición pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
   devPreview: SequenceKind | null;
   /** Vista previa de un fenómeno pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
-  phenomenonPreview: PhenomenonEra | null;
+  phenomenonPreview: PhenomenonPreviewRequest | null;
   /** Vista previa del logo del estudio pedida desde Ajustes (solo desarrollo); no toca la puerta del arranque. */
   logoPreview: IntroProfile | null;
   selectEra: (era: EraId) => void;
@@ -63,9 +63,9 @@ interface UiStore {
   requestDevPreview: (kind: SequenceKind) => void;
   /** Devuelve la vista previa pedida y la borra: se consume una sola vez. */
   takeDevPreview: () => SequenceKind | null;
-  requestPhenomenonPreview: (era: PhenomenonEra) => void;
+  requestPhenomenonPreview: (request: PhenomenonPreviewRequest) => void;
   /** Devuelve el fenómeno pedido y lo borra: se consume una sola vez. */
-  takePhenomenonPreview: () => PhenomenonEra | null;
+  takePhenomenonPreview: () => PhenomenonPreviewRequest | null;
   setLogoPreview: (profile: IntroProfile | null) => void;
 }
 

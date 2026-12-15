@@ -19,6 +19,8 @@ export interface ScenePhenomenon {
   y: number;
   /** Cambia con cada fenómeno nuevo: el renderer reinicia su vida. */
   id: number;
+  /** Número de orden del fenómeno en la partida (`ActivePhenomenon.n`); la vista previa no lo tiene. */
+  n?: number;
   /** Cuánto queda visible desde que aparece. */
   seconds: number;
   /**
@@ -42,7 +44,7 @@ export interface SceneInput {
   planetFormed: boolean;
   /** Mejoras compradas de la era de la escena: cada una suma su capa visual (ver `scene-layers`). */
   layers: readonly UpgradeId[];
-  /** Los fenómenos visibles que se dibujan, uno por cuadrante (ver `scenePhenomenon`). */
+  /** Los fenómenos visibles que se dibujan, uno por cuadrante (ver `scenePhenomena`). */
   phenomena: readonly ScenePhenomenon[];
   /** Antes del Big Bang: el prólogo (vacío, punto de luz); la escena de la era todavía no existe. */
   prologue: boolean;

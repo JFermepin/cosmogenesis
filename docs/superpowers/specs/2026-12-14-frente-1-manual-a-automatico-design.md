@@ -39,23 +39,24 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 ### Reglas (engine, puras)
 
 - Hay fenómenos mientras esté comprada la mejora de fenómenos de alguna era desbloqueada; salen los de la **más avanzada** que la tenga comprada (la era planeta, sin los suyos, conserva los de la estelar). Al entrar a una era nueva **siguen** los de la anterior hasta comprar los de la nueva (ver más abajo): el toque sigue siendo el motor del arco, pero el jugador no se queda sin fenómenos al abrir una era.
-- Aparece un fenómeno a la vez. Queda visible `PHENOMENON.visibleSeconds`; si no se toca, se va.
-- El próximo aparece `intervalo × (1 ± jitter)` segundos de juego después de que el anterior se tocó o se fue. El jitter sale de un pseudoaleatorio determinista (hash de `crunches` y de la cantidad de fenómenos de este universo): el engine sigue siendo puro y los tests son reproducibles.
+- **Pueden coincidir varios** (hasta `PHENOMENON.maxVisible` = 3 a la vez, cada uno en uno de los `PHENOMENON_SLOTS` = 4 cuadrantes de la zona del cosmos). Cada uno aparece de forma independiente y queda visible `PHENOMENON.visibleSeconds` (10 s); si no se toca, se va. Si toca aparecer y no queda lugar (3 visibles o sin cuadrante libre), ese fenómeno se pierde, pero cuenta como visto.
+- **Espera al azar, sin jitter.** Cuando aparece uno se programa el próximo: espera exponencial de media `intervalSeconds × frecuencia` (45 s base), acotada a [`minDelaySeconds` = 2 s, `maxDelayFactor` = 3 × la media]; el primero de cada universo llega a `firstDelaySeconds` = 10 s. El azar sale de un pseudoaleatorio determinista (`phenomenonRandom(crunches, seen)`; el cuadrante, de otro hash de los mismos datos): el engine sigue siendo puro y los tests son reproducibles. El intervalo es un **promedio**: la espera entre dos fenómenos varía y a veces coinciden.
 - Tocarlo paga **producción adelantada**: `PHENOMENON.rewardSeconds` de la producción de todo el universo (`addProduction`), como la ráfaga.
-- **Valores (ajustados al cierre)**: intervalo 45 s (antes 90), jitter ±30 %, visible 10 s, recompensa 22 s (antes 45). La recompensa por minuto de juego se mantiene (~50 % si se cazan todos), pero los fenómenos aparecen el doble de seguido. Con el simulador (1 de 2): era 2 a 10,8 min, primer crunch disponible a 1,20 h, planeta a 5,22 h (antes 5,63 h), dentro de la guarda de ±20 %.
+- **Valores**: intervalo medio 45 s, visible 10 s, recompensa 22 s (la recompensa por minuto de juego se mantiene, ~50 % si se cazan todos). Con el simulador ("1 de 2"): era 2 a ~10,8 min, primer crunch disponible a ~1,19 h, planeta a ~4,93 h; cazando todos, 1,03 h y 4,19 h; con la frecuencia al máximo, 0,82 h y 3,40 h. Cada partida del simulador usa los mismos fenómenos que el juego (`CatchPolicy` decide cuáles caza; "1 de 2" caza los de `n` impar).
 - **Los fenómenos de la era anterior siguen** (decidido al cierre): `phenomenaEra` devuelve la era más avanzada desbloqueada cuya mejora de fenómenos esté comprada. Al abrir una era siguen los de la anterior hasta comprar los de la nueva (los cuánticos siguen en la nucleosíntesis hasta comprar `fusionFlashes`, los de la nucleosíntesis en la estelar hasta `collapsingClouds`). Desbloquear una era no hace desaparecer el fenómeno visible; comprar la mejora de la era nueva puede reemplazarlo. El contador `phenomenaCaught` va a la era del fenómeno, no a la de frente. En la UI, un fenómeno se dibuja y se caza si su era es igual o anterior a la de la escena (una sola regla, `phenomenonOnScene`, compartida por el renderer, el toque y el botón accesible); el estallido sale con el tipo del fenómeno sobre cualquier escena.
-- No hay fenómenos offline: si un tick avanza más que `visibleSeconds` (offline, app en segundo plano), los fenómenos activos se van y el próximo conserva la espera que le faltaba, contada desde el final del tick (como mínimo `minDelaySeconds`); sin un próximo válido se programa de cero. El offline no crea ni gasta fenómenos.
+- **Volver de un salto** (un tick mayor que `visibleSeconds`: app en segundo plano o ausencia offline): los fenómenos visibles se van y el próximo conserva la espera que le faltaba, `ahora_después + max(minDelaySeconds, próximo − ahora_antes)`; sin un próximo válido se programa de cero. El offline no crea ni gasta fenómenos (restaura los fenómenos, el contador de vistos y el próximo de antes de la ausencia).
 - Se cuentan los fenómenos cazados **por era, de por vida** (sobreviven al Big Crunch). Este frente solo los registra; los usa el diario (frente 4).
 
 ### Estado nuevo
 
-- `stats.phenomenon: { era, appearedAt } | null` y `stats.nextPhenomenonAt: number | null` (tiempo de juego del universo; se resetean en el Big Crunch).
+- `stats.phenomena: ActivePhenomenon[]` (`{ era, appearedAt, n, slot }`: `n` es el número de orden en el universo y `slot` el cuadrante), `stats.nextPhenomenonAt: number | null` y `stats.phenomenaSeen` (cuántos aparecieron, para el azar y los `n`; se rechaza si llega a `PHENOMENA_SEEN_LIMIT`). Todo en tiempo de juego del universo y se resetea en el Big Crunch. El guardado sigue en v3: el viejo `stats.phenomenon` carga como "ninguno" y cada elemento de la lista se valida por separado.
 - `prestige.phenomenaCaught: Record<EraId, number>` (number: contador, como `crunches`).
-- API: `catchPhenomenon(state)` (misma referencia si no hay fenómeno activo) y el avance del ciclo dentro de `tick` (aparecer, irse, programar el próximo).
+- API: `catchPhenomenon(state, n)` (caza el fenómeno de número `n`; misma referencia si no está) y el avance del ciclo dentro de `tick` (aparecer, irse, programar el próximo; `advancePhenomena` devuelve la misma referencia si nada cambia). En el store, `catchPhenomenon(n)`.
 
 ### Frecuencia (prestige)
 
 - Nueva mejora por niveles en Singularidades, al lado de la Forja: `TieredUpgradeDef.effect` suma `phenomenonInterval` (el valor multiplica el intervalo).
+- La fila de frecuencia muestra el intervalo **medio** ("en promedio") y avisa de que pueden coincidir varios.
 - **[a revisar]** Niveles: ×0,8 (15 ✦), ×0,65 (45 ✦), ×0,5 (120 ✦). Tope: el último nivel, con un fenómeno cada ~22,5 s (45 s × 0,5; la fila de frecuencia muestra el intervalo redondeado: 45, 36, 29 y 23 s). Los costos se verifican en `balance.test.ts` con el mismo criterio que la Forja: el nivel 1 se paga con las ✦ del primer crunch y el último no antes del tercero.
 
 ### Visual
@@ -64,8 +65,11 @@ Cuatro mejoras por era, en este orden de aparición. Se compran con el recurso d
 - Uno propio por era: cuántica, burbuja de espuma cuántica que estalla; nucleosíntesis, destello de fusión de deuterio; estelar, nube que colapsa.
 - Al tocarlo: estalla integrado al shader, sale un "+22 s" flotante y saltan los contadores de los recursos que subieron.
 - La posición la elige la UI (dato visual, no del engine), dentro de la zona del cosmos y lejos de los bordes y del HUD.
-- Toque: si cae dentro de un radio generoso alrededor del fenómeno (≥ 48 dp), lo caza; si cae afuera, es un toque normal. Accesibilidad: mientras haya un fenómeno, la zona del cosmos expone un botón accesible "Atrapar fenómeno".
-- Cada fenómeno suma su botón en Ajustes > Ver animaciones.
+- Hasta cuatro a la vez, uno por cuadrante (2 × 2) de la zona del cosmos; el shader los dibuja a todos y cada estallido sale en el cuadrante del fenómeno cazado, aunque ya haya aparecido otro ahí.
+- Toque: se caza **el más cercano** al dedo entre los que lo tienen a menos de `PHENOMENON_HIT_DP` (≥ 48 dp); decide la distancia, no el orden de los botones. Si cae afuera de todos, es un toque normal. Cazar uno no mueve ni reinicia a los demás.
+- Accesibilidad: un botón accesible "Atrapar fenómeno" por cada fenómeno visible (con clave estable), que caza el suyo con `activate`; el lector avisa una vez de cada fenómeno nuevo (solo con la pantalla principal a la vista).
+- Dibujo, toque y botones salen de la misma lista (`scenePhenomena`): lo que se ve es lo que se caza.
+- Cada fenómeno suma su botón en Ajustes > Ver animaciones, más uno "varios a la vez" que muestra los tres tipos en cuadrantes distintos y los hace estallar escalonados; nunca tapa ni ocupa el cuadrante de uno real.
 
 ## 4. Calor y Forja
 

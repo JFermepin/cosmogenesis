@@ -13,6 +13,7 @@ import {
   phenomenonOnScene,
   phenomenonSeed,
   phenomenonSpot,
+  type PhenomenonEra,
 } from './phenomenon-spot';
 import { sceneLayers } from './scene-layers';
 
@@ -23,36 +24,22 @@ export interface SceneFlags {
   shake: boolean;
 }
 
-/**
- * El fenómeno que cuenta ahora: el primero de la lista (por orden de aparición) que se dibuja en
- * la escena de `sceneEra`. Dibujo, toque y botón accesible parten de este mismo. Mientras la
- * escena y la caza no soporten varios a la vez, es el único que se ve y se caza.
- */
-export function sceneActivePhenomenon(
+/** Un fenómeno de la partida cuya era tiene visual (los que se dibujan y se cazan). */
+type DrawablePhenomenon = ActivePhenomenon & { era: PhenomenonEra };
+
+/** Los fenómenos de la partida que se dibujan en la escena de `sceneEra` (nunca en el prólogo). */
+export function sceneActivePhenomena(
   state: GameState,
   sceneEra: EraId = cosmosStage(state).era,
-): ActivePhenomenon | null {
-  if (!state.bigBangDone) return null;
-  return (
-    state.stats.phenomena.find(
-      (p) => isPhenomenonEra(p.era) && phenomenonOnScene(p.era, sceneEra),
-    ) ?? null
+): readonly DrawablePhenomenon[] {
+  if (!state.bigBangDone) return [];
+  return state.stats.phenomena.filter(
+    (p): p is DrawablePhenomenon => isPhenomenonEra(p.era) && phenomenonOnScene(p.era, sceneEra),
   );
 }
 
-/**
- * El fenómeno visible como lo dibuja la escena: su era, su lugar en la zona, su id y cuánto lleva
- * visible. Es LA regla de "lo que se ve es lo que se caza": el dibujo, el toque y el botón
- * accesible salen de acá. El renderer solo dibuja el fenómeno que corresponde a la escena (el de
- * una era igual o anterior a la de la escena: al abrir una era siguen los de la anterior) y nunca
- * en el prólogo; uno de una era posterior a la escena es invisible y tampoco se puede cazar.
- */
-export function scenePhenomenon(
-  state: GameState,
-  sceneEra: EraId = cosmosStage(state).era,
-): ScenePhenomenon | null {
-  const p = sceneActivePhenomenon(state, sceneEra);
-  if (p === null || !isPhenomenonEra(p.era)) return null;
+/** Un fenómeno de la partida como lo dibuja la escena: su era, su lugar, su id y cuánto lleva. */
+function sceneOf(state: GameState, p: DrawablePhenomenon): ScenePhenomenon {
   const id = phenomenonSeed(state.prestige.crunches, p.n);
   const spot = phenomenonSpot(id, p.slot);
   // Siempre finito y dentro de su vida: un reloj raro no rompe la escena.
@@ -64,18 +51,21 @@ export function scenePhenomenon(
     x: spot.x,
     y: spot.y,
     id,
+    n: p.n,
     seconds: PHENOMENON.visibleSeconds,
     elapsed,
   };
 }
 
 /**
- * Los fenómenos que dibuja la escena. Hasta que el toque y el botón cacen varios (E3) es uno solo,
- * el mismo que se puede cazar: lo que se ve es lo que se caza.
+ * Los fenómenos visibles como los dibuja la escena, por orden de aparición. Es LA regla de "lo que
+ * se ve es lo que se caza": el dibujo, el toque y los botones accesibles salen de esta lista. Solo
+ * se dibujan los de una era igual o anterior a la de la escena (al abrir una era siguen los de la
+ * anterior) y nunca en el prólogo; uno de una era posterior es invisible y tampoco se puede cazar.
  */
 export function scenePhenomena(state: GameState, sceneEra?: EraId): readonly ScenePhenomenon[] {
-  const p = scenePhenomenon(state, sceneEra);
-  return p === null ? NO_PHENOMENA : [p];
+  const list = sceneActivePhenomena(state, sceneEra);
+  return list.length === 0 ? NO_PHENOMENA : list.map((p) => sceneOf(state, p));
 }
 
 const NO_PHENOMENA: readonly ScenePhenomenon[] = [];
@@ -117,15 +107,17 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
   );
 }
 
-/** La vista previa de Ajustes pone su fenómeno sobre la escena sin tocar la partida. */
-export function withPreviewPhenomenon(
+/**
+ * La vista previa de Ajustes pone sus fenómenos sobre la escena sin tocar la partida. Nunca tapa un
+ * fenómeno real (uno que se pueda cazar tiene que verse) ni ocupa su cuadrante: lo que cae en un
+ * cuadrante ocupado se omite.
+ */
+export function withPreviewPhenomena(
   input: SceneInput,
-  phenomenon: ScenePhenomenon | null,
+  preview: readonly ScenePhenomenon[],
 ): SceneInput {
-  // Nunca tapa un fenómeno real: uno que se pueda cazar tiene que verse.
-  return phenomenon === null || input.phenomena.length > 0
-    ? input
-    : { ...input, phenomena: [phenomenon] };
+  const free = preview.filter((p) => input.phenomena.every((real) => real.slot !== p.slot));
+  return free.length === 0 ? input : { ...input, phenomena: [...input.phenomena, ...free] };
 }
 
 /** Cambia solo si cambian las unidades de la era: sirve para no recalcular actores en cada tick. */

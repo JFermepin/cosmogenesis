@@ -3,8 +3,8 @@ import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
 import { gainedResources } from './burst';
 import type { ScenePhenomenon } from './cosmos/types';
-import { isOnPhenomenon } from './phenomenon-spot';
-import { sceneActivePhenomenon, scenePhenomenon } from './scene-input';
+import { PHENOMENON_HIT_DP } from './phenomenon-spot';
+import { scenePhenomena } from './scene-input';
 import type { Point, SequenceKind, VisualEvent } from './visual-events';
 
 export interface CatchDeps {
@@ -19,45 +19,54 @@ export interface CatchDeps {
 }
 
 /**
- * El fenómeno que se puede cazar ahora: el que dibuja la escena (`scenePhenomenon`) y, mientras
- * corre una cinemática a pantalla completa, ninguno. Dibujo, toque y botón accesible comparten
- * esta regla: lo que se ve es lo que se caza y nada más.
+ * Los fenómenos que se pueden cazar ahora: los que dibuja la escena (`scenePhenomena`) y, mientras
+ * corre una cinemática a pantalla completa, ninguno. Dibujo, toque y botones accesibles comparten
+ * esta lista: lo que se ve es lo que se caza y nada más.
  */
-export function catchablePhenomenon(
+export function catchablePhenomena(
   game: GameState,
   sequence: SequenceKind | null = useUiStore.getState().sequence,
-): ScenePhenomenon | null {
-  return sequence === null ? scenePhenomenon(game) : null;
-}
-
-/** Centro del fenómeno cazable en dp del canvas, o null si no hay. */
-export function phenomenonCenter(game: GameState, zoneToCanvas: (p: Point) => Point): Point | null {
-  const p = catchablePhenomenon(game);
-  return p === null ? null : zoneToCanvas({ x: p.x, y: p.y });
+): readonly ScenePhenomenon[] {
+  return sequence === null ? scenePhenomena(game) : [];
 }
 
 /**
- * Caza el fenómeno visible si `at` (dp del canvas) cae cerca; `at` null (lector de pantalla) lo
- * caza sin mirar dónde. Devuelve si lo cazó: entonces el toque no cuenta como toque normal.
+ * Cazadores de fenómenos. `atPoint` caza el más cercano al punto `at` (dp del canvas) entre los
+ * que lo tienen a menos de `PHENOMENON_HIT_DP`: manda la distancia, no el orden de los botones.
+ * `byId` caza uno concreto sin coordenadas (lector de pantalla). Ambos devuelven si cazaron; solo
+ * se caza uno por llamada y los demás no se tocan.
  */
 export function createPhenomenonCatch(deps: CatchDeps) {
-  return (at: Point | null): boolean => {
+  const catchOne = (p: ScenePhenomenon): boolean => {
+    if (p.n === undefined) return false;
     const store = useGameStore.getState();
     const before = store.game;
-    const p = catchablePhenomenon(before);
-    if (p === null) return false;
-    const center = deps.zoneToCanvas({ x: p.x, y: p.y });
-    if (at !== null && !isOnPhenomenon(at, center)) return false;
-    // El mismo que dibuja la escena (`catchablePhenomenon`), por su número de orden.
-    const active = sceneActivePhenomenon(before);
-    if (active === null) return false;
-    store.catchPhenomenon(active.n);
+    store.catchPhenomenon(p.n);
     const after = useGameStore.getState().game;
     if (after === before) return false;
+    const center = deps.zoneToCanvas({ x: p.x, y: p.y });
     deps.emit({ type: 'phenomenonCaught', era: p.era, x: center.x, y: center.y, slot: p.slot });
     deps.sound();
     deps.float(center, PHENOMENON.rewardSeconds);
     for (const resource of gainedResources(before, after)) deps.trail(center, resource);
     return true;
   };
+  const atPoint = (at: Point): boolean => {
+    let best: ScenePhenomenon | null = null;
+    let bestDistance = Infinity;
+    for (const p of catchablePhenomena(useGameStore.getState().game)) {
+      const c = deps.zoneToCanvas({ x: p.x, y: p.y });
+      const d = (at.x - c.x) ** 2 + (at.y - c.y) ** 2;
+      if (d <= PHENOMENON_HIT_DP * PHENOMENON_HIT_DP && d < bestDistance) {
+        best = p;
+        bestDistance = d;
+      }
+    }
+    return best !== null && catchOne(best);
+  };
+  const byId = (id: number): boolean => {
+    const p = catchablePhenomena(useGameStore.getState().game).find((q) => q.id === id);
+    return p !== undefined && catchOne(p);
+  };
+  return { atPoint, byId };
 }
