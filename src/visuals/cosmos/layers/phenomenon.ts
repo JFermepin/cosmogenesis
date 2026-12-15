@@ -2,7 +2,7 @@
  * El fenómeno en el fondo (frente 1): el renderer recuerda cuándo vio aparecer cada uno y cuándo
  * estalló, y escribe `phenA`/`phenB` (ver `COSMOS_SKSL`). Todo son worklets y deterministas.
  */
-import { PHENOMENON_KIND, PHENOMENON_RADIUS_DP } from '../../phenomenon-spot';
+import { PHENOMENON_KIND, PHENOMENON_RADIUS_DP, phenomenonOnScene } from '../../phenomenon-spot';
 import { PHEN_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
 import type { SceneInput } from '../types';
 
@@ -85,10 +85,11 @@ export function fillPhenomenonUniforms(
   u[at + 4] = -9;
   if (scene.prologue || keep <= 0 || geo.cell <= 0) return;
   const radius = PHENOMENON_RADIUS_DP / geo.cell;
-  // Si la era de la escena ya cambió, el fenómeno de la era anterior no se dibuja sobre la nueva
-  // (`scenePhenomenon` aplica la misma regla: lo que no se dibuja tampoco se puede cazar).
+  // Solo se dibuja el fenómeno que corresponde a la escena (`phenomenonOnScene`: el de la era de
+  // frente; la planeta conserva los de la estelar). `scenePhenomenon` aplica la misma regla: lo que
+  // no se dibuja tampoco se puede cazar.
   const p = scene.phenomenon ?? null;
-  if (p !== null && (p.preview === true || p.era === scene.era)) {
+  if (p !== null && (p.preview === true || phenomenonOnScene(p.era, scene.era))) {
     if (track.id !== p.id) {
       track.id = p.id;
       // La vida arranca ya con lo que lleva visible en el juego (acotado a su duración).

@@ -98,3 +98,25 @@ describe('scenePhenomenon', () => {
     expect(scenePhenomenon({ ...busy(33, 40), bigBangDone: false })).toBeNull();
   });
 });
+
+describe('scenePhenomenon in the planet era', () => {
+  it('keeps the stellar phenomenon visible when the planet era is on stage', () => {
+    const s = makeState({ era: 'planet' });
+    const state = {
+      ...s,
+      stats: {
+        ...s.stats,
+        playTimeSeconds: 40,
+        phenomenon: { era: 'stellar' as const, appearedAt: 35 },
+      },
+    } as GameState;
+    expect(sceneInputFrom(state, flags).era).toBe('planet');
+    expect(scenePhenomenon(state)).toEqual(expect.objectContaining({ era: 'stellar', elapsed: 5 }));
+    // Uno de una era anterior sigue sin dibujarse ni poder cazarse.
+    const old = {
+      ...state,
+      stats: { ...state.stats, phenomenon: { era: 'quantum' as const, appearedAt: 35 } },
+    };
+    expect(scenePhenomenon(old)).toBeNull();
+  });
+});

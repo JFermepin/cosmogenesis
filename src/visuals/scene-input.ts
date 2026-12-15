@@ -2,7 +2,12 @@ import { GENERATORS_BY_ERA, PHENOMENON, type EraId, type GameState } from '@/eng
 import { actorsFor, specialsFor, type Actor } from './actors';
 import { cosmosStage } from './cosmos-stage';
 import type { SceneInput, ScenePhenomenon } from './cosmos/types';
-import { isPhenomenonEra, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
+import {
+  isPhenomenonEra,
+  phenomenonOnScene,
+  phenomenonSeed,
+  phenomenonSpot,
+} from './phenomenon-spot';
 import { sceneLayers } from './scene-layers';
 
 export interface SceneFlags {
@@ -15,16 +20,21 @@ export interface SceneFlags {
 /**
  * El fenómeno visible como lo dibuja la escena: su era, su lugar en la zona, su id y cuánto lleva
  * visible. Es LA regla de "lo que se ve es lo que se caza": el dibujo, el toque y el botón
- * accesible salen de acá. El renderer solo dibuja el fenómeno de la era de la escena y nunca en el
- * prólogo, así que uno de otra era (p. ej. el de frente cuando la era planeta ya está en escena)
- * es invisible y tampoco se puede cazar.
+ * accesible salen de acá. El renderer solo dibuja el fenómeno que corresponde a la escena (el de
+ * la era de frente: la planeta conserva los de la estelar) y nunca en el prólogo; uno de otra era
+ * (p. ej. el cuántico con la escena ya en nucleosíntesis) es invisible y tampoco se puede cazar.
  */
 export function scenePhenomenon(
   state: GameState,
   sceneEra: EraId = cosmosStage(state).era,
 ): ScenePhenomenon | null {
   const p = state.stats.phenomenon;
-  if (p === null || !state.bigBangDone || !isPhenomenonEra(p.era) || p.era !== sceneEra) {
+  if (
+    p === null ||
+    !state.bigBangDone ||
+    !isPhenomenonEra(p.era) ||
+    !phenomenonOnScene(p.era, sceneEra)
+  ) {
     return null;
   }
   const id = phenomenonSeed(state.prestige.crunches, p.appearedAt);

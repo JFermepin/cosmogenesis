@@ -198,3 +198,53 @@ describe('fillPhenomenonUniforms', () => {
     expect(u[AT + 2]).toBeGreaterThan(0);
   });
 });
+
+describe('fillPhenomenonUniforms in the planet scene', () => {
+  const planet = (era: 'quantum' | 'nucleosynthesis' | 'stellar'): SceneInput => ({
+    ...INITIAL_SCENE_INPUT,
+    era: 'planet',
+    phenomenon: { era, x: 0.5, y: 0.25, id: 5, seconds: 10, elapsed: 2 },
+  });
+
+  it('draws the stellar phenomenon over the planet scene, with the cloud look', () => {
+    const u = fresh();
+    fillPhenomenonUniforms(u, AT, createPhenomenonTrack(), geo, planet('stellar'), 100, false, 1);
+    expect(u[AT + 2]).toBeGreaterThan(0);
+    expect(u[AT + 4]).toBe(SCENE_IDS.planet);
+    expect(u[AT + 5]).toBe(2);
+  });
+
+  it('still draws nothing for a phenomenon of an earlier era', () => {
+    const u = fresh();
+    fillPhenomenonUniforms(
+      u,
+      AT,
+      createPhenomenonTrack(),
+      geo,
+      planet('nucleosynthesis'),
+      100,
+      false,
+      1,
+    );
+    expect(u.slice(AT, AT + PHEN_UNIFORM_FLOATS)).toEqual([0, 0, 0, 0, -9, 0, 0, 0]);
+  });
+
+  it('bursts in the planet scene too', () => {
+    const track = createPhenomenonTrack();
+    const u = fresh();
+    startPhenomenonBurst(track, 100, 12, 34, 2);
+    fillPhenomenonUniforms(
+      u,
+      AT,
+      track,
+      geo,
+      { ...INITIAL_SCENE_INPUT, era: 'planet' },
+      100.2,
+      false,
+      1,
+    );
+    expect(u[AT + 3]).toBeGreaterThan(0);
+    expect(u[AT + 4]).toBe(SCENE_IDS.planet);
+    expect(u[AT + 5]).toBe(2);
+  });
+});

@@ -27,7 +27,7 @@ export interface ScenePhenomenon {
   elapsed?: number;
   /**
    * Solo la vista previa de Ajustes: dibuja el tipo de su era sobre la escena actual, aunque no
-   * sea la era de la escena (un fenómeno real de otra era no se dibuja).
+   * corresponda a la escena (un fenómeno real que no, ver `phenomenonOnScene`, no se dibuja).
    */
   preview?: boolean;
 }

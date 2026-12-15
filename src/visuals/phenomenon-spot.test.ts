@@ -1,3 +1,5 @@
+import { ERA_IDS, frontierEra } from '@/engine';
+import { makeState } from '@/engine/testing';
 import {
   PHENOMENON_ERAS,
   PHENOMENON_HIT_DP,
@@ -5,6 +7,7 @@ import {
   PHENOMENON_RADIUS_DP,
   isOnPhenomenon,
   isPhenomenonEra,
+  phenomenonOnScene,
   phenomenonSeed,
   phenomenonSpot,
 } from './phenomenon-spot';
@@ -47,5 +50,26 @@ describe('phenomenon-spot', () => {
     expect(isOnPhenomenon({ x: 100, y: 200 }, center)).toBe(true);
     expect(isOnPhenomenon({ x: 100 + PHENOMENON_HIT_DP - 1, y: 200 }, center)).toBe(true);
     expect(isOnPhenomenon({ x: 100, y: 200 + PHENOMENON_HIT_DP + 1 }, center)).toBe(false);
+  });
+});
+
+describe('phenomenonOnScene', () => {
+  it('matches the engine: the frontier-era phenomenon belongs to the scene of each era', () => {
+    for (const sceneEra of ERA_IDS) {
+      const frontier = frontierEra(makeState({ era: sceneEra }));
+      expect(frontier).not.toBeNull();
+      // Lo que el engine genera en esa escena se dibuja y se caza en ella...
+      expect(phenomenonOnScene(frontier!, sceneEra)).toBe(true);
+      // ...y ningún otro fenómeno.
+      for (const era of ERA_IDS) {
+        if (era !== frontier) expect(phenomenonOnScene(era, sceneEra)).toBe(false);
+      }
+    }
+  });
+
+  it('the planet scene keeps the stellar phenomena, and nothing else crosses scenes', () => {
+    expect(phenomenonOnScene('stellar', 'planet')).toBe(true);
+    expect(phenomenonOnScene('quantum', 'nucleosynthesis')).toBe(false);
+    expect(phenomenonOnScene('stellar', 'quantum')).toBe(false);
   });
 });

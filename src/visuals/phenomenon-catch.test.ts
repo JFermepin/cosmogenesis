@@ -77,3 +77,25 @@ describe('createPhenomenonCatch', () => {
     expect(createPhenomenonCatch(d)(null)).toBe(true);
   });
 });
+
+describe('catching in the planet era', () => {
+  it('catches the stellar phenomenon while the planet scene is on stage', () => {
+    const base = makeState({ era: 'planet', upgrades: ['quantumFoamBursts'] });
+    const s: GameState = {
+      ...base,
+      stats: {
+        ...base.stats,
+        playTimeSeconds: 40,
+        phenomenon: { era: 'stellar', appearedAt: 35 },
+      },
+    };
+    resetGameStore(s);
+    const d = deps();
+    expect(phenomenonCenter(s, zone)).not.toBeNull();
+    expect(createPhenomenonCatch(d)(null)).toBe(true);
+    expect(useGameStore.getState().game.prestige.phenomenaCaught.stellar).toBe(1);
+    expect(d.emit).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'phenomenonCaught', era: 'stellar' }),
+    );
+  });
+});
