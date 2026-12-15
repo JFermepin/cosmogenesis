@@ -87,12 +87,24 @@ function withPhenomena(
 }
 
 /**
- * Sin fenómenos visibles y el próximo programado desde ahora (o ninguno si ninguna era abierta
- * tiene los suyos). Lo usan los saltos de tiempo: un tick largo o el progreso offline.
+ * Sin fenómenos visibles y el próximo corrido: lo usan los saltos de tiempo (un tick largo o el
+ * progreso offline). `elapsed` es lo que duró el salto: el reloj ya está al final, y antes del
+ * salto estaba en `now - elapsed`. El próximo conserva la espera que le faltaba (como mínimo
+ * `minDelaySeconds`) contada desde el regreso: las sesiones cortas suman y no se reprograma
+ * siempre la misma espera. Sin un próximo válido se programa como siempre. Sin ninguna era
+ * abierta con los suyos, ninguno.
  */
-export function restartPhenomena(state: GameState): GameState {
+export function restartPhenomena(state: GameState, elapsed = 0): GameState {
   const now = state.stats.playTimeSeconds;
-  const next = phenomenaEra(state) === null ? null : now + phenomenonDelay(state);
+  const before = now - elapsed;
+  const left = state.stats.nextPhenomenonAt;
+  const valid = left !== null && Number.isFinite(left) && left <= before + maxDelay(state);
+  const next =
+    phenomenaEra(state) === null
+      ? null
+      : valid
+        ? now + Math.max(PHENOMENON.minDelaySeconds, left - before)
+        : now + phenomenonDelay(state);
   const { phenomena, nextPhenomenonAt } = state.stats;
   if (phenomena.length === 0 && nextPhenomenonAt === next) return state;
   return withPhenomena(state, [], next);
@@ -124,7 +136,7 @@ export function advancePhenomena(state: GameState, dt: number): GameState {
       : withPhenomena(state, [], null);
   }
   // Sin fenómenos offline ni en segundo plano: un salto largo los reprograma desde el final.
-  if (dt > PHENOMENON.visibleSeconds) return restartPhenomena(state);
+  if (dt > PHENOMENON.visibleSeconds) return restartPhenomena(state, dt);
   const now = state.stats.playTimeSeconds;
   const alive = phenomena.filter(
     (p) => now < p.appearedAt + PHENOMENON.visibleSeconds && state.unlocked.eras.includes(p.era),

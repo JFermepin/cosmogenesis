@@ -226,3 +226,14 @@ describe('phenomena invariants', () => {
     ).toBe(false);
   });
 });
+
+describe('phenomenaSeen limit', () => {
+  it('rejects a count where `seen + 1` would stop changing', () => {
+    const s = makeState();
+    expect(isStateValid({ ...s, stats: { ...s.stats, phenomenaSeen: 2 ** 40 } })).toBe(true);
+    expect(isStateValid({ ...s, stats: { ...s.stats, phenomenaSeen: 2 ** 53 } })).toBe(false);
+    expect(
+      isStateValid({ ...s, stats: { ...s.stats, phenomenaSeen: Number.MAX_SAFE_INTEGER } }),
+    ).toBe(false);
+  });
+});

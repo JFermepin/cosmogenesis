@@ -8,6 +8,7 @@ import {
   MILESTONES,
   MILESTONE_IDS,
   PERMANENT_UPGRADE_IDS,
+  PHENOMENA_SEEN_LIMIT,
   PHENOMENON,
   PHENOMENON_SLOTS,
   PROJECT_IDS,
@@ -339,7 +340,9 @@ function decodeState(raw: unknown): GameState {
   const stats = raw.stats === undefined ? {} : raw.stats;
   if (!isRecord(stats)) throw new Corrupt();
   const playTimeSeconds = seconds(stats.playTimeSeconds);
-  const phenomenaSeen = countOrZero(stats.phenomenaSeen);
+  const seenRaw = countOrZero(stats.phenomenaSeen);
+  // Un contador sin margen para seguir sumando (corrupto o editado) se repara como 0.
+  const phenomenaSeen = seenRaw < PHENOMENA_SEEN_LIMIT ? seenRaw : 0;
   const burst = stats.lastBurstAt;
   if (
     burst !== undefined &&

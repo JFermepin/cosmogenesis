@@ -61,15 +61,26 @@ export function simulateOffline(state: GameState, seconds: number): OfflineResul
     return { state, summary: emptySummary(state, absent), discarded: true };
   }
 
-  // Sin fenómenos offline: el visible se fue y el próximo se programa desde el regreso.
-  const next: GameState = restartPhenomena({
-    ...result.state,
-    stats: { ...result.state.stats, playTimeSeconds: state.stats.playTimeSeconds + credited },
-    prestige: {
-      ...result.state.prestige,
-      lifetimeSeconds: state.prestige.lifetimeSeconds + credited,
+  // Sin fenómenos offline: ni se crean ni se gastan. Los visibles se fueron y el próximo conserva
+  // la espera que faltaba al irse (medida antes de la ausencia), contada desde el regreso. El
+  // tick de arriba pudo crear o gastar uno: se vuelve a los datos de antes de la ausencia.
+  const next: GameState = restartPhenomena(
+    {
+      ...result.state,
+      stats: {
+        ...result.state.stats,
+        playTimeSeconds: state.stats.playTimeSeconds + credited,
+        phenomena: state.stats.phenomena,
+        phenomenaSeen: state.stats.phenomenaSeen,
+        nextPhenomenonAt: state.stats.nextPhenomenonAt,
+      },
+      prestige: {
+        ...result.state.prestige,
+        lifetimeSeconds: state.prestige.lifetimeSeconds + credited,
+      },
     },
-  });
+    credited,
+  );
   const gains: Partial<Record<ResourceId, Decimal>> = {};
   for (const id of RESOURCE_IDS) {
     const diff = next.resources[id].sub(state.resources[id]);

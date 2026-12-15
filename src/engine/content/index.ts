@@ -8,6 +8,7 @@ export { UPGRADES } from './upgrades';
 export { PROJECTS } from './projects';
 export {
   GENERATOR_THRESHOLDS,
+  PHENOMENA_SEEN_LIMIT,
   PHENOMENON,
   PHENOMENON_SLOTS,
   PROLOGUE_TAPS,

@@ -541,3 +541,121 @@ describe('catching, hardened', () => {
     );
   });
 });
+
+describe('coming back from a jump (long tick, offline)', () => {
+  /** Juega `play` s de a 1 s y después una ausencia; cuenta los fenómenos nuevos entre sesiones. */
+  function sessions(crunches: number, play: number, away: number, rounds: number): number {
+    let s = withFoam({ prestige: { crunches } });
+    const seenAtStart = s.stats.phenomenaSeen;
+    for (let r = 0; r < rounds; r++) {
+      for (let i = 0; i < play; i++) s = cycle(s, 1);
+      s = simulateOffline(s, away).state;
+    }
+    return s.stats.phenomenaSeen - seenAtStart;
+  }
+
+  it('short sessions with absences in between keep producing phenomena', () => {
+    for (const crunches of [0, 1, 2, 3, 4]) {
+      for (const away of [20, 300, 7200]) {
+        expect(sessions(crunches, 60, away, 12)).toBeGreaterThan(2);
+      }
+    }
+  });
+
+  it('mixes short and long absences', () => {
+    let s = withFoam();
+    for (const away of [15, 7200, 40, 15, 3600, 90, 20]) {
+      for (let i = 0; i < 60; i++) s = cycle(s, 1);
+      s = simulateOffline(s, away).state;
+    }
+    for (let i = 0; i < 300; i++) s = cycle(s, 1);
+    expect(s.stats.phenomenaSeen).toBeGreaterThan(0);
+  });
+
+  it('keeps the wait that was left: the jump only moves the next one by what it already had', () => {
+    const s = shownAt(100, [phen(1, 0, 95)], 130);
+    const back = simulateOffline(s, 3600).state;
+    expect(back.stats.phenomena).toEqual([]);
+    expect(back.stats.nextPhenomenonAt).toBe(back.stats.playTimeSeconds + 30);
+    // Un próximo ya vencido espera como mínimo `minDelaySeconds` desde la vuelta.
+    const due = simulateOffline(shownAt(100, [], 90), 3600).state;
+    expect(due.stats.nextPhenomenonAt).toBe(due.stats.playTimeSeconds + PHENOMENON.minDelaySeconds);
+    // Lo mismo con un tick largo.
+    const long = tick(shownAt(100, [phen(1, 0, 95)], 130), 50).state;
+    expect(long.stats.phenomena).toEqual([]);
+    expect(long.stats.nextPhenomenonAt).toBe(long.stats.playTimeSeconds + 30);
+  });
+
+  it('a short absence neither creates nor spends a phenomenon', () => {
+    const s = tick(withFoam(), 1).state;
+    expect(s.stats.nextPhenomenonAt).toBe(s.stats.playTimeSeconds + PHENOMENON.firstDelaySeconds);
+    const back = simulateOffline(s, 15).state;
+    expect(back.stats.phenomena).toEqual([]);
+    expect(back.stats.phenomenaSeen).toBe(0);
+    // Quedaban 10 s: ahora quedan 10 s desde la vuelta, y el primero sale ahí.
+    expect(back.stats.nextPhenomenonAt).toBe(back.stats.playTimeSeconds + 10);
+    const shown = untilPhenomenon(back);
+    expect(shown.stats.phenomenaSeen).toBe(1);
+  });
+
+  it('a short absence over a due next one does not spend it either', () => {
+    const s = shownAt(100, [], 102);
+    const back = simulateOffline(s, 15).state;
+    expect(back.stats.phenomena).toEqual([]);
+    expect(back.stats.phenomenaSeen).toBe(0);
+    expect(back.stats.nextPhenomenonAt).toBe(back.stats.playTimeSeconds + 2);
+  });
+
+  it('without a valid next it schedules as usual', () => {
+    const s = withStats(withFoam(), {
+      playTimeSeconds: 30,
+      phenomenaSeen: 4,
+      nextPhenomenonAt: null,
+    });
+    const back = simulateOffline(s, 3600).state;
+    expect(back.stats.nextPhenomenonAt!).toBeGreaterThanOrEqual(
+      back.stats.playTimeSeconds + PHENOMENON.minDelaySeconds,
+    );
+    expect(back.stats.nextPhenomenonAt!).toBeLessThanOrEqual(
+      back.stats.playTimeSeconds + MAX_DELAY,
+    );
+  });
+});
+
+describe('scheduling details', () => {
+  it('the next arrival is scheduled with the count that already includes the new one', () => {
+    for (let crunches = 0; crunches < 10; crunches++) {
+      const shown = untilPhenomenon(withFoam({ prestige: { crunches } }));
+      expect(shown.stats.nextPhenomenonAt).toBe(
+        shown.stats.playTimeSeconds + phenomenonDelay(shown),
+      );
+      const second = advancePhenomena(
+        withStats(shown, { playTimeSeconds: shown.stats.nextPhenomenonAt! }),
+        0.1,
+      );
+      expect(second.stats.phenomenaSeen).toBe(2);
+      expect(second.stats.nextPhenomenonAt).toBe(
+        second.stats.playTimeSeconds + phenomenonDelay(second),
+      );
+    }
+  });
+
+  it('the wait and the quadrant are not correlated', () => {
+    let same = 0;
+    let total = 0;
+    for (let crunches = 0; crunches < 600; crunches++) {
+      const s = shownAt(100, [], 100, { prestige: { crunches } });
+      // `shownAt` deja seen = 0; con 1 visto previo la espera ya es exponencial.
+      const before = withStats(s, { phenomenaSeen: 1 });
+      const next = advancePhenomena(before, 0.1);
+      const wait = next.stats.nextPhenomenonAt! - 100;
+      if (wait <= PHENOMENON.minDelaySeconds || wait >= MAX_DELAY) continue;
+      const u = 1 - Math.exp(-wait / PHENOMENON.intervalSeconds);
+      total++;
+      if (next.stats.phenomena[0].slot === Math.floor(u * PHENOMENON_SLOTS)) same++;
+    }
+    expect(total).toBeGreaterThan(400);
+    // Independientes: coinciden ~1/4 de las veces; el mismo hash daría el 100 %.
+    expect(same / total).toBeLessThan(0.45);
+  });
+});

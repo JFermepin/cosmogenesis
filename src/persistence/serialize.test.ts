@@ -481,6 +481,22 @@ describe('frente 1 fields', () => {
       expect(load(four)).toEqual(four.slice(0, PHENOMENON.maxVisible));
     });
 
+    it('a phenomenaSeen too big to count on loads as 0', () => {
+      const env = JSON.parse(
+        JSON.stringify(
+          encodeSave({ state: makeState(), pendingEvents: [] }, { sequence: 1, savedAt: 1 }),
+        ),
+      );
+      for (const huge of [2 ** 53, Number.MAX_SAFE_INTEGER, 1e300, 2 ** 52 + 1]) {
+        env.state.stats.phenomenaSeen = huge;
+        const loaded = decodeSave(env)!;
+        expect(loaded.state.stats.phenomenaSeen).toBe(0);
+        expect(isStateValid(loaded.state)).toBe(true);
+      }
+      env.state.stats.phenomenaSeen = 12345;
+      expect(decodeSave(env)!.state.stats.phenomenaSeen).toBe(12345);
+    });
+
     it('a missing or non-array list loads as none', () => {
       expect(load(undefined)).toEqual([]);
       expect(load('many')).toEqual([]);

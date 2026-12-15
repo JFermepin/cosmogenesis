@@ -4,6 +4,7 @@ import {
   CONSTANT_LEVELS,
   ERA_IDS,
   PERMANENT_UPGRADE_IDS,
+  PHENOMENA_SEEN_LIMIT,
   PHENOMENON,
   PHENOMENON_SLOTS,
   TIERED_UPGRADES,
@@ -74,6 +75,7 @@ function phenomenaValid(state: GameState): boolean {
   return (
     Number.isInteger(phenomenaSeen) &&
     phenomenaSeen >= 0 &&
+    phenomenaSeen < PHENOMENA_SEEN_LIMIT &&
     (nextPhenomenonAt === null || (Number.isFinite(nextPhenomenonAt) && nextPhenomenonAt >= 0)) &&
     visiblePhenomenaValid(phenomena, phenomenaSeen, playTimeSeconds) &&
     ERA_IDS.every((id) => Number.isInteger(phenomenaCaught[id]) && phenomenaCaught[id] >= 0) &&

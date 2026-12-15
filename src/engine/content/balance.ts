@@ -30,6 +30,12 @@ export const PHENOMENON = {
   rewardSeconds: 22,
 } as const;
 
+/**
+ * Tope de `phenomenaSeen` que se acepta: pasado esto `seen + 1` dejaría de cambiar el número y
+ * se repetirían los `n`. Muy por debajo de 2^53 y fuera de toda partida real.
+ */
+export const PHENOMENA_SEEN_LIMIT = 2 ** 52;
+
 /** Cuadrantes en que se divide la zona del cosmos: cada fenómeno visible ocupa uno distinto. */
 export const PHENOMENON_SLOTS = 4;
 

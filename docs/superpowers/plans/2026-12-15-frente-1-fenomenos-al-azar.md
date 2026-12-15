@@ -14,7 +14,8 @@
 - Cada uno vive sus `visibleSeconds` y se va solo. Cazar uno no toca a los demás ni cambia cuándo llega el próximo.
 - Comprar la mejora de fenómenos de una era nueva no echa a los que están a la vista: los próximos salen de la era nueva.
 - Lugares: la zona se divide en cuatro cuadrantes (`PHENOMENON_SLOTS = 4`); cada fenómeno ocupa uno libre, al azar, y su punto exacto sale de su id dentro del cuadrante. El cuadrante se guarda en el fenómeno: cazar uno no mueve a los otros.
-- Sin cambios: era que los genera (`phenomenaEra`), premio, sin fenómenos offline, un salto mayor que `visibleSeconds` los borra y reprograma, conteo por era.
+- Sin cambios: era que los genera (`phenomenaEra`), premio, sin fenómenos offline, conteo por era.
+- **Al volver de un salto** (un tick mayor que `visibleSeconds`, o una ausencia offline): los visibles se van y el próximo **conserva la espera que le faltaba**: `próximo_nuevo = ahora_después + max(minDelaySeconds, próximo - ahora_antes)`. Así las sesiones cortas suman en vez de reprogramar siempre la misma espera. Sin un próximo válido se programa como siempre. El offline no crea ni gasta fenómenos: `phenomenaSeen` no cambia. `phenomenaSeen` por encima de 2^52 se rechaza (carga como 0).
 
 ### Números (`PHENOMENON`)
 `intervalSeconds: 45` (ahora es la media), `minDelaySeconds: 2`, `maxDelayFactor: 3`, `firstDelaySeconds: 10`, `maxVisible: 3`, `visibleSeconds: 10`, `rewardSeconds: 22`. `jitter` desaparece.
