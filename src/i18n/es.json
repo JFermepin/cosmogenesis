@@ -583,8 +583,8 @@
     "openGenerate": "Ya tenés energía. Abrí Generar para comprar tu primer generador",
     "buyFluctuation": "Comprá una Fluctuación cuántica: genera energía sin que toques",
     "producing": "¡Ya produce sola! Cuantas más compres, más rápido crece tu universo",
-    "openUpgrades": "Con {{owned}} Fluctuaciones y {{cost}} de energía, abrí Mejoras para potenciarlas",
-    "buyUpgrade": "Comprá Fluctuaciones amplificadas en Mejoras",
+    "openUpgrades": "Con {{cost}} de energía, abrí Mejoras para potenciar tus toques",
+    "buyUpgrade": "Comprá Resonancia del vacío en Mejoras",
     "done": "¡Listo! Seguí comprando mejoras y avanzá de era: mirá cómo se crea el universo",
     "skip": "Saltar",
     "skipA11y": "Saltar el tutorial"

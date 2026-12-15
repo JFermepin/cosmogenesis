@@ -1,4 +1,4 @@
-import { buyGenerator, buyUpgrade, type GameState } from '@/engine';
+import { D, UPGRADES, buyGenerator, buyUpgrade, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
@@ -91,25 +91,25 @@ describe('TUTORIAL_STEPS', () => {
 
   it('openUpgrades: the arrow shows only when the upgrade is affordable', () => {
     const arrow = step('openUpgrades').showArrow;
+    const cost = UPGRADES.vacuumResonance.cost.amount;
     expect(arrow).toBeDefined();
     expect(arrow?.(ctx())).toBe(false);
-    expect(arrow?.(ctx({ game: withFluctuations(5, 0) }))).toBe(false);
-    expect(arrow?.(ctx({ game: withFluctuations(4, 1000) }))).toBe(false);
-    expect(arrow?.(ctx({ game: withFluctuations(5, 1000) }))).toBe(true);
+    expect(arrow?.(ctx({ game: withFluctuations(1, D(cost).sub(1).toNumber()) }))).toBe(false);
+    expect(arrow?.(ctx({ game: withFluctuations(1, D(cost).toNumber()) }))).toBe(true);
   });
 
-  it('openUpgrades: the text carries the unlock count and the cost from the content', () => {
-    expect(step('openUpgrades').textParams).toEqual({ owned: 5, cost: 400 });
-    expect(es.tutorial.openUpgrades).toContain('{{owned}}');
+  it('openUpgrades: the text carries the cost from the content', () => {
+    expect(step('openUpgrades').textParams).toEqual({ cost: UPGRADES.vacuumResonance.cost.amount });
     expect(es.tutorial.openUpgrades).toContain('{{cost}}');
     expect(en.tutorial.openUpgrades).toContain('{{cost}}');
+    expect(es.tutorial.openUpgrades).not.toContain('{{owned}}');
   });
 
   it('buyUpgrade: completes once the upgrade is bought', () => {
     const before = withFluctuations(5, 1000);
     expect(step('buyUpgrade').isComplete(ctx({ game: before }))).toBe(false);
-    const after = buyUpgrade(before, 'strongerFluctuations');
-    expect(after.upgrades).toContain('strongerFluctuations');
+    const after = buyUpgrade(before, 'vacuumResonance');
+    expect(after.upgrades).toContain('vacuumResonance');
     expect(step('buyUpgrade').isComplete(ctx({ game: after }))).toBe(true);
   });
 });

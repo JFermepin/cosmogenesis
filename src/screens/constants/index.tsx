@@ -7,6 +7,7 @@ import { ArchetypePreview } from './archetype-preview';
 import { ConstantRow } from './constant-row';
 import { CrunchCard } from './crunch-card';
 import { ForgeRow } from './forge-row';
+import { FrequencyRow } from './frequency-row';
 import { PermanentRow } from './permanent-row';
 
 export function ConstantsScreen() {
@@ -27,8 +28,9 @@ export function ConstantsScreen() {
         {t('constants.sectionPermanents')}
       </Text>
       <ForgeRow index={CONSTANT_IDS.length + 2} />
+      <FrequencyRow index={CONSTANT_IDS.length + 3} />
       {PERMANENT_UPGRADE_IDS.map((id, i) => (
-        <PermanentRow key={id} id={id} index={CONSTANT_IDS.length + 3 + i} />
+        <PermanentRow key={id} id={id} index={CONSTANT_IDS.length + 4 + i} />
       ))}
     </ScrollView>
   );

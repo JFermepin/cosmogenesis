@@ -37,14 +37,14 @@ describe('advance', () => {
   });
 
   it('finishes after the last step', () => {
-    const game = makeState({ upgrades: ['strongerFluctuations'] });
+    const game = makeState({ upgrades: ['vacuumResonance'] });
     expect(advance(TUTORIAL_DONE - 1, ctx({ game }))).toBe(TUTORIAL_DONE);
   });
 });
 
 describe('shouldAutoComplete', () => {
   it('is true with a bought upgrade or a past Big Crunch, false for a new game', () => {
-    expect(shouldAutoComplete(makeState({ upgrades: ['strongerFluctuations'] }))).toBe(true);
+    expect(shouldAutoComplete(makeState({ upgrades: ['vacuumResonance'] }))).toBe(true);
     expect(shouldAutoComplete(makeState({ prestige: { crunches: 1 } }))).toBe(true);
     expect(shouldAutoComplete(makeState())).toBe(false);
   });

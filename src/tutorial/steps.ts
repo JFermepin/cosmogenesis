@@ -7,7 +7,7 @@ export type TutorialAnchor =
   | 'section:upgrades'
   | 'buy:fluctuation'
   | 'hud:rate'
-  | 'buy:strongerFluctuations';
+  | 'buy:vacuumResonance';
 
 /** Lo que mira `isComplete`. Todo es dato ya existente: nada del tutorial entra al engine. */
 export interface TutorialContext {
@@ -28,10 +28,12 @@ export type TutorialTextKey =
   | 'tutorial.openUpgrades'
   | 'tutorial.buyUpgrade';
 
-/** Números del texto ({{count}}, {{cost}}): salen del contenido del juego, no se repiten a mano. */
-const FIRST_UPGRADE = UPGRADES.strongerFluctuations;
+/**
+ * La primera mejora que enseña el tutorial: el paso 1 de la escalera cuántica (potencia el toque).
+ * El número del texto ({{cost}}) sale del contenido del juego, no se repite a mano.
+ */
+const FIRST_UPGRADE = UPGRADES.vacuumResonance;
 const FIRST_UPGRADE_PARAMS: Readonly<Record<string, DecimalSource>> = {
-  owned: FIRST_UPGRADE.unlock.type === 'generatorAtLeast' ? FIRST_UPGRADE.unlock.count : 0,
   cost: FIRST_UPGRADE.cost.amount,
 };
 
@@ -77,13 +79,13 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
     textKey: 'tutorial.openUpgrades',
     textParams: FIRST_UPGRADE_PARAMS,
     anchor: 'section:upgrades',
-    showArrow: ({ game }) => canBuyUpgrade(game, 'strongerFluctuations'),
+    showArrow: ({ game }) => canBuyUpgrade(game, 'vacuumResonance'),
     isComplete: ({ sheet }) => sheet.section === 'upgrades' && sheet.height !== 'low',
   },
   {
     id: 'buyUpgrade',
     textKey: 'tutorial.buyUpgrade',
-    anchor: 'buy:strongerFluctuations',
-    isComplete: ({ game }) => game.upgrades.includes('strongerFluctuations'),
+    anchor: 'buy:vacuumResonance',
+    isComplete: ({ game }) => game.upgrades.includes('vacuumResonance'),
   },
 ];

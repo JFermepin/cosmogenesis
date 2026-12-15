@@ -19,7 +19,7 @@ export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
   const affordable = useGameStore((s) => canBuyUpgrade(s.game, id));
   const buttonRef = useRef<ComponentRef<typeof View>>(null);
   const { onLayout } = useTutorialAnchor(
-    id === 'strongerFluctuations' ? 'buy:strongerFluctuations' : null,
+    id === 'vacuumResonance' ? 'buy:vacuumResonance' : null,
     buttonRef,
   );
   const [kicks, setKicks] = useState({ ok: 0, nope: 0 });

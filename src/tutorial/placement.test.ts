@@ -54,7 +54,7 @@ describe('holdWhileSheetMoves', () => {
       'section:generate',
       'section:upgrades',
       'buy:fluctuation',
-      'buy:strongerFluctuations',
+      'buy:vacuumResonance',
     ] as const) {
       expect(holdWhileSheetMoves(anchor, true, false)).toBe(true);
       expect(holdWhileSheetMoves(anchor, false, true)).toBe(true);

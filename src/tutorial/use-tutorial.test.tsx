@@ -64,7 +64,7 @@ describe('useTutorial', () => {
       resetGameStore(
         buyUpgrade(
           makeState({ resources: { energy: 1000 }, generators: { fluctuation: 5 } }),
-          'strongerFluctuations',
+          'vacuumResonance',
         ),
       ),
     );
@@ -76,7 +76,7 @@ describe('useTutorial', () => {
     expect(useTutorialStore.getState().celebrating).toBe(true);
     await tick(200);
     expect(useTutorialStore.getState().celebrating).toBe(false);
-    expect(useGameStore.getState().game.upgrades).toContain('strongerFluctuations');
+    expect(useGameStore.getState().game.upgrades).toContain('vacuumResonance');
   });
 
   it('unblocks when skipped', async () => {
@@ -112,7 +112,7 @@ describe('useTutorial', () => {
   });
 
   it('does not skip itself after restartTutorial, even on a game with upgrades', async () => {
-    resetGameStore(makeState({ upgrades: ['strongerFluctuations'], prestige: { crunches: 2 } }));
+    resetGameStore(makeState({ upgrades: ['vacuumResonance'], prestige: { crunches: 2 } }));
     resetTutorialStore(6);
     await renderHook(() => useTutorial());
     await act(async () => restartTutorial());
