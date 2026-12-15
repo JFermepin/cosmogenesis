@@ -18,10 +18,10 @@ export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> = 
  * cuántos segundos de producción de todo el universo paga atrapar uno.
  */
 export const PHENOMENON = {
-  intervalSeconds: 90,
+  intervalSeconds: 45,
   jitter: 0.3,
   visibleSeconds: 10,
-  rewardSeconds: 45,
+  rewardSeconds: 22,
 } as const;
 
 /** Cantidades de un generador que multiplican su producción por THRESHOLD_FACTOR (Fase 6). */

@@ -17,11 +17,22 @@ export function frontierEra(state: GameState): EraId | null {
   return null;
 }
 
-/** La era cuyos fenómenos aparecen ahora: la de frente, si se compró su mejora de fenómenos. */
+/**
+ * La era cuyos fenómenos aparecen ahora: la más avanzada desbloqueada cuya mejora de fenómenos
+ * está comprada. Al abrir una era nueva siguen los de la anterior hasta comprar los de la nueva.
+ */
 export function phenomenaEra(state: GameState): EraId | null {
-  const era = frontierEra(state);
-  if (era === null) return null;
-  return hasUpgradeEffect(state, (e) => e.type === 'phenomena' && e.era === era) ? era : null;
+  if (state.unlocked.eras.length === 0) return null;
+  for (let i = ERA_IDS.length - 1; i >= 0; i--) {
+    const era = ERA_IDS[i];
+    if (
+      state.unlocked.eras.includes(era) &&
+      hasUpgradeEffect(state, (e) => e.type === 'phenomena' && e.era === era)
+    ) {
+      return era;
+    }
+  }
+  return null;
 }
 
 /** La espera más larga posible: el intervalo base con el jitter al tope (la mejora solo lo baja). */
@@ -59,7 +70,7 @@ function withPhenomenon(
 }
 
 /**
- * Sin fenómeno visible y el próximo programado desde ahora (o ninguno si la era de frente no
+ * Sin fenómeno visible y el próximo programado desde ahora (o ninguno si ninguna era abierta
  * tiene los suyos). Lo usan los saltos de tiempo: un tick largo o el progreso offline.
  */
 export function restartPhenomena(state: GameState): GameState {

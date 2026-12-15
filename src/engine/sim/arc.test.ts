@@ -2,10 +2,10 @@ import { PHENOMENON } from '../content';
 import { firstTapShare, simulateArc } from './arc';
 
 describe('simulateArc (short run)', () => {
-  const arc = simulateArc(720);
+  const arc = simulateArc(780);
 
   it('plays exactly the requested time and opens the first era at 0', () => {
-    expect(arc.seconds).toBe(720);
+    expect(arc.seconds).toBe(780);
     expect(arc.eraEnteredAt.quantum).toBe(0);
   });
 
@@ -19,7 +19,7 @@ describe('simulateArc (short run)', () => {
     }
     for (const p of arc.purchases) {
       expect(p.t).toBeGreaterThan(0);
-      expect(p.t).toBeLessThanOrEqual(720);
+      expect(p.t).toBeLessThanOrEqual(780);
       expect(p.count).toBeGreaterThanOrEqual(1);
     }
   });

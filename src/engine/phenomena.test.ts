@@ -43,10 +43,26 @@ describe('frontierEra and phenomenaEra', () => {
   it('needs the phenomena upgrade of the frontier era', () => {
     expect(phenomenaEra(makeState())).toBeNull();
     expect(phenomenaEra(withFoam())).toBe('quantum');
-    // Al entrar a la nucleosíntesis se cortan hasta comprar los de esa era.
-    expect(phenomenaEra(withFoam({ era: 'nucleosynthesis' }))).toBeNull();
+    // Al abrir la nucleosíntesis siguen los cuánticos, hasta comprar los de la era nueva.
+    expect(phenomenaEra(withFoam({ era: 'nucleosynthesis' }))).toBe('quantum');
     expect(phenomenaEra(makeState({ era: 'nucleosynthesis', upgrades: ['fusionFlashes'] }))).toBe(
       'nucleosynthesis',
+    );
+    expect(
+      phenomenaEra(
+        makeState({ era: 'nucleosynthesis', upgrades: ['quantumFoamBursts', 'fusionFlashes'] }),
+      ),
+    ).toBe('nucleosynthesis');
+    // Los de la nucleosíntesis siguen en la estelar hasta comprar `collapsingClouds`.
+    expect(phenomenaEra(makeState({ era: 'stellar', upgrades: ['fusionFlashes'] }))).toBe(
+      'nucleosynthesis',
+    );
+    expect(phenomenaEra(makeState({ era: 'stellar', upgrades: ['collapsingClouds'] }))).toBe(
+      'stellar',
+    );
+    // La era planeta no tiene generadores ni los suyos: siguen los de la estelar.
+    expect(phenomenaEra(makeState({ era: 'planet', upgrades: ['collapsingClouds'] }))).toBe(
+      'stellar',
     );
   });
 });
@@ -149,15 +165,35 @@ describe('phenomenon cycle in tick', () => {
     expect(after.stats.nextPhenomenonAt!).toBeGreaterThan(after.stats.playTimeSeconds);
   });
 
-  it('entering a newer era without its upgrade stops them', () => {
+  it('unlocking a newer era keeps the visible phenomenon and the cycle going', () => {
     const shown = shownFrom(withFoam());
     const moved: GameState = {
       ...shown,
       unlocked: { ...shown.unlocked, eras: [...shown.unlocked.eras, 'nucleosynthesis'] },
     };
-    const next = advancePhenomena(moved, 1);
+    const next = advancePhenomena(moved, 0.1);
+    expect(next).toBe(moved);
+    expect(next.stats.phenomenon?.era).toBe('quantum');
+  });
+
+  it('buying the newer era upgrade replaces the visible phenomenon', () => {
+    const shown = shownFrom(withFoam());
+    const moved: GameState = {
+      ...shown,
+      upgrades: [...shown.upgrades, 'fusionFlashes'],
+      unlocked: { ...shown.unlocked, eras: [...shown.unlocked.eras, 'nucleosynthesis'] },
+    };
+    const next = advancePhenomena(moved, 0.1);
     expect(next.stats.phenomenon).toBeNull();
-    expect(next.stats.nextPhenomenonAt).toBeNull();
+    expect(next.stats.nextPhenomenonAt).not.toBeNull();
+  });
+
+  it('counts a carried-over phenomenon in its own era, not the frontier one', () => {
+    const shown = shownFrom(withFoam({ era: 'nucleosynthesis' }));
+    expect(shown.stats.phenomenon?.era).toBe('quantum');
+    const caught = catchPhenomenon(shown);
+    expect(caught.prestige.phenomenaCaught.quantum).toBe(1);
+    expect(caught.prestige.phenomenaCaught.nucleosynthesis).toBe(0);
   });
 
   it('returns the same state when nothing changes', () => {
