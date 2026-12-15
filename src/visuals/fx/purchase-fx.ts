@@ -5,6 +5,7 @@ import type { ResourceId } from '@/engine';
 import { anchorCenter, cosmosCore, zoneToCanvas } from '../layout-registry';
 import { emitVisual } from '../visual-bus';
 import type { Point } from '../visual-events';
+import { celebrateThreshold } from './celebrate-threshold';
 import { useFxStore } from './fx-store';
 import { createPurchaseFx } from './purchase';
 
@@ -31,17 +32,7 @@ export const purchaseFx = createPurchaseFx({
   reduceMotion: () => reduceMotion,
   zoneToCanvas,
   core: cosmosCore,
-  celebrate: (generator, threshold) =>
-    useFxStore.getState().add({
-      kind: 'title',
-      tone: 'threshold',
-      text: i18n.t('fx.threshold', {
-        value: threshold,
-        name: i18n.t(`generator.${generator}.name`),
-      }),
-      // 10 → 31 dp, 100 → 44 dp: la celebración crece con el umbral.
-      size: Math.round(30 + threshold * 0.14),
-    }),
+  celebrate: celebrateThreshold,
   spend: (resource, text) => {
     const at = anchorCenter(`resource:${resource}`);
     if (at) {

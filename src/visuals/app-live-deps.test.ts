@@ -19,6 +19,7 @@ const feedback = {
   ignite: jest.fn(),
   rumble: jest.fn(),
   stopCrunch: jest.fn(),
+  threshold: jest.fn(),
 };
 let scheduler = createScheduler(jest.fn());
 

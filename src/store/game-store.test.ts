@@ -1,7 +1,9 @@
 import {
   D,
   ERAS,
+  GENERATORS_BY_ERA,
   PROJECTS,
+  canBuyGenerator,
   constantLevels,
   createInitialState,
   singularityGain,
@@ -522,5 +524,52 @@ describe('live handler', () => {
       kind: 'milestone',
       id: 'firstWorld',
     });
+  });
+});
+
+describe('frente 1 actions', () => {
+  it('advance runs the autobuy before the tick and tells the live handler', () => {
+    const changes: LiveChange[] = [];
+    setLiveHandler((change) => {
+      changes.push(change);
+      return { eras: [], milestones: [] };
+    });
+    resetGameStore(
+      makeState({
+        upgrades: ['selfSustainingVacuum'],
+        resources: { energy: 1e6 },
+        generators: { fluctuation: 10 },
+      }),
+    );
+    useGameStore.getState().advance(0.1);
+    const game = useGameStore.getState().game;
+    expect(game.generators.fluctuation.gt(10)).toBe(true);
+    for (const id of GENERATORS_BY_ERA.quantum) expect(canBuyGenerator(game, id)).toBe(false);
+    expect(changes.at(-1)?.autobuy).toBe(true);
+    setLiveHandler(null);
+  });
+
+  it('advance does not flag autobuy when nothing was bought', () => {
+    const changes: LiveChange[] = [];
+    setLiveHandler((change) => {
+      changes.push(change);
+      return { eras: [], milestones: [] };
+    });
+    resetGameStore(makeState({ generators: { fluctuation: 2 } }));
+    useGameStore.getState().advance(1);
+    expect(changes.at(-1)?.autobuy).toBe(false);
+    setLiveHandler(null);
+  });
+
+  it('buyGeneratorMany, setAutobuy and catchPhenomenon go through the engine', () => {
+    resetGameStore(makeState({ resources: { energy: 1e6 } }));
+    useGameStore.getState().buyGeneratorMany('fluctuation', 10);
+    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(10);
+    useGameStore.getState().setAutobuy('quantum', false);
+    expect(useGameStore.getState().game.prestige.autobuyOff).toEqual(['quantum']);
+    const before = useGameStore.getState().game;
+    useGameStore.getState().catchPhenomenon();
+    // Sin fenómeno visible no cambia nada (misma referencia).
+    expect(useGameStore.getState().game).toBe(before);
   });
 });

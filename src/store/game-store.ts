@@ -1,16 +1,20 @@
 import { create } from 'zustand';
 import {
+  autobuyStep,
   bigCrunch,
   buyEra,
   buyGenerator,
+  buyGeneratorMany,
   buyPermanentUpgrade,
   buyProject,
   buyTier,
   buyUpgrade,
+  catchPhenomenon,
   createInitialState,
   igniteBigBang as igniteBigBangState,
   progressEvents,
   redHotBurst,
+  setAutobuy,
   setPendingConstant,
   simulateOffline,
   singularityGain,
@@ -48,6 +52,12 @@ interface GameStore {
   buyTier: (id: TieredUpgradeId) => void;
   redHotBurst: () => void;
   buyGenerator: (id: GeneratorId) => void;
+  /** Compra `count` unidades juntas, o todas las que alcancen con `'max'`. */
+  buyGeneratorMany: (id: GeneratorId, count: number | 'max') => void;
+  /** Atrapa el fenómeno visible (si hay). */
+  catchPhenomenon: () => void;
+  /** Prende o apaga la autocompra de una era. */
+  setAutobuy: (era: EraId, on: boolean) => void;
   buyUpgrade: (id: UpgradeId) => void;
   buyProject: (id: ProjectId) => void;
   bigCrunch: () => void;
@@ -73,14 +83,14 @@ let lastTickDiscarded = false;
 
 export const useGameStore = create<GameStore>()((set, get) => {
   /** Guarda el nuevo estado (si cambió) y encola los avisos de lo que se alcanzó. */
-  const commit = (prev: GameState, next: GameState) => {
+  const commit = (prev: GameState, next: GameState, autobuy = false) => {
     if (next === prev) return;
     const all = progressEvents(prev, next);
     // Encender el Big Bang abre la primera era: la anuncia la detonación, nunca un aviso.
     const events =
       !prev.bigBangDone && next.bigBangDone ? { ...all, eras: all.eras.slice(1) } : all;
     // Antes de `set`: el canvas tiene que recibir sus eventos antes que el estado nuevo.
-    const handled = callLiveHandler({ prev, next, events, crunch: false });
+    const handled = callLiveHandler({ prev, next, events, crunch: false, autobuy });
     const added = noticesFromEvents(withoutHandled(events, handled));
     if (added.length === 0) set({ game: next });
     else set({ game: next, notices: [...get().notices, ...added] });
@@ -101,6 +111,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     buyTier: (id) => apply((game) => buyTier(game, id)),
     redHotBurst: () => apply(redHotBurst),
     buyGenerator: (id) => apply((game) => buyGenerator(game, id)),
+    buyGeneratorMany: (id, count) => apply((game) => buyGeneratorMany(game, id, count)),
+    catchPhenomenon: () => apply(catchPhenomenon),
+    setAutobuy: (era, on) => apply((game) => setAutobuy(game, era, on)),
     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
     buyProject: (id) => apply((game) => buyProject(game, id)),
     buyEra: (id) => apply((game) => buyEra(game, id)),
@@ -133,7 +146,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     buyPermanentUpgrade: (id) => apply((game) => buyPermanentUpgrade(game, id)),
     advance: (dtSeconds) => {
       const prev = get().game;
-      const result = tick(prev, dtSeconds);
+      // La autocompra corre antes de cada tick del bucle de juego (nunca offline).
+      const bought = autobuyStep(prev);
+      const result = tick(bought, dtSeconds);
       // dt = 0 es un tick vacío: no cuenta para la racha de descartes.
       if (dtSeconds > 0) {
         if (result.discarded && !lastTickDiscarded) {
@@ -141,7 +156,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         }
         lastTickDiscarded = result.discarded;
       }
-      commit(prev, result.state);
+      commit(prev, result.state, bought !== prev);
     },
     dismissNotice: (notice) => {
       const { notices } = get();

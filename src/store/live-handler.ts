@@ -8,6 +8,8 @@ export interface LiveChange {
   events: ProgressEvents;
   /** true solo en el Big Crunch. */
   crunch: boolean;
+  /** true si la autocompra compró generadores en este cambio (sus umbrales se celebran). */
+  autobuy?: boolean;
 }
 
 /** Devuelve las eras y los hitos que animó: esos no se encolan como aviso. */

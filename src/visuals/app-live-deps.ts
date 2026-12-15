@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { Feedback } from '@/audio/feedback';
 import { useGameStore } from '@/store/game-store';
 import { enqueueNotices, modalShowing } from '@/store/notices';
+import { celebrateThreshold } from './fx/celebrate-threshold';
 import { useFxStore } from './fx/fx-store';
 import type { LiveDeps } from './live-dispatch';
 import { getDirector } from './sequence/instance';
@@ -16,7 +17,14 @@ export interface AppLiveEnv {
   emitVisual: (event: VisualEvent) => void;
   feedback: Pick<
     Feedback,
-    'newEra' | 'milestone' | 'bigCrunch' | 'fusionHit' | 'ignite' | 'rumble' | 'stopCrunch'
+    | 'newEra'
+    | 'milestone'
+    | 'bigCrunch'
+    | 'fusionHit'
+    | 'ignite'
+    | 'rumble'
+    | 'stopCrunch'
+    | 'threshold'
   >;
   schedule: (run: () => void, ms: number) => void;
   skipSequence?: () => void;
@@ -59,6 +67,10 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
       else if (cue.kind === 'rumble') env.feedback.rumble(cue.level);
       else if (cue.kind === 'stopCrunch') env.feedback.stopCrunch();
       else env.feedback.bigCrunch();
+    },
+    celebrate: (generator, threshold) => {
+      env.feedback.threshold(threshold);
+      celebrateThreshold(generator, threshold);
     },
     schedule: env.schedule,
     skipSequence: env.skipSequence,

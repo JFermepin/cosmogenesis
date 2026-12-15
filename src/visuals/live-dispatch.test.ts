@@ -715,3 +715,18 @@ describe('a Big Crunch as a sequence', () => {
     expect(d.schedule).not.toHaveBeenCalled();
   });
 });
+
+describe('autobuy thresholds', () => {
+  it('celebrates the thresholds crossed by the autobuy, and only those', () => {
+    const d = { ...deps(), celebrate: jest.fn() };
+    const next = {
+      ...base,
+      generators: { ...base.generators, fluctuation: base.generators.fluctuation.add(12) },
+    };
+    const change = { prev: base, next, events: { eras: [], milestones: [] }, crunch: false };
+    createLiveHandler(d)(change);
+    expect(d.celebrate).not.toHaveBeenCalled();
+    createLiveHandler(d)({ ...change, autobuy: true });
+    expect(d.celebrate).toHaveBeenCalledWith('fluctuation', 10);
+  });
+});

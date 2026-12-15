@@ -1,6 +1,7 @@
-import type { ProgressEvents } from '@/engine';
+import { GENERATOR_IDS, type GeneratorId, type ProgressEvents } from '@/engine';
 import type { LiveHandler } from '@/store/live-handler';
 import type { Notice } from '@/store/notices';
+import { crossedThreshold, type Threshold } from './celebrations';
 import type { FlashKind } from './flash-limiter';
 import {
   liveEffects,
@@ -22,6 +23,8 @@ export interface LiveDeps {
   title: (cue: TitleCue) => void;
   flash: (kind: FlashKind) => void;
   sound: (cue: SoundCue) => void;
+  /** Título y sonido del umbral de un generador que cruzó la autocompra (sin proyectil). */
+  celebrate?: (generator: GeneratorId, threshold: Threshold) => void;
   schedule: (run: () => void, ms: number) => void;
   /** Termina la secuencia en curso (si hay) antes de reiniciar el universo. */
   skipSequence?: () => void;
@@ -113,6 +116,13 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
       generation++;
     }
     if (!isLive(change.crunch)) return NONE;
+    // La autocompra no lanza proyectiles, pero sus umbrales (×10, ×25…) sí se celebran.
+    if (change.autobuy && deps.celebrate) {
+      for (const id of GENERATOR_IDS) {
+        const threshold = crossedThreshold(change.prev.generators[id], change.next.generators[id]);
+        if (threshold !== null) deps.celebrate(id, threshold);
+      }
+    }
     const scheduledIn = generation;
     const { steps, handled } = liveEffects(change, deps.reduceMotion());
     for (const step of steps) {
