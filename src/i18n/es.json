@@ -402,9 +402,8 @@
     "buyA11y": "Abrir {{name}}, {{time}} después del Big Bang, por {{cost}} {{resource}}"
   },
   "upgrades": {
-    "bought": "Compradas",
-    "boughtA11y": "Comprada: {{name}}. {{description}}",
-    "allBought": "Ya compraste todas las mejoras de esta era.",
+    "bought": "Ya adquirida",
+    "boughtA11y": "Adquirida: {{name}}. {{description}}",
     "lockedA11y": "Bloqueada: {{name}}. {{description}} {{hint}}",
     "unlock": {
       "always": "Se desbloquea en un instante.",
