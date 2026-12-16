@@ -267,6 +267,26 @@ describe('what the upgrades with identity add to a catch', () => {
     expect(echo.reward).toBe(PHENOMENON_ECHO.rewardSeconds);
   });
 
+  it('with another echo about to surface in the same tick, the spot is for the second one', () => {
+    const base = bubble(['quantumFoamBursts', 'foamCascade']);
+    // Un eco anterior que brota justo cuando brotará el que deja esta caza (mismo tick).
+    resetGameStore({
+      ...base,
+      stats: {
+        ...base.stats,
+        echoes: [{ era: 'quantum', at: 40 + PHENOMENON_ECHO.delaySeconds, slot: 2 }],
+      },
+    });
+    const d = deps();
+    expect(catchFirstByButton(d)).toBe(true);
+    const event = d.emit.mock.calls[0][0];
+    const slot = useGameStore.getState().game.stats.echoes[1].slot;
+    let s = useGameStore.getState().game;
+    for (let i = 0; i < 40 && s.stats.phenomena.length < 2; i++) s = tick(s, 0.1).state;
+    const echo = catchablePhenomena(s).find((p) => p.slot === slot)!;
+    expect(event.echo).toEqual(zone({ x: echo.x, y: echo.y }));
+  });
+
   it('an echo floats what it pays and does not announce another one', () => {
     resetGameStore(bubble(['quantumFoamBursts', 'foamCascade'], true));
     const d = deps();

@@ -36,9 +36,11 @@ export function catchablePhenomena(
 function echoSpot(before: GameState, after: GameState): Point | null {
   if (after.stats.echoes.length <= before.stats.echoes.length) return null;
   const { slot } = after.stats.echoes[after.stats.echoes.length - 1];
-  // Al brotar toma el siguiente número de orden: con él se sabe el lugar exacto. Si en ese segundo
+  // Al brotar toma el siguiente número de orden: con él se sabe el lugar exacto. El motor suma uno por
+  // cada eco pendiente, en orden, y este es el último: antes de él brotan los demás. Si en ese segundo
   // aparece otro fenómeno, cambia el punto pero no el cuadrante.
-  const seed = phenomenonSeed(after.prestige.crunches, after.stats.phenomenaSeen + 1);
+  const place = after.stats.echoes.length - 1;
+  const seed = phenomenonSeed(after.prestige.crunches, after.stats.phenomenaSeen + place + 1);
   return phenomenonSpot(seed, slot);
 }
 
