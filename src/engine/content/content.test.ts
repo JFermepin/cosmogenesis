@@ -27,6 +27,18 @@ import {
 } from './index';
 
 describe('content integrity', () => {
+  it('has at most one cost growth upgrade per generator', () => {
+    // `generatorGrowth` se queda con la última comprada: dos para el mismo generador se pisarían.
+    const seen = new Set<string>();
+    for (const id of UPGRADE_IDS) {
+      const effect = UPGRADES[id].effect;
+      if (effect.type !== 'generatorCostGrowth') continue;
+      expect(seen.has(effect.generator)).toBe(false);
+      seen.add(effect.generator);
+    }
+    expect(seen.size).toBeGreaterThan(0);
+  });
+
   // Las mejoras no cuentan como consumo: son compras únicas, no un sumidero sostenido del recurso.
   it('every resource is spent by some generator or project (no dead-end resources)', () => {
     const spent = new Set([
