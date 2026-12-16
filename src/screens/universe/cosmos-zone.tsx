@@ -9,10 +9,11 @@ import {
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { D, PHENOMENON } from '@/engine';
+import { D } from '@/engine';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { markInteraction, useUiStore } from '@/store/ui-store';
+import { useIdentityPreview } from '@/visuals/identity-preview-store';
 import { cosmosZoneWindow, subscribeCosmosZone } from '@/visuals/layout-registry';
 import { catchablePhenomena } from '@/visuals/phenomenon-catch';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/visuals/phenomenon-spot';
 import { currentTapGain } from '@/visuals/tap-gain';
 import { catchPhenomenonById, tapCosmos } from '@/visuals/tap';
+import { SurgeBadge } from './surge-badge';
 
 /**
  * La capa de toque del cosmos: ocupa toda la pantalla, detrás del HUD y de la hoja, y deja ver el
@@ -45,13 +47,14 @@ export function CosmosZone() {
       setOrigin((current) => (current.x === x && current.y === y ? current : { x, y }));
     });
   };
-  // Un solo selector de valor simple (un string "era:id:cuadrante" por fenómeno, separados por ";"):
-  // los que dibuja la escena y se pueden cazar (la misma lista que el toque). Cambia al aparecer o
+  // Un solo selector de valor simple (un string "era:id:cuadrante:segundos" por fenómeno, separados
+  // por ";"): los que dibuja la escena y se pueden cazar (la misma lista que el toque). Cambia al aparecer o
   // irse alguno, no con el paso del tiempo.
   const sequence = useUiStore((s) => s.sequence);
+  const previewing = useIdentityPreview((s) => s.scene !== null);
   const phenomenaKey = useGameStore((s) =>
-    catchablePhenomena(s.game, sequence)
-      .map((p) => `${p.era}:${p.id}:${p.slot}`)
+    catchablePhenomena(s.game, sequence, previewing)
+      .map((p) => `${p.era}:${p.id}:${p.slot}:${p.reward ?? 0}`)
       .join(';'),
   );
   const phenomena = useMemo(
@@ -59,8 +62,13 @@ export function CosmosZone() {
       phenomenaKey === ''
         ? []
         : phenomenaKey.split(';').map((item) => {
-            const [era, id, slot] = item.split(':');
-            return { era: era as PhenomenonEra, id: Number(id), slot: Number(slot) };
+            const [era, id, slot, reward] = item.split(':');
+            return {
+              era: era as PhenomenonEra,
+              id: Number(id),
+              slot: Number(slot),
+              reward: Number(reward),
+            };
           }),
     [phenomenaKey],
   );
@@ -113,7 +121,7 @@ export function CosmosZone() {
               })}
               accessibilityHint={t('universe.catchPhenomenonHint', {
                 name: t(`phenomenon.${p.era}`),
-                seconds: PHENOMENON.rewardSeconds,
+                seconds: p.reward,
               })}
               accessibilityActions={[{ name: 'activate' }]}
               onAccessibilityAction={() => {
@@ -161,6 +169,9 @@ export function CosmosZone() {
         }
       />
       {catchButtons}
+      {zone !== null && sequence === null && (
+        <SurgeBadge top={zone.y - origin.y} left={zone.x - origin.x} width={zone.width} />
+      )}
     </View>
   );
 }

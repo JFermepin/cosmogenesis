@@ -1,9 +1,10 @@
-import { PHENOMENON, type GameState, type ResourceId } from '@/engine';
+import { phenomenonReward, type GameState, type ResourceId } from '@/engine';
 import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
 import { gainedResources } from './burst';
 import type { ScenePhenomenon } from './cosmos/types';
-import { PHENOMENON_HIT_DP } from './phenomenon-spot';
+import { useIdentityPreview } from './identity-preview-store';
+import { PHENOMENON_HIT_DP, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
 import { scenePhenomena } from './scene-input';
 import type { Point, SequenceKind, VisualEvent } from './visual-events';
 
@@ -11,7 +12,7 @@ export interface CatchDeps {
   emit: (event: VisualEvent) => void;
   /** 0..1 de la zona del cosmos → dp del canvas. */
   zoneToCanvas: (p: Point) => Point;
-  /** "+N s" flotante en `at` (N = `PHENOMENON.rewardSeconds`). */
+  /** "+N s" flotante en `at` (N = `phenomenonReward` del cazado). */
   float: (at: Point, seconds: number) => void;
   /** Partículas de `from` al contador de `resource`, que salta al llegar. */
   trail: (from: Point, resource: ResourceId) => void;
@@ -20,14 +21,25 @@ export interface CatchDeps {
 
 /**
  * Los fenómenos que se pueden cazar ahora: los que dibuja la escena (`scenePhenomena`) y, mientras
- * corre una cinemática a pantalla completa, ninguno. Dibujo, toque y botones accesibles comparten
+ * corre una cinemática a pantalla completa o la vista previa de una mejora, ninguno. Dibujo, toque y botones accesibles comparten
  * esta lista: lo que se ve es lo que se caza y nada más.
  */
 export function catchablePhenomena(
   game: GameState,
   sequence: SequenceKind | null = useUiStore.getState().sequence,
+  previewing: boolean = useIdentityPreview.getState().scene !== null,
 ): readonly ScenePhenomenon[] {
-  return sequence === null ? scenePhenomena(game) : [];
+  return sequence === null && !previewing ? scenePhenomena(game) : [];
+}
+
+/** Dónde va a brotar el eco que programó esta caza (0..1 de la zona), o null si no dejó ninguno. */
+function echoSpot(before: GameState, after: GameState): Point | null {
+  if (after.stats.echoes.length <= before.stats.echoes.length) return null;
+  const { slot } = after.stats.echoes[after.stats.echoes.length - 1];
+  // Al brotar toma el siguiente número de orden: con él se sabe el lugar exacto. Si en ese segundo
+  // aparece otro fenómeno, cambia el punto pero no el cuadrante.
+  const seed = phenomenonSeed(after.prestige.crunches, after.stats.phenomenaSeen + 1);
+  return phenomenonSpot(seed, slot);
 }
 
 /**
@@ -45,9 +57,18 @@ export function createPhenomenonCatch(deps: CatchDeps) {
     const after = useGameStore.getState().game;
     if (after === before) return false;
     const center = deps.zoneToCanvas({ x: p.x, y: p.y });
-    deps.emit({ type: 'phenomenonCaught', era: p.era, x: center.x, y: center.y, slot: p.slot });
+    const echo = echoSpot(before, after);
+    deps.emit({
+      type: 'phenomenonCaught',
+      era: p.era,
+      x: center.x,
+      y: center.y,
+      slot: p.slot,
+      ...(echo !== null && { echo: deps.zoneToCanvas(echo) }),
+    });
     deps.sound();
-    deps.float(center, PHENOMENON.rewardSeconds);
+    const caught = before.stats.phenomena.find((q) => q.n === p.n);
+    deps.float(center, phenomenonReward({ echo: caught?.echo === true }));
     for (const resource of gainedResources(before, after)) deps.trail(center, resource);
     return true;
   };

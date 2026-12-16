@@ -1,11 +1,12 @@
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
-import { tick, type GameState } from '@/engine';
+import { PHENOMENON, PHENOMENON_ECHO, tick, type GameState } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
 import { resetGameStore } from '@/store/game-store';
+import { useIdentityPreview, type PreviewScene } from '@/visuals/identity-preview-store';
 import { setCanvasFrame, setCosmosZone } from '@/visuals/layout-registry';
 import { PHENOMENON_HIT_DP, phenomenonSeed, phenomenonSpot } from '@/visuals/phenomenon-spot';
 import { catchPhenomenonById, tapCosmos } from '@/visuals/tap';
@@ -71,6 +72,42 @@ describe('CosmosZone phenomenon button', () => {
     expect(screen.queryByLabelText(catchLabel)).toBeNull();
     await act(async () => resetGameStore(withPhenomenon()));
     expect(screen.getByLabelText(catchLabel)).toBeTruthy();
+  });
+
+  it('says what it pays: an echo pays less', async () => {
+    const game = withPhenomenon();
+    const hint = (seconds: number) =>
+      es.universe.catchPhenomenonHint
+        .replace('{{name}}', es.phenomenon.quantum)
+        .replace('{{seconds}}', String(seconds));
+    resetGameStore(game);
+    await render(<CosmosZone />);
+    const shown = () => screen.getByLabelText(catchLabel).props.accessibilityHint;
+    expect(shown()).toBe(hint(PHENOMENON.rewardSeconds));
+    const phenomena = [{ ...game.stats.phenomena[0], echo: true }];
+    await act(async () => resetGameStore({ ...game, stats: { ...game.stats, phenomena } }));
+    expect(shown()).toBe(hint(PHENOMENON_ECHO.rewardSeconds));
+  });
+
+  it('is gone while the preview of an upgrade covers the scene', async () => {
+    resetGameStore(withPhenomenon());
+    await render(<CosmosZone />);
+    const scene = { layers: ['shockWaves'] } as unknown as PreviewScene;
+    await act(async () => useIdentityPreview.setState({ scene }));
+    expect(screen.queryByLabelText(catchLabel)).toBeNull();
+    await act(async () => useIdentityPreview.setState({ scene: null }));
+    expect(screen.getByLabelText(catchLabel)).toBeTruthy();
+  });
+
+  it('shows the running surge over the cosmos, except during a sequence', async () => {
+    const base = makeState({ era: 'stellar', upgrades: ['starburst'] });
+    const surgeEndsAt = { ...base.stats.surgeEndsAt, stellar: base.stats.playTimeSeconds + 9 };
+    resetGameStore({ ...base, stats: { ...base.stats, surgeEndsAt } });
+    await render(<CosmosZone />);
+    const badge = new RegExp(`^${es.upgrade.starburst.name}.* 9 s$`);
+    expect(screen.getByText(badge)).toBeTruthy();
+    await act(async () => useUiStore.getState().setSequence('disk'));
+    expect(screen.queryByText(badge)).toBeNull();
   });
 
   it('is a circle-sized button centered on the drawn phenomenon', async () => {

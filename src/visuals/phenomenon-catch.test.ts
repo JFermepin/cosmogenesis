@@ -1,4 +1,4 @@
-import { tick, type GameState } from '@/engine';
+import { PHENOMENON, PHENOMENON_ECHO, tick, type GameState, type UpgradeId } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
@@ -237,5 +237,49 @@ describe('the burst event carries the quadrant of the caught phenomenon', () => 
     expect(d.emit).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'phenomenonCaught', slot: 3 }),
     );
+  });
+});
+
+describe('what the upgrades with identity add to a catch', () => {
+  /** Una burbuja visible en el cuadrante 0, con las mejoras dadas. */
+  function bubble(upgrades: UpgradeId[], echo = false): GameState {
+    const base = makeState({ upgrades, generators: { fluctuation: 10 } });
+    return {
+      ...base,
+      stats: {
+        ...base.stats,
+        playTimeSeconds: 40,
+        phenomenaSeen: 1,
+        phenomena: [{ era: 'quantum', appearedAt: 36, n: 1, slot: 0, echo }],
+      },
+    };
+  }
+
+  it('the burst points to the exact place where the echo will surface', () => {
+    resetGameStore(bubble(['quantumFoamBursts', 'foamCascade']));
+    const d = deps();
+    expect(catchFirstByButton(d)).toBe(true);
+    const event = d.emit.mock.calls[0][0];
+    let s = useGameStore.getState().game;
+    for (let i = 0; i < 20 && s.stats.phenomena.length === 0; i++) s = tick(s, 0.1).state;
+    const [echo] = catchablePhenomena(s);
+    expect(event.echo).toEqual(zone({ x: echo.x, y: echo.y }));
+    expect(echo.reward).toBe(PHENOMENON_ECHO.rewardSeconds);
+  });
+
+  it('an echo floats what it pays and does not announce another one', () => {
+    resetGameStore(bubble(['quantumFoamBursts', 'foamCascade'], true));
+    const d = deps();
+    expect(catchFirstByButton(d)).toBe(true);
+    expect(d.float).toHaveBeenCalledWith(expect.anything(), PHENOMENON_ECHO.rewardSeconds);
+    expect(d.emit.mock.calls[0][0]).not.toHaveProperty('echo');
+  });
+
+  it('without the upgrade there is no echo and it pays the full reward', () => {
+    resetGameStore(bubble(['quantumFoamBursts']));
+    const d = deps();
+    expect(catchFirstByButton(d)).toBe(true);
+    expect(d.float).toHaveBeenCalledWith(expect.anything(), PHENOMENON.rewardSeconds);
+    expect(d.emit.mock.calls[0][0]).not.toHaveProperty('echo');
   });
 });
