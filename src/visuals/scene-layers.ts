@@ -8,6 +8,7 @@ import { UPGRADE_IDS, type EraId, type GameState, type UpgradeId } from '@/engin
  * Cada capa se funde con el universo: o modula el propio fondo (uniforms del shader: espuma,
  * ecos, rayos, nubes, banda, paleta, destellos) o cambia cómo se dibujan los actores reales
  * (grises, colores, gigantes), o nace de ellos (hilos entre chispas, discos de protoestrellas).
+ * Las tres últimas de cada era son las mejoras con identidad (frente 2): ver `cosmos/layers/identity`.
  */
 export type LayerKind =
   // Cuántica
@@ -15,17 +16,26 @@ export type LayerKind =
   | 'echoRings'
   | 'quarkTrios'
   | 'gluonThreads'
+  | 'stretchedPlasma'
+  | 'vacuumPores'
+  | 'setMatter'
   // Nucleosíntesis
   | 'orbitPairs'
   | 'greyDrift'
   | 'lightRays'
   | 'coolPalette'
+  | 'antimatterIslands'
+  | 'furnaceCurrents'
+  | 'embers'
   // Estelar
   | 'gasClouds'
   | 'protostarDisks'
   | 'starColors'
   | 'redGiants'
   | 'galaxyBand'
+  | 'remnants'
+  | 'litGas'
+  | 'starClusters'
   // Planeta
   | 'goldDust'
   | 'kilonovaFlashes';
@@ -35,15 +45,24 @@ export const LAYER_KINDS: readonly LayerKind[] = [
   'echoRings',
   'quarkTrios',
   'gluonThreads',
+  'stretchedPlasma',
+  'vacuumPores',
+  'setMatter',
   'orbitPairs',
   'greyDrift',
   'lightRays',
   'coolPalette',
+  'antimatterIslands',
+  'furnaceCurrents',
+  'embers',
   'gasClouds',
   'protostarDisks',
   'starColors',
   'redGiants',
   'galaxyBand',
+  'remnants',
+  'litGas',
+  'starClusters',
   'goldDust',
   'kilonovaFlashes',
 ];
@@ -63,23 +82,32 @@ export const ERA_LAYER_BUDGET = 120;
 export const LAYER_FADE_SECONDS = 1.2;
 
 /**
- * Las mejoras con capa propia. Las de la escalera (frente 1) todavía no tienen: las suma el
- * frente 2. `LAYERED_UPGRADE_IDS` lista las que sí.
+ * Las mejoras con capa propia. Las de la escalera (calor, fenómenos, autocompra) no tienen: ya se ven
+ * por lo que hacen. `LAYERED_UPGRADE_IDS` lista las que sí.
  */
 export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> = {
   strongerFluctuations: { kind: 'foam', era: 'quantum', cap: 20 },
   vacuumResonance: { kind: 'echoRings', era: 'quantum', cap: 3 },
   quarkCondensation: { kind: 'quarkTrios', era: 'quantum', cap: 8 },
   gluonBinding: { kind: 'gluonThreads', era: 'quantum', cap: 10 },
+  cosmicInflation: { kind: 'stretchedPlasma', era: 'quantum', cap: 1 },
+  foamCascade: { kind: 'vacuumPores', era: 'quantum', cap: 1 },
+  materialization: { kind: 'setMatter', era: 'quantum', cap: 1 },
   deuteriumBottleneck: { kind: 'orbitPairs', era: 'nucleosynthesis', cap: 10 },
   neutronFreezeOut: { kind: 'greyDrift', era: 'nucleosynthesis', cap: 1 },
   photonDecoupling: { kind: 'lightRays', era: 'nucleosynthesis', cap: 3 },
   cosmicCooling: { kind: 'coolPalette', era: 'nucleosynthesis', cap: 1 },
+  baryonAsymmetry: { kind: 'antimatterIslands', era: 'nucleosynthesis', cap: 4 },
+  reactionNetwork: { kind: 'furnaceCurrents', era: 'nucleosynthesis', cap: 1 },
+  primordialLithium: { kind: 'embers', era: 'nucleosynthesis', cap: 25 },
   jeansInstability: { kind: 'gasClouds', era: 'stellar', cap: 4 },
   protostellarAccretion: { kind: 'protostarDisks', era: 'stellar', cap: 6 },
   hoyleResonance: { kind: 'starColors', era: 'stellar', cap: 1 },
   heliumShellBurning: { kind: 'redGiants', era: 'stellar', cap: 4 },
   metallicity: { kind: 'galaxyBand', era: 'stellar', cap: 24 },
+  shockWaves: { kind: 'remnants', era: 'stellar', cap: 3 },
+  reionization: { kind: 'litGas', era: 'stellar', cap: 9 },
+  starburst: { kind: 'starClusters', era: 'stellar', cap: 25 },
   rProcess: { kind: 'goldDust', era: 'planet', cap: 24 },
   kilonova: { kind: 'kilonovaFlashes', era: 'planet', cap: 2 },
 };

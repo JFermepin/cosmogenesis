@@ -132,10 +132,15 @@ import { STAR_COUNT, drawPrologueDot, drawVoidStars, prologueBackdrop } from './
 import {
   SCRATCH_SIZE,
   createEchoes,
+  createIdentityTrack,
   drawSceneLayers,
+  fillIdentityUniforms,
   fillLayerUniforms,
   kindFade,
+  noteFusionCatch,
   recordEcho,
+  startPoreWave,
+  type IdentityTrack,
 } from './layers';
 import { atomAt, sparkAt } from './layers/common';
 import {
@@ -152,6 +157,7 @@ import {
   FRONT_UNIFORM_AT,
   DISK_UNIFORM_AT,
   FX_UNIFORM_AT,
+  IDENTITY_UNIFORM_AT,
   LAYER_UNIFORM_AT,
   PHEN_UNIFORM_AT,
   SCENE_IDS,
@@ -403,6 +409,8 @@ export interface CosmosRenderer {
   phens: PhenomenonTrack[];
   /** Los fenómenos del `input` vivo de este frame (la escena dibujada puede estar congelada). */
   livePhens: readonly ScenePhenomenon[];
+  /** Mejoras con identidad (frente 2): la oleada de poros, la brasa en viaje y el brote. */
+  identity: IdentityTrack;
 }
 
 /**
@@ -525,6 +533,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     starHue: 0,
     phens: Array.from({ length: PHENOMENON_SLOTS }, createPhenomenonTrack),
     livePhens: [],
+    identity: createIdentityTrack(),
   };
 }
 
@@ -1063,6 +1072,11 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       // Al cuadrante del fenómeno cazado, aunque ya no esté en la escena.
       const track = r.phens[event.slot];
       if (track !== undefined) startPhenomenonBurst(track, r.clock.time, x, y, kind);
+      // Las mejoras con identidad reaccionan: los poros se abren hacia el eco y la brasa nace acá.
+      if (event.echo !== undefined) {
+        startPoreWave(r.identity, r.clock.time, x, y, event.echo.x / r.cell, event.echo.y / r.cell);
+      }
+      if (event.era === 'nucleosynthesis') noteFusionCatch(r.identity, r.clock.time, x, y);
       burst(r.pool, x, y, 30, 22, BURST_COLORS, 0.8);
       r.clock.punch = Math.max(r.clock.punch, 0.5);
       kick(r, input, 0.25);
@@ -1117,6 +1131,7 @@ function isQuiet(coolingMs: number, darkMs: number): boolean {
 function renderBackground(
   r: CosmosRenderer,
   scene: SceneInput,
+  cast: readonly Actor[],
   coolingMs: number,
   darkMs: number,
   diskMs: number,
@@ -1216,6 +1231,7 @@ function renderBackground(
     layerKeep,
     r.livePhens,
   );
+  fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, cast, scene.reduceMotion, layerKeep);
   const shader = r.effect.makeShader(u);
   r.shaderPaint.setShader(shader);
   r.surfaceCanvas!.drawPaint(r.shaderPaint);
@@ -1758,6 +1774,7 @@ export function renderCosmos(
     renderBackground(
       r,
       scene,
+      cast,
       coolingMs,
       darkMs,
       diskMs,

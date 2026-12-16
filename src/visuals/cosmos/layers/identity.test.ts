@@ -1,0 +1,290 @@
+// points.ts importa Skia (ESM); acá solo se usan los lotes de puntos.
+jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
+
+import type { UpgradeId } from '@/engine';
+import type { Actor } from '../../actors';
+import { SCENE_LAYERS } from '../../scene-layers';
+import { createBatches } from '../points';
+import { COSMOS_SKSL, IDENTITY_LIGHTS, IDENTITY_UNIFORM_FLOATS } from '../scene-shader';
+import { INITIAL_SCENE_INPUT, type SceneInput } from '../types';
+import { SCRATCH_SIZE, createEchoes, drawSceneLayers, type LayerTarget } from './index';
+import {
+  CLUSTER_HOMES,
+  EMBER_HOMES,
+  createIdentityTrack,
+  fillIdentityUniforms,
+  noteFusionCatch,
+  startPoreWave,
+  surgeStrength,
+  syncSurge,
+  syncTraces,
+} from './identity';
+
+const LIGHTS = 12;
+
+function target(time = 100): LayerTarget {
+  return {
+    pointPaint: {} as never,
+    batches: createBatches(),
+    cell: 4,
+    cx: 45,
+    cy: 100,
+    k: 0,
+    wCells: 90,
+    hCells: 200,
+    zx: 0,
+    zy: 20,
+    zw: 90,
+    zh: 160,
+    clock: { time, spin: time },
+    layerAt: {},
+    scratch: new Array<number>(SCRATCH_SIZE).fill(0),
+    echo: createEchoes(),
+    identity: createIdentityTrack(),
+  };
+}
+
+const scene = (id: UpgradeId, over: Partial<SceneInput> = {}): SceneInput => ({
+  ...INITIAL_SCENE_INPUT,
+  era: SCENE_LAYERS[id]!.era,
+  layers: [id],
+  ...over,
+});
+
+function fill(r: LayerTarget, s: SceneInput, actors: Actor[] = [], rm = false, keep = 1) {
+  const u = new Array<number>(IDENTITY_UNIFORM_FLOATS + 2).fill(7);
+  fillIdentityUniforms(u, 1, r, s, actors, rm, keep);
+  // No escribe fuera de su bloque.
+  expect(u[0]).toBe(7);
+  expect(u[u.length - 1]).toBe(7);
+  return u.slice(1, -1);
+}
+const light = (u: number[], i: number) => u.slice(LIGHTS + i * 3, LIGHTS + i * 3 + 3);
+
+const star = (n: number, phase: number): Actor => ({
+  id: `star:${n}`,
+  x: (n % 10) / 10,
+  y: (n % 7) / 7,
+  phase,
+  speed: 0,
+  kind: 'star',
+  generator: 'stellarCollapse',
+});
+
+describe('identity uniforms', () => {
+  it('are all zero without these upgrades, in the prologue and with everything turned off', () => {
+    const zero = (u: number[]) => expect(u.every((v) => v === 0)).toBe(true);
+    zero(fill(target(), scene('vacuumResonance')));
+    zero(fill(target(), scene('cosmicInflation', { layers: [] })));
+    zero(fill(target(), scene('cosmicInflation', { prologue: true })));
+    zero(fill(target(), scene('cosmicInflation'), [], false, 0));
+    // Una mejora de otra era no enciende nada.
+    zero(fill(target(), scene('cosmicInflation', { era: 'stellar' })));
+  });
+
+  it.each([
+    ['cosmicInflation', 0],
+    ['materialization', 1],
+    ['foamCascade', 2],
+    ['reactionNetwork', 0],
+    ['baryonAsymmetry', 1],
+    ['primordialLithium', 2],
+    ['reionization', 0],
+    ['shockWaves', 1],
+    ['starburst', 2],
+  ] as const)('%s turns on its own intensity and the zone height', (id, slot) => {
+    const r = target();
+    const u = fill(r, scene(id));
+    expect(u.slice(0, 3)).toEqual([0, 1, 2].map((i) => (i === slot ? 1 : 0)));
+    expect(u[5]).toBe(r.zh);
+    // `keep` la apaga con los actores.
+    expect(fill(target(), scene(id), [], false, 0.4)[slot]).toBeCloseTo(0.4);
+  });
+
+  it('grows with its layer and flashes once when it is born, never with reduced motion', () => {
+    const at = (age: number, rm = false) => {
+      const r = target();
+      r.layerAt.cosmicInflation = r.clock.time - age;
+      return fill(r, scene('cosmicInflation'), [], rm);
+    };
+    expect(at(0.3)[0]).toBeCloseTo(0.25);
+    expect(at(0.3)[3]).toBeGreaterThan(0.1);
+    expect(at(4)[0]).toBe(1);
+    expect(at(4)[3]).toBeLessThan(0.001);
+    expect(at(0.3, true).slice(0, 4)).toEqual([1, 0, 0, 0]);
+    // Cargada con la partida (sin nacimiento): completa y sin destello.
+    expect(fill(target(), scene('cosmicInflation')).slice(0, 4)).toEqual([1, 0, 0, 0]);
+  });
+});
+
+describe('pore wave', () => {
+  it('goes from the caught bubble to the echo and ends on its own', () => {
+    const r = target();
+    startPoreWave(r.identity, 100, 10, 20, 60, 90);
+    r.clock.time = 100.5;
+    const u = fill(r, scene('foamCascade'));
+    expect(u[4]).toBeCloseTo(0.5);
+    expect(u.slice(8, 12)).toEqual([10, 20, 60, 90]);
+    expect(fill(r, scene('foamCascade'), [], true)[4]).toBe(0);
+    r.clock.time = 103;
+    expect(fill(r, scene('foamCascade')).slice(8, 12)).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('embers', () => {
+  const lithium = (traces: number) => scene('primordialLithium', { traces });
+
+  it('are already in their groups after loading, one light per trace up to the cap', () => {
+    const r = target();
+    const u = fill(r, lithium(7));
+    for (let i = 0; i < 7; i++) expect(light(u, i)[2]).toBeCloseTo(0.85);
+    expect(light(u, 7)).toEqual([0, 0, 0]);
+    // Las 5 primeras, cada una en el centro de su grupo.
+    EMBER_HOMES.forEach(([x, y], i) => {
+      expect(light(u, i)[0]).toBeCloseTo(r.zx + x * r.zw);
+      expect(light(u, i)[1]).toBeCloseTo(r.zy + y * r.zh);
+    });
+    const full = fill(target(), lithium(IDENTITY_LIGHTS + 10));
+    expect(light(full, IDENTITY_LIGHTS - 1)[2]).toBeCloseTo(0.85);
+  });
+
+  it('the new one is born where the flash was caught and travels to its group', () => {
+    const r = target();
+    fill(r, lithium(3));
+    noteFusionCatch(r.identity, r.clock.time, 70, 150);
+    fill(r, lithium(4));
+    const home = light(fill(target(), lithium(4)), 3);
+    r.clock.time += 0.4;
+    const early = light(fill(r, lithium(4)), 3);
+    expect(early.slice(0, 2)).toEqual([70, 150]);
+    expect(early[2]).toBeGreaterThan(home[2]);
+    r.clock.time += 1;
+    const middle = light(fill(r, lithium(4)), 3);
+    expect(Math.hypot(middle[0] - 70, middle[1] - 150)).toBeGreaterThan(5);
+    expect(Math.hypot(middle[0] - home[0], middle[1] - home[1])).toBeGreaterThan(5);
+    r.clock.time += 5;
+    const late = light(fill(r, lithium(4)), 3);
+    expect(late[0]).toBeCloseTo(home[0]);
+    expect(late[1]).toBeCloseTo(home[1]);
+    expect(late[2]).toBeCloseTo(home[2], 2);
+  });
+
+  it('does not travel with reduced motion nor without a recent catch', () => {
+    const home = light(fill(target(), lithium(4)), 3);
+    const still = target();
+    fill(still, lithium(3));
+    noteFusionCatch(still.identity, still.clock.time, 70, 150);
+    expect(light(fill(still, lithium(4), [], true), 3)).toEqual(home);
+    const old = target();
+    fill(old, lithium(3));
+    noteFusionCatch(old.identity, old.clock.time - 10, 70, 150);
+    expect(light(fill(old, lithium(4)), 3)).toEqual(home);
+  });
+
+  it('forgets the trip when the count goes down (Big Crunch)', () => {
+    const track = createIdentityTrack();
+    syncTraces(track, 3, 1);
+    syncTraces(track, 4, 2);
+    expect(track.emberIndex).toBe(3);
+    syncTraces(track, 0, 3);
+    expect(track.emberIndex).toBe(-1);
+  });
+});
+
+describe('lit gas', () => {
+  const cap = SCENE_LAYERS.reionization!.cap;
+  const stars = Array.from({ length: 30 }, (_, i) => star(i, (i * 0.37) % 1));
+
+  it('lights the gas around real stars of the scene', () => {
+    const r = target();
+    const u = fill(r, scene('reionization'), stars);
+    const spots = stars.map((s) => `${r.zx + s.x * r.zw},${r.zy + s.y * r.zh}`);
+    for (let i = 0; i < cap; i++) {
+      const [x, y, strength] = light(u, i);
+      expect(spots).toContain(`${x},${y}`);
+      expect(strength).toBeGreaterThanOrEqual(0.75);
+      expect(strength).toBeLessThanOrEqual(1.25);
+    }
+    expect(light(u, cap)).toEqual([0, 0, 0]);
+  });
+
+  it('does not move when more stars are bought, and has a place even without stars', () => {
+    const before = fill(target(), scene('reionization'), stars);
+    const more = [star(90, 0.99), ...stars, star(91, 0.98)];
+    expect(fill(target(), scene('reionization'), more)).toEqual(before);
+    const none = fill(target(), scene('reionization'));
+    for (let i = 0; i < cap; i++) expect(light(none, i)[2]).toBeGreaterThan(0);
+  });
+});
+
+describe('surge', () => {
+  const surge = (endsAt: number, left: number) => ({ endsAt, left, total: 20 });
+
+  it('rises fast, fades as it runs out and ends at zero', () => {
+    const track = createIdentityTrack();
+    syncSurge(track, surge(50, 20), 100);
+    expect(surgeStrength(track, 100, false)).toBe(0);
+    const full = surgeStrength(track, 100.3, false);
+    expect(full).toBeGreaterThan(0.9);
+    const half = surgeStrength(track, 110, false);
+    expect(half).toBeLessThan(full);
+    expect(half).toBeGreaterThan(0.4);
+    expect(surgeStrength(track, 119.9, false)).toBeLessThan(0.1);
+    expect(surgeStrength(track, 120, false)).toBe(0);
+    // Movimiento reducido: un brillo fijo mientras dura.
+    expect(surgeStrength(track, 101, true)).toBe(surgeStrength(track, 118, true));
+    expect(surgeStrength(track, 121, true)).toBe(0);
+  });
+
+  it('catching another cloud extends it without a dip', () => {
+    const track = createIdentityTrack();
+    syncSurge(track, surge(50, 20), 100);
+    const before = surgeStrength(track, 110, false);
+    syncSurge(track, surge(60, 20), 110);
+    expect(surgeStrength(track, 110, false)).toBeGreaterThanOrEqual(before);
+    expect(surgeStrength(track, 125, false)).toBeGreaterThan(0);
+  });
+
+  it('resumes halfway after loading or after the canvas was paused', () => {
+    const loaded = createIdentityTrack();
+    syncSurge(loaded, surge(50, 5), 100);
+    expect(surgeStrength(loaded, 100, false)).toBeGreaterThan(0.3);
+    expect(surgeStrength(loaded, 105, false)).toBe(0);
+    const paused = createIdentityTrack();
+    syncSurge(paused, surge(50, 20), 100);
+    syncSurge(paused, surge(50, 4), 101);
+    expect(surgeStrength(paused, 105.5, false)).toBe(0);
+    // El mismo objeto en cada frame no estira nada.
+    syncSurge(paused, surge(50, 4), 103);
+    expect(surgeStrength(paused, 105.5, false)).toBe(0);
+    syncSurge(paused, null, 103);
+    expect(surgeStrength(paused, 103, false)).toBe(0);
+  });
+});
+
+describe('clusters', () => {
+  const used = (r: LayerTarget) => r.batches.reduce((n, b) => n + b.used, 0);
+
+  it('draws 25 stars at rest and up to 50 (plus their glints) in a surge', () => {
+    const rest = target();
+    drawSceneLayers(rest, 'stellar', ['starburst'], [], 10, 1, 1, false);
+    expect(used(rest)).toBe(SCENE_LAYERS.starburst!.cap);
+    const live = target();
+    syncSurge(live.identity, { endsAt: 50, left: 20, total: 20 }, 99.7);
+    drawSceneLayers(live, 'stellar', ['starburst'], [], 10, 1, 1, false);
+    expect(used(live)).toBeGreaterThan(45);
+    expect(used(live)).toBeLessThanOrEqual(50 + CLUSTER_HOMES.length * 5);
+  });
+
+  it('puts the light of the shader on the same centers', () => {
+    const glow = COSMOS_SKSL.slice(
+      COSMOS_SKSL.indexOf('float clusterGlow'),
+      COSMOS_SKSL.indexOf('float identityLight'),
+    );
+    const centers = [...glow.matchAll(/float2\((0\.\d+), (0\.\d+)\)/g)].map((m) => [
+      Number(m[1]),
+      Number(m[2]),
+    ]);
+    expect(centers).toEqual(CLUSTER_HOMES.map((c) => [...c]));
+  });
+});

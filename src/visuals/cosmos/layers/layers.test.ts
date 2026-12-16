@@ -12,6 +12,7 @@ import type { SceneInput } from '../types';
 import {
   SCRATCH_SIZE,
   createEchoes,
+  createIdentityTrack,
   drawSceneLayers,
   fillLayerUniforms,
   kindFade,
@@ -39,6 +40,7 @@ function target(): LayerTarget {
     layerAt: {},
     scratch: new Array<number>(SCRATCH_SIZE).fill(0),
     echo: createEchoes(),
+    identity: createIdentityTrack(),
   };
 }
 

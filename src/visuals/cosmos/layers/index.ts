@@ -9,6 +9,13 @@ import { drawStellarLayers } from './stellar';
 
 export { createEchoes, kindFade, recordEcho, SCRATCH_SIZE } from './common';
 export type { LayerTarget } from './common';
+export {
+  createIdentityTrack,
+  fillIdentityUniforms,
+  noteFusionCatch,
+  startPoreWave,
+  type IdentityTrack,
+} from './identity';
 export { fillLayerUniforms } from './uniforms';
 
 /**

@@ -8,6 +8,7 @@ import type { Actor } from '../../actors';
 import { LAYER_FADE_SECONDS, SCENE_LAYERS, type LayerKind } from '../../scene-layers';
 import { hash01 } from '../sequences/cooling';
 import type { FlatTarget } from '../sequences/prologue';
+import type { IdentityTrack } from './identity';
 
 export const WHITE = 8;
 const TWO_PI = Math.PI * 2;
@@ -34,6 +35,8 @@ export interface LayerTarget extends FlatTarget {
   scratch: number[];
   /** Ecos de toque: (x, y, nacimiento) por hueco, y al final el próximo hueco a pisar. */
   echo: number[];
+  /** Reacciones de las mejoras con identidad a los fenómenos. */
+  identity: IdentityTrack;
 }
 
 /**

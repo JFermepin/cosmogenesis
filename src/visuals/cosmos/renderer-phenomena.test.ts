@@ -16,7 +16,7 @@ jest.mock('@shopify/react-native-skia', () => {
 });
 
 import { PHENOMENON_SLOTS } from '@/engine';
-import { PHEN_UNIFORM_AT } from './scene-shader';
+import { IDENTITY_UNIFORM_AT, IDENTITY_UNIFORM_FLOATS, PHEN_UNIFORM_AT } from './scene-shader';
 import { phenLaneAt, phenLaneBt } from './layers/phenomenon';
 import { INITIAL_SCENE_INPUT, type SceneInput, type ScenePhenomenon } from './types';
 import { createCosmosRenderer, renderCosmos } from './renderer';
@@ -118,5 +118,54 @@ describe('renderer phenomena wiring', () => {
     expect(r.phens[1].id).toBe(5);
     expect(r.livePhens).toBe(live.phenomena);
     expect(r.livePhens[0].id).toBe(5);
+  });
+});
+
+describe('renderer wiring of the upgrades with identity', () => {
+  const block = (u: number[]) =>
+    u.slice(IDENTITY_UNIFORM_AT, IDENTITY_UNIFORM_AT + IDENTITY_UNIFORM_FLOATS);
+  const with_ = (over: Partial<SceneInput>): SceneInput => ({ ...INITIAL_SCENE_INPUT, ...over });
+
+  it('a catch that leaves an echo opens the pores from the bubble to it, in cells', () => {
+    const { frame, push } = harness();
+    const scene = with_({ layers: ['foamCascade'] });
+    expect(block(frame(scene))[4]).toBe(0);
+    const echo = { x: 280, y: 440 };
+    push({ type: 'phenomenonCaught', era: 'quantum', x: 100, y: 200, slot: 0, echo });
+    const b = block(frame(scene));
+    expect(b[4]).toBeGreaterThan(0);
+    expect(b.slice(8, 12)).toEqual([25, 50, 70, 110]);
+  });
+
+  it('a catch without echo does not', () => {
+    const { frame, push } = harness();
+    const scene = with_({ layers: ['foamCascade'] });
+    frame(scene);
+    push({ type: 'phenomenonCaught', era: 'quantum', x: 100, y: 200, slot: 0 });
+    expect(block(frame(scene))[4]).toBe(0);
+  });
+
+  it('the ember of a caught fusion flash is born where it was caught', () => {
+    const { frame, push } = harness();
+    const scene = (traces: number) =>
+      with_({ era: 'nucleosynthesis', layers: ['primordialLithium'], traces });
+    frame(scene(2));
+    push({ type: 'phenomenonCaught', era: 'nucleosynthesis', x: 200, y: 320, slot: 0 });
+    frame(scene(3));
+    expect(block(frame(scene(3))).slice(12 + 6, 12 + 8)).toEqual([50, 80]);
+  });
+
+  it('the surge reaches the shader on its own clock', () => {
+    const { frame } = harness();
+    const scene = with_({
+      era: 'stellar',
+      stage: 'stellar',
+      layers: ['starburst'],
+      surge: { endsAt: 50, left: 20, total: 20 },
+    });
+    frame(scene);
+    for (let i = 0; i < 8; i++) frame(scene);
+    expect(block(frame(scene))[6]).toBeGreaterThan(0.8);
+    expect(block(frame({ ...scene, surge: null }))[6]).toBe(0);
   });
 });

@@ -57,7 +57,15 @@ export type VisualEvent =
   /** La capa de una mejora recién comprada nace en (x, y) dp del canvas. */
   | { type: 'layerBorn'; upgrade: UpgradeId; x: number; y: number }
   /** Se cazó un fenómeno del cuadrante `slot` en (x, y) dp del canvas: estalla integrado al fondo. */
-  | { type: 'phenomenonCaught'; era: EraId; x: number; y: number; slot: number };
+  | {
+      type: 'phenomenonCaught';
+      era: EraId;
+      x: number;
+      y: number;
+      slot: number;
+      /** Dónde va a brotar su eco (Espuma en cascada); sin el campo, no hay. */
+      echo?: Point;
+    };
 
 export interface QueuedEvent {
   id: number;

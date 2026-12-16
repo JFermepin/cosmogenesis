@@ -19,7 +19,7 @@ const eraTotal = (era: EraId) =>
 describe('SCENE_LAYERS', () => {
   it('gives a layer to the upgrades that had one, in the era of its upgrade', () => {
     expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
-    expect(LAYERED_UPGRADE_IDS).toHaveLength(15);
+    expect(LAYERED_UPGRADE_IDS).toHaveLength(24);
     for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
   });
 

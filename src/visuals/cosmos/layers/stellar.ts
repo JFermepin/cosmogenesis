@@ -9,6 +9,7 @@ import { SCENE_LAYERS } from '../../scene-layers';
 import { BAND_DX, BAND_DY } from '../scene-shader';
 import { addCross, addPoint } from '../points';
 import { hash01 } from '../sequences/cooling';
+import { CLUSTER_HOMES, surgeStrength } from './identity';
 import {
   layerFade,
   layerTime,
@@ -116,6 +117,37 @@ function drawBand(r: LayerTarget, t: number, cap: number, fade: number): void {
   }
 }
 
+/** Estrellas de cada cúmulo en reposo y las que suma el brote, y sus radios en celdas. */
+const CLUSTER_STARS = 5;
+const CLUSTER_SURGE_STARS = 5;
+const CLUSTER_RADIUS = 5.5;
+const CLUSTER_SURGE_RADIUS = 9;
+
+/** Brote estelar: estrellas jóvenes en 5 cúmulos; durante el brote nacen más y titilan rápido. */
+function drawClusters(r: LayerTarget, t: number, cap: number, fade: number, live: number): void {
+  'worklet';
+  const n = shown(cap, fade);
+  const extra = Math.round(CLUSTER_SURGE_STARS * live * fade);
+  const homes = CLUSTER_HOMES.length;
+  for (let c = 0; c < homes; c++) {
+    const cx = r.zx + CLUSTER_HOMES[c][0] * r.zw;
+    const cy = r.zy + CLUSTER_HOMES[c][1] * r.zh;
+    for (let s = 0; s < CLUSTER_STARS + extra; s++) {
+      // En reposo aparecen de a una por cúmulo, en orden de índice.
+      if (s < CLUSTER_STARS && s * homes + c >= n) continue;
+      const i = s * homes + c;
+      const reach =
+        (s < CLUSTER_STARS ? CLUSTER_RADIUS : CLUSTER_SURGE_RADIUS) * Math.sqrt(hash01(i, 82));
+      const a = hash01(i, 81) * TWO_PI;
+      const x = cx + Math.cos(a) * reach;
+      const y = cy + Math.sin(a) * reach;
+      const twinkle = Math.sin(t * (2 + 3 * live) + i * 1.9);
+      addPoint(r, twinkle > 0.4 ? 8 : twinkle > -0.5 ? 7 : 6, x, y, false);
+      if (live > 0.3 && s === 0) addCross(r, 8, x, y, 1);
+    }
+  }
+}
+
 /** Dibuja las capas de puntos de la era estelar que haya entre `layers`. */
 export function drawStellarLayers(
   r: LayerTarget,
@@ -135,5 +167,8 @@ export function drawStellarLayers(
     if (def.kind === 'protostarDisks') drawProtostars(r, actors, t, zoom, def.cap, fade);
     else if (def.kind === 'redGiants') drawGiants(r, actors, t, zoom, def.cap, fade);
     else if (def.kind === 'galaxyBand') drawBand(r, tt, def.cap, fade);
+    else if (def.kind === 'starClusters') {
+      drawClusters(r, tt, def.cap, fade, surgeStrength(r.identity, r.clock.time, rm));
+    }
   }
 }
