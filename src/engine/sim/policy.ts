@@ -53,8 +53,13 @@ export function tapIsWorthIt(state: GameState): boolean {
 /** Política de caza: si el jugador simulado atrapa este fenómeno visible en este paso. */
 export type CatchPolicy = (phenomenon: ActivePhenomenon) => boolean;
 
-/** Caza uno de cada dos fenómenos, deterministamente: los de orden impar en el universo. */
-export const catchesPhenomenon: CatchPolicy = (phenomenon) => phenomenon.n % 2 === 1;
+/**
+ * Caza uno de cada dos fenómenos, deterministamente: los de orden impar en el universo. Los ecos
+ * tienen regla propia (uno de cada dos números pares y de cada dos impares): nacen de uno impar
+ * cazado, así que con la de los normales podrían cazarse siempre o nunca.
+ */
+export const catchesPhenomenon: CatchPolicy = ({ n, echo }) =>
+  echo ? Math.floor(n / 2) % 2 === 1 : n % 2 === 1;
 
 /** Caza todos los fenómenos apenas aparecen (cota superior informativa; no es la guarda). */
 export const catchesEveryPhenomenon: CatchPolicy = () => true;

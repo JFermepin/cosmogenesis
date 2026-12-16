@@ -28,18 +28,20 @@ jest.mock('react-native', () => ({
 
 let now = 0;
 let advance: jest.Mock;
+let echoes: unknown[] = [];
 let phenomena: { era: string; appearedAt: number; n: number; slot: number }[] = [];
 const shown = (n: number, slot = n - 1) => ({ era: 'quantum', appearedAt: 0, n, slot });
 beforeEach(() => {
   jest.useFakeTimers();
   now = 0;
   phenomena = [];
+  echoes = [];
   jest.spyOn(performance, 'now').mockImplementation(() => now);
   advance = jest.fn();
   jest.spyOn(useGameStore, 'getState').mockReturnValue({
     advance,
     get game() {
-      return { stats: { phenomena } };
+      return { stats: { phenomena, echoes } };
     },
   } as never);
   mockAppState.currentState = 'active';

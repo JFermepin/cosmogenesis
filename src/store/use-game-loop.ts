@@ -22,10 +22,11 @@ export function useGameLoop(): void {
       if (AppState.currentState !== 'active') return;
       // Solo en desarrollo: acelera el tiempo de juego para probar las eras rápido. Con un
       // fenómeno a la vista (alguno de los hasta tres) corre a ×1: a ×10 dura un segundo real y
-      // no se puede probar.
+      // no se puede probar. Lo mismo con un eco por brotar: su oleada dura 1,1 s.
       const store = useGameStore.getState();
-      const speed =
-        __DEV__ && store.game.stats.phenomena.length === 0 ? useUiStore.getState().devSpeed : 1;
+      const { phenomena, echoes } = store.game.stats;
+      const calm = phenomena.length === 0 && echoes.length === 0;
+      const speed = __DEV__ && calm ? useUiStore.getState().devSpeed : 1;
       if (speed === 1) {
         store.advance(dt);
         return;

@@ -129,11 +129,11 @@ describe('crunchChanges', () => {
 
 describe('simulate', () => {
   // Corrida corta compartida: alcanza para cruzar varios crunches reales (con el contenido
-  // actual caen a ~3,1 h, ~3,9 h, ~4,5 h y ~5,0 h; con G = 2 el planeta llega a ~5,3 h). La corrida completa hasta el planeta la cubre la guardia
-  // de balance. dt = 10 desvía los tiempos ~1% (ver SimOptions.dt), no la estructura que se
+  // actual, con G = 2, el planeta llega a ~4,5 h). La corrida completa hasta el
+  // planeta la cubre la guardia de balance. dt = 10 desvía los tiempos ~1% (ver SimOptions.dt), no la estructura que se
   // verifica acá, y ahorra algo de tiempo. G = 2 ejercita las constantes activas desde el
   // segundo universo.
-  const OPTIONS = { dt: 10, maxHours: 5, profile: { gravity: 2 } } as const;
+  const OPTIONS = { dt: 10, maxHours: 4, profile: { gravity: 2 } } as const;
   let report: SimReport;
   beforeAll(() => {
     report = simulate(OPTIONS);
@@ -142,7 +142,7 @@ describe('simulate', () => {
 
   it('stops at the horizon without reaching the planet or stalling', () => {
     expect(report.stalled).toBe(false);
-    // El planeta cae a ~5,2 h o más: con este horizonte la corrida termina por tiempo.
+    // El planeta cae a ~4,5 h: con este horizonte la corrida termina por tiempo.
     expect(report.totalSeconds).toBeLessThanOrEqual(OPTIONS.maxHours * 3600);
     expect(report.planetAt).toBeNull();
   });

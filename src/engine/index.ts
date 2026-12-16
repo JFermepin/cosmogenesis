@@ -75,6 +75,7 @@ export {
   phenomenaEra,
   phenomenonDelay,
   phenomenonInterval,
+  phenomenonReward,
   restartPhenomena,
 } from './phenomena';
 export { AUTOBUY_ORDER, autobuyEras, autobuyStep, hasAutobuy, setAutobuy } from './autobuy';

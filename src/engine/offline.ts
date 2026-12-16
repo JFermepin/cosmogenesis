@@ -3,7 +3,7 @@ import type { Decimal } from './decimal';
 import { offlineEfficiency } from './formulas';
 import { restartPhenomena } from './phenomena';
 import { progressEvents } from './progress';
-import type { GameState } from './state';
+import { eraCounts, type GameState } from './state';
 import { tick } from './tick';
 
 /** Tope de tiempo offline acreditado (spec: 8 h). */
@@ -42,7 +42,8 @@ function emptySummary(state: GameState, absentSeconds: number): OfflineSummary {
 /**
  * Acredita una ausencia. Un solo tick es exacto: sin el jugador no se compra nada, así que
  * las tasas de producción no cambian durante la ausencia. El tiempo de juego avanza los
- * segundos reales; la producción, los efectivos (reales × eficiencia).
+ * segundos reales; la producción, los efectivos (reales × eficiencia). Un brote en curso termina
+ * al irse: no corre offline.
  */
 export function simulateOffline(state: GameState, seconds: number): OfflineResult {
   const absent = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
@@ -56,7 +57,11 @@ export function simulateOffline(state: GameState, seconds: number): OfflineResul
 
   const credited = Math.min(absent, OFFLINE_CAP_SECONDS);
   const efficiency = offlineEfficiency(state);
-  const result = tick(state, efficiency.mul(credited).toNumber());
+  const before: GameState = {
+    ...state,
+    stats: { ...state.stats, surgeEndsAt: eraCounts() },
+  };
+  const result = tick(before, efficiency.mul(credited).toNumber());
   if (result.discarded) {
     return { state, summary: emptySummary(state, absent), discarded: true };
   }

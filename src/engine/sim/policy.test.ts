@@ -110,6 +110,13 @@ describe('playStep', () => {
     expect(catchesPhenomenon(shown(3))).toBe(true);
     expect(catchesEveryPhenomenon(shown(2))).toBe(true);
   });
+
+  it('catches half of the echoes whatever the parity of their number', () => {
+    const caught = [1, 2, 3, 4, 5, 6, 7, 8].filter((n) =>
+      catchesPhenomenon({ era: 'quantum', appearedAt: 0, n, slot: 0, echo: true }),
+    );
+    expect(caught).toEqual([2, 3, 6, 7]);
+  });
 });
 
 describe('spendPrestige', () => {
