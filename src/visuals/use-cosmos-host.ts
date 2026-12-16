@@ -6,6 +6,8 @@ import { useGameStore } from '@/store/game-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { useUiStore } from '@/store/ui-store';
 import type { SceneInput } from './cosmos/types';
+import { previewActors } from './identity-preview';
+import { useIdentityPreview } from './identity-preview-store';
 import { usePreviewPhenomenon } from './phenomenon-preview';
 import {
   actorsKey,
@@ -33,18 +35,23 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
     let last: SceneInput | null = null;
     let lastKey = '';
     const sync = (game: GameState) => {
-      const next = withPreviewPhenomena(
-        sceneInputFrom(game, flags),
-        usePreviewPhenomenon.getState().phenomena,
-      );
+      // La vista previa de una mejora (Ajustes) reemplaza la escena entera, con actores de muestra.
+      const preview = useIdentityPreview.getState().scene;
+      const real = sceneInputFrom(game, flags);
+      const next =
+        preview === null
+          ? withPreviewPhenomena(real, usePreviewPhenomenon.getState().phenomena)
+          : { ...real, ...preview };
       if (last === null || !sameSceneInput(last, next)) {
         last = next;
         sceneInput.set(next);
       }
-      const key = actorsKey(game, next.era);
+      const key = preview === null ? actorsKey(game, next.era) : `preview|${next.era}`;
       if (key !== lastKey) {
         lastKey = key;
-        sceneActors.set(sceneActorsFor(game, next.era));
+        sceneActors.set(
+          preview === null ? sceneActorsFor(game, next.era) : previewActors(next.era),
+        );
       }
     };
     // Reanudar: `last = null` fuerza la escritura aunque la escena sea "la misma".
@@ -58,6 +65,7 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
     });
     // La vista previa de fenómenos (Ajustes) cambia la escena sin tocar la partida.
     const offPreview = usePreviewPhenomenon.subscribe(() => sync(useGameStore.getState().game));
+    const offIdentity = useIdentityPreview.subscribe(() => sync(useGameStore.getState().game));
     // Termina una secuencia: durante ella el canvas no mostraba el fenómeno.
     const offSequence = useUiStore.subscribe((state, previous) => {
       if (state.sequence === null && previous.sequence !== null) refresh();
@@ -68,6 +76,7 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
     return () => {
       offGame();
       offPreview();
+      offIdentity();
       offSequence();
       offApp.remove();
     };

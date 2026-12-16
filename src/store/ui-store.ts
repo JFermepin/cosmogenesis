@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { EraId } from '@/engine';
+import type { EraId, UpgradeId } from '@/engine';
 import type { PhenomenonPreviewRequest } from '@/visuals/phenomenon-preview';
 import type { SequenceKind } from '@/visuals/visual-events';
 import { INITIAL_SHEET, type SheetState } from '@/components/sheet/sheet-model';
@@ -49,6 +49,8 @@ interface UiStore {
   devPreview: SequenceKind | null;
   /** Vista previa de un fenómeno pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
   phenomenonPreview: PhenomenonPreviewRequest | null;
+  /** Vista previa de una mejora con identidad pedida desde Ajustes (solo desarrollo). */
+  identityPreview: UpgradeId | null;
   /** Vista previa del logo del estudio pedida desde Ajustes (solo desarrollo); no toca la puerta del arranque. */
   logoPreview: IntroProfile | null;
   selectEra: (era: EraId) => void;
@@ -66,6 +68,9 @@ interface UiStore {
   requestPhenomenonPreview: (request: PhenomenonPreviewRequest) => void;
   /** Devuelve el fenómeno pedido y lo borra: se consume una sola vez. */
   takePhenomenonPreview: () => PhenomenonPreviewRequest | null;
+  requestIdentityPreview: (upgrade: UpgradeId) => void;
+  /** Devuelve la mejora pedida y la borra: se consume una sola vez. */
+  takeIdentityPreview: () => UpgradeId | null;
   setLogoPreview: (profile: IntroProfile | null) => void;
 }
 
@@ -87,6 +92,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   sequence: null,
   devPreview: null,
   phenomenonPreview: null,
+  identityPreview: null,
   logoPreview: null,
   // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
   selectEra: (era) => {
@@ -129,6 +135,12 @@ export const useUiStore = create<UiStore>()((set, get) => ({
     if (phenomenonPreview !== null) set({ phenomenonPreview: null });
     return phenomenonPreview;
   },
+  requestIdentityPreview: (identityPreview) => set({ identityPreview }),
+  takeIdentityPreview: () => {
+    const { identityPreview } = get();
+    if (identityPreview !== null) set({ identityPreview: null });
+    return identityPreview;
+  },
   setLogoPreview: (logoPreview) => {
     if (get().logoPreview !== logoPreview) set({ logoPreview });
   },
@@ -148,6 +160,7 @@ export function resetUiStore(): void {
     sequence: null,
     devPreview: null,
     phenomenonPreview: null,
+    identityPreview: null,
     logoPreview: null,
   });
 }

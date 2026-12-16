@@ -1,4 +1,5 @@
 import { useFxStore } from '@/visuals/fx/fx-store';
+import { stopIdentityPreview } from '@/visuals/identity-preview';
 import { stopPhenomenonPreview } from '@/visuals/phenomenon-preview';
 import { getDirector } from '@/visuals/sequence/instance';
 import { resetGameStore } from './game-store';
@@ -15,6 +16,7 @@ import { useUiStore } from './ui-store';
 export function resetProgress(): void {
   getDirector()?.skip();
   stopPhenomenonPreview();
+  stopIdentityPreview();
   const fx = useFxStore.getState();
   fx.clearWaitingTitles();
   fx.hideTimeLabels();
@@ -27,6 +29,7 @@ export function resetProgress(): void {
     sequence: null,
     devPreview: null,
     phenomenonPreview: null,
+    identityPreview: null,
   });
   resetTutorialStore(0);
   persistTutorialStep(0);

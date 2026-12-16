@@ -5,7 +5,9 @@ import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { usePreviewPhenomenon } from './phenomenon-preview';
-import { sceneInput } from './visual-bus';
+import type { SceneInput } from './cosmos/types';
+import { useIdentityPreview } from './identity-preview-store';
+import { sceneActors, sceneInput } from './visual-bus';
 import { useCosmosHost } from './use-cosmos-host';
 
 jest.mock('./visual-bus', () => ({
@@ -166,6 +168,42 @@ describe('useCosmosHost and the dev preview', () => {
     expect(phenomena()).toEqual([-5, -6]);
     await act(async () => usePreviewPhenomenon.setState({ phenomena: [] }));
     expect(phenomena()).toEqual([]);
+    await unmount();
+    spy.mockRestore();
+  });
+});
+
+describe('useCosmosHost and the preview of an upgrade', () => {
+  it('replaces the whole scene and its actors, and puts the real ones back', async () => {
+    jest.mocked(sceneInput.set).mockClear();
+    jest.mocked(sceneActors.set).mockClear();
+    resetUiStore();
+    resetGameStore(makeState({ generators: { fluctuation: 3 } }));
+    const spy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((() => ({ remove: jest.fn() })) as never);
+    const { unmount } = await renderHook(() => useCosmosHost(false, true));
+    const last = () => sets().at(-1)![0] as unknown as SceneInput;
+    const actors = () => jest.mocked(sceneActors.set).mock.calls.at(-1)![0] as unknown as unknown[];
+    const real = last();
+    expect(actors()).toHaveLength(3);
+    const scene = {
+      era: 'stellar',
+      stage: 'stellar',
+      intensity: 0.5,
+      planetFormed: false,
+      layers: ['starburst'],
+      phenomena: [],
+      traces: 0,
+      surge: null,
+      prologue: false,
+    } as const;
+    await act(async () => useIdentityPreview.setState({ scene }));
+    expect(last()).toMatchObject(scene);
+    expect(actors().length).toBeGreaterThan(20);
+    await act(async () => useIdentityPreview.setState({ scene: null }));
+    expect(last()).toEqual(real);
+    expect(actors()).toHaveLength(3);
     await unmount();
     spy.mockRestore();
   });

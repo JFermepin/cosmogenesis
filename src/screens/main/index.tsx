@@ -45,6 +45,7 @@ import { createScheduler } from '@/visuals/live-schedule';
 import { createDirector } from '@/visuals/sequence/director';
 import { getDirector, setDirector } from '@/visuals/sequence/instance';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
+import { useIdentityPreviewRequest } from '@/visuals/use-identity-preview';
 import { usePhenomenonPreview } from '@/visuals/use-phenomenon-preview';
 import { emitVisual, uiShake } from '@/visuals/visual-bus';
 
@@ -156,6 +157,8 @@ export function MainScreen() {
   // Solo desarrollo: vista previa de un fenómeno pedida desde Ajustes (no es una secuencia a
   // pantalla completa: no usa `markPreview`).
   usePhenomenonPreview(pathname);
+  // Ídem para las mejoras con identidad: reemplaza la escena unos segundos y vuelve sola.
+  useIdentityPreviewRequest(pathname);
 
   // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
   // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.

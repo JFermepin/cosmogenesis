@@ -13,6 +13,7 @@ import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { restartTutorial } from '@/tutorial/use-tutorial';
 import { DEV_PREVIEWS } from '@/visuals/dev-previews';
+import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
 import { PHENOMENON_ERAS } from '@/visuals/phenomenon-spot';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
 
@@ -97,6 +98,7 @@ function DevTools() {
   const { t } = useTranslation();
   const requestDevPreview = useUiStore((s) => s.requestDevPreview);
   const requestPhenomenonPreview = useUiStore((s) => s.requestPhenomenonPreview);
+  const requestIdentityPreview = useUiStore((s) => s.requestIdentityPreview);
   const setLogoPreview = useUiStore((s) => s.setLogoPreview);
   const confirmReset = () =>
     Alert.alert(t('settings.devReset'), t('settings.devResetConfirm'), [
@@ -154,6 +156,21 @@ function DevTools() {
           {t('settings.devPreview.phenomenonSeveral')}
         </Text>
       </Pressable>
+      {IDENTITY_UPGRADE_IDS.map((id) => (
+        <Pressable
+          key={`upgrade:${id}`}
+          accessibilityRole="button"
+          onPress={() => {
+            requestIdentityPreview(id);
+            router.back();
+          }}
+          style={styles.testButton}
+        >
+          <Text style={[type.body, styles.testButtonText]}>
+            {t('settings.devPreview.upgrade', { name: t(`upgrade.${id}.name`) })}
+          </Text>
+        </Pressable>
+      ))}
       <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
       {(['prologue', 'resume'] as const).map((profile) => (
         <Pressable
