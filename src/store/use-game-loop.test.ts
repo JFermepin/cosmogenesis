@@ -129,5 +129,15 @@ describe('useGameLoop', () => {
       tick();
       expect(advance.mock.calls[1][0]).toBeCloseTo((TICK_MS / 1000) * 10);
     });
+
+    it('drops to x1 while an echo is about to surface and goes back when it does', () => {
+      useUiStore.getState().setDevSpeed(10);
+      echoes = [{ era: 'quantum', at: 5, slot: 1 }];
+      tick();
+      expect(advance.mock.calls[0][0]).toBeCloseTo(TICK_MS / 1000);
+      echoes = [];
+      tick();
+      expect(advance.mock.calls[1][0]).toBeCloseTo((TICK_MS / 1000) * 10);
+    });
   });
 });
