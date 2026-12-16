@@ -86,9 +86,10 @@ describe('placeholders', () => {
 describe('numbers that come from the content', () => {
   // El balance se recalibra: un factor escrito a mano en el texto quedaría desactualizado.
   const withNumber = [
-    ...UPGRADE_IDS.filter((id) => 'factor' in UPGRADES[id].effect).map(
-      (id) => `upgrade.${id}.description`,
-    ),
+    // Solo estas no tienen número: lo que desbloquean se explica con palabras.
+    ...UPGRADE_IDS.filter(
+      (id) => !['phenomena', 'autobuy', 'redHotBurst'].includes(UPGRADES[id].effect.type),
+    ).map((id) => `upgrade.${id}.description`),
     ...PERMANENT_UPGRADE_IDS.filter(
       (id) => PERMANENT_UPGRADES[id].effect.type !== 'unlocksProject',
     ).map((id) => `permanent.${id}.description`),

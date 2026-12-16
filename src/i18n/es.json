@@ -189,6 +189,42 @@
     "stellarGenerations": {
       "name": "Generaciones estelares",
       "description": "La era estelar compra sola sus generadores."
+    },
+    "cosmicInflation": {
+      "name": "Inflación cósmica",
+      "description": "El vacío se estira de golpe: el costo de las fluctuaciones crece ×{{value}} por unidad en vez de ×{{base}}."
+    },
+    "foamCascade": {
+      "name": "Espuma en cascada",
+      "description": "Atrapar una burbuja hace brotar otra, que adelanta {{value}} s de producción."
+    },
+    "materialization": {
+      "name": "Materialización",
+      "description": "La energía cuaja en materia: los campos de quarks producen +{{value}} % por cada fluctuación cuántica."
+    },
+    "baryonAsymmetry": {
+      "name": "Asimetría bariónica",
+      "description": "Queda más materia que antimateria: el confinamiento produce +{{value}} % por cada síntesis de helio."
+    },
+    "reactionNetwork": {
+      "name": "Red de reacciones",
+      "description": "Cada reacción alimenta a la siguiente: la síntesis de helio produce +{{value}} % por cada captura de protones."
+    },
+    "primordialLithium": {
+      "name": "Litio primordial",
+      "description": "Cada destello atrapado suma +{{value}} % a la nucleosíntesis en este universo, hasta +{{limit}} %."
+    },
+    "shockWaves": {
+      "name": "Ondas de choque",
+      "description": "Las explosiones comprimen el gas: las nubes de gas producen +{{value}} % por cada supernova."
+    },
+    "reionization": {
+      "name": "Reionización",
+      "description": "La luz de las estrellas vuelve a separar los átomos: la recombinación produce +{{value}} % por cada formación estelar."
+    },
+    "starburst": {
+      "name": "Brote estelar",
+      "description": "Atrapar una nube da además ×{{value}} a la era estelar durante {{seconds}} s."
     }
   },
   "project": {
@@ -368,6 +404,8 @@
       "3": "abajo a la derecha"
     },
     "catchPhenomenonHint": "{{name}}: +{{seconds}} s de producción",
+    "surge": "{{name}} ×{{value}} · {{seconds}} s",
+    "surgeStarted": "{{name}}: la producción se multiplica por {{value}} durante {{seconds}} segundos.",
     "phenomenonAppeared": "Apareció un fenómeno: {{name}}. Atrapalo antes de que se vaya.",
     "autobuy": "Autocompra",
     "autobuyA11y": "Autocompra de {{era}}",
@@ -403,7 +441,13 @@
   },
   "upgrades": {
     "bought": "Ya adquirida",
+    "now": {
+      "synergy": "ahora ×{{value}}",
+      "trace": "{{caught}}/{{limit}} · +{{value}} %",
+      "surge": "×{{value}} · {{seconds}} s"
+    },
     "boughtA11y": "Adquirida: {{name}}. {{description}}",
+    "boughtNowA11y": "Adquirida: {{name}}. {{description}} {{now}}",
     "lockedA11y": "Bloqueada: {{name}}. {{description}} {{hint}}",
     "unlock": {
       "always": "Se desbloquea en un instante.",
@@ -582,7 +626,8 @@
         "nucleosynthesis": "Fenómeno: destello de fusión",
         "stellar": "Fenómeno: nube que colapsa"
       },
-      "phenomenonSeveral": "Fenómenos: varios a la vez"
+      "phenomenonSeveral": "Fenómenos: varios a la vez",
+      "upgrade": "Mejora: {{name}}"
     },
     "devIntro": {
       "prologue": "Intro: prólogo (en un universo nuevo)",
