@@ -105,9 +105,10 @@ describe('CosmosZone phenomenon button', () => {
     resetGameStore({ ...base, stats: { ...base.stats, surgeEndsAt } });
     await render(<CosmosZone />);
     const badge = new RegExp(`^${es.upgrade.starburst.name}.* 9 s$`);
-    expect(screen.getByText(badge)).toBeTruthy();
+    // Está dibujado, pero oculto al lector de pantalla (que lo anuncia una sola vez).
+    expect(screen.getByText(badge, { includeHiddenElements: true })).toBeTruthy();
     await act(async () => useUiStore.getState().setSequence('disk'));
-    expect(screen.queryByText(badge)).toBeNull();
+    expect(screen.queryByText(badge, { includeHiddenElements: true })).toBeNull();
   });
 
   it('is a circle-sized button centered on the drawn phenomenon', async () => {

@@ -7,15 +7,18 @@ import { useFormat } from '@/hooks/use-format';
 import { activeSurge } from '@/screens/upgrade-now';
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
+import { useIdentityPreview } from '@/visuals/identity-preview-store';
 
 /**
  * El brote en curso, arriba en la zona del cosmos: qué lo da y cuánto le queda, para verlo sin abrir
- * Mejoras. No recibe toques. El lector de pantalla lo anuncia una vez al empezar, no cada segundo.
+ * Mejoras. No recibe toques. El lector de pantalla lo anuncia una vez al empezar, no cada segundo: por
+ * eso el indicador queda oculto para él. Con una vista previa activa no se muestra (no es el brote real).
  */
 export function SurgeBadge({ top, left, width }: { top: number; left: number; width: number }) {
   const { t } = useTranslation();
   const format = useFormat();
   const onMain = usePathname() === '/';
+  const previewing = useIdentityPreview((s) => s.scene !== null);
   // Un valor simple ("id:factor:segundos"): cambia una vez por segundo, no en cada tick.
   const key = useGameStore((s) => {
     const surge = activeSurge(s.game);
@@ -40,9 +43,14 @@ export function SurgeBadge({ top, left, width }: { top: number; left: number; wi
     );
   }, [active, onMain, t, name, value, seconds]);
 
-  if (!active) return null;
+  if (!active || previewing) return null;
   return (
-    <View pointerEvents="none" style={[styles.row, { top: top + spacing.sm, left, width }]}>
+    <View
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={[styles.row, { top: top + spacing.sm, left, width }]}
+    >
       <Text style={styles.badge}>{t('universe.surge', { name, value, seconds })}</Text>
     </View>
   );
