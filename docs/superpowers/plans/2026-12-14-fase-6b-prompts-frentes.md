@@ -182,3 +182,14 @@ paralelo, cada uno en su worktree. Al terminar, dame el prompt del chat de ejecu
 ## Cierre de la Fase 6b
 
 Después del último chat de ejecución: `superpowers:verification-before-completion` (`npx jest --no-cache`, `npx tsc --noEmit`), `npm run balance` comparado contra la línea base, prueba completa en el celular, revisión de cierre de fase con `opus` y, si al autor le cierra, merge de `fase-6b` a `main`. Después vienen los 8 paquetes con parche de SDK (`npx expo install --check`) y la Fase 7.
+
+## Pulido final (pendientes que dejan los frentes)
+
+Se atienden al final de la fase, todos juntos, con el OK del autor:
+
+- **Frente 2, visual (R3/cierre):** la luz de las mejoras (`identityLight`) le resta contraste al foso oscuro de los fenómenos; atenuarla con `clearOfPhenomena` (o aplicarla después del foso) y mover los cúmulos (0,78; 0,3) y (0,72; 0,68), que caen en las zonas donde nacen las nubes. Cambia un visual aprobado: no hacerlo sin OK.
+- **Frente 2, visual menor:** las cáscaras de supernova se leen como anillo cuando el fondo se satura (bajar su pico); las cáscaras aparecen sin rampa de entrada; una segunda oleada de poros corta la anterior; los estallidos de fenómenos se tiñen (`clearOfPhenomena` ignora los carriles `a.z = 0`); `zoneAt` asume que la zona ocupa todo el ancho (`idB.w` está libre para `zw`); `writeHalos` aloca un arreglo por cuadro.
+- **Frente 2, textos:** "Atrapar una nube…" del brote estelar se confunde con el generador "Nube de gas" (proponer "una nube que colapsa"); la descripción de Reionización se contradice con la recombinación; la tarjeta de Inflación cósmica comprada podría mostrar el crecimiento actual.
+- **Frente 2, menores:** el anuncio del brote suena tarde si empieza fuera de la pantalla principal; constantes duplicadas entre el shader y TS (1,05, 2,6, centros de cúmulos); `validate.ts` no acota las trazas a `maxCatches`.
+- **Dependencias:** `npx expo-doctor` marca 8 paquetes con versión de parche desactualizada (`npx expo install --check`).
+- **Ajustes del autor** tras sus pruebas en el celular: se listan al llegar a esta etapa.
