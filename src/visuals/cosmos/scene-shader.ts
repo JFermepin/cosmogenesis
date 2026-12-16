@@ -27,6 +27,10 @@ export const LAYER_UNIFORM_FLOATS = 16;
 export const PHEN_LANES = PHENOMENON_SLOTS * 2;
 /** Floats del bloque del fenómeno (`phenA[]`, `phenB[]`): va entre las capas y las transiciones. */
 export const PHEN_UNIFORM_FLOATS = PHEN_LANES * 8;
+/** Puntos de luz del bloque de identidad: brasas (nucleosíntesis) o estrellas que encienden el gas (estelar). */
+export const IDENTITY_LIGHTS = 25;
+/** Floats del bloque de las mejoras con identidad (`idA`, `idB`, `idC`, `idLights[]`): va después del fenómeno. */
+export const IDENTITY_UNIFORM_FLOATS = 12 + IDENTITY_LIGHTS * 3;
 /** Float de `front`, el último uniforme (el frente de onda cuántica a nucleosíntesis de `cooling`). */
 export const FRONT_UNIFORM_FLOATS = 1;
 export const UNIFORM_COUNT =
@@ -35,6 +39,7 @@ export const UNIFORM_COUNT =
   18 +
   LAYER_UNIFORM_FLOATS +
   PHEN_UNIFORM_FLOATS +
+  IDENTITY_UNIFORM_FLOATS +
   8 +
   WEB_EDGES * 4 +
   WEB_LIGHTS * 3 +
@@ -80,6 +85,10 @@ export const UNIFORM_ORDER = [
   'pulseB',
   'phenA',
   'phenB',
+  'idA',
+  'idB',
+  'idC',
+  'idLights',
   'fxA',
   'fxB',
   'webEdges',
@@ -96,8 +105,10 @@ export const UNIFORM_ORDER = [
 export const LAYER_UNIFORM_AT = 12 + 18 + 18;
 /** Índice del primer float de `phenA`: lo escribe el renderer en cada frame (todo en 0, nada). */
 export const PHEN_UNIFORM_AT = LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS;
+/** Índice del primer float de `idA`: lo escribe el renderer en cada frame (todo en 0, nada). */
+export const IDENTITY_UNIFORM_AT = PHEN_UNIFORM_AT + PHEN_UNIFORM_FLOATS;
 /** Índice del primer float de `fxA` en el arreglo de uniformes. */
-export const FX_UNIFORM_AT = PHEN_UNIFORM_AT + PHEN_UNIFORM_FLOATS;
+export const FX_UNIFORM_AT = IDENTITY_UNIFORM_AT + IDENTITY_UNIFORM_FLOATS;
 /** Índice del primer float de `diskA`. */
 export const DISK_UNIFORM_AT =
   UNIFORM_COUNT -
@@ -121,7 +132,7 @@ export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
  *
  * La escena -1 es el vacío del prólogo (antes del Big Bang). Uniforms, en este orden: width, center (x, y), phase, heat, crunch, scene, fog, fromScene,
  * fromFog, dissolve, glow, palette (6 × rgb), fromPalette (6 × rgb), layerA, layerB, pulseA, pulseB,
- * phenA, phenB, fxA, fxB, webEdges, webLit, webA, diskA, bangA, bangB, crunchA.
+ * phenA, phenB, idA, idB, idC, idLights, fxA, fxB, webEdges, webLit, webA, diskA, bangA, bangB, crunchA.
  *
  * `layerA`, `layerB`, `pulseA` y `pulseB` son las capas por mejora (todo en 0, nada): las capas
  * modulan el propio fondo. layerA = (espuma, enfriamiento, nubes de gas, banda de galaxias) y
@@ -136,6 +147,13 @@ export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
  * celdas, segundos desde que apareció o desde el estallido). En la memoria de uniformes primero van
  * los `PHEN_LANES` phenA y después los `PHEN_LANES` phenB. Tipo 0: burbuja de espuma cuántica; 1:
  * destello de fusión; 2: nube que colapsa. Iluminan el propio fondo de su escena, como las capas.
+ *
+ * `idA`, `idB`, `idC` e `idLights[]` son las mejoras con identidad del frente 2 (todo en 0, nada), solo
+ * en la escena `layerB.x`. idA = (tres intensidades, pulso de compra); las intensidades son, en la
+ * cuántica, inflación, materialización y poros; en la nucleosíntesis, corrientes, islas y brasas; en la
+ * estelar, gas iluminado, remanentes y cúmulos. idB = (segundos de la oleada de poros, 0 = no hay; alto
+ * de la zona en celdas; fuerza del brote 0..1; libre) e idC = (origen x, y, destino x, y de la oleada).
+ * idLights = (x, y, fuerza) de cada brasa o estrella. Los números están en `cosmos/layers/identity.ts`.
  *
  * `fxA` y `fxB` son el fondo de las transiciones (en 0, la escena de siempre): fxA = (pulso de
  * brillo, radio de la onda, fuerza de la onda, oscurecimiento) y fxB = (calor, x e y del impacto, sol).
@@ -190,6 +208,10 @@ uniform float4 pulseA;
 uniform float4 pulseB;
 uniform float4 phenA[${PHEN_LANES}];
 uniform float4 phenB[${PHEN_LANES}];
+uniform float4 idA;
+uniform float4 idB;
+uniform float4 idC;
+uniform float3 idLights[${IDENTITY_LIGHTS}];
 uniform float4 fxA;
 uniform float4 fxB;
 uniform float4 webEdges[12];
@@ -371,6 +393,184 @@ float goldLight(float2 p) {
   return layerB.w * 0.1 * exp(-x * x) * swirl;
 }
 
+// Mejoras con identidad (frente 2). Nunca un anillo brillante, una estrella de cuatro puntas ni una
+// espiral: esas siluetas son de los fenómenos.
+// Punto (x, y) de 0..1 de la zona del cosmos, en celdas.
+float2 zoneAt(float2 q) {
+  return float2(width * q.x, center.y + (q.y - 0.5) * idB.y);
+}
+
+// Espuma en cascada: la oleada sale de la burbuja cazada y llega en 1,05 s a donde brota el eco.
+// Detrás del frente los poros quedan abiertos un momento.
+float poreWave(float2 p) {
+  float c = idB.x;
+  if (c <= 0.0 || c > 2.6) return 0.0;
+  float2 path = idC.zw - idC.xy;
+  float reach = max(length(path), 1.0);
+  float2 dir = path / reach;
+  float2 q = p - idC.xy;
+  float along = dot(q, dir);
+  float side = dot(q, float2(-dir.y, dir.x));
+  float behind = c * max(reach, 30.0) / 1.05 - length(q);
+  float edge = smoothstep(-5.0, 2.0, behind) * exp(-max(0.0, behind) / 26.0);
+  float lane = exp(-side * side / 420.0) * smoothstep(-14.0, 2.0, along)
+    * (1.0 - smoothstep(reach + 1.0, reach + 15.0, along));
+  return edge * (0.25 + 0.95 * lane) * (1.0 - smoothstep(1.5, 2.6, c));
+}
+
+// El hueco donde nace el eco: se abre justo antes de que aparezca su anillo.
+float poreNest(float2 p) {
+  float c = idB.x;
+  float o = smoothstep(0.75, 1.15, c) * (1.0 - smoothstep(1.3, 2.0, c));
+  if (o <= 0.0) return 0.0;
+  float rr = 13.0 * o;
+  return 1.0 - smoothstep(rr - 1.5, rr + 1.0, length(p - idC.zw));
+}
+
+// Poros: huecos oscuros sin borde, en grupos, que laten despacio; con open se agrandan.
+float poreHoles(float2 p, float open) {
+  float s = 0.0;
+  float2 g = floor(p / 11.0);
+  for (int i = 0; i < 9; ++i) {
+    float fi = float(i);
+    float2 o = g + float2(mod(fi, 3.0) - 1.0, floor(fi / 3.0) - 1.0);
+    float h = hash21(o);
+    float h2 = hash21(o + 9.1);
+    float2 c = (o + float2(0.2 + 0.6 * h, 0.2 + 0.6 * h2)) * 11.0;
+    float group = smoothstep(-0.25, 0.4, sin(o.x * 0.9 + layerB.y * ${cycles(23)})
+      * sin(o.y * 0.8 - layerB.y * ${cycles(19)} + 1.0));
+    // Cada poro late a su ritmo: un número entero de vueltas por período del reloj.
+    float beat = fract(layerB.y * floor(95.0 + 96.0 * h) / ${LAYER_TIME_PERIOD.toFixed(1)});
+    float rest = group * (0.65 + 0.2 * sin(6.28318 * (beat + h2)));
+    float rr = (2.2 + 3.0 * h2) * rest * (1.0 - min(1.0, open)) + (4.2 + 3.6 * h2) * min(1.1, open);
+    if (rr > 0.6) s = max(s, 1.0 - smoothstep(rr - 0.9, rr + 0.5, length(p - c)));
+  }
+  return s;
+}
+
+// Materialización: dónde cuaja el plasma ahora (zonas anchas que derivan despacio), 0..1.
+float matterZone(float2 p) {
+  float zone = 0.5 + 0.5 * sin(p.x * 0.06 + layerB.y * ${cycles(29)} + 1.5 * sin(p.y * 0.04 - layerB.y * ${cycles(19)}));
+  return smoothstep(0.25, 0.75, zone + idA.w * 1.7);
+}
+
+// Red de reacciones: columnas de calor que suben y serpentean.
+float furnaceCurrent(float2 p) {
+  float x = p.x * 0.11 + 1.1 * sin(p.y * 0.045 + layerB.y * ${cycles(172)})
+    + 0.5 * sin(p.y * 0.11 + layerB.y * ${cycles(286)});
+  float s = 0.5 + 0.5 * sin(x);
+  return s * s * s * (0.75 + 0.25 * sin(p.y * 0.2 + layerB.y * ${cycles(573)} + p.x * 0.1));
+}
+
+// Asimetría: islas de antimateria que arden en el borde, encogen y se apagan. x = cuerpo, y = borde.
+float2 antimatter(float2 p) {
+  float body = 0.0;
+  float rim = 0.0;
+  for (int i = 0; i < 4; ++i) {
+    float fi = float(i);
+    float k = layerB.y * 0.085 + fi * 0.25;
+    // 102 vueltas por período del reloj: el azar también da la vuelta.
+    float n = mod(floor(k), 102.0);
+    float f = fract(k);
+    float2 c = zoneAt(float2(0.12 + 0.76 * hash21(float2(n, fi)), 0.1 + 0.8 * hash21(float2(fi, n + 5.0))));
+    float big = 16.0 * smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.2, 1.0, f));
+    if (big > 1.0) {
+      float a = atan(p.y - c.y, p.x - c.x + 0.001);
+      float d = length(p - c) + 2.2 * sin(a * 3.0 + layerB.y * ${cycles(134)} + fi)
+        + 1.3 * sin(a * 5.0 - layerB.y * ${cycles(191)});
+      body = max(body, 1.0 - smoothstep(big - 2.5, big, d));
+      float x = (d - big) / 1.7;
+      rim = max(rim, exp(-x * x) * (0.75 + 0.25 * sin(a * 9.0 + layerB.y * ${cycles(1719)})));
+    }
+  }
+  return float2(body, rim);
+}
+
+// Litio primordial: el resplandor de las brasas.
+float emberGlow(float2 p) {
+  float g = 0.0;
+  for (int i = 0; i < ${IDENTITY_LIGHTS}; ++i) {
+    float3 e = idLights[i];
+    if (e.z > 0.0) {
+      float2 d = p - e.xy;
+      g += e.z * (0.85 + 0.15 * sin(layerB.y * ${cycles(248)} + float(i) * 2.1)) * exp(-dot(d, d) / 11.0);
+    }
+  }
+  return min(g, 1.0);
+}
+
+// Reionización: el gas que enciende cada estrella brillante.
+float starHalo(float2 p) {
+  float g = 0.0;
+  for (int i = 0; i < ${IDENTITY_LIGHTS}; ++i) {
+    float3 e = idLights[i];
+    if (e.z > 0.0) {
+      float2 d = p - e.xy;
+      float q = 10.5 * e.z;
+      g += exp(-dot(d, d) / (q * q));
+    }
+  }
+  return min(g, 1.2);
+}
+
+// Ondas de choque: cáscaras irregulares de supernova que crecen y se apagan.
+float remnantShells(float2 p) {
+  float g = 0.0;
+  for (int i = 0; i < 3; ++i) {
+    float fi = float(i);
+    float k = layerB.y * 0.085 + fi / 3.0;
+    float n = mod(floor(k), 102.0);
+    float f = fract(k);
+    float2 c = zoneAt(float2(0.18 + 0.64 * hash21(float2(n, fi + 2.0)), 0.15 + 0.7 * hash21(float2(fi, n + 9.0))));
+    float a = atan(p.y - c.y, p.x - c.x + 0.001);
+    float s = hash21(float2(n, fi)) * 6.28318;
+    float grown = 3.0 + 27.0 * sqrt(f);
+    float lump = 0.16 * sin(a * 3.0 + s) + 0.1 * sin(a * 5.0 - s * 2.0) + 0.05 * sin(a * 11.0 + s * 3.0);
+    float dist = length(p - c);
+    float d = dist - grown * (1.0 + lump);
+    float knot = 0.5 + 0.5 * sin(a * 8.0 + s + 1.5 * sin(a * 3.0 + s));
+    float shell = exp(-d * d / (d > 0.0 ? 2.5 : 14.0)) * (0.35 + 0.65 * knot * knot);
+    g += pow(1.0 - f, 1.1) * shell * 0.85 + exp(-dist * dist / 14.0) * 1.3 * max(0.0, 1.0 - f * 14.0);
+  }
+  return g;
+}
+
+// Brote estelar: la luz de los 5 cúmulos (los centros son los de CLUSTER_HOMES en layers/identity.ts).
+float clusterGlow(float2 p) {
+  float g = 0.0;
+  for (int i = 0; i < 5; ++i) {
+    float fi = float(i);
+    float2 c = fi < 0.5 ? float2(0.24, 0.2) : (fi < 1.5 ? float2(0.78, 0.3)
+      : (fi < 2.5 ? float2(0.3, 0.55) : (fi < 3.5 ? float2(0.72, 0.68) : float2(0.28, 0.85))));
+    float2 d = p - zoneAt(c);
+    g += exp(-dot(d, d) / 75.0) * (0.85 + 0.15 * sin(layerB.y * ${cycles(286)} + fi * 2.0));
+  }
+  return g;
+}
+
+// El fondo v de la escena id con sus mejoras con identidad.
+float identityLight(float id, float2 p, float v) {
+  if (id < 0.5) {
+    v = mix(v, v * 0.82 + 0.05, idA.x) * (1.0 - 0.18 * idA.y);
+    if (idA.z > 0.0) v *= 1.0 - 0.88 * idA.z * max(poreHoles(p, poreWave(p) + idA.w * 2.0), poreNest(p));
+  } else if (id < 1.5) {
+    if (idA.x > 0.0) v += idA.x * 0.42 * furnaceCurrent(p);
+    if (idA.y > 0.0) {
+      float2 q = antimatter(p);
+      v = mix(v, 0.2 + min(v, 0.6) * 0.42, idA.y * q.x) + idA.y * q.y * 0.45;
+    }
+    if (idA.z > 0.0) v += idA.z * emberGlow(p) * 0.16;
+  } else if (id < 2.5) {
+    if (idA.x > 0.0) v += starHalo(p) * idA.x * (0.14 + 0.12 * v);
+    if (idA.y > 0.0) v = v * (1.0 - 0.15 * idA.y) + idA.y * remnantShells(p);
+    if (idA.z > 0.0) {
+      float live = idB.z * idA.z;
+      v = v * (1.0 + 0.22 * live) + 0.05 * live + idA.z * clusterGlow(p) * (0.16 + 0.4 * idB.z);
+    }
+  }
+  return v + idA.w;
+}
+
 // Fenómeno (frente 1): una zona del propio fondo que respira y brilla, y estalla al cazarlo. b.y
 // elige el tipo: 0 burbuja de espuma, 1 destello de fusión, 2 nube que colapsa. Sin bucles ni enteros: cada carril le pasa sus dos float4.
 // Cada tipo tiene su silueta y su movimiento: la burbuja un anillo que late (PHEN_GAIN_RING, solo ella),
@@ -522,6 +722,57 @@ float layerLight(float id, float2 p) {
   return g;
 }
 
+// 0 sobre un fenómeno, 1 lejos: las mejoras nunca lo tiñen.
+float clearOfPhenomena(float2 p) {
+  float k = 1.0;
+  for (int i = 0; i < ${PHEN_LANES}; ++i) {
+    float4 a = phenA[i];
+    float4 b = phenB[i];
+    if (a.z > 0.0) k *= phenShade(p, a, b);
+  }
+  return smoothstep(0.55, 0.95, k);
+}
+
+// Rampas de los tintes, por nivel de brillo del fondo.
+float3 carmine(float level) {
+  return level < 1.5 ? float3(0.36, 0.04, 0.2) : (level < 2.5 ? float3(0.64, 0.07, 0.3)
+    : (level < 3.5 ? float3(0.95, 0.16, 0.42) : float3(1.0, 0.55, 0.66)));
+}
+float3 antiteal(float level) {
+  return level < 1.5 ? float3(0.03, 0.17, 0.2) : (level < 2.5 ? float3(0.07, 0.36, 0.38)
+    : (level < 3.5 ? float3(0.14, 0.6, 0.57) : float3(0.25, 0.88, 0.82)));
+}
+float3 litGas(float level) {
+  return level < 1.5 ? float3(0.05, 0.2, 0.32) : (level < 2.5 ? float3(0.08, 0.38, 0.48)
+    : (level < 3.5 ? float3(0.14, 0.62, 0.64) : float3(0.45, 0.93, 0.86)));
+}
+
+// Los tintes de las mejoras con identidad de la escena id, tramados con el umbral th de la celda. Se
+// apagan con el oscurecimiento de las transiciones y con la caída del Big Crunch.
+float3 identityTint(float id, float3 color, float level, float2 p, float th) {
+  float amount = (1.0 - crunch) * (1.0 - fxA.w);
+  if (amount <= 0.0) return color;
+  if (id < 0.5) {
+    // Las crestas del plasma cuajan: solo los niveles altos.
+    if (idA.y > 0.0 && level > 2.5 && amount * idA.y * matterZone(p) * clearOfPhenomena(p) > th) {
+      color = level > 4.5 ? float3(1.0, 0.82, 0.91)
+        : (level > 3.5 ? float3(1.0, 0.31, 0.6) : float3(0.62, 0.18, 0.55));
+    }
+  } else if (id < 1.5) {
+    if (idA.y > 0.0 || idA.z > 0.0) {
+      amount *= clearOfPhenomena(p);
+      float2 q = idA.y > 0.0 ? antimatter(p) : float2(0.0, 0.0);
+      if (amount * idA.y * q.x * (1.0 - q.y) > th) color = antiteal(level);
+      if (idA.z > 0.0 && amount * idA.z * emberGlow(p) * 1.2 > th) color = carmine(min(level, 3.0));
+    }
+  } else if (id < 2.5) {
+    if (idA.x > 0.0 && level > 0.5 && amount * idA.x * starHalo(p) * 1.25 * clearOfPhenomena(p) > th) {
+      color = litGas(level);
+    }
+  }
+  return color;
+}
+
 // Big Crunch: el punto de la escena que se ve en la celda p es uno girado y más lejano al centro (más giro
 // cerca del centro), así todo parece caer en espiral hacia él.
 float2 crunchWarp(float2 p) {
@@ -547,7 +798,9 @@ float crunchCore(float2 p) {
 float quantumField(float2 cell, float p) {
   float2 d = cell + 0.5 - center;
   float r = length(d) / width * (1.0 + crunch * 2.5);
-  float2 q = d * 0.17;
+  // Inflación cósmica: las formas del plasma quedan el doble de grandes.
+  float stretch = abs(layerB.x) < 0.5 ? 0.5 * idA.x : 0.0;
+  float2 q = d * 0.17 * (1.0 - stretch);
   float n = sin(q.x * 1.7 + sin(q.y * 2.3 + p * 2.1) * 1.6 + p * 1.3);
   n += sin(q.y * 2.1 - sin(q.x * 1.9 - p * 1.7) * 1.8 - p * 1.1);
   n += 0.6 * sin((q.x + q.y) * 3.4 + sin(r * 9.0 - p * 3.0) * 2.0 + p * 2.6);
@@ -617,6 +870,10 @@ float sceneValue(float id, float f, float2 cell0) {
   } else {
     float r = length(cell + 0.5 - center) / width;
     v = nebula(cell, phase) * 0.45 + max(0.0, 0.5 - r * 2.2);
+  }
+  // Mejoras con identidad: cambian el propio fondo de su escena, antes del calor y de los fenómenos.
+  if (idA.x + idA.y + idA.z > 0.0 && abs(id - layerB.x) < 0.5) {
+    v = mix(identityLight(id, cell + 0.5, v), v, crunch);
   }
   float hot = id < 1.5 ? 1.0 : 0.6;
   v = v * (1.0 - crunch * 0.6) + heat * 0.2 * hot + glow;
@@ -693,6 +950,12 @@ half4 main(float2 coord) {
   // Capa coolPalette (nucleosíntesis): la paleta se enfría hacia tonos fríos.
   if (layerA.y > 0.0 && abs((old ? fromScene : scene) - layerB.x) < 0.5) {
     color = mix(color, float3(0.45, 0.72, 0.95) * (0.3 + 0.7 * level / 5.0), layerA.y * 0.25);
+  }
+  // Mejoras con identidad: materia, antimateria, brasas y gas iluminado tiñen el fondo de su escena.
+  if (idA.x + idA.y + idA.z > 0.0 && !nuc && abs(eraId - layerB.x) < 0.5) {
+    float2 idCell = shaken;
+    if (crunchA.x > 0.0 || crunchA.y > 0.0) idCell = crunchWarp(shaken);
+    color = identityTint(eraId, color, level, idCell + 0.5, threshold);
   }
   // Big Crunch: la paleta de la era se enrojece.
   if (crunchA.z > 0.0) {

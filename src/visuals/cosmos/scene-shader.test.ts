@@ -7,6 +7,8 @@ import {
   DISK_UNIFORM_AT,
   DISK_UNIFORM_FLOATS,
   FX_UNIFORM_AT,
+  IDENTITY_UNIFORM_AT,
+  IDENTITY_UNIFORM_FLOATS,
   LAYER_TIME_PERIOD,
   LAYER_UNIFORM_AT,
   LAYER_UNIFORM_FLOATS,
@@ -66,7 +68,7 @@ describe('cosmos shader uniforms', () => {
     expect(declared().map((u) => u.name)).toEqual([...UNIFORM_ORDER]);
   });
 
-  it('put the layer block and then the phenomenon block right before the transition blocks', () => {
+  it('put the layer, phenomenon and identity blocks, in that order, right before the transition blocks', () => {
     const list = declared();
     const at = list.findIndex((u) => u.name === 'layerA');
     expect(list.slice(0, at).reduce((n, u) => n + u.floats, 0)).toBe(LAYER_UNIFORM_AT);
@@ -80,8 +82,12 @@ describe('cosmos shader uniforms', () => {
     expect(LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS).toBe(PHEN_UNIFORM_AT);
     expect(list.slice(at + 4, at + 6).map((u) => u.name)).toEqual(['phenA', 'phenB']);
     expect(list.slice(at + 4, at + 6).reduce((n, u) => n + u.floats, 0)).toBe(PHEN_UNIFORM_FLOATS);
-    expect(PHEN_UNIFORM_AT + PHEN_UNIFORM_FLOATS).toBe(FX_UNIFORM_AT);
-    expect(list[at + 6].name).toBe('fxA');
+    expect(PHEN_UNIFORM_AT + PHEN_UNIFORM_FLOATS).toBe(IDENTITY_UNIFORM_AT);
+    const identity = list.slice(at + 6, at + 10);
+    expect(identity.map((u) => u.name)).toEqual(['idA', 'idB', 'idC', 'idLights']);
+    expect(identity.reduce((n, u) => n + u.floats, 0)).toBe(IDENTITY_UNIFORM_FLOATS);
+    expect(IDENTITY_UNIFORM_AT + IDENTITY_UNIFORM_FLOATS).toBe(FX_UNIFORM_AT);
+    expect(list[at + 10].name).toBe('fxA');
   });
 
   it('add up to UNIFORM_COUNT and the transition blocks come last', () => {
