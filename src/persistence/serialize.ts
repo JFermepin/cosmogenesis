@@ -10,11 +10,13 @@ import {
   PERMANENT_UPGRADE_IDS,
   PHENOMENA_SEEN_LIMIT,
   PHENOMENON,
+  PHENOMENON_ECHO,
   PHENOMENON_SLOTS,
   PROJECT_IDS,
   RESOURCE_IDS,
   TIERED_UPGRADES,
   TIERED_UPGRADE_IDS,
+  UPGRADES,
   UPGRADE_IDS,
   archetypeFor,
   createInitialPrestige,
@@ -29,6 +31,7 @@ import {
   type EraId,
   type GameState,
   type MilestoneId,
+  type PendingEcho,
   type TieredUpgradeId,
 } from '@/engine';
 import { CURRENT_SAVE_VERSION } from './migrations';
@@ -63,9 +66,12 @@ export interface SerializedState {
     playTimeSeconds: number;
     starsProduced: string;
     lastBurstAt: number | null;
-    phenomena: { era: string; appearedAt: number; n: number; slot: number }[];
+    phenomena: { era: string; appearedAt: number; n: number; slot: number; echo: boolean }[];
     nextPhenomenonAt: number | null;
     phenomenaSeen: number;
+    echoes: { era: string; at: number; slot: number }[];
+    phenomenonTraces: Record<string, number>;
+    surgeEndsAt: Record<string, number>;
   };
   prestige: {
     singularities: string;
@@ -123,6 +129,9 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         phenomena: state.stats.phenomena.map((p) => ({ ...p })),
         nextPhenomenonAt: state.stats.nextPhenomenonAt,
         phenomenaSeen: state.stats.phenomenaSeen,
+        echoes: state.stats.echoes.map((e) => ({ ...e })),
+        phenomenonTraces: { ...state.stats.phenomenonTraces },
+        surgeEndsAt: { ...state.stats.surgeEndsAt },
       },
       prestige: {
         singularities: str(prestige.singularities),
@@ -261,9 +270,61 @@ function phenomenaFrom(
     if (typeof slot !== 'number' || !Number.isInteger(slot)) continue;
     if (slot < 0 || slot >= PHENOMENON_SLOTS) continue;
     if (kept.some((p) => p.n === n || p.slot === slot)) continue;
-    kept.push({ era, appearedAt: at, n, slot });
+    // Un guardado de antes de los ecos no trae `echo`: era uno normal.
+    kept.push({ era, appearedAt: at, n, slot, echo: item.echo === true });
   }
   return kept;
+}
+
+/**
+ * Los ecos por brotar, con el mismo criterio que los visibles: el que no tiene sentido (era
+ * desconocida, hora inválida o más lejos que su demora, cuadrante ocupado, o de más) se descarta.
+ */
+function echoesFrom(
+  raw: unknown,
+  playTimeSeconds: number,
+  visible: readonly ActivePhenomenon[],
+): readonly PendingEcho[] {
+  if (!Array.isArray(raw)) return [];
+  const kept: PendingEcho[] = [];
+  for (const item of raw) {
+    if (visible.length + kept.length >= PHENOMENON.maxVisible) break;
+    if (!isRecord(item)) continue;
+    const era = ERA_IDS.find((id) => id === item.era);
+    const { at, slot } = item;
+    if (era === undefined || typeof at !== 'number' || !Number.isFinite(at)) continue;
+    if (at < 0 || at > playTimeSeconds + PHENOMENON_ECHO.delaySeconds) continue;
+    if (typeof slot !== 'number' || !Number.isInteger(slot)) continue;
+    if (slot < 0 || slot >= PHENOMENON_SLOTS) continue;
+    if ([...visible, ...kept].some((p) => p.slot === slot)) continue;
+    kept.push({ era, at, slot });
+  }
+  return kept;
+}
+
+/** Trazas por era: si no es un entero ≥ 0, 0. Lo que pase del tope de la mejora vuelve al tope. */
+function tracesFrom(raw: unknown): Record<EraId, number> {
+  const counts = eraCounts();
+  if (!isRecord(raw)) return counts;
+  for (const id of UPGRADE_IDS) {
+    const effect = UPGRADES[id].effect;
+    if (effect.type !== 'phenomenonTrace') continue;
+    counts[effect.era] = Math.min(effect.maxCatches, countOrZero(raw[effect.era]));
+  }
+  return counts;
+}
+
+/** Fin del brote de cada era: una hora inválida, o más lejos de lo que dura uno, es "sin brote". */
+function surgesFrom(raw: unknown, playTimeSeconds: number): Record<EraId, number> {
+  const ends = eraCounts();
+  if (!isRecord(raw)) return ends;
+  for (const id of UPGRADE_IDS) {
+    const effect = UPGRADES[id].effect;
+    if (effect.type !== 'phenomenonSurge') continue;
+    const at = timeOrNull(raw[effect.era]) ?? 0;
+    ends[effect.era] = at <= playTimeSeconds + effect.seconds ? at : 0;
+  }
+  return ends;
 }
 
 /** Un tiempo opcional: si no es un número finito ≥ 0, null (se reprograma solo). */
@@ -353,6 +414,7 @@ function decodeState(raw: unknown): GameState {
   }
   // Una ráfaga "en el futuro" (reloj de juego que retrocedió) se repara como sin ráfaga.
   const lastBurstAt = typeof burst === 'number' && burst <= playTimeSeconds ? burst : null;
+  const phenomena = phenomenaFrom(stats.phenomena, playTimeSeconds, phenomenaSeen);
   return {
     // Si falta, se repara como hecho: nunca mostrar el prólogo en medio de una partida.
     bigBangDone: bool(raw.bigBangDone, true),
@@ -371,9 +433,12 @@ function decodeState(raw: unknown): GameState {
       playTimeSeconds,
       starsProduced: decimalOr(stats.starsProduced, fresh.stats.starsProduced),
       lastBurstAt,
-      phenomena: phenomenaFrom(stats.phenomena, playTimeSeconds, phenomenaSeen),
+      phenomena,
       nextPhenomenonAt: timeOrNull(stats.nextPhenomenonAt),
       phenomenaSeen,
+      echoes: echoesFrom(stats.echoes, playTimeSeconds, phenomena),
+      phenomenonTraces: tracesFrom(stats.phenomenonTraces),
+      surgeEndsAt: surgesFrom(stats.surgeEndsAt, playTimeSeconds),
     },
     prestige: decodePrestige(raw.prestige),
   };

@@ -98,7 +98,13 @@ describe('playStep', () => {
   });
 
   it('catches the odd-numbered phenomena, one by one, deterministically', () => {
-    const shown = (n: number) => ({ era: 'quantum' as const, appearedAt: 0, n, slot: 0 });
+    const shown = (n: number) => ({
+      era: 'quantum' as const,
+      appearedAt: 0,
+      n,
+      slot: 0,
+      echo: false,
+    });
     expect(catchesPhenomenon(shown(1))).toBe(true);
     expect(catchesPhenomenon(shown(2))).toBe(false);
     expect(catchesPhenomenon(shown(3))).toBe(true);

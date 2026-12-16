@@ -97,6 +97,44 @@ describe('content integrity', () => {
     ]);
   });
 
+  it('each era with generators has three identity upgrades, the last ones of the era', () => {
+    const identity = [
+      'generatorSynergy',
+      'generatorCostGrowth',
+      'phenomenonEcho',
+      'phenomenonTrace',
+      'phenomenonSurge',
+    ];
+    for (const era of ['quantum', 'nucleosynthesis', 'stellar'] as const) {
+      const ids = UPGRADE_IDS.filter((id) => UPGRADES[id].era === era);
+      const own = ids.filter((id) => identity.includes(UPGRADES[id].effect.type));
+      expect(own).toHaveLength(3);
+      expect(ids.slice(-3)).toEqual(own);
+    }
+  });
+
+  it('identity effects make sense: positive bonuses, cheaper growth, own-era phenomena', () => {
+    for (const id of UPGRADE_IDS) {
+      const { effect, era } = UPGRADES[id];
+      if (effect.type === 'generatorSynergy') {
+        expect(effect.perUnit).toBeGreaterThan(0);
+        expect(effect.source).not.toBe(effect.target);
+      } else if (effect.type === 'generatorCostGrowth') {
+        expect(D(effect.growth).gt(1)).toBe(true);
+        expect(D(effect.growth).lt(GENERATORS[effect.generator].cost.growth)).toBe(true);
+      } else if (effect.type === 'phenomenonTrace') {
+        expect(effect.era).toBe(era);
+        expect(effect.perCatch).toBeGreaterThan(0);
+        expect(Number.isInteger(effect.maxCatches) && effect.maxCatches > 0).toBe(true);
+      } else if (effect.type === 'phenomenonSurge') {
+        expect(effect.era).toBe(era);
+        expect(effect.seconds).toBeGreaterThan(0);
+      } else if (effect.type === 'phenomenonEcho') {
+        expect(effect.era).toBe(era);
+      }
+    }
+  });
+
   it('milestones are keyed by id, with exactly one recombination and one mvpComplete event', () => {
     for (const id of MILESTONE_IDS) expect(MILESTONES[id].id).toBe(id);
     const events = MILESTONE_IDS.map((id) => MILESTONES[id].event).filter(Boolean);

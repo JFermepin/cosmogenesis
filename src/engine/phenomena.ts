@@ -153,7 +153,7 @@ export function advancePhenomena(state: GameState, dt: number): GameState {
     seen += 1;
     const slot = visible.length < PHENOMENON.maxVisible ? freeSlot(state, visible, seen) : null;
     // Sin lugar, este se pierde igual: cuenta como aparecido y se programa el siguiente.
-    if (slot !== null) visible = [...visible, { era, appearedAt: now, n: seen, slot }];
+    if (slot !== null) visible = [...visible, { era, appearedAt: now, n: seen, slot, echo: false }];
     next = now + delayAfter(state, seen);
   }
   if (visible === phenomena && next === nextPhenomenonAt && seen === phenomenaSeen) return state;

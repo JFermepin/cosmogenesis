@@ -1,4 +1,4 @@
-import { PHENOMENON, PHENOMENON_SLOTS } from './content';
+import { PHENOMENON, PHENOMENON_ECHO, PHENOMENON_SLOTS } from './content';
 import { D } from './decimal';
 import { createInitialState, type GameState } from './state';
 import { makeState } from './testing';
@@ -189,7 +189,7 @@ describe('phenomena invariants', () => {
       ...s,
       stats: { ...s.stats, playTimeSeconds: 50, phenomenaSeen: seen, phenomena },
     });
-    const ok = { era: 'quantum', appearedAt: 45, n: 1, slot: 0 } as const;
+    const ok = { era: 'quantum', appearedAt: 45, n: 1, slot: 0, echo: false } as const;
     expect(isStateValid(withPhenomena([]))).toBe(true);
     expect(
       isStateValid(withPhenomena([ok, { ...ok, n: 2, slot: 1 }, { ...ok, n: 3, slot: 3 }])),
@@ -212,6 +212,26 @@ describe('phenomena invariants', () => {
       slot: i,
     }));
     expect(isStateValid(withPhenomena(many, many.length))).toBe(false);
+    // Ecos: en su demora, en un cuadrante libre y sin pasar el tope de lugares.
+    const withEchoes = (echoes: GameState['stats']['echoes']): GameState => ({
+      ...withPhenomena([ok]),
+      stats: { ...withPhenomena([ok]).stats, echoes },
+    });
+    const echo = { era: 'quantum', at: 50 + PHENOMENON_ECHO.delaySeconds, slot: 1 } as const;
+    expect(isStateValid(withEchoes([echo]))).toBe(true);
+    expect(isStateValid(withEchoes([echo, { ...echo, slot: 2 }]))).toBe(true);
+    expect(isStateValid(withEchoes([{ ...echo, slot: ok.slot }]))).toBe(false);
+    expect(isStateValid(withEchoes([echo, echo]))).toBe(false);
+    expect(isStateValid(withEchoes([{ ...echo, at: 60 }]))).toBe(false);
+    expect(isStateValid(withEchoes([{ ...echo, at: NaN }]))).toBe(false);
+    expect(isStateValid(withEchoes([{ ...echo, slot: PHENOMENON_SLOTS }]))).toBe(false);
+    expect(isStateValid(withEchoes([1, 2, 3].map((slot) => ({ ...echo, slot }))))).toBe(false);
+    for (const key of ['phenomenonTraces', 'surgeEndsAt'] as const) {
+      for (const bad of [-1, NaN, Infinity]) {
+        const stats = { ...s.stats, [key]: { ...s.stats[key], stellar: bad } };
+        expect(isStateValid({ ...s, stats })).toBe(false);
+      }
+    }
     expect(
       isStateValid({
         ...s,

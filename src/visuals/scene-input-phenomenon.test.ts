@@ -58,7 +58,7 @@ function busy(appearedAt: number, now: number, era: 'quantum' | 'nucleosynthesis
     stats: {
       ...s.stats,
       playTimeSeconds: now,
-      phenomena: [{ era, appearedAt, n: 1, slot: 0 }],
+      phenomena: [{ era, appearedAt, n: 1, slot: 0, echo: false }],
       phenomenaSeen: 1,
     },
   } as GameState;
@@ -108,7 +108,7 @@ describe('scenePhenomenon', () => {
       ...busy(33, 40),
       stats: {
         ...busy(33, 40).stats,
-        phenomena: [{ era: 'stellar' as const, appearedAt: 33, n: 1, slot: 0 }],
+        phenomena: [{ era: 'stellar' as const, appearedAt: 33, n: 1, slot: 0, echo: false }],
       },
     };
     expect(scenePhenomenon(early)).toBeNull();
@@ -123,7 +123,7 @@ describe('scenePhenomenon in the planet era', () => {
       stats: {
         ...s.stats,
         playTimeSeconds: 40,
-        phenomena: [{ era: 'stellar' as const, appearedAt: 35, n: 1, slot: 0 }],
+        phenomena: [{ era: 'stellar' as const, appearedAt: 35, n: 1, slot: 0, echo: false }],
         phenomenaSeen: 1,
       },
     } as GameState;
@@ -134,7 +134,7 @@ describe('scenePhenomenon in the planet era', () => {
       ...state,
       stats: {
         ...state.stats,
-        phenomena: [{ era: 'quantum' as const, appearedAt: 35, n: 1, slot: 0 }],
+        phenomena: [{ era: 'quantum' as const, appearedAt: 35, n: 1, slot: 0, echo: false }],
       },
     };
     expect(scenePhenomenon(old)).toEqual(expect.objectContaining({ era: 'quantum' }));
@@ -151,9 +151,9 @@ describe('scenePhenomena with several at once', () => {
         playTimeSeconds: 40,
         phenomenaSeen: 3,
         phenomena: [
-          { era: 'quantum' as const, appearedAt: 35, n: 4, slot: 2 },
-          { era: 'stellar' as const, appearedAt: 36, n: 5, slot: 0 },
-          { era: 'quantum' as const, appearedAt: 37, n: 6, slot: 3 },
+          { era: 'quantum' as const, appearedAt: 35, n: 4, slot: 2, echo: false },
+          { era: 'stellar' as const, appearedAt: 36, n: 5, slot: 0, echo: false },
+          { era: 'quantum' as const, appearedAt: 37, n: 6, slot: 3, echo: false },
         ],
       },
     } as GameState;

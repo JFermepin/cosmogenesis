@@ -64,8 +64,27 @@ function stripV2Fields(envelope: Record<string, any>): void {
   delete envelope.state.stats.lastBurstAt;
 }
 
+/**
+ * Campos del frente 2 (la versión sigue en 3): un guardado anterior no los trae y se completan con
+ * su valor por defecto.
+ */
+function stripIdentityFields(envelope: Record<string, any>): void {
+  const { stats } = envelope.state;
+  expect(stats.echoes).toEqual([]);
+  delete stats.echoes;
+  for (const key of ['phenomenonTraces', 'surgeEndsAt']) {
+    expect(stats[key]).toEqual({ quantum: 0, nucleosynthesis: 0, stellar: 0, planet: 0 });
+    delete stats[key];
+  }
+  for (const p of stats.phenomena ?? []) {
+    expect(p.echo).toBe(false);
+    delete p.echo;
+  }
+}
+
 /** Campos que la v3 agrega a un guardado v1 o v2 (con el Big Bang hecho); no estaban en el fixture. */
 function stripV3Fields(envelope: Record<string, any>): void {
+  stripIdentityFields(envelope);
   expect(envelope.state.upgrades).toContain('redHot');
   envelope.state.upgrades = envelope.state.upgrades.filter((id: string) => id !== 'redHot');
   expect(envelope.state.stats.phenomena).toEqual([]);
@@ -197,8 +216,8 @@ describe('save v3 fixture', () => {
   it('loads the phenomena, the counters and the autobuy preference', () => {
     const { loaded } = roundTrip(fixtureV3);
     expect(loaded.state.stats.phenomena).toEqual([
-      { era: 'stellar', appearedAt: 3590, n: 6, slot: 2 },
-      { era: 'stellar', appearedAt: 3595, n: 7, slot: 0 },
+      { era: 'stellar', appearedAt: 3590, n: 6, slot: 2, echo: false },
+      { era: 'stellar', appearedAt: 3595, n: 7, slot: 0, echo: false },
     ]);
     expect(loaded.state.stats.nextPhenomenonAt).toBe(3640);
     expect(loaded.state.stats.phenomenaSeen).toBe(7);
@@ -216,6 +235,7 @@ describe('save v3 fixture', () => {
     const fixture = JSON.parse(JSON.stringify(fixtureV3));
     const { reEncoded } = roundTrip(fixtureV3);
     dropUnlocked(reEncoded, fixture);
+    stripIdentityFields(reEncoded);
     expect(reEncoded).toEqual(fixture);
   });
 });

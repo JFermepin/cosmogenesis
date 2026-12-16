@@ -59,6 +59,33 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     effect: { type: 'generatorMultiplier', generator: 'confinement', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'confinement', count: 5 },
   },
+  // Mejoras con identidad (frente 2): cada era suma una que abarata, encadena o une generadores.
+  cosmicInflation: {
+    id: 'cosmicInflation',
+    era: 'quantum',
+    cost: { resource: 'energy', amount: 2500 },
+    effect: { type: 'generatorCostGrowth', generator: 'fluctuation', growth: 1.13 },
+    unlock: { type: 'generatorAtLeast', generator: 'fluctuation', count: 15 },
+  },
+  foamCascade: {
+    id: 'foamCascade',
+    era: 'quantum',
+    cost: { resource: 'hadron', amount: 600 },
+    effect: { type: 'phenomenonEcho', era: 'quantum' },
+    unlock: { type: 'upgradeOwned', upgrade: 'quantumFoamBursts' },
+  },
+  materialization: {
+    id: 'materialization',
+    era: 'quantum',
+    cost: { resource: 'quark', amount: 1200 },
+    effect: {
+      type: 'generatorSynergy',
+      source: 'fluctuation',
+      target: 'quarkField',
+      perUnit: 0.01,
+    },
+    unlock: { type: 'generatorAtLeast', generator: 'fluctuation', count: 25 },
+  },
   // Escalera de la nucleosíntesis. La autocompra se cobra en hidrógeno: en átomos retrasaba
   // ~6 min la compra de la era estelar (que también se paga en átomos).
   deuteriumSpark: {
@@ -116,6 +143,37 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     cost: { resource: 'atom', amount: 3750 },
     effect: { type: 'eraMultiplier', era: 'nucleosynthesis', factor: 2 },
     unlock: { type: 'resourceAtLeast', resource: 'atom', amount: 1500 },
+  },
+  baryonAsymmetry: {
+    id: 'baryonAsymmetry',
+    era: 'nucleosynthesis',
+    cost: { resource: 'atom', amount: 1500 },
+    effect: {
+      type: 'generatorSynergy',
+      source: 'heliumSynthesis',
+      target: 'confinement',
+      perUnit: 0.02,
+    },
+    unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 15 },
+  },
+  reactionNetwork: {
+    id: 'reactionNetwork',
+    era: 'nucleosynthesis',
+    cost: { resource: 'helium', amount: 12000 },
+    effect: {
+      type: 'generatorSynergy',
+      source: 'protonCapture',
+      target: 'heliumSynthesis',
+      perUnit: 0.01,
+    },
+    unlock: { type: 'generatorAtLeast', generator: 'protonCapture', count: 25 },
+  },
+  primordialLithium: {
+    id: 'primordialLithium',
+    era: 'nucleosynthesis',
+    cost: { resource: 'helium', amount: 60000 },
+    effect: { type: 'phenomenonTrace', era: 'nucleosynthesis', perCatch: 0.01, maxCatches: 25 },
+    unlock: { type: 'upgradeOwned', upgrade: 'fusionFlashes' },
   },
   // Escalera estelar. Los pasos 3 y 4 se abren por cantidad de un generador y no por saldo: el
   // jugador gasta todo lo que tiene, así que un umbral de saldo alto no se alcanza nunca.
@@ -181,6 +239,32 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     cost: { resource: 'oxygen', amount: 1800 },
     effect: { type: 'eraMultiplier', era: 'stellar', factor: 2 },
     unlock: { type: 'resourceAtLeast', resource: 'oxygen', amount: 900 },
+  },
+  shockWaves: {
+    id: 'shockWaves',
+    era: 'stellar',
+    cost: { resource: 'heavyElement', amount: 80 },
+    effect: { type: 'generatorSynergy', source: 'supernova', target: 'gasCloud', perUnit: 0.03 },
+    unlock: { type: 'generatorAtLeast', generator: 'supernova', count: 5 },
+  },
+  reionization: {
+    id: 'reionization',
+    era: 'stellar',
+    cost: { resource: 'star', amount: 2000 },
+    effect: {
+      type: 'generatorSynergy',
+      source: 'stellarCollapse',
+      target: 'recombination',
+      perUnit: 0.02,
+    },
+    unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 15 },
+  },
+  starburst: {
+    id: 'starburst',
+    era: 'stellar',
+    cost: { resource: 'star', amount: 20000 },
+    effect: { type: 'phenomenonSurge', era: 'stellar', factor: 2, seconds: 20 },
+    unlock: { type: 'upgradeOwned', upgrade: 'collapsingClouds' },
   },
   rProcess: {
     id: 'rProcess',

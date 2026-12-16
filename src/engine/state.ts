@@ -64,6 +64,15 @@ export interface ActivePhenomenon {
   n: number;
   /** Cuadrante que ocupa, 0..PHENOMENON_SLOTS - 1. Dos visibles nunca comparten. */
   slot: number;
+  /** Lo hizo brotar otro fenómeno cazado: paga `PHENOMENON_ECHO.rewardSeconds` y no encadena. */
+  echo: boolean;
+}
+
+/** Un eco que todavía no brotó: su cuadrante queda reservado hasta `at` (tiempo de juego). */
+export interface PendingEcho {
+  era: EraId;
+  at: number;
+  slot: number;
 }
 
 export interface GameState {
@@ -101,6 +110,12 @@ export interface GameState {
     nextPhenomenonAt: number | null;
     /** Fenómenos que aparecieron en este universo (semilla de la espera y del lugar). */
     phenomenaSeen: number;
+    /** Ecos por brotar: con los visibles, nunca más de `PHENOMENON.maxVisible`. */
+    echoes: readonly PendingEcho[];
+    /** Fenómenos cazados por era desde que se compró su mejora `phenomenonTrace` (con su tope). */
+    phenomenonTraces: Readonly<Record<EraId, number>>;
+    /** Cuándo termina el brote de cada era (tiempo de juego); 0 si no hubo. */
+    surgeEndsAt: Readonly<Record<EraId, number>>;
   };
   prestige: PrestigeState;
   /** false hasta detonar el Big Bang (prólogo); el Big Crunch lo vuelve a false. */
@@ -168,6 +183,9 @@ export function createInitialState(): GameState {
       phenomena: [],
       nextPhenomenonAt: null,
       phenomenaSeen: 0,
+      echoes: [],
+      phenomenonTraces: eraCounts(),
+      surgeEndsAt: eraCounts(),
     },
     prestige: createInitialPrestige(),
     bigBangDone: false,

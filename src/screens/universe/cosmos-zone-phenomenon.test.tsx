@@ -113,6 +113,7 @@ function withThree(): GameState {
         appearedAt: 36 + i,
         n: i + 1,
         slot,
+        echo: false,
       })),
     },
   };

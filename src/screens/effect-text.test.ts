@@ -1,4 +1,11 @@
-import { PERMANENT_UPGRADES, UPGRADES, D, type Decimal } from '@/engine';
+import {
+  GENERATORS,
+  PERMANENT_UPGRADES,
+  PHENOMENON_ECHO,
+  UPGRADES,
+  D,
+  type Decimal,
+} from '@/engine';
 import { formatNumber } from '@/utils/format-number';
 import { effectText } from './effect-text';
 
@@ -36,6 +43,41 @@ describe('effectText', () => {
     expect(effectText(effect, (v) => formatNumber(v, ',')).value).toBe('15');
     // Y el ahorro de un arquetipo (1 − 0,7) · 100 = 30,000000000000004 se ve "30".
     expect(formatNumber(D(1).sub(0.7).mul(100), ',')).toBe('30');
+  });
+});
+
+describe('effectText for the upgrades with identity', () => {
+  it('shows synergies and traces as a percentage, with the cap of the traces', () => {
+    const synergy = UPGRADES.shockWaves.effect;
+    if (synergy.type !== 'generatorSynergy') throw new Error('content changed');
+    expect(effectText(synergy, plain)).toEqual({ value: plain(D(synergy.perUnit).mul(100)) });
+    const trace = UPGRADES.primordialLithium.effect;
+    if (trace.type !== 'phenomenonTrace') throw new Error('content changed');
+    expect(effectText(trace, plain)).toEqual({
+      value: plain(D(trace.perCatch).mul(100)),
+      limit: plain(D(trace.perCatch).mul(trace.maxCatches).mul(100)),
+    });
+  });
+
+  it('shows the new cost growth next to the one it replaces', () => {
+    const effect = UPGRADES.cosmicInflation.effect;
+    if (effect.type !== 'generatorCostGrowth') throw new Error('content changed');
+    expect(effectText(effect, plain)).toEqual({
+      value: plain(D(effect.growth)),
+      base: plain(D(GENERATORS[effect.generator].cost.growth)),
+    });
+  });
+
+  it('shows what an echo pays, and the factor and length of a surge', () => {
+    expect(effectText(UPGRADES.foamCascade.effect, plain)).toEqual({
+      value: String(PHENOMENON_ECHO.rewardSeconds),
+    });
+    const surge = UPGRADES.starburst.effect;
+    if (surge.type !== 'phenomenonSurge') throw new Error('content changed');
+    expect(effectText(surge, plain)).toEqual({
+      value: String(surge.factor),
+      seconds: String(surge.seconds),
+    });
   });
 });
 

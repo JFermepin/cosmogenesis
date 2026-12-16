@@ -78,7 +78,9 @@ describe('createPhenomenonCatch', () => {
       ...s,
       stats: {
         ...s.stats,
-        phenomena: [{ era: 'stellar', appearedAt: s.stats.playTimeSeconds, n: 1, slot: 0 }],
+        phenomena: [
+          { era: 'stellar', appearedAt: s.stats.playTimeSeconds, n: 1, slot: 0, echo: false },
+        ],
         phenomenaSeen: 1,
       },
     };
@@ -117,7 +119,7 @@ describe('catching in the planet era', () => {
       stats: {
         ...base.stats,
         playTimeSeconds: 40,
-        phenomena: [{ era: 'stellar', appearedAt: 35, n: 1, slot: 0 }],
+        phenomena: [{ era: 'stellar', appearedAt: 35, n: 1, slot: 0, echo: false }],
         phenomenaSeen: 1,
       },
     };
@@ -143,9 +145,9 @@ describe('catching with several phenomena visible', () => {
         phenomenaSeen: 3,
         phenomena: [
           // De una era que la escena cuántica no dibuja: no se ve ni se caza.
-          { era: 'stellar', appearedAt: 35, n: 1, slot: 0 },
-          { era: 'quantum', appearedAt: 36, n: 2, slot: 1 },
-          { era: 'quantum', appearedAt: 37, n: 3, slot: 3 },
+          { era: 'stellar', appearedAt: 35, n: 1, slot: 0, echo: false },
+          { era: 'quantum', appearedAt: 36, n: 2, slot: 1, echo: false },
+          { era: 'quantum', appearedAt: 37, n: 3, slot: 3, echo: false },
         ],
       },
     };
@@ -226,7 +228,7 @@ describe('the burst event carries the quadrant of the caught phenomenon', () => 
         ...base.stats,
         playTimeSeconds: 40,
         phenomenaSeen: 1,
-        phenomena: [{ era: 'quantum', appearedAt: 36, n: 1, slot: 3 }],
+        phenomena: [{ era: 'quantum', appearedAt: 36, n: 1, slot: 3, echo: false }],
       },
     };
     resetGameStore(s);

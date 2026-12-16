@@ -579,8 +579,8 @@ describe('frente 1 actions', () => {
       stats: {
         ...makeState().stats,
         phenomena: [
-          { era: 'quantum', appearedAt: 0, n: 1, slot: 0 },
-          { era: 'quantum', appearedAt: 0, n: 2, slot: 3 },
+          { era: 'quantum', appearedAt: 0, n: 1, slot: 0, echo: false },
+          { era: 'quantum', appearedAt: 0, n: 2, slot: 3, echo: false },
         ],
         phenomenaSeen: 2,
       },

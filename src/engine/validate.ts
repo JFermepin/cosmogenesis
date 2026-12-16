@@ -6,13 +6,14 @@ import {
   PERMANENT_UPGRADE_IDS,
   PHENOMENA_SEEN_LIMIT,
   PHENOMENON,
+  PHENOMENON_ECHO,
   PHENOMENON_SLOTS,
   TIERED_UPGRADES,
   TIERED_UPGRADE_IDS,
   type TieredUpgradeId,
 } from './content';
 import { isValidDecimal, type Decimal } from './decimal';
-import type { ActivePhenomenon, GameState } from './state';
+import type { ActivePhenomenon, GameState, PendingEcho } from './state';
 
 function allValidAndNonNegative(values: Decimal[]): boolean {
   return values.every((v) => isValidDecimal(v) && v.gte(0));
@@ -61,16 +62,41 @@ function visiblePhenomenaValid(
         p.n <= seen &&
         Number.isInteger(p.slot) &&
         p.slot >= 0 &&
-        p.slot < PHENOMENON_SLOTS,
+        p.slot < PHENOMENON_SLOTS &&
+        typeof p.echo === 'boolean',
     ) &&
     new Set(phenomena.map((p) => p.n)).size === phenomena.length &&
     new Set(phenomena.map((p) => p.slot)).size === phenomena.length
   );
 }
 
+/** Ecos por brotar: eras conocidas, a tiempo, y sin pisar el lugar ni el cuadrante de otro. */
+function echoesValid(
+  echoes: readonly PendingEcho[],
+  phenomena: readonly ActivePhenomenon[],
+  playTimeSeconds: number,
+): boolean {
+  const slots = [...phenomena, ...echoes].map((p) => p.slot);
+  return (
+    slots.length <= PHENOMENON.maxVisible &&
+    new Set(slots).size === slots.length &&
+    echoes.every(
+      (e) =>
+        ERA_IDS.includes(e.era) &&
+        Number.isFinite(e.at) &&
+        e.at >= 0 &&
+        e.at <= playTimeSeconds + PHENOMENON_ECHO.delaySeconds &&
+        Number.isInteger(e.slot) &&
+        e.slot >= 0 &&
+        e.slot < PHENOMENON_SLOTS,
+    )
+  );
+}
+
 /** Fenómenos y autocompra: contadores enteros ≥ 0, tiempos finitos y eras conocidas. */
 function phenomenaValid(state: GameState): boolean {
   const { phenomena, nextPhenomenonAt, phenomenaSeen, playTimeSeconds } = state.stats;
+  const { echoes, phenomenonTraces, surgeEndsAt } = state.stats;
   const { phenomenaCaught, autobuyOff } = state.prestige;
   return (
     Number.isInteger(phenomenaSeen) &&
@@ -78,6 +104,9 @@ function phenomenaValid(state: GameState): boolean {
     phenomenaSeen < PHENOMENA_SEEN_LIMIT &&
     (nextPhenomenonAt === null || (Number.isFinite(nextPhenomenonAt) && nextPhenomenonAt >= 0)) &&
     visiblePhenomenaValid(phenomena, phenomenaSeen, playTimeSeconds) &&
+    echoesValid(echoes, phenomena, playTimeSeconds) &&
+    ERA_IDS.every((id) => Number.isInteger(phenomenonTraces[id]) && phenomenonTraces[id] >= 0) &&
+    ERA_IDS.every((id) => Number.isFinite(surgeEndsAt[id]) && surgeEndsAt[id] >= 0) &&
     ERA_IDS.every((id) => Number.isInteger(phenomenaCaught[id]) && phenomenaCaught[id] >= 0) &&
     knownUniqueIds(autobuyOff, ERA_IDS)
   );

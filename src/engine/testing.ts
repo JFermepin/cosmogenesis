@@ -2,11 +2,13 @@ import { D, type DecimalSource } from './decimal';
 import {
   ERAS,
   ERA_IDS,
+  UPGRADES,
   type EraId,
   type GeneratorId,
   type ProjectId,
   type ResourceId,
   type TieredUpgradeId,
+  type UpgradeEffect,
   type UpgradeId,
 } from './content';
 import { archetypeFor } from './archetypes';
@@ -116,4 +118,14 @@ export function eraResources(era: EraId): Partial<Record<ResourceId, DecimalSour
     if (cost) resources[cost.resource] = cost.amount;
   }
   return resources;
+}
+
+/** El efecto de una mejora, con su tipo: falla si el contenido cambió de tipo. */
+export function effectOf<T extends UpgradeEffect['type']>(
+  id: UpgradeId,
+  type: T,
+): Extract<UpgradeEffect, { type: T }> {
+  const { effect } = UPGRADES[id];
+  if (effect.type !== type) throw new Error(`${id} is not ${type}`);
+  return effect as Extract<UpgradeEffect, { type: T }>;
 }

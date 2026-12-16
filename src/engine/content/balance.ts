@@ -31,6 +31,12 @@ export const PHENOMENON = {
 } as const;
 
 /**
+ * El eco de un fenómeno (mejora `phenomenonEcho`): brota `delaySeconds` después de cazar uno,
+ * en otro cuadrante, y paga `rewardSeconds` de producción. No genera otro eco.
+ */
+export const PHENOMENON_ECHO = { delaySeconds: 1.1, rewardSeconds: 11 } as const;
+
+/**
  * Tope de `phenomenaSeen` que se acepta: pasado esto `seen + 1` dejaría de cambiar el número y
  * se repetirían los `n`. Muy por debajo de 2^53 y fuera de toda partida real.
  */

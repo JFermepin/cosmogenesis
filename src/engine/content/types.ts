@@ -67,7 +67,20 @@ export type UpgradeEffect =
   /** Escalera, paso 4: la era compra sola sus generadores. */
   | { type: 'autobuy'; era: EraId }
   /** Habilita la ráfaga al rojo vivo. */
-  | { type: 'redHotBurst' };
+  | { type: 'redHotBurst' }
+  /**
+   * Multiplica la producción de `target` por 1 + perUnit × unidades de `source`. Si son de la
+   * misma era es una sinergia; si no, un puente entre eras.
+   */
+  | { type: 'generatorSynergy'; source: GeneratorId; target: GeneratorId; perUnit: number }
+  /** Reemplaza el crecimiento del costo de un generador. */
+  | { type: 'generatorCostGrowth'; generator: GeneratorId; growth: DecimalSource }
+  /** Cazar un fenómeno de la era hace brotar otro (ver `PHENOMENON_ECHO`), que no encadena. */
+  | { type: 'phenomenonEcho'; era: EraId }
+  /** Cada fenómeno de la era cazado desde la compra suma `perCatch` a su producción, con tope. */
+  | { type: 'phenomenonTrace'; era: EraId; perCatch: number; maxCatches: number }
+  /** Cazar un fenómeno de la era multiplica su producción por `factor` durante `seconds`. */
+  | { type: 'phenomenonSurge'; era: EraId; factor: number; seconds: number };
 
 export interface UpgradeDef {
   id: UpgradeId;

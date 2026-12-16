@@ -42,7 +42,7 @@ const phen = (
   slot: number,
   appearedAt: number,
   era: EraId = 'quantum',
-): ActivePhenomenon => ({ era, appearedAt, n, slot });
+): ActivePhenomenon => ({ era, appearedAt, n, slot, echo: false });
 
 /** Un estado en el segundo `now` con fenómenos ya a la vista y el próximo programado. */
 const shownAt = (
@@ -188,6 +188,7 @@ describe('phenomenon cycle in tick', () => {
         appearedAt: shown.stats.playTimeSeconds,
         n: 1,
         slot: expect.any(Number),
+        echo: false,
       },
     ]);
     expect(shown.stats.phenomenaSeen).toBe(1);

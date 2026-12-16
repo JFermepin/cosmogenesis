@@ -393,9 +393,9 @@ describe('frente 1 fields', () => {
         ...s.stats,
         playTimeSeconds: 50,
         phenomena: [
-          { era: 'quantum' as const, appearedAt: 41, n: 1, slot: 2 },
-          { era: 'quantum' as const, appearedAt: 45, n: 2, slot: 0 },
-          { era: 'quantum' as const, appearedAt: 49, n: 3, slot: 3 },
+          { era: 'quantum' as const, appearedAt: 41, n: 1, slot: 2, echo: false },
+          { era: 'quantum' as const, appearedAt: 45, n: 2, slot: 0, echo: false },
+          { era: 'quantum' as const, appearedAt: 49, n: 3, slot: 3, echo: false },
         ],
         nextPhenomenonAt: 70,
         phenomenaSeen: 3,
@@ -423,7 +423,7 @@ describe('frente 1 fields', () => {
         encodeSave({ state: makeState(), pendingEvents: [] }, { sequence: 1, savedAt: 1 }),
       ),
     );
-    env.state.stats.phenomena = [{ era: 'nope', appearedAt: 1, n: 1, slot: 0 }];
+    env.state.stats.phenomena = [{ era: 'nope', appearedAt: 1, n: 1, slot: 0, echo: false }];
     env.state.stats.nextPhenomenonAt = 'soon';
     env.state.stats.phenomenaSeen = -2;
     const loaded = decodeSave(env)!;
@@ -434,7 +434,7 @@ describe('frente 1 fields', () => {
   });
 
   describe('visible phenomena with corrupt data', () => {
-    const good = { era: 'quantum', appearedAt: 40, n: 1, slot: 0 };
+    const good = { era: 'quantum', appearedAt: 40, n: 1, slot: 0, echo: false };
     const load = (phenomena: unknown, extra: Record<string, unknown> = {}) => {
       const env = JSON.parse(
         JSON.stringify(

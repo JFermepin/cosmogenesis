@@ -392,8 +392,8 @@ describe('Big Crunch and the frente 1 state', () => {
         ...s.stats,
         playTimeSeconds: 100,
         phenomena: [
-          { era: 'quantum' as const, appearedAt: 95, n: 3, slot: 1 },
-          { era: 'quantum' as const, appearedAt: 96, n: 4, slot: 2 },
+          { era: 'quantum' as const, appearedAt: 95, n: 3, slot: 1, echo: false },
+          { era: 'quantum' as const, appearedAt: 96, n: 4, slot: 2, echo: false },
         ],
         nextPhenomenonAt: null,
         phenomenaSeen: 4,

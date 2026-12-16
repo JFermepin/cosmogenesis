@@ -8,6 +8,7 @@ export {
   tieredLevels,
   type ActivePhenomenon,
   type GameState,
+  type PendingEcho,
   type PrestigeState,
 } from './state';
 export {

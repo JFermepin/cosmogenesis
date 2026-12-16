@@ -163,6 +163,7 @@ function withSeveral(slots: readonly number[] = [0, 1, 3]): GameState {
         appearedAt: 36 + i,
         n: i + 1,
         slot,
+        echo: false,
       })),
     },
   };
