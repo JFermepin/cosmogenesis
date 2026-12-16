@@ -3,6 +3,7 @@ import { feedback } from '@/audio';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { useFxStore } from './fx/fx-store';
+import { useIdentityPreview } from './identity-preview-store';
 import { emitVisual } from './visual-bus';
 import { tapCosmos } from './tap';
 
@@ -28,7 +29,32 @@ function titles(): number {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useIdentityPreview.setState({ scene: null });
   useFxStore.setState({ items: [], waitingTitles: [], flash: null });
+});
+
+describe('tapCosmos during a preview of an upgrade', () => {
+  it('does nothing: the preview never touches the game', () => {
+    resetGameStore(makeState({ generators: { fluctuation: 5 } }));
+    const before = useGameStore.getState().game;
+    useIdentityPreview.setState({
+      scene: {
+        era: 'quantum',
+        stage: 'plasma',
+        intensity: 0,
+        planetFormed: false,
+        layers: [],
+        phenomena: [],
+        traces: 0,
+        surge: null,
+        prologue: false,
+      },
+    });
+    tapCosmos(10, 10);
+    expect(useGameStore.getState().game).toBe(before);
+    expect(emitVisual).not.toHaveBeenCalled();
+    expect(feedback.tap).not.toHaveBeenCalled();
+  });
 });
 
 describe('tapCosmos at red hot', () => {

@@ -7,6 +7,7 @@ import { gainedResources, shouldPayBurst } from './burst';
 import { launchTrail } from './fx/purchase-fx';
 import { useFxStore } from './fx/fx-store';
 import { createHeatMeter } from './heat-meter';
+import { useIdentityPreview } from './identity-preview-store';
 import { windowToCanvas, zoneToCanvas } from './layout-registry';
 import { createPhenomenonCatch } from './phenomenon-catch';
 import { currentTapGain } from './tap-gain';
@@ -59,6 +60,8 @@ function payBurst(from: Point): boolean {
  * la ganancia y, al llegar al rojo vivo, paga una ráfaga de producción (si no está en enfriamiento).
  */
 export function tapCosmos(windowX: number, windowY: number): void {
+  // La vista previa de una mejora (solo desarrollo) no modifica la partida: el toque no hace nada.
+  if (useIdentityPreview.getState().scene !== null) return;
   const now = performance.now();
   const at = windowToCanvas(windowX, windowY);
   // Un toque sobre un fenómeno (el más cercano) lo caza y no cuenta como toque (no suma calor ni paga el toque).

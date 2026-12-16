@@ -22,6 +22,6 @@ export function useIdentityPreviewRequest(pathname: string): void {
   useEffect(() => {
     if (sequence !== null) stopIdentityPreview();
   }, [sequence]);
-  // Al salir de la pantalla principal no queda nada colgado.
+  // Solo corre al desmontarse la pantalla principal: ahí no queda nada colgado.
   useEffect(() => stopIdentityPreview, []);
 }
