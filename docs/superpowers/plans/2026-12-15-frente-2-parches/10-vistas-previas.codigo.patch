@@ -1,0 +1,417 @@
+diff --git a/src/screens/main/index.tsx b/src/screens/main/index.tsx
+index 0e573e6..c274496 100644
+--- a/src/screens/main/index.tsx
++++ b/src/screens/main/index.tsx
+@@ -45,6 +45,7 @@ import { createScheduler } from '@/visuals/live-schedule';
+ import { createDirector } from '@/visuals/sequence/director';
+ import { getDirector, setDirector } from '@/visuals/sequence/instance';
+ import { useCosmosHost } from '@/visuals/use-cosmos-host';
++import { useIdentityPreviewRequest } from '@/visuals/use-identity-preview';
+ import { usePhenomenonPreview } from '@/visuals/use-phenomenon-preview';
+ import { emitVisual, uiShake } from '@/visuals/visual-bus';
+ 
+@@ -156,6 +157,8 @@ export function MainScreen() {
+   // Solo desarrollo: vista previa de un fenómeno pedida desde Ajustes (no es una secuencia a
+   // pantalla completa: no usa `markPreview`).
+   usePhenomenonPreview(pathname);
++  // Ídem para las mejoras con identidad: reemplaza la escena unos segundos y vuelve sola.
++  useIdentityPreviewRequest(pathname);
+ 
+   // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
+   // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.
+diff --git a/src/screens/settings/index.tsx b/src/screens/settings/index.tsx
+index d4a49cb..df5d856 100644
+--- a/src/screens/settings/index.tsx
++++ b/src/screens/settings/index.tsx
+@@ -13,6 +13,7 @@ import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
+ import { colors, radius, spacing, type } from '@/theme';
+ import { restartTutorial } from '@/tutorial/use-tutorial';
+ import { DEV_PREVIEWS } from '@/visuals/dev-previews';
++import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
+ import { PHENOMENON_ERAS } from '@/visuals/phenomenon-spot';
+ import { PERF_ENABLED } from '@/visuals/perf/enabled';
+ 
+@@ -97,6 +98,7 @@ function DevTools() {
+   const { t } = useTranslation();
+   const requestDevPreview = useUiStore((s) => s.requestDevPreview);
+   const requestPhenomenonPreview = useUiStore((s) => s.requestPhenomenonPreview);
++  const requestIdentityPreview = useUiStore((s) => s.requestIdentityPreview);
+   const setLogoPreview = useUiStore((s) => s.setLogoPreview);
+   const confirmReset = () =>
+     Alert.alert(t('settings.devReset'), t('settings.devResetConfirm'), [
+@@ -154,6 +156,21 @@ function DevTools() {
+           {t('settings.devPreview.phenomenonSeveral')}
+         </Text>
+       </Pressable>
++      {IDENTITY_UPGRADE_IDS.map((id) => (
++        <Pressable
++          key={`upgrade:${id}`}
++          accessibilityRole="button"
++          onPress={() => {
++            requestIdentityPreview(id);
++            router.back();
++          }}
++          style={styles.testButton}
++        >
++          <Text style={[type.body, styles.testButtonText]}>
++            {t('settings.devPreview.upgrade', { name: t(`upgrade.${id}.name`) })}
++          </Text>
++        </Pressable>
++      ))}
+       <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
+       {(['prologue', 'resume'] as const).map((profile) => (
+         <Pressable
+diff --git a/src/store/dev-reset.ts b/src/store/dev-reset.ts
+index 795613f..839b059 100644
+--- a/src/store/dev-reset.ts
++++ b/src/store/dev-reset.ts
+@@ -1,4 +1,5 @@
+ import { useFxStore } from '@/visuals/fx/fx-store';
++import { stopIdentityPreview } from '@/visuals/identity-preview';
+ import { stopPhenomenonPreview } from '@/visuals/phenomenon-preview';
+ import { getDirector } from '@/visuals/sequence/instance';
+ import { resetGameStore } from './game-store';
+@@ -15,6 +16,7 @@ import { useUiStore } from './ui-store';
+ export function resetProgress(): void {
+   getDirector()?.skip();
+   stopPhenomenonPreview();
++  stopIdentityPreview();
+   const fx = useFxStore.getState();
+   fx.clearWaitingTitles();
+   fx.hideTimeLabels();
+@@ -27,6 +29,7 @@ export function resetProgress(): void {
+     sequence: null,
+     devPreview: null,
+     phenomenonPreview: null,
++    identityPreview: null,
+   });
+   resetTutorialStore(0);
+   persistTutorialStep(0);
+diff --git a/src/store/ui-store.ts b/src/store/ui-store.ts
+index b594834..fdd0f24 100644
+--- a/src/store/ui-store.ts
++++ b/src/store/ui-store.ts
+@@ -1,5 +1,5 @@
+ import { create } from 'zustand';
+-import type { EraId } from '@/engine';
++import type { EraId, UpgradeId } from '@/engine';
+ import type { PhenomenonPreviewRequest } from '@/visuals/phenomenon-preview';
+ import type { SequenceKind } from '@/visuals/visual-events';
+ import { INITIAL_SHEET, type SheetState } from '@/components/sheet/sheet-model';
+@@ -49,6 +49,8 @@ interface UiStore {
+   devPreview: SequenceKind | null;
+   /** Vista previa de un fenómeno pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
+   phenomenonPreview: PhenomenonPreviewRequest | null;
++  /** Vista previa de una mejora con identidad pedida desde Ajustes (solo desarrollo). */
++  identityPreview: UpgradeId | null;
+   /** Vista previa del logo del estudio pedida desde Ajustes (solo desarrollo); no toca la puerta del arranque. */
+   logoPreview: IntroProfile | null;
+   selectEra: (era: EraId) => void;
+@@ -66,6 +68,9 @@ interface UiStore {
+   requestPhenomenonPreview: (request: PhenomenonPreviewRequest) => void;
+   /** Devuelve el fenómeno pedido y lo borra: se consume una sola vez. */
+   takePhenomenonPreview: () => PhenomenonPreviewRequest | null;
++  requestIdentityPreview: (upgrade: UpgradeId) => void;
++  /** Devuelve la mejora pedida y la borra: se consume una sola vez. */
++  takeIdentityPreview: () => UpgradeId | null;
+   setLogoPreview: (profile: IntroProfile | null) => void;
+ }
+ 
+@@ -87,6 +92,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
+   sequence: null,
+   devPreview: null,
+   phenomenonPreview: null,
++  identityPreview: null,
+   logoPreview: null,
+   // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
+   selectEra: (era) => {
+@@ -129,6 +135,12 @@ export const useUiStore = create<UiStore>()((set, get) => ({
+     if (phenomenonPreview !== null) set({ phenomenonPreview: null });
+     return phenomenonPreview;
+   },
++  requestIdentityPreview: (identityPreview) => set({ identityPreview }),
++  takeIdentityPreview: () => {
++    const { identityPreview } = get();
++    if (identityPreview !== null) set({ identityPreview: null });
++    return identityPreview;
++  },
+   setLogoPreview: (logoPreview) => {
+     if (get().logoPreview !== logoPreview) set({ logoPreview });
+   },
+@@ -148,6 +160,7 @@ export function resetUiStore(): void {
+     sequence: null,
+     devPreview: null,
+     phenomenonPreview: null,
++    identityPreview: null,
+     logoPreview: null,
+   });
+ }
+diff --git a/src/visuals/identity-preview.ts b/src/visuals/identity-preview.ts
+new file mode 100644
+index 0000000..b161ab9
+--- /dev/null
++++ b/src/visuals/identity-preview.ts
+@@ -0,0 +1,171 @@
++import {
++  D,
++  GENERATORS_BY_ERA,
++  PHENOMENON_ECHO,
++  UPGRADES,
++  UPGRADE_IDS,
++  createInitialState,
++  type EraId,
++  type UpgradeEffect,
++  type UpgradeId,
++} from '@/engine';
++import type { Actor } from './actors';
++import type { ScenePhenomenon, SceneSurge } from './cosmos/types';
++import { useIdentityPreview, type PreviewScene } from './identity-preview-store';
++import {
++  PHENOMENON_PREVIEW_SECONDS,
++  isPhenomenonEra,
++  phenomenonSpot,
++  type PhenomenonEra,
++} from './phenomenon-spot';
++import { sceneActorsFor } from './scene-input';
++import type { Point, VisualEvent } from './visual-events';
++
++const IDENTITY_EFFECTS: readonly UpgradeEffect['type'][] = [
++  'generatorSynergy',
++  'generatorCostGrowth',
++  'phenomenonEcho',
++  'phenomenonTrace',
++  'phenomenonSurge',
++];
++
++/** Las mejoras con identidad, en el orden del contenido: un botón cada una en Ajustes. */
++export const IDENTITY_UPGRADE_IDS: readonly UpgradeId[] = UPGRADE_IDS.filter((id) =>
++  IDENTITY_EFFECTS.includes(UPGRADES[id].effect.type),
++);
++
++/** Cuándo nace la capa, aparece el fenómeno, se caza y termina la vista previa (ms). */
++export const PREVIEW_BORN_MS = 900;
++export const PREVIEW_PHENOMENON_MS = 2600;
++export const PREVIEW_CAUGHT_MS = 4600;
++export const PREVIEW_STILL_END_MS = 7000;
++export const PREVIEW_REACTION_END_MS = 14000;
++/** En la vista previa del eco, cuánto después de brotar se caza. */
++const PREVIEW_ECHO_MS = 3000;
++/** El brote de la vista previa dura menos que el real: alcanza para ver cómo se agota. */
++const PREVIEW_SURGE_SECONDS = 8;
++/** Brasas que ya están juntas al empezar: se ven los grupos y la nueva que viaja. */
++const PREVIEW_TRACES = 12;
++/** Unidades de cada generador de la era en los actores de muestra. */
++const PREVIEW_UNITS = 40;
++
++const STAGES: Readonly<Record<EraId, PreviewScene['stage']>> = {
++  quantum: 'plasma',
++  nucleosynthesis: 'plasma',
++  stellar: 'stellar',
++  planet: 'planet',
++};
++
++export interface IdentityPreviewDeps {
++  emit: (event: VisualEvent) => void;
++  /** 0..1 de la zona del cosmos → dp del canvas. */
++  zoneToCanvas: (p: Point) => Point;
++}
++
++/** Actores de muestra de una era: los de una partida con unas cuantas unidades de cada generador. */
++export function previewActors(era: EraId): Actor[] {
++  const initial = createInitialState();
++  const generators = { ...initial.generators };
++  for (const id of GENERATORS_BY_ERA[era]) generators[id] = D(PREVIEW_UNITS);
++  return sceneActorsFor({ ...initial, generators }, era);
++}
++
++/** Los timers de la vista previa en curso: este módulo es el dueño de su ciclo de vida. */
++let timers: ReturnType<typeof setTimeout>[] = [];
++/** Ids negativos y lejos de los de `phenomenon-preview` (-1, -2, ...): nunca chocan. */
++let lastId = -1_000_000;
++/** Identifica cada brote de muestra (el renderer los distingue por `endsAt`); negativo: no es real. */
++let lastSurge = 0;
++
++function phenomenonAt(era: PhenomenonEra, slot: number): ScenePhenomenon {
++  const id = --lastId;
++  const spot = phenomenonSpot(id, slot);
++  const seconds = PHENOMENON_PREVIEW_SECONDS;
++  return { era, slot, x: spot.x, y: spot.y, id, seconds, preview: true };
++}
++
++function patch(change: Partial<PreviewScene>): void {
++  const { scene } = useIdentityPreview.getState();
++  if (scene !== null) useIdentityPreview.setState({ scene: { ...scene, ...change } });
++}
++
++/** Corta la vista previa en curso y devuelve la escena real. */
++export function stopIdentityPreview(): void {
++  for (const timer of timers) clearTimeout(timer);
++  timers = [];
++  if (useIdentityPreview.getState().scene !== null) useIdentityPreview.setState({ scene: null });
++}
++
++/**
++ * Muestra la escena de la era de la mejora con su capa naciendo y vuelve sola a la real. Si la mejora
++ * reacciona a los fenómenos, aparece uno y se caza: se ve la oleada y el eco, la brasa que viaja o el
++ * brote. No toca la partida y nada de lo que muestra se puede cazar.
++ */
++export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDeps): void {
++  stopIdentityPreview();
++  const { era, effect } = UPGRADES[upgrade];
++  const at = (ms: number, run: () => void) => timers.push(setTimeout(run, ms));
++  const finish = () => {
++    deps.emit({ type: 'dissolve' });
++    stopIdentityPreview();
++  };
++  // La capa queda escondida hasta `layerBorn`, como al comprarla.
++  deps.emit({ type: 'dissolve' });
++  deps.emit({ type: 'launch', hide: [`layer:${upgrade}`] });
++  useIdentityPreview.setState({
++    scene: {
++      era,
++      stage: STAGES[era],
++      intensity: 0.5,
++      planetFormed: era === 'planet',
++      layers: [upgrade],
++      phenomena: [],
++      traces: effect.type === 'phenomenonTrace' ? PREVIEW_TRACES : 0,
++      surge: null,
++      prologue: false,
++    },
++  });
++  at(PREVIEW_BORN_MS, () => {
++    const center = deps.zoneToCanvas({ x: 0.5, y: 0.5 });
++    deps.emit({ type: 'layerBorn', upgrade, x: center.x, y: center.y });
++  });
++  const reacts =
++    effect.type === 'phenomenonEcho' ||
++    effect.type === 'phenomenonTrace' ||
++    effect.type === 'phenomenonSurge';
++  if (!reacts || !isPhenomenonEra(era)) {
++    at(PREVIEW_STILL_END_MS, finish);
++    return;
++  }
++  const first = phenomenonAt(era, 0);
++  const echo = effect.type === 'phenomenonEcho' ? phenomenonAt(era, 3) : null;
++  const burst = (p: ScenePhenomenon, next: ScenePhenomenon | null) => {
++    const point = deps.zoneToCanvas({ x: p.x, y: p.y });
++    deps.emit({
++      type: 'phenomenonCaught',
++      era,
++      x: point.x,
++      y: point.y,
++      slot: p.slot,
++      ...(next !== null && { echo: deps.zoneToCanvas({ x: next.x, y: next.y }) }),
++    });
++  };
++  at(PREVIEW_PHENOMENON_MS, () => patch({ phenomena: [first] }));
++  at(PREVIEW_CAUGHT_MS, () => {
++    burst(first, echo);
++    const total = PREVIEW_SURGE_SECONDS;
++    const surge: SceneSurge | null =
++      effect.type === 'phenomenonSurge' ? { endsAt: --lastSurge, left: total, total } : null;
++    const traces = effect.type === 'phenomenonTrace' ? PREVIEW_TRACES + 1 : 0;
++    patch({ phenomena: [], traces, surge });
++  });
++  if (echo !== null) {
++    const born = PREVIEW_CAUGHT_MS + PHENOMENON_ECHO.delaySeconds * 1000;
++    at(born, () => patch({ phenomena: [echo] }));
++    at(born + PREVIEW_ECHO_MS, () => {
++      burst(echo, null);
++      patch({ phenomena: [] });
++    });
++  }
++  at(PREVIEW_REACTION_END_MS, finish);
++}
+diff --git a/src/visuals/use-cosmos-host.ts b/src/visuals/use-cosmos-host.ts
+index 1871b84..1648737 100644
+--- a/src/visuals/use-cosmos-host.ts
++++ b/src/visuals/use-cosmos-host.ts
+@@ -6,6 +6,8 @@ import { useGameStore } from '@/store/game-store';
+ import { useSettingsStore } from '@/store/settings-store';
+ import { useUiStore } from '@/store/ui-store';
+ import type { SceneInput } from './cosmos/types';
++import { previewActors } from './identity-preview';
++import { useIdentityPreview } from './identity-preview-store';
+ import { usePreviewPhenomenon } from './phenomenon-preview';
+ import {
+   actorsKey,
+@@ -33,18 +35,23 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
+     let last: SceneInput | null = null;
+     let lastKey = '';
+     const sync = (game: GameState) => {
+-      const next = withPreviewPhenomena(
+-        sceneInputFrom(game, flags),
+-        usePreviewPhenomenon.getState().phenomena,
+-      );
++      // La vista previa de una mejora (Ajustes) reemplaza la escena entera, con actores de muestra.
++      const preview = useIdentityPreview.getState().scene;
++      const real = sceneInputFrom(game, flags);
++      const next =
++        preview === null
++          ? withPreviewPhenomena(real, usePreviewPhenomenon.getState().phenomena)
++          : { ...real, ...preview };
+       if (last === null || !sameSceneInput(last, next)) {
+         last = next;
+         sceneInput.set(next);
+       }
+-      const key = actorsKey(game, next.era);
++      const key = preview === null ? actorsKey(game, next.era) : `preview|${next.era}`;
+       if (key !== lastKey) {
+         lastKey = key;
+-        sceneActors.set(sceneActorsFor(game, next.era));
++        sceneActors.set(
++          preview === null ? sceneActorsFor(game, next.era) : previewActors(next.era),
++        );
+       }
+     };
+     // Reanudar: `last = null` fuerza la escritura aunque la escena sea "la misma".
+@@ -58,6 +65,7 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
+     });
+     // La vista previa de fenómenos (Ajustes) cambia la escena sin tocar la partida.
+     const offPreview = usePreviewPhenomenon.subscribe(() => sync(useGameStore.getState().game));
++    const offIdentity = useIdentityPreview.subscribe(() => sync(useGameStore.getState().game));
+     // Termina una secuencia: durante ella el canvas no mostraba el fenómeno.
+     const offSequence = useUiStore.subscribe((state, previous) => {
+       if (state.sequence === null && previous.sequence !== null) refresh();
+@@ -68,6 +76,7 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
+     return () => {
+       offGame();
+       offPreview();
++      offIdentity();
+       offSequence();
+       offApp.remove();
+     };
+diff --git a/src/visuals/use-identity-preview.ts b/src/visuals/use-identity-preview.ts
+new file mode 100644
+index 0000000..9d774b9
+--- /dev/null
++++ b/src/visuals/use-identity-preview.ts
+@@ -0,0 +1,27 @@
++import { useEffect } from 'react';
++import { useGameStore } from '@/store/game-store';
++import { useUiStore } from '@/store/ui-store';
++import { startIdentityPreview, stopIdentityPreview } from './identity-preview';
++import { zoneToCanvas } from './layout-registry';
++import { emitVisual } from './visual-bus';
++
++/**
++ * Solo desarrollo: Ajustes pide la vista previa de una mejora con identidad; se ve al volver a la
++ * pantalla principal, sin tocar la partida. En el prólogo se descarta: todavía no hay universo. Una
++ * secuencia a pantalla completa (comprar una era) la corta.
++ */
++export function useIdentityPreviewRequest(pathname: string): void {
++  const requested = useUiStore((s) => s.identityPreview);
++  const sequence = useUiStore((s) => s.sequence);
++  useEffect(() => {
++    if (!__DEV__ || requested === null || pathname !== '/') return;
++    const upgrade = useUiStore.getState().takeIdentityPreview();
++    if (upgrade === null || !useGameStore.getState().game.bigBangDone) return;
++    startIdentityPreview(upgrade, { emit: emitVisual, zoneToCanvas });
++  }, [requested, pathname]);
++  useEffect(() => {
++    if (sequence !== null) stopIdentityPreview();
++  }, [sequence]);
++  // Al salir de la pantalla principal no queda nada colgado.
++  useEffect(() => stopIdentityPreview, []);
++}

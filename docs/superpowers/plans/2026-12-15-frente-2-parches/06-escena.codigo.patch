@@ -1,0 +1,127 @@
+diff --git a/src/visuals/cosmos/types.ts b/src/visuals/cosmos/types.ts
+index 5f1b3f4..f18b7e0 100644
+--- a/src/visuals/cosmos/types.ts
++++ b/src/visuals/cosmos/types.ts
+@@ -21,6 +21,8 @@ export interface ScenePhenomenon {
+   id: number;
+   /** Número de orden del fenómeno en la partida (`ActivePhenomenon.n`); la vista previa no lo tiene. */
+   n?: number;
++  /** Segundos de producción que paga cazarlo (un eco paga menos); la vista previa no lo tiene. */
++  reward?: number;
+   /** Cuánto queda visible desde que aparece. */
+   seconds: number;
+   /**
+@@ -36,6 +38,15 @@ export interface ScenePhenomenon {
+   preview?: boolean;
+ }
+ 
++/** Un brote en curso (`phenomenonSurge`) de la era de la escena. */
++export interface SceneSurge {
++  /** Tiempo de juego en que termina: lo identifica (reiniciarlo lo cambia). */
++  endsAt: number;
++  /** Segundos que le quedaban al escribir la escena, y los que dura entero. */
++  left: number;
++  total: number;
++}
++
+ /** Lo que el canvas necesita de la partida y de la app. Se reemplaza entero cuando cambia. */
+ export interface SceneInput {
+   era: EraId;
+@@ -46,6 +57,10 @@ export interface SceneInput {
+   layers: readonly UpgradeId[];
+   /** Los fenómenos visibles que se dibujan, uno por cuadrante (ver `scenePhenomena`). */
+   phenomena: readonly ScenePhenomenon[];
++  /** Trazas de fenómenos cazados de la era de la escena (Litio primordial): una brasa cada una. */
++  traces: number;
++  /** El brote en curso de la era de la escena, o null. */
++  surge: SceneSurge | null;
+   /** Antes del Big Bang: el prólogo (vacío, punto de luz); la escena de la era todavía no existe. */
+   prologue: boolean;
+   /** Otra pestaña: escena al 35 %, mitad de velocidad, sin partículas ni actores. */
+@@ -62,6 +77,8 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
+   planetFormed: false,
+   layers: [],
+   phenomena: [],
++  traces: 0,
++  surge: null,
+   prologue: false,
+   dimmed: false,
+   reduceMotion: false,
+diff --git a/src/visuals/scene-input.ts b/src/visuals/scene-input.ts
+index 248435b..85e2c8b 100644
+--- a/src/visuals/scene-input.ts
++++ b/src/visuals/scene-input.ts
+@@ -1,13 +1,17 @@
+ import {
+   GENERATORS_BY_ERA,
+   PHENOMENON,
++  UPGRADES,
++  phenomenonReward,
++  surgeSecondsLeft,
++  traceCount,
+   type ActivePhenomenon,
+   type EraId,
+   type GameState,
+ } from '@/engine';
+ import { actorsFor, specialsFor, type Actor } from './actors';
+ import { cosmosStage } from './cosmos-stage';
+-import type { SceneInput, ScenePhenomenon } from './cosmos/types';
++import type { SceneInput, ScenePhenomenon, SceneSurge } from './cosmos/types';
+ import {
+   isPhenomenonEra,
+   phenomenonOnScene,
+@@ -52,6 +56,7 @@ function sceneOf(state: GameState, p: DrawablePhenomenon): ScenePhenomenon {
+     y: spot.y,
+     id,
+     n: p.n,
++    reward: phenomenonReward(p),
+     seconds: PHENOMENON.visibleSeconds,
+     elapsed,
+   };
+@@ -70,12 +75,36 @@ export function scenePhenomena(state: GameState, sceneEra?: EraId): readonly Sce
+ 
+ const NO_PHENOMENA: readonly ScenePhenomenon[] = [];
+ 
++/** Las trazas que cuentan en la era de la escena (0 sin la mejora `phenomenonTrace`). */
++function sceneTraces(state: GameState, era: EraId): number {
++  for (const id of state.upgrades) {
++    const { effect } = UPGRADES[id];
++    if (effect.type === 'phenomenonTrace' && effect.era === era) return traceCount(state, effect);
++  }
++  return 0;
++}
++
++/** El brote en curso de la era de la escena, o null. */
++function sceneSurge(state: GameState, era: EraId): SceneSurge | null {
++  const left = surgeSecondsLeft(state, era);
++  if (left <= 0) return null;
++  for (const id of state.upgrades) {
++    const { effect } = UPGRADES[id];
++    if (effect.type === 'phenomenonSurge' && effect.era === era) {
++      return { endsAt: state.stats.surgeEndsAt[era], left, total: effect.seconds };
++    }
++  }
++  return null;
++}
++
+ export function sceneInputFrom(state: GameState, flags: SceneFlags): SceneInput {
+   const stage = cosmosStage(state);
+   return {
+     ...stage,
+     layers: sceneLayers(state, stage.era),
+     phenomena: scenePhenomena(state, stage.era),
++    traces: sceneTraces(state, stage.era),
++    surge: sceneSurge(state, stage.era),
+     prologue: !state.bigBangDone,
+     dimmed: flags.dimmed,
+     reduceMotion: flags.reduceMotion,
+@@ -103,6 +132,9 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
+     a.dimmed === b.dimmed &&
+     a.reduceMotion === b.reduceMotion &&
+     a.shake === b.shake &&
++    a.traces === b.traces &&
++    // El mismo brote: lo que le queda no cuenta (el renderer lleva su reloj).
++    a.surge?.endsAt === b.surge?.endsAt &&
+     sameIds(a.phenomena, b.phenomena)
+   );
+ }

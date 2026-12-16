@@ -64,6 +64,42 @@ el compañero visual (el autor aprueba con maquetas). Después spec y `superpowe
 el ritmo con el simulador. Al terminar, dame el prompt del chat de ejecución (Sonnet). Hablame en español.
 ```
 
+## Chat 3b — Frente 2: ejecución (Sonnet)
+
+```
+Cosmogenesis, Fase 6b, frente 2 (mejoras con identidad por era): ejecución. Sesión en Sonnet (`/model sonnet`).
+Rama `fase-6b`; no tocar `main`. Leé `CLAUDE.md` y el plan
+`docs/superpowers/plans/2026-12-15-frente-2-mejoras-con-identidad.md`. Está aprobado: ejecutalo con
+`superpowers:subagent-driven-development`, sin rediseñar ni cambiar números.
+
+Lo particular de este plan: el código ya está escrito y probado, en 20 parches de git (dos por tarea) en
+`docs/superpowers/plans/2026-12-15-frente-2-parches/`. Se aplican con `git apply --index`, en orden, sin editarlos.
+No los leas enteros en la sesión principal: pasales las rutas a los subagentes. Todo va en secuencia en
+`fase-6b`, sin worktrees.
+
+- Implementador: un solo `sonnet` para las tareas 1–10, reanudado con SendMessage. Un commit por tarea.
+- Cumplimiento: lo comprobás vos con `git apply --check -R` (el comando está en el plan), sin agente.
+- Calidad: R1 y R3 con `opus`, R2 y R4 con `sonnet`, de solo lectura. Pedirles errores del plan y opinión de
+  diseño, no solo desvíos. Los arreglos van después de la tarea 10, salvo un error que invalide lo que sigue.
+- Si un parche no aplica o un resultado no coincide con el esperado: parar y avisarme. Para bugs,
+  `superpowers:systematic-debugging` con `opus`.
+
+Lecciones de subagentes para sus prompts:
+- `git apply --index` ya deja listo lo que va en el commit. En los arreglos, `git add` con rutas explícitas,
+  nunca `-A` ni `.`.
+- No correr prettier sobre los parches. En los arreglos, solo sobre los archivos tocados; si cambia otros por
+  fines de línea (CRLF), restaurarlos con `git checkout -- <archivo>`. Nunca editar JSON con `sed`.
+- Los tests toman los números de `@/engine`. RNTL es asíncrono (`await render(...)`). No hay ESLint.
+- La suite completa tarda unos 3 minutos: `timeout` de 600000 ms.
+- Reportes cortos, sin diffs. Verificá siempre con `git status`, `git log` y `git show --stat`: más de una vez
+  un reporte no coincidió con el repo.
+- Si se corta por límite de uso, reanudá al mismo agente con SendMessage.
+
+No cambies los números del frente 1 ni las guardas de balance sin mi OK. Avisame cuando tenga que probar en el
+celular, con la lista de la tarea 11 ("si el cosmos queda en blanco, decime"). Al cerrar, dame el prompt del
+chat 4 (frente 5). Hablame en español.
+```
+
 ---
 
 ## Chat 4 — Frente 5: eras nuevas (Opus)
@@ -77,6 +113,15 @@ Decidido: 7 eras: Cuántica → Nucleosíntesis → Estelar → Galáctica (nuev
 Planeta (pasa a tener generadores) → Tierra viva (nueva: océanos, química prebiótica, primera célula).
 Objetivo de duración: ~15–20 h activas. Cada era nueva trae su escalera de 4 pasos, su fenómeno y sus
 mejoras con identidad. Hay que actualizar el reloj cósmico y la cronología.
+
+Cómo quedó el frente 2 (spec `2026-12-15-frente-2-mejoras-con-identidad-design.md`):
+- Los tipos de efecto se reutilizan como datos: `generatorSynergy` (sinergias y puentes entre eras),
+  `generatorCostGrowth`, `phenomenonEcho`, `phenomenonTrace` y `phenomenonSurge`. Las tres mejoras con identidad
+  van al final de las de su era.
+- Cada una tiene su capa en `SCENE_LAYERS` y su botón en Ajustes > Ver animaciones. El bloque de uniformes de
+  identidad del shader se comparte entre eras: revisar si alcanza para las nuevas.
+- Reglas visuales: ninguna se confunde con un fenómeno ni lo tiñe, y no se repiten dibujos de otras escenas.
+- Conviene entregar el plan como parches de git verificados tarea por tarea, igual que en el frente 2.
 
 Tarea: `superpowers:brainstorming` (generadores, recursos, fenómeno y visual de cada era nueva, con
 maquetas), después spec y `superpowers:writing-plans`. Al terminar, dame el prompt del chat de ejecución
@@ -97,8 +142,10 @@ peso dentro de cada era; prestige que acelera cada universo. Revisar también si
 offline y si el offline queda corto.
 
 Pendientes que dejó el frente 1 (medidos antes de los frentes 2 y 5; volver a medir):
-- Planeta a 4,93 h, cazando 1 de 2 fenómenos. Cazando todos 4,19 h, y con la frecuencia al máximo 3,40 h:
-  el juego muy atento acelera mucho.
+- Con el frente 2: planeta a 4,85 h, cazando 1 de 2 fenómenos. Cazando todos 4,19 h, y con la frecuencia al
+  máximo 3,15 h: el juego muy atento acelera mucho.
+- El primer crunch disponible quedó a 1,11 h, con solo 0,01 h de margen sobre la guarda (1,1 h).
+- Con el frente 2, recuperar el ritmo pide 9 compras tras confinement ×10 y 11 tras heliumSynthesis ×10 (máximo 5).
 - Los universos siguientes duraban 34–39 min contra ~206 del primero.
 - Los fenómenos estelares tardan 33,5 min desde que se abre la era.
 - "Pulse": recuperar el ritmo tras fluctuation ×50 pide 6 compras (máximo 5).

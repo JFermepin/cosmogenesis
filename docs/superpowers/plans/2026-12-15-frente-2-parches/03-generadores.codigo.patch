@@ -1,0 +1,154 @@
+diff --git a/src/engine/formulas.ts b/src/engine/formulas.ts
+index 4d753fe..bfc07aa 100644
+--- a/src/engine/formulas.ts
++++ b/src/engine/formulas.ts
+@@ -76,11 +76,23 @@ export function permanentFactor(
+   }, D(1));
+ }
+ 
++/**
++ * Cuánto crece el costo de un generador por unidad: el del contenido, o el de la mejora comprada
++ * que lo reemplaza (`generatorCostGrowth`). Única fuente para el costo unitario y los lotes.
++ */
++export function generatorGrowth(state: GameState, id: GeneratorId): Decimal {
++  return state.upgrades.reduce((acc, upgradeId) => {
++    const effect = UPGRADES[upgradeId].effect;
++    return effect.type === 'generatorCostGrowth' && effect.generator === id
++      ? D(effect.growth)
++      : acc;
++  }, D(GENERATORS[id].cost.growth));
++}
++
+ export function generatorCost(state: GameState, id: GeneratorId): Decimal {
+-  const { base, growth } = GENERATORS[id].cost;
+   return snapDecimal(
+-    D(base)
+-      .mul(D(growth).pow(state.generators[id]))
++    D(GENERATORS[id].cost.base)
++      .mul(generatorGrowth(state, id).pow(state.generators[id]))
+       .mul(constantFactor(state, id, 'generatorCost')),
+   );
+ }
+@@ -91,7 +103,7 @@ export function generatorCost(state: GameState, id: GeneratorId): Decimal {
+  */
+ export function bulkCost(state: GameState, id: GeneratorId, count: number): Decimal {
+   if (!(count >= 1)) return D(0);
+-  const growth = D(GENERATORS[id].cost.growth);
++  const growth = generatorGrowth(state, id);
+   const unit = generatorCost(state, id);
+   // Con growth 1 la suma geométrica degenera en unidad × cantidad (y dividiría por 0).
+   if (growth.eq(1)) return snapDecimal(unit.mul(count));
+@@ -100,11 +112,10 @@ export function bulkCost(state: GameState, id: GeneratorId, count: number): Deci
+ 
+ /** Cuántas unidades del generador alcanza a pagar el saldo actual (0 si ninguna). */
+ export function maxAffordable(state: GameState, id: GeneratorId): number {
+-  const { resource, growth } = GENERATORS[id].cost;
+-  const balance = state.resources[resource];
++  const balance = state.resources[GENERATORS[id].cost.resource];
+   const unit = generatorCost(state, id);
+   if (balance.lt(unit.mul(1 - AFFORD_TOLERANCE))) return 0;
+-  const g = D(growth);
++  const g = generatorGrowth(state, id);
+   // n = floor(log_g(saldo · (g − 1) / costo + 1)); se corrige ±1 por redondeo. Con growth 1 el
+   // costo es lineal: n = floor(saldo / costo).
+   const estimate = g.eq(1)
+@@ -134,16 +145,64 @@ export function nextThreshold(state: GameState, id: GeneratorId): GeneratorThres
+   return GENERATOR_THRESHOLDS.find((t) => owned.lt(t)) ?? null;
+ }
+ 
++/** Lo que multiplica ahora una sinergia o un puente: 1 + perUnit × unidades de `source`. */
++export function synergyMultiplier(
++  state: GameState,
++  effect: Extract<UpgradeEffect, { type: 'generatorSynergy' }>,
++): Decimal {
++  return snapDecimal(state.generators[effect.source].mul(effect.perUnit).add(1));
++}
++
++/** Trazas que cuentan: los fenómenos de la era cazados desde la compra, hasta el tope. */
++export function traceCount(
++  state: GameState,
++  effect: Extract<UpgradeEffect, { type: 'phenomenonTrace' }>,
++): number {
++  return Math.min(state.stats.phenomenonTraces[effect.era], effect.maxCatches);
++}
++
++/** Lo que multiplican ahora las trazas de los fenómenos cazados de la era del efecto. */
++export function traceMultiplier(
++  state: GameState,
++  effect: Extract<UpgradeEffect, { type: 'phenomenonTrace' }>,
++): Decimal {
++  return snapDecimal(D(effect.perCatch).mul(traceCount(state, effect)).add(1));
++}
++
++/** Segundos de juego que le quedan al brote de la era; 0 si no hay. */
++export function surgeSecondsLeft(state: GameState, era: EraId): number {
++  return Math.max(0, state.stats.surgeEndsAt[era] - state.stats.playTimeSeconds);
++}
++
++/** Lo que aporta una mejora comprada a la producción del generador `id`, de la era `era`. */
++function upgradeFactor(
++  state: GameState,
++  effect: UpgradeEffect,
++  id: GeneratorId,
++  era: EraId,
++): DecimalSource {
++  switch (effect.type) {
++    case 'generatorMultiplier':
++      return effect.generator === id ? effect.factor : 1;
++    case 'eraMultiplier':
++      return effect.era === era ? effect.factor : 1;
++    case 'generatorSynergy':
++      return effect.target === id ? synergyMultiplier(state, effect) : 1;
++    case 'phenomenonTrace':
++      return effect.era === era ? traceMultiplier(state, effect) : 1;
++    case 'phenomenonSurge':
++      return effect.era === era && surgeSecondsLeft(state, era) > 0 ? effect.factor : 1;
++    default:
++      return 1;
++  }
++}
++
+ export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal {
+   const era = GENERATORS[id].era;
+-  const fromUpgrades = state.upgrades.reduce((acc, upgradeId) => {
+-    const effect = UPGRADES[upgradeId].effect;
+-    if (effect.type === 'generatorMultiplier' && effect.generator === id) {
+-      return acc.mul(effect.factor);
+-    }
+-    if (effect.type === 'eraMultiplier' && effect.era === era) return acc.mul(effect.factor);
+-    return acc;
+-  }, D(1));
++  const fromUpgrades = state.upgrades.reduce(
++    (acc, upgradeId) => acc.mul(upgradeFactor(state, UPGRADES[upgradeId].effect, id, era)),
++    D(1),
++  );
+   return fromUpgrades
+     .mul(permanentGeneratorMultiplier(state, id))
+     .mul(constantFactor(state, id, 'generatorRate'))
+diff --git a/src/engine/index.ts b/src/engine/index.ts
+index 3e91c0e..29d2387 100644
+--- a/src/engine/index.ts
++++ b/src/engine/index.ts
+@@ -25,6 +25,7 @@ export {
+   constantFactor,
+   eraTapMultiplier,
+   generatorCost,
++  generatorGrowth,
+   generatorMultiplier,
+   hasUpgradeEffect,
+   heatCap,
+@@ -38,10 +39,14 @@ export {
+   productionPerSecond,
+   projectCost,
+   resourceRatePerSecond,
++  surgeSecondsLeft,
++  synergyMultiplier,
+   tapGains,
+   tapValue,
+   thresholdMultiplier,
+   tierValue,
++  traceCount,
++  traceMultiplier,
+   type ConstantEffectView,
+   type TapGain,
+ } from './formulas';

@@ -1,0 +1,2 @@
+# Los parches se aplican con git apply: sin conversion de fines de linea.
+*.patch -text

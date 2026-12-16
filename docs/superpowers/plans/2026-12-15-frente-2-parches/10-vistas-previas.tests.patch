@@ -1,0 +1,292 @@
+diff --git a/src/screens/settings/index.test.tsx b/src/screens/settings/index.test.tsx
+index 359373c..4297f34 100644
+--- a/src/screens/settings/index.test.tsx
++++ b/src/screens/settings/index.test.tsx
+@@ -3,10 +3,13 @@ import { router } from 'expo-router';
+ import { setLanguage } from '@/i18n';
+ import es from '@/i18n/es.json';
+ import { resetUiStore, useUiStore } from '@/store/ui-store';
++import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
+ import { SettingsScreen } from '.';
+ 
+ jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() } }));
+ 
++jest.setTimeout(30_000);
++
+ beforeAll(() => setLanguage('es'));
+ beforeEach(() => {
+   resetUiStore();
+@@ -28,3 +31,15 @@ describe('Settings dev previews of phenomena', () => {
+     expect(router.back).toHaveBeenCalledTimes(1);
+   });
+ });
++
++describe('Settings dev previews of the upgrades with identity', () => {
++  it('has a button for each one, which asks for it and goes back', async () => {
++    await render(<SettingsScreen />);
++    for (const id of IDENTITY_UPGRADE_IDS) {
++      const label = es.settings.devPreview.upgrade.replace('{{name}}', es.upgrade[id].name);
++      await fireEvent.press(screen.getByText(label));
++      expect(useUiStore.getState().identityPreview).toBe(id);
++    }
++    expect(router.back).toHaveBeenCalledTimes(IDENTITY_UPGRADE_IDS.length);
++  });
++});
+diff --git a/src/visuals/identity-preview.test.ts b/src/visuals/identity-preview.test.ts
+new file mode 100644
+index 0000000..984830b
+--- /dev/null
++++ b/src/visuals/identity-preview.test.ts
+@@ -0,0 +1,135 @@
++import { PHENOMENON_ECHO, UPGRADES } from '@/engine';
++import { makeState } from '@/engine/testing';
++import { resetUiStore } from '@/store/ui-store';
++import {
++  IDENTITY_UPGRADE_IDS,
++  PREVIEW_BORN_MS,
++  PREVIEW_CAUGHT_MS,
++  PREVIEW_PHENOMENON_MS,
++  PREVIEW_REACTION_END_MS,
++  PREVIEW_STILL_END_MS,
++  previewActors,
++  startIdentityPreview,
++  stopIdentityPreview,
++} from './identity-preview';
++import { useIdentityPreview } from './identity-preview-store';
++import { catchablePhenomena } from './phenomenon-catch';
++import { SCENE_LAYERS } from './scene-layers';
++import type { VisualEvent } from './visual-events';
++
++const makeDeps = () => ({
++  emit: jest.fn<void, [VisualEvent]>(),
++  zoneToCanvas: jest.fn((p: { x: number; y: number }) => ({ x: p.x * 100, y: p.y * 100 })),
++});
++const scene = () => useIdentityPreview.getState().scene;
++const types = (deps: ReturnType<typeof makeDeps>) => deps.emit.mock.calls.map(([e]) => e.type);
++const caught = (deps: ReturnType<typeof makeDeps>) =>
++  deps.emit.mock.calls.map(([e]) => e).filter((e) => e.type === 'phenomenonCaught');
++
++describe('identity preview', () => {
++  beforeEach(() => {
++    jest.useFakeTimers();
++    resetUiStore();
++  });
++  afterEach(() => {
++    stopIdentityPreview();
++    jest.useRealTimers();
++  });
++
++  it('there is one per upgrade with identity, and all of them have a layer', () => {
++    expect(IDENTITY_UPGRADE_IDS).toHaveLength(9);
++    for (const id of IDENTITY_UPGRADE_IDS) expect(SCENE_LAYERS[id]?.era).toBe(UPGRADES[id].era);
++  });
++
++  it.each(IDENTITY_UPGRADE_IDS)(
++    '%s shows its era with its layer being born and goes back',
++    (id) => {
++      const deps = makeDeps();
++      startIdentityPreview(id, deps);
++      expect(scene()).toMatchObject({ era: UPGRADES[id].era, layers: [id], prologue: false });
++      expect(deps.emit).toHaveBeenCalledWith({ type: 'launch', hide: [`layer:${id}`] });
++      jest.advanceTimersByTime(PREVIEW_BORN_MS);
++      expect(deps.emit).toHaveBeenLastCalledWith(
++        expect.objectContaining({ type: 'layerBorn', upgrade: id }),
++      );
++      jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
++      expect(scene()).toBeNull();
++      expect(types(deps).at(-1)).toBe('dissolve');
++    },
++  );
++
++  it('an upgrade without reaction ends earlier and shows no phenomenon', () => {
++    const deps = makeDeps();
++    startIdentityPreview('materialization', deps);
++    jest.advanceTimersByTime(PREVIEW_STILL_END_MS - 1);
++    expect(scene()?.phenomena).toEqual([]);
++    jest.advanceTimersByTime(1);
++    expect(scene()).toBeNull();
++    expect(caught(deps)).toEqual([]);
++  });
++
++  it('the foam cascade catches a bubble, opens the pores towards the echo and catches it too', () => {
++    const deps = makeDeps();
++    startIdentityPreview('foamCascade', deps);
++    jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
++    const first = scene()!.phenomena[0];
++    expect(first.preview).toBe(true);
++    jest.advanceTimersByTime(PREVIEW_CAUGHT_MS - PREVIEW_PHENOMENON_MS);
++    expect(scene()!.phenomena).toEqual([]);
++    jest.advanceTimersByTime(PHENOMENON_ECHO.delaySeconds * 1000);
++    const echo = scene()!.phenomena[0];
++    expect(echo.slot).not.toBe(first.slot);
++    expect(caught(deps)[0]).toMatchObject({
++      slot: first.slot,
++      echo: { x: echo.x * 100, y: echo.y * 100 },
++    });
++    jest.advanceTimersByTime(3000);
++    expect(caught(deps)).toHaveLength(2);
++    expect(caught(deps)[1]).not.toHaveProperty('echo');
++  });
++
++  it('the lithium gains an ember and the starburst a surge when the phenomenon is caught', () => {
++    startIdentityPreview('primordialLithium', makeDeps());
++    const before = scene()!.traces;
++    jest.advanceTimersByTime(PREVIEW_CAUGHT_MS);
++    expect(scene()!.traces).toBe(before + 1);
++    startIdentityPreview('starburst', makeDeps());
++    expect(scene()!.surge).toBeNull();
++    jest.advanceTimersByTime(PREVIEW_CAUGHT_MS);
++    expect(scene()!.surge!.left).toBeGreaterThan(0);
++  });
++
++  it('a new preview replaces the one in progress', () => {
++    const old = makeDeps();
++    startIdentityPreview('foamCascade', old);
++    startIdentityPreview('shockWaves', makeDeps());
++    const calls = old.emit.mock.calls.length;
++    jest.advanceTimersByTime(PREVIEW_CAUGHT_MS);
++    expect(old.emit).toHaveBeenCalledTimes(calls);
++    expect(scene()!.layers).toEqual(['shockWaves']);
++  });
++
++  it('nothing can be caught while it runs: the real phenomena are not on screen', () => {
++    const base = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
++    const game = {
++      ...base,
++      stats: {
++        ...base.stats,
++        playTimeSeconds: 40,
++        phenomenaSeen: 1,
++        phenomena: [{ era: 'quantum' as const, appearedAt: 36, n: 1, slot: 0, echo: false }],
++      },
++    };
++    expect(catchablePhenomena(game)).toHaveLength(1);
++    startIdentityPreview('starburst', makeDeps());
++    expect(catchablePhenomena(game)).toEqual([]);
++    stopIdentityPreview();
++    expect(catchablePhenomena(game)).toHaveLength(1);
++  });
++
++  it('has sample actors in every era it shows', () => {
++    for (const era of ['quantum', 'nucleosynthesis', 'stellar'] as const) {
++      expect(previewActors(era).length).toBeGreaterThan(20);
++    }
++  });
++});
+diff --git a/src/visuals/use-cosmos-host.test.tsx b/src/visuals/use-cosmos-host.test.tsx
+index 34b6ae5..bb8bf89 100644
+--- a/src/visuals/use-cosmos-host.test.tsx
++++ b/src/visuals/use-cosmos-host.test.tsx
+@@ -5,7 +5,9 @@ import { makeState } from '@/engine/testing';
+ import { resetGameStore, useGameStore } from '@/store/game-store';
+ import { resetUiStore, useUiStore } from '@/store/ui-store';
+ import { usePreviewPhenomenon } from './phenomenon-preview';
+-import { sceneInput } from './visual-bus';
++import type { SceneInput } from './cosmos/types';
++import { useIdentityPreview } from './identity-preview-store';
++import { sceneActors, sceneInput } from './visual-bus';
+ import { useCosmosHost } from './use-cosmos-host';
+ 
+ jest.mock('./visual-bus', () => ({
+@@ -170,3 +172,39 @@ describe('useCosmosHost and the dev preview', () => {
+     spy.mockRestore();
+   });
+ });
++
++describe('useCosmosHost and the preview of an upgrade', () => {
++  it('replaces the whole scene and its actors, and puts the real ones back', async () => {
++    jest.mocked(sceneInput.set).mockClear();
++    jest.mocked(sceneActors.set).mockClear();
++    resetUiStore();
++    resetGameStore(makeState({ generators: { fluctuation: 3 } }));
++    const spy = jest
++      .spyOn(AppState, 'addEventListener')
++      .mockImplementation((() => ({ remove: jest.fn() })) as never);
++    const { unmount } = await renderHook(() => useCosmosHost(false, true));
++    const last = () => sets().at(-1)![0] as unknown as SceneInput;
++    const actors = () => jest.mocked(sceneActors.set).mock.calls.at(-1)![0] as unknown as unknown[];
++    const real = last();
++    expect(actors()).toHaveLength(3);
++    const scene = {
++      era: 'stellar',
++      stage: 'stellar',
++      intensity: 0.5,
++      planetFormed: false,
++      layers: ['starburst'],
++      phenomena: [],
++      traces: 0,
++      surge: null,
++      prologue: false,
++    } as const;
++    await act(async () => useIdentityPreview.setState({ scene }));
++    expect(last()).toMatchObject(scene);
++    expect(actors().length).toBeGreaterThan(20);
++    await act(async () => useIdentityPreview.setState({ scene: null }));
++    expect(last()).toEqual(real);
++    expect(actors()).toHaveLength(3);
++    await unmount();
++    spy.mockRestore();
++  });
++});
+diff --git a/src/visuals/use-identity-preview.test.tsx b/src/visuals/use-identity-preview.test.tsx
+new file mode 100644
+index 0000000..beb1d23
+--- /dev/null
++++ b/src/visuals/use-identity-preview.test.tsx
+@@ -0,0 +1,56 @@
++import { act, renderHook } from '@testing-library/react-native';
++import { createInitialState } from '@/engine';
++import { makeState } from '@/engine/testing';
++import { resetGameStore, useGameStore } from '@/store/game-store';
++import { resetUiStore, useUiStore } from '@/store/ui-store';
++import { useIdentityPreview } from './identity-preview-store';
++import { useIdentityPreviewRequest } from './use-identity-preview';
++
++jest.mock('./visual-bus', () => ({ emitVisual: jest.fn(), cosmosLayout: { set: jest.fn() } }));
++
++const layers = () => useIdentityPreview.getState().scene?.layers ?? null;
++
++describe('useIdentityPreviewRequest', () => {
++  beforeEach(() => {
++    jest.useFakeTimers();
++    resetUiStore();
++    resetGameStore(makeState());
++  });
++  afterEach(() => jest.useRealTimers());
++
++  it('plays the requested preview on the main screen, once, without touching the game', async () => {
++    const game = useGameStore.getState().game;
++    const { unmount } = await renderHook(() => useIdentityPreviewRequest('/'));
++    await act(async () => useUiStore.getState().requestIdentityPreview('reionization'));
++    expect(useUiStore.getState().identityPreview).toBeNull();
++    expect(layers()).toEqual(['reionization']);
++    expect(useGameStore.getState().game).toBe(game);
++    await unmount();
++    expect(layers()).toBeNull();
++  });
++
++  it('waits for the main screen', async () => {
++    const view = await renderHook(({ path }: { path: string }) => useIdentityPreviewRequest(path), {
++      initialProps: { path: '/settings' },
++    });
++    await act(async () => useUiStore.getState().requestIdentityPreview('shockWaves'));
++    expect(layers()).toBeNull();
++    await view.rerender({ path: '/' });
++    expect(layers()).toEqual(['shockWaves']);
++    await view.unmount();
++  });
++
++  it('is dropped in the prologue and cut short by a full screen sequence', async () => {
++    resetGameStore(createInitialState());
++    const { unmount } = await renderHook(() => useIdentityPreviewRequest('/'));
++    await act(async () => useUiStore.getState().requestIdentityPreview('shockWaves'));
++    expect(useUiStore.getState().identityPreview).toBeNull();
++    expect(layers()).toBeNull();
++    await act(async () => resetGameStore(makeState()));
++    await act(async () => useUiStore.getState().requestIdentityPreview('shockWaves'));
++    expect(layers()).toEqual(['shockWaves']);
++    await act(async () => useUiStore.getState().setSequence('cooling'));
++    expect(layers()).toBeNull();
++    await unmount();
++  });
++});

@@ -1,0 +1,654 @@
+diff --git a/src/visuals/cosmos/layers/identity.test.ts b/src/visuals/cosmos/layers/identity.test.ts
+new file mode 100644
+index 0000000..a556735
+--- /dev/null
++++ b/src/visuals/cosmos/layers/identity.test.ts
+@@ -0,0 +1,290 @@
++// points.ts importa Skia (ESM); acá solo se usan los lotes de puntos.
++jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
++
++import type { UpgradeId } from '@/engine';
++import type { Actor } from '../../actors';
++import { SCENE_LAYERS } from '../../scene-layers';
++import { createBatches } from '../points';
++import { COSMOS_SKSL, IDENTITY_LIGHTS, IDENTITY_UNIFORM_FLOATS } from '../scene-shader';
++import { INITIAL_SCENE_INPUT, type SceneInput } from '../types';
++import { SCRATCH_SIZE, createEchoes, drawSceneLayers, type LayerTarget } from './index';
++import {
++  CLUSTER_HOMES,
++  EMBER_HOMES,
++  createIdentityTrack,
++  fillIdentityUniforms,
++  noteFusionCatch,
++  startPoreWave,
++  surgeStrength,
++  syncSurge,
++  syncTraces,
++} from './identity';
++
++const LIGHTS = 12;
++
++function target(time = 100): LayerTarget {
++  return {
++    pointPaint: {} as never,
++    batches: createBatches(),
++    cell: 4,
++    cx: 45,
++    cy: 100,
++    k: 0,
++    wCells: 90,
++    hCells: 200,
++    zx: 0,
++    zy: 20,
++    zw: 90,
++    zh: 160,
++    clock: { time, spin: time },
++    layerAt: {},
++    scratch: new Array<number>(SCRATCH_SIZE).fill(0),
++    echo: createEchoes(),
++    identity: createIdentityTrack(),
++  };
++}
++
++const scene = (id: UpgradeId, over: Partial<SceneInput> = {}): SceneInput => ({
++  ...INITIAL_SCENE_INPUT,
++  era: SCENE_LAYERS[id]!.era,
++  layers: [id],
++  ...over,
++});
++
++function fill(r: LayerTarget, s: SceneInput, actors: Actor[] = [], rm = false, keep = 1) {
++  const u = new Array<number>(IDENTITY_UNIFORM_FLOATS + 2).fill(7);
++  fillIdentityUniforms(u, 1, r, s, actors, rm, keep);
++  // No escribe fuera de su bloque.
++  expect(u[0]).toBe(7);
++  expect(u[u.length - 1]).toBe(7);
++  return u.slice(1, -1);
++}
++const light = (u: number[], i: number) => u.slice(LIGHTS + i * 3, LIGHTS + i * 3 + 3);
++
++const star = (n: number, phase: number): Actor => ({
++  id: `star:${n}`,
++  x: (n % 10) / 10,
++  y: (n % 7) / 7,
++  phase,
++  speed: 0,
++  kind: 'star',
++  generator: 'stellarCollapse',
++});
++
++describe('identity uniforms', () => {
++  it('are all zero without these upgrades, in the prologue and with everything turned off', () => {
++    const zero = (u: number[]) => expect(u.every((v) => v === 0)).toBe(true);
++    zero(fill(target(), scene('vacuumResonance')));
++    zero(fill(target(), scene('cosmicInflation', { layers: [] })));
++    zero(fill(target(), scene('cosmicInflation', { prologue: true })));
++    zero(fill(target(), scene('cosmicInflation'), [], false, 0));
++    // Una mejora de otra era no enciende nada.
++    zero(fill(target(), scene('cosmicInflation', { era: 'stellar' })));
++  });
++
++  it.each([
++    ['cosmicInflation', 0],
++    ['materialization', 1],
++    ['foamCascade', 2],
++    ['reactionNetwork', 0],
++    ['baryonAsymmetry', 1],
++    ['primordialLithium', 2],
++    ['reionization', 0],
++    ['shockWaves', 1],
++    ['starburst', 2],
++  ] as const)('%s turns on its own intensity and the zone height', (id, slot) => {
++    const r = target();
++    const u = fill(r, scene(id));
++    expect(u.slice(0, 3)).toEqual([0, 1, 2].map((i) => (i === slot ? 1 : 0)));
++    expect(u[5]).toBe(r.zh);
++    // `keep` la apaga con los actores.
++    expect(fill(target(), scene(id), [], false, 0.4)[slot]).toBeCloseTo(0.4);
++  });
++
++  it('grows with its layer and flashes once when it is born, never with reduced motion', () => {
++    const at = (age: number, rm = false) => {
++      const r = target();
++      r.layerAt.cosmicInflation = r.clock.time - age;
++      return fill(r, scene('cosmicInflation'), [], rm);
++    };
++    expect(at(0.3)[0]).toBeCloseTo(0.25);
++    expect(at(0.3)[3]).toBeGreaterThan(0.1);
++    expect(at(4)[0]).toBe(1);
++    expect(at(4)[3]).toBeLessThan(0.001);
++    expect(at(0.3, true).slice(0, 4)).toEqual([1, 0, 0, 0]);
++    // Cargada con la partida (sin nacimiento): completa y sin destello.
++    expect(fill(target(), scene('cosmicInflation')).slice(0, 4)).toEqual([1, 0, 0, 0]);
++  });
++});
++
++describe('pore wave', () => {
++  it('goes from the caught bubble to the echo and ends on its own', () => {
++    const r = target();
++    startPoreWave(r.identity, 100, 10, 20, 60, 90);
++    r.clock.time = 100.5;
++    const u = fill(r, scene('foamCascade'));
++    expect(u[4]).toBeCloseTo(0.5);
++    expect(u.slice(8, 12)).toEqual([10, 20, 60, 90]);
++    expect(fill(r, scene('foamCascade'), [], true)[4]).toBe(0);
++    r.clock.time = 103;
++    expect(fill(r, scene('foamCascade')).slice(8, 12)).toEqual([0, 0, 0, 0]);
++  });
++});
++
++describe('embers', () => {
++  const lithium = (traces: number) => scene('primordialLithium', { traces });
++
++  it('are already in their groups after loading, one light per trace up to the cap', () => {
++    const r = target();
++    const u = fill(r, lithium(7));
++    for (let i = 0; i < 7; i++) expect(light(u, i)[2]).toBeCloseTo(0.85);
++    expect(light(u, 7)).toEqual([0, 0, 0]);
++    // Las 5 primeras, cada una en el centro de su grupo.
++    EMBER_HOMES.forEach(([x, y], i) => {
++      expect(light(u, i)[0]).toBeCloseTo(r.zx + x * r.zw);
++      expect(light(u, i)[1]).toBeCloseTo(r.zy + y * r.zh);
++    });
++    const full = fill(target(), lithium(IDENTITY_LIGHTS + 10));
++    expect(light(full, IDENTITY_LIGHTS - 1)[2]).toBeCloseTo(0.85);
++  });
++
++  it('the new one is born where the flash was caught and travels to its group', () => {
++    const r = target();
++    fill(r, lithium(3));
++    noteFusionCatch(r.identity, r.clock.time, 70, 150);
++    fill(r, lithium(4));
++    const home = light(fill(target(), lithium(4)), 3);
++    r.clock.time += 0.4;
++    const early = light(fill(r, lithium(4)), 3);
++    expect(early.slice(0, 2)).toEqual([70, 150]);
++    expect(early[2]).toBeGreaterThan(home[2]);
++    r.clock.time += 1;
++    const middle = light(fill(r, lithium(4)), 3);
++    expect(Math.hypot(middle[0] - 70, middle[1] - 150)).toBeGreaterThan(5);
++    expect(Math.hypot(middle[0] - home[0], middle[1] - home[1])).toBeGreaterThan(5);
++    r.clock.time += 5;
++    const late = light(fill(r, lithium(4)), 3);
++    expect(late[0]).toBeCloseTo(home[0]);
++    expect(late[1]).toBeCloseTo(home[1]);
++    expect(late[2]).toBeCloseTo(home[2], 2);
++  });
++
++  it('does not travel with reduced motion nor without a recent catch', () => {
++    const home = light(fill(target(), lithium(4)), 3);
++    const still = target();
++    fill(still, lithium(3));
++    noteFusionCatch(still.identity, still.clock.time, 70, 150);
++    expect(light(fill(still, lithium(4), [], true), 3)).toEqual(home);
++    const old = target();
++    fill(old, lithium(3));
++    noteFusionCatch(old.identity, old.clock.time - 10, 70, 150);
++    expect(light(fill(old, lithium(4)), 3)).toEqual(home);
++  });
++
++  it('forgets the trip when the count goes down (Big Crunch)', () => {
++    const track = createIdentityTrack();
++    syncTraces(track, 3, 1);
++    syncTraces(track, 4, 2);
++    expect(track.emberIndex).toBe(3);
++    syncTraces(track, 0, 3);
++    expect(track.emberIndex).toBe(-1);
++  });
++});
++
++describe('lit gas', () => {
++  const cap = SCENE_LAYERS.reionization!.cap;
++  const stars = Array.from({ length: 30 }, (_, i) => star(i, (i * 0.37) % 1));
++
++  it('lights the gas around real stars of the scene', () => {
++    const r = target();
++    const u = fill(r, scene('reionization'), stars);
++    const spots = stars.map((s) => `${r.zx + s.x * r.zw},${r.zy + s.y * r.zh}`);
++    for (let i = 0; i < cap; i++) {
++      const [x, y, strength] = light(u, i);
++      expect(spots).toContain(`${x},${y}`);
++      expect(strength).toBeGreaterThanOrEqual(0.75);
++      expect(strength).toBeLessThanOrEqual(1.25);
++    }
++    expect(light(u, cap)).toEqual([0, 0, 0]);
++  });
++
++  it('does not move when more stars are bought, and has a place even without stars', () => {
++    const before = fill(target(), scene('reionization'), stars);
++    const more = [star(90, 0.99), ...stars, star(91, 0.98)];
++    expect(fill(target(), scene('reionization'), more)).toEqual(before);
++    const none = fill(target(), scene('reionization'));
++    for (let i = 0; i < cap; i++) expect(light(none, i)[2]).toBeGreaterThan(0);
++  });
++});
++
++describe('surge', () => {
++  const surge = (endsAt: number, left: number) => ({ endsAt, left, total: 20 });
++
++  it('rises fast, fades as it runs out and ends at zero', () => {
++    const track = createIdentityTrack();
++    syncSurge(track, surge(50, 20), 100);
++    expect(surgeStrength(track, 100, false)).toBe(0);
++    const full = surgeStrength(track, 100.3, false);
++    expect(full).toBeGreaterThan(0.9);
++    const half = surgeStrength(track, 110, false);
++    expect(half).toBeLessThan(full);
++    expect(half).toBeGreaterThan(0.4);
++    expect(surgeStrength(track, 119.9, false)).toBeLessThan(0.1);
++    expect(surgeStrength(track, 120, false)).toBe(0);
++    // Movimiento reducido: un brillo fijo mientras dura.
++    expect(surgeStrength(track, 101, true)).toBe(surgeStrength(track, 118, true));
++    expect(surgeStrength(track, 121, true)).toBe(0);
++  });
++
++  it('catching another cloud extends it without a dip', () => {
++    const track = createIdentityTrack();
++    syncSurge(track, surge(50, 20), 100);
++    const before = surgeStrength(track, 110, false);
++    syncSurge(track, surge(60, 20), 110);
++    expect(surgeStrength(track, 110, false)).toBeGreaterThanOrEqual(before);
++    expect(surgeStrength(track, 125, false)).toBeGreaterThan(0);
++  });
++
++  it('resumes halfway after loading or after the canvas was paused', () => {
++    const loaded = createIdentityTrack();
++    syncSurge(loaded, surge(50, 5), 100);
++    expect(surgeStrength(loaded, 100, false)).toBeGreaterThan(0.3);
++    expect(surgeStrength(loaded, 105, false)).toBe(0);
++    const paused = createIdentityTrack();
++    syncSurge(paused, surge(50, 20), 100);
++    syncSurge(paused, surge(50, 4), 101);
++    expect(surgeStrength(paused, 105.5, false)).toBe(0);
++    // El mismo objeto en cada frame no estira nada.
++    syncSurge(paused, surge(50, 4), 103);
++    expect(surgeStrength(paused, 105.5, false)).toBe(0);
++    syncSurge(paused, null, 103);
++    expect(surgeStrength(paused, 103, false)).toBe(0);
++  });
++});
++
++describe('clusters', () => {
++  const used = (r: LayerTarget) => r.batches.reduce((n, b) => n + b.used, 0);
++
++  it('draws 25 stars at rest and up to 50 (plus their glints) in a surge', () => {
++    const rest = target();
++    drawSceneLayers(rest, 'stellar', ['starburst'], [], 10, 1, 1, false);
++    expect(used(rest)).toBe(SCENE_LAYERS.starburst!.cap);
++    const live = target();
++    syncSurge(live.identity, { endsAt: 50, left: 20, total: 20 }, 99.7);
++    drawSceneLayers(live, 'stellar', ['starburst'], [], 10, 1, 1, false);
++    expect(used(live)).toBeGreaterThan(45);
++    expect(used(live)).toBeLessThanOrEqual(50 + CLUSTER_HOMES.length * 5);
++  });
++
++  it('puts the light of the shader on the same centers', () => {
++    const glow = COSMOS_SKSL.slice(
++      COSMOS_SKSL.indexOf('float clusterGlow'),
++      COSMOS_SKSL.indexOf('float identityLight'),
++    );
++    const centers = [...glow.matchAll(/float2\((0\.\d+), (0\.\d+)\)/g)].map((m) => [
++      Number(m[1]),
++      Number(m[2]),
++    ]);
++    expect(centers).toEqual(CLUSTER_HOMES.map((c) => [...c]));
++  });
++});
+diff --git a/src/visuals/cosmos/layers/layers.test.ts b/src/visuals/cosmos/layers/layers.test.ts
+index 11f84cb..77a61dd 100644
+--- a/src/visuals/cosmos/layers/layers.test.ts
++++ b/src/visuals/cosmos/layers/layers.test.ts
+@@ -12,6 +12,7 @@ import type { SceneInput } from '../types';
+ import {
+   SCRATCH_SIZE,
+   createEchoes,
++  createIdentityTrack,
+   drawSceneLayers,
+   fillLayerUniforms,
+   kindFade,
+@@ -39,6 +40,7 @@ function target(): LayerTarget {
+     layerAt: {},
+     scratch: new Array<number>(SCRATCH_SIZE).fill(0),
+     echo: createEchoes(),
++    identity: createIdentityTrack(),
+   };
+ }
+ 
+diff --git a/src/visuals/cosmos/renderer-phenomena.test.ts b/src/visuals/cosmos/renderer-phenomena.test.ts
+index d8cb129..940713f 100644
+--- a/src/visuals/cosmos/renderer-phenomena.test.ts
++++ b/src/visuals/cosmos/renderer-phenomena.test.ts
+@@ -16,7 +16,7 @@ jest.mock('@shopify/react-native-skia', () => {
+ });
+ 
+ import { PHENOMENON_SLOTS } from '@/engine';
+-import { PHEN_UNIFORM_AT } from './scene-shader';
++import { IDENTITY_UNIFORM_AT, IDENTITY_UNIFORM_FLOATS, PHEN_UNIFORM_AT } from './scene-shader';
+ import { phenLaneAt, phenLaneBt } from './layers/phenomenon';
+ import { INITIAL_SCENE_INPUT, type SceneInput, type ScenePhenomenon } from './types';
+ import { createCosmosRenderer, renderCosmos } from './renderer';
+@@ -120,3 +120,52 @@ describe('renderer phenomena wiring', () => {
+     expect(r.livePhens[0].id).toBe(5);
+   });
+ });
++
++describe('renderer wiring of the upgrades with identity', () => {
++  const block = (u: number[]) =>
++    u.slice(IDENTITY_UNIFORM_AT, IDENTITY_UNIFORM_AT + IDENTITY_UNIFORM_FLOATS);
++  const with_ = (over: Partial<SceneInput>): SceneInput => ({ ...INITIAL_SCENE_INPUT, ...over });
++
++  it('a catch that leaves an echo opens the pores from the bubble to it, in cells', () => {
++    const { frame, push } = harness();
++    const scene = with_({ layers: ['foamCascade'] });
++    expect(block(frame(scene))[4]).toBe(0);
++    const echo = { x: 280, y: 440 };
++    push({ type: 'phenomenonCaught', era: 'quantum', x: 100, y: 200, slot: 0, echo });
++    const b = block(frame(scene));
++    expect(b[4]).toBeGreaterThan(0);
++    expect(b.slice(8, 12)).toEqual([25, 50, 70, 110]);
++  });
++
++  it('a catch without echo does not', () => {
++    const { frame, push } = harness();
++    const scene = with_({ layers: ['foamCascade'] });
++    frame(scene);
++    push({ type: 'phenomenonCaught', era: 'quantum', x: 100, y: 200, slot: 0 });
++    expect(block(frame(scene))[4]).toBe(0);
++  });
++
++  it('the ember of a caught fusion flash is born where it was caught', () => {
++    const { frame, push } = harness();
++    const scene = (traces: number) =>
++      with_({ era: 'nucleosynthesis', layers: ['primordialLithium'], traces });
++    frame(scene(2));
++    push({ type: 'phenomenonCaught', era: 'nucleosynthesis', x: 200, y: 320, slot: 0 });
++    frame(scene(3));
++    expect(block(frame(scene(3))).slice(12 + 6, 12 + 8)).toEqual([50, 80]);
++  });
++
++  it('the surge reaches the shader on its own clock', () => {
++    const { frame } = harness();
++    const scene = with_({
++      era: 'stellar',
++      stage: 'stellar',
++      layers: ['starburst'],
++      surge: { endsAt: 50, left: 20, total: 20 },
++    });
++    frame(scene);
++    for (let i = 0; i < 8; i++) frame(scene);
++    expect(block(frame(scene))[6]).toBeGreaterThan(0.8);
++    expect(block(frame({ ...scene, surge: null }))[6]).toBe(0);
++  });
++});
+diff --git a/src/visuals/cosmos/scene-shader-identity.test.ts b/src/visuals/cosmos/scene-shader-identity.test.ts
+new file mode 100644
+index 0000000..af7816d
+--- /dev/null
++++ b/src/visuals/cosmos/scene-shader-identity.test.ts
+@@ -0,0 +1,253 @@
++/**
++ * @jest-environment node
++ */
++// Las mejoras con identidad dibujadas con el SkSL real (CanvasKit), como `scene-shader-compile`: se
++// comparan píxeles. El bloque lo llena el código del renderer.
++jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
++
++import path from 'path';
++import type { CanvasKit, RuntimeEffect } from 'canvaskit-wasm';
++import type { EraId, UpgradeId } from '@/engine';
++import { PALETTES } from '../palettes';
++import { SCENE_LAYERS } from '../scene-layers';
++import { createBatches } from './points';
++import {
++  SCRATCH_SIZE,
++  createEchoes,
++  createIdentityTrack,
++  fillIdentityUniforms,
++  fillLayerUniforms,
++  startPoreWave,
++  type LayerTarget,
++} from './layers';
++import {
++  COSMOS_SKSL,
++  FX_UNIFORM_AT,
++  IDENTITY_UNIFORM_AT,
++  IDENTITY_UNIFORM_FLOATS,
++  LAYER_TIME_PERIOD,
++  LAYER_UNIFORM_AT,
++  PHEN_LANES,
++  PHEN_UNIFORM_AT,
++  SCENE_IDS,
++  UNIFORM_COUNT,
++} from './scene-shader';
++import { INITIAL_SCENE_INPUT, type SceneInput } from './types';
++
++jest.setTimeout(60_000);
++
++const W = 60;
++const H = 100;
++let ck: CanvasKit;
++let effect: RuntimeEffect;
++
++beforeAll(async () => {
++  const bin = path.join(path.dirname(require.resolve('canvaskit-wasm/package.json')), 'bin');
++  // eslint-disable-next-line @typescript-eslint/no-require-imports
++  const init = require(path.join(bin, 'canvaskit.js')) as (opts: {
++    locateFile: (file: string) => string;
++  }) => Promise<CanvasKit>;
++  ck = await init({ locateFile: (file) => path.join(bin, file) });
++  effect = ck.RuntimeEffect.Make(COSMOS_SKSL)!;
++});
++
++const IDS = [
++  'cosmicInflation',
++  'foamCascade',
++  'materialization',
++  'baryonAsymmetry',
++  'reactionNetwork',
++  'primordialLithium',
++  'shockWaves',
++  'reionization',
++  'starburst',
++] as const satisfies readonly UpgradeId[];
++
++const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
++
++interface Shot {
++  era: EraId;
++  layers: UpgradeId[];
++  time?: number;
++  scene?: Partial<SceneInput>;
++  /** Últimos retoques a los uniformes. */
++  edit?: (u: number[]) => void;
++  setup?: (r: LayerTarget) => void;
++}
++
++function draw({ era, layers, time = 43, scene: over, edit, setup }: Shot): number[] {
++  const r: LayerTarget = {
++    pointPaint: {} as never,
++    batches: createBatches(),
++    cell: 4,
++    cx: W / 2,
++    cy: H / 2,
++    k: 0,
++    wCells: W,
++    hCells: H,
++    zx: 0,
++    zy: 5,
++    zw: W,
++    zh: 90,
++    clock: { time, spin: time },
++    layerAt: {},
++    scratch: new Array<number>(SCRATCH_SIZE).fill(0),
++    echo: createEchoes(),
++    identity: createIdentityTrack(),
++  };
++  setup?.(r);
++  const scene: SceneInput = { ...INITIAL_SCENE_INPUT, era, layers, traces: 25, ...over };
++  const u = new Array<number>(UNIFORM_COUNT).fill(0);
++  const palette = PALETTES[era].slice(0, 6).flatMap((c) => hex(c));
++  u[0] = W;
++  u[1] = r.cx;
++  u[2] = r.cy;
++  u[3] = 20;
++  u[4] = 0.1;
++  u[6] = SCENE_IDS[era];
++  u[7] = 1;
++  u[8] = u[6];
++  u[10] = 1;
++  u[11] = 0.05;
++  for (let i = 0; i < 18; i++) {
++    u[12 + i] = palette[i];
++    u[30 + i] = palette[i];
++  }
++  for (let lane = 0; lane < PHEN_LANES; lane++) u[PHEN_UNIFORM_AT + 4 * (PHEN_LANES + lane)] = -9;
++  fillLayerUniforms(u, LAYER_UNIFORM_AT, r, scene, false, 1);
++  fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, [], false, 1);
++  edit?.(u);
++  const surface = ck.MakeSurface(W, H)!;
++  const paint = new ck.Paint();
++  const shader = effect.makeShader(u);
++  paint.setShader(shader);
++  surface.getCanvas().drawPaint(paint);
++  const image = surface.makeImageSnapshot();
++  const pixels = Array.from(
++    image.readPixels(0, 0, {
++      width: W,
++      height: H,
++      colorType: ck.ColorType.RGBA_8888,
++      alphaType: ck.AlphaType.Unpremul,
++      colorSpace: ck.ColorSpace.SRGB,
++    }) as Uint8Array,
++  );
++  image.delete();
++  shader.delete();
++  paint.delete();
++  surface.delete();
++  return pixels;
++}
++
++const differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
++const eraOf = (id: UpgradeId) => SCENE_LAYERS[id]!.era;
++
++describe('identity upgrades drawn with the real SkSL', () => {
++  it.each(IDS)('%s changes the scene of its era', (id) => {
++    const era = eraOf(id);
++    expect(differ(draw({ era, layers: [id] }), draw({ era, layers: [] }))).toBeGreaterThan(200);
++  });
++
++  it('each one looks different from the others of its era', () => {
++    for (const a of IDS) {
++      for (const b of IDS) {
++        if (a >= b || eraOf(a) !== eraOf(b)) continue;
++        const era = eraOf(a);
++        expect(differ(draw({ era, layers: [a] }), draw({ era, layers: [b] }))).toBeGreaterThan(200);
++      }
++    }
++  });
++
++  it('with the block in 0 the scene is the same as always', () => {
++    for (const id of IDS) {
++      const era = eraOf(id);
++      const off = draw({
++        era,
++        layers: [id],
++        edit: (u) => u.fill(0, IDENTITY_UNIFORM_AT, IDENTITY_UNIFORM_AT + IDENTITY_UNIFORM_FLOATS),
++      });
++      expect(differ(off, draw({ era, layers: [] }))).toBe(0);
++    }
++  });
++
++  it('only touches the scene it belongs to (an era dissolve does not mix them)', () => {
++    for (const id of IDS) {
++      const era = eraOf(id);
++      const other = era === 'stellar' ? 'nucleosynthesis' : 'stellar';
++      const edit = (u: number[]) => {
++        u[6] = SCENE_IDS[other];
++      };
++      expect(differ(draw({ era, layers: [id], edit }), draw({ era, layers: [], edit }))).toBe(0);
++    }
++  });
++
++  it('the layer clock wraps without a jump', () => {
++    for (const id of IDS) {
++      const era = eraOf(id);
++      const at = (time: number) => draw({ era, layers: [id], time });
++      const jump = (time: number) => differ(at(time - 0.001), at(time + 0.001));
++      // Las islas y los remanentes nacen y mueren 102 veces por vuelta, y un remanente nace con un
++      // destello: la vuelta no puede saltar más que uno de esos nacimientos (más el borde del tramado).
++      const birth = jump((LAYER_TIME_PERIOD * 50) / 102);
++      expect(jump(LAYER_TIME_PERIOD)).toBeLessThan(birth + W * H * 4 * 0.01);
++      // Inflación y gas iluminado no usan el reloj (los mueven el plasma y las estrellas).
++      if (id === 'cosmicInflation' || id === 'reionization') continue;
++      const moved = differ(at(LAYER_TIME_PERIOD), at(LAYER_TIME_PERIOD / 2 + 3.3));
++      expect(moved).toBeGreaterThan(0);
++    }
++  });
++
++  it('never tints a phenomenon: its center looks the same with and without the upgrades', () => {
++    const kinds = { quantum: 0, nucleosynthesis: 1, stellar: 2 } as const;
++    for (const era of ['quantum', 'nucleosynthesis', 'stellar'] as const) {
++      const edit = (u: number[]) => {
++        const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
++        u[PHEN_UNIFORM_AT] = W / 2;
++        u[PHEN_UNIFORM_AT + 1] = H / 2;
++        u[PHEN_UNIFORM_AT + 2] = 1;
++        u[b] = SCENE_IDS[era];
++        u[b + 1] = kinds[era];
++        u[b + 2] = 9;
++        u[b + 3] = 1.2;
++      };
++      const palette = PALETTES[era].slice(0, 6).map((c) => c.toLowerCase());
++      const image = draw({ era, layers: IDS.filter((id) => eraOf(id) === era), edit });
++      for (let y = H / 2 - 4; y <= H / 2 + 4; y++) {
++        for (let x = W / 2 - 4; x <= W / 2 + 4; x++) {
++          const at = 4 * (y * W + x);
++          const color =
++            '#' + [0, 1, 2].map((k) => image[at + k].toString(16).padStart(2, '0')).join('');
++          // El tope de la cuántica es blanco incandescente: no está en la paleta.
++          const white = era === 'quantum' && image[at] > 200;
++          expect(white || palette.includes(color)).toBe(true);
++        }
++      }
++    }
++  });
++
++  it('the blackout of a transition or the silence of the Big Crunch hides the tints too', () => {
++    for (const id of IDS) {
++      const era = eraOf(id);
++      const dark = (u: number[]) => {
++        u[FX_UNIFORM_AT + 3] = 1;
++      };
++      expect(
++        differ(draw({ era, layers: [id], edit: dark }), draw({ era, layers: [], edit: dark })),
++      ).toBe(0);
++    }
++  });
++
++  it('the pore wave and the surge are seen on their layers', () => {
++    const calm = draw({ era: 'quantum', layers: ['foamCascade'] });
++    const wave = draw({
++      era: 'quantum',
++      layers: ['foamCascade'],
++      setup: (r) => startPoreWave(r.identity, r.clock.time - 0.6, 15, 25, 45, 70),
++    });
++    expect(differ(wave, calm)).toBeGreaterThan(200);
++    const surge = { endsAt: 50, left: 15, total: 20 };
++    const rest = draw({ era: 'stellar', layers: ['starburst'] });
++    const live = draw({ era: 'stellar', layers: ['starburst'], scene: { surge } });
++    expect(differ(live, rest)).toBeGreaterThan(200);
++  });
++});
+diff --git a/src/visuals/scene-layers.test.ts b/src/visuals/scene-layers.test.ts
+index 2be343d..6bdccb8 100644
+--- a/src/visuals/scene-layers.test.ts
++++ b/src/visuals/scene-layers.test.ts
+@@ -19,7 +19,7 @@ const eraTotal = (era: EraId) =>
+ describe('SCENE_LAYERS', () => {
+   it('gives a layer to the upgrades that had one, in the era of its upgrade', () => {
+     expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
+-    expect(LAYERED_UPGRADE_IDS).toHaveLength(15);
++    expect(LAYERED_UPGRADE_IDS).toHaveLength(24);
+     for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
+   });
+ 

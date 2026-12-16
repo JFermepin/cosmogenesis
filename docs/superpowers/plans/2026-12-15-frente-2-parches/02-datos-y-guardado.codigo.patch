@@ -1,0 +1,546 @@
+diff --git a/src/engine/content/balance.ts b/src/engine/content/balance.ts
+index 8bd47df..2abb136 100644
+--- a/src/engine/content/balance.ts
++++ b/src/engine/content/balance.ts
+@@ -30,6 +30,12 @@ export const PHENOMENON = {
+   rewardSeconds: 22,
+ } as const;
+ 
++/**
++ * El eco de un fenómeno (mejora `phenomenonEcho`): brota `delaySeconds` después de cazar uno,
++ * en otro cuadrante, y paga `rewardSeconds` de producción. No genera otro eco.
++ */
++export const PHENOMENON_ECHO = { delaySeconds: 1.1, rewardSeconds: 11 } as const;
++
+ /**
+  * Tope de `phenomenaSeen` que se acepta: pasado esto `seen + 1` dejaría de cambiar el número y
+  * se repetirían los `n`. Muy por debajo de 2^53 y fuera de toda partida real.
+diff --git a/src/engine/content/ids.ts b/src/engine/content/ids.ts
+index 55447b1..0a805f4 100644
+--- a/src/engine/content/ids.ts
++++ b/src/engine/content/ids.ts
+@@ -40,6 +40,9 @@ export const UPGRADE_IDS = [
+   'selfSustainingVacuum',
+   'quarkCondensation',
+   'gluonBinding',
++  'cosmicInflation',
++  'foamCascade',
++  'materialization',
+   'deuteriumSpark',
+   'primordialFurnace',
+   'fusionFlashes',
+@@ -48,6 +51,9 @@ export const UPGRADE_IDS = [
+   'neutronFreezeOut',
+   'photonDecoupling',
+   'cosmicCooling',
++  'baryonAsymmetry',
++  'reactionNetwork',
++  'primordialLithium',
+   'stellarWind',
+   'burningCores',
+   'collapsingClouds',
+@@ -57,6 +63,9 @@ export const UPGRADE_IDS = [
+   'hoyleResonance',
+   'heliumShellBurning',
+   'metallicity',
++  'shockWaves',
++  'reionization',
++  'starburst',
+   'rProcess',
+   'kilonova',
+ ] as const;
+diff --git a/src/engine/content/index.ts b/src/engine/content/index.ts
+index e0085d8..68eb193 100644
+--- a/src/engine/content/index.ts
++++ b/src/engine/content/index.ts
+@@ -10,6 +10,7 @@ export {
+   GENERATOR_THRESHOLDS,
+   PHENOMENA_SEEN_LIMIT,
+   PHENOMENON,
++  PHENOMENON_ECHO,
+   PHENOMENON_SLOTS,
+   PROLOGUE_TAPS,
+   RED_HOT_BURST,
+diff --git a/src/engine/content/types.ts b/src/engine/content/types.ts
+index 6bdeeda..019a991 100644
+--- a/src/engine/content/types.ts
++++ b/src/engine/content/types.ts
+@@ -67,7 +67,20 @@ export type UpgradeEffect =
+   /** Escalera, paso 4: la era compra sola sus generadores. */
+   | { type: 'autobuy'; era: EraId }
+   /** Habilita la ráfaga al rojo vivo. */
+-  | { type: 'redHotBurst' };
++  | { type: 'redHotBurst' }
++  /**
++   * Multiplica la producción de `target` por 1 + perUnit × unidades de `source`. Si son de la
++   * misma era es una sinergia; si no, un puente entre eras.
++   */
++  | { type: 'generatorSynergy'; source: GeneratorId; target: GeneratorId; perUnit: number }
++  /** Reemplaza el crecimiento del costo de un generador. */
++  | { type: 'generatorCostGrowth'; generator: GeneratorId; growth: DecimalSource }
++  /** Cazar un fenómeno de la era hace brotar otro (ver `PHENOMENON_ECHO`), que no encadena. */
++  | { type: 'phenomenonEcho'; era: EraId }
++  /** Cada fenómeno de la era cazado desde la compra suma `perCatch` a su producción, con tope. */
++  | { type: 'phenomenonTrace'; era: EraId; perCatch: number; maxCatches: number }
++  /** Cazar un fenómeno de la era multiplica su producción por `factor` durante `seconds`. */
++  | { type: 'phenomenonSurge'; era: EraId; factor: number; seconds: number };
+ 
+ export interface UpgradeDef {
+   id: UpgradeId;
+diff --git a/src/engine/content/upgrades.ts b/src/engine/content/upgrades.ts
+index 3cfc9c6..7ccb257 100644
+--- a/src/engine/content/upgrades.ts
++++ b/src/engine/content/upgrades.ts
+@@ -59,6 +59,33 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
+     effect: { type: 'generatorMultiplier', generator: 'confinement', factor: 2 },
+     unlock: { type: 'generatorAtLeast', generator: 'confinement', count: 5 },
+   },
++  // Mejoras con identidad (frente 2): cada era suma una que abarata, encadena o une generadores.
++  cosmicInflation: {
++    id: 'cosmicInflation',
++    era: 'quantum',
++    cost: { resource: 'energy', amount: 2500 },
++    effect: { type: 'generatorCostGrowth', generator: 'fluctuation', growth: 1.13 },
++    unlock: { type: 'generatorAtLeast', generator: 'fluctuation', count: 15 },
++  },
++  foamCascade: {
++    id: 'foamCascade',
++    era: 'quantum',
++    cost: { resource: 'hadron', amount: 600 },
++    effect: { type: 'phenomenonEcho', era: 'quantum' },
++    unlock: { type: 'upgradeOwned', upgrade: 'quantumFoamBursts' },
++  },
++  materialization: {
++    id: 'materialization',
++    era: 'quantum',
++    cost: { resource: 'quark', amount: 1200 },
++    effect: {
++      type: 'generatorSynergy',
++      source: 'fluctuation',
++      target: 'quarkField',
++      perUnit: 0.01,
++    },
++    unlock: { type: 'generatorAtLeast', generator: 'fluctuation', count: 25 },
++  },
+   // Escalera de la nucleosíntesis. La autocompra se cobra en hidrógeno: en átomos retrasaba
+   // ~6 min la compra de la era estelar (que también se paga en átomos).
+   deuteriumSpark: {
+@@ -117,6 +144,37 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
+     effect: { type: 'eraMultiplier', era: 'nucleosynthesis', factor: 2 },
+     unlock: { type: 'resourceAtLeast', resource: 'atom', amount: 1500 },
+   },
++  baryonAsymmetry: {
++    id: 'baryonAsymmetry',
++    era: 'nucleosynthesis',
++    cost: { resource: 'atom', amount: 1500 },
++    effect: {
++      type: 'generatorSynergy',
++      source: 'heliumSynthesis',
++      target: 'confinement',
++      perUnit: 0.02,
++    },
++    unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 15 },
++  },
++  reactionNetwork: {
++    id: 'reactionNetwork',
++    era: 'nucleosynthesis',
++    cost: { resource: 'helium', amount: 12000 },
++    effect: {
++      type: 'generatorSynergy',
++      source: 'protonCapture',
++      target: 'heliumSynthesis',
++      perUnit: 0.01,
++    },
++    unlock: { type: 'generatorAtLeast', generator: 'protonCapture', count: 25 },
++  },
++  primordialLithium: {
++    id: 'primordialLithium',
++    era: 'nucleosynthesis',
++    cost: { resource: 'helium', amount: 60000 },
++    effect: { type: 'phenomenonTrace', era: 'nucleosynthesis', perCatch: 0.01, maxCatches: 25 },
++    unlock: { type: 'upgradeOwned', upgrade: 'fusionFlashes' },
++  },
+   // Escalera estelar. Los pasos 3 y 4 se abren por cantidad de un generador y no por saldo: el
+   // jugador gasta todo lo que tiene, así que un umbral de saldo alto no se alcanza nunca.
+   stellarWind: {
+@@ -182,6 +240,32 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
+     effect: { type: 'eraMultiplier', era: 'stellar', factor: 2 },
+     unlock: { type: 'resourceAtLeast', resource: 'oxygen', amount: 900 },
+   },
++  shockWaves: {
++    id: 'shockWaves',
++    era: 'stellar',
++    cost: { resource: 'heavyElement', amount: 80 },
++    effect: { type: 'generatorSynergy', source: 'supernova', target: 'gasCloud', perUnit: 0.03 },
++    unlock: { type: 'generatorAtLeast', generator: 'supernova', count: 5 },
++  },
++  reionization: {
++    id: 'reionization',
++    era: 'stellar',
++    cost: { resource: 'star', amount: 2000 },
++    effect: {
++      type: 'generatorSynergy',
++      source: 'stellarCollapse',
++      target: 'recombination',
++      perUnit: 0.02,
++    },
++    unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 15 },
++  },
++  starburst: {
++    id: 'starburst',
++    era: 'stellar',
++    cost: { resource: 'star', amount: 20000 },
++    effect: { type: 'phenomenonSurge', era: 'stellar', factor: 2, seconds: 20 },
++    unlock: { type: 'upgradeOwned', upgrade: 'collapsingClouds' },
++  },
+   rProcess: {
+     id: 'rProcess',
+     era: 'planet',
+diff --git a/src/engine/index.ts b/src/engine/index.ts
+index 11b304e..3e91c0e 100644
+--- a/src/engine/index.ts
++++ b/src/engine/index.ts
+@@ -8,6 +8,7 @@ export {
+   tieredLevels,
+   type ActivePhenomenon,
+   type GameState,
++  type PendingEcho,
+   type PrestigeState,
+ } from './state';
+ export {
+diff --git a/src/engine/phenomena.ts b/src/engine/phenomena.ts
+index 722139a..e650e3d 100644
+--- a/src/engine/phenomena.ts
++++ b/src/engine/phenomena.ts
+@@ -153,7 +153,7 @@ export function advancePhenomena(state: GameState, dt: number): GameState {
+     seen += 1;
+     const slot = visible.length < PHENOMENON.maxVisible ? freeSlot(state, visible, seen) : null;
+     // Sin lugar, este se pierde igual: cuenta como aparecido y se programa el siguiente.
+-    if (slot !== null) visible = [...visible, { era, appearedAt: now, n: seen, slot }];
++    if (slot !== null) visible = [...visible, { era, appearedAt: now, n: seen, slot, echo: false }];
+     next = now + delayAfter(state, seen);
+   }
+   if (visible === phenomena && next === nextPhenomenonAt && seen === phenomenaSeen) return state;
+diff --git a/src/engine/state.ts b/src/engine/state.ts
+index 4db9d8e..4ba0966 100644
+--- a/src/engine/state.ts
++++ b/src/engine/state.ts
+@@ -64,6 +64,15 @@ export interface ActivePhenomenon {
+   n: number;
+   /** Cuadrante que ocupa, 0..PHENOMENON_SLOTS - 1. Dos visibles nunca comparten. */
+   slot: number;
++  /** Lo hizo brotar otro fenómeno cazado: paga `PHENOMENON_ECHO.rewardSeconds` y no encadena. */
++  echo: boolean;
++}
++
++/** Un eco que todavía no brotó: su cuadrante queda reservado hasta `at` (tiempo de juego). */
++export interface PendingEcho {
++  era: EraId;
++  at: number;
++  slot: number;
+ }
+ 
+ export interface GameState {
+@@ -101,6 +110,12 @@ export interface GameState {
+     nextPhenomenonAt: number | null;
+     /** Fenómenos que aparecieron en este universo (semilla de la espera y del lugar). */
+     phenomenaSeen: number;
++    /** Ecos por brotar: con los visibles, nunca más de `PHENOMENON.maxVisible`. */
++    echoes: readonly PendingEcho[];
++    /** Fenómenos cazados por era desde que se compró su mejora `phenomenonTrace` (con su tope). */
++    phenomenonTraces: Readonly<Record<EraId, number>>;
++    /** Cuándo termina el brote de cada era (tiempo de juego); 0 si no hubo. */
++    surgeEndsAt: Readonly<Record<EraId, number>>;
+   };
+   prestige: PrestigeState;
+   /** false hasta detonar el Big Bang (prólogo); el Big Crunch lo vuelve a false. */
+@@ -168,6 +183,9 @@ export function createInitialState(): GameState {
+       phenomena: [],
+       nextPhenomenonAt: null,
+       phenomenaSeen: 0,
++      echoes: [],
++      phenomenonTraces: eraCounts(),
++      surgeEndsAt: eraCounts(),
+     },
+     prestige: createInitialPrestige(),
+     bigBangDone: false,
+diff --git a/src/engine/validate.ts b/src/engine/validate.ts
+index 690b607..dbfd33e 100644
+--- a/src/engine/validate.ts
++++ b/src/engine/validate.ts
+@@ -6,13 +6,14 @@ import {
+   PERMANENT_UPGRADE_IDS,
+   PHENOMENA_SEEN_LIMIT,
+   PHENOMENON,
++  PHENOMENON_ECHO,
+   PHENOMENON_SLOTS,
+   TIERED_UPGRADES,
+   TIERED_UPGRADE_IDS,
+   type TieredUpgradeId,
+ } from './content';
+ import { isValidDecimal, type Decimal } from './decimal';
+-import type { ActivePhenomenon, GameState } from './state';
++import type { ActivePhenomenon, GameState, PendingEcho } from './state';
+ 
+ function allValidAndNonNegative(values: Decimal[]): boolean {
+   return values.every((v) => isValidDecimal(v) && v.gte(0));
+@@ -61,16 +62,41 @@ function visiblePhenomenaValid(
+         p.n <= seen &&
+         Number.isInteger(p.slot) &&
+         p.slot >= 0 &&
+-        p.slot < PHENOMENON_SLOTS,
++        p.slot < PHENOMENON_SLOTS &&
++        typeof p.echo === 'boolean',
+     ) &&
+     new Set(phenomena.map((p) => p.n)).size === phenomena.length &&
+     new Set(phenomena.map((p) => p.slot)).size === phenomena.length
+   );
+ }
+ 
++/** Ecos por brotar: eras conocidas, a tiempo, y sin pisar el lugar ni el cuadrante de otro. */
++function echoesValid(
++  echoes: readonly PendingEcho[],
++  phenomena: readonly ActivePhenomenon[],
++  playTimeSeconds: number,
++): boolean {
++  const slots = [...phenomena, ...echoes].map((p) => p.slot);
++  return (
++    slots.length <= PHENOMENON.maxVisible &&
++    new Set(slots).size === slots.length &&
++    echoes.every(
++      (e) =>
++        ERA_IDS.includes(e.era) &&
++        Number.isFinite(e.at) &&
++        e.at >= 0 &&
++        e.at <= playTimeSeconds + PHENOMENON_ECHO.delaySeconds &&
++        Number.isInteger(e.slot) &&
++        e.slot >= 0 &&
++        e.slot < PHENOMENON_SLOTS,
++    )
++  );
++}
++
+ /** Fenómenos y autocompra: contadores enteros ≥ 0, tiempos finitos y eras conocidas. */
+ function phenomenaValid(state: GameState): boolean {
+   const { phenomena, nextPhenomenonAt, phenomenaSeen, playTimeSeconds } = state.stats;
++  const { echoes, phenomenonTraces, surgeEndsAt } = state.stats;
+   const { phenomenaCaught, autobuyOff } = state.prestige;
+   return (
+     Number.isInteger(phenomenaSeen) &&
+@@ -78,6 +104,9 @@ function phenomenaValid(state: GameState): boolean {
+     phenomenaSeen < PHENOMENA_SEEN_LIMIT &&
+     (nextPhenomenonAt === null || (Number.isFinite(nextPhenomenonAt) && nextPhenomenonAt >= 0)) &&
+     visiblePhenomenaValid(phenomena, phenomenaSeen, playTimeSeconds) &&
++    echoesValid(echoes, phenomena, playTimeSeconds) &&
++    ERA_IDS.every((id) => Number.isInteger(phenomenonTraces[id]) && phenomenonTraces[id] >= 0) &&
++    ERA_IDS.every((id) => Number.isFinite(surgeEndsAt[id]) && surgeEndsAt[id] >= 0) &&
+     ERA_IDS.every((id) => Number.isInteger(phenomenaCaught[id]) && phenomenaCaught[id] >= 0) &&
+     knownUniqueIds(autobuyOff, ERA_IDS)
+   );
+diff --git a/src/persistence/serialize.ts b/src/persistence/serialize.ts
+index 1f9ad17..8e4f304 100644
+--- a/src/persistence/serialize.ts
++++ b/src/persistence/serialize.ts
+@@ -10,11 +10,13 @@ import {
+   PERMANENT_UPGRADE_IDS,
+   PHENOMENA_SEEN_LIMIT,
+   PHENOMENON,
++  PHENOMENON_ECHO,
+   PHENOMENON_SLOTS,
+   PROJECT_IDS,
+   RESOURCE_IDS,
+   TIERED_UPGRADES,
+   TIERED_UPGRADE_IDS,
++  UPGRADES,
+   UPGRADE_IDS,
+   archetypeFor,
+   createInitialPrestige,
+@@ -29,6 +31,7 @@ import {
+   type EraId,
+   type GameState,
+   type MilestoneId,
++  type PendingEcho,
+   type TieredUpgradeId,
+ } from '@/engine';
+ import { CURRENT_SAVE_VERSION } from './migrations';
+@@ -63,9 +66,12 @@ export interface SerializedState {
+     playTimeSeconds: number;
+     starsProduced: string;
+     lastBurstAt: number | null;
+-    phenomena: { era: string; appearedAt: number; n: number; slot: number }[];
++    phenomena: { era: string; appearedAt: number; n: number; slot: number; echo: boolean }[];
+     nextPhenomenonAt: number | null;
+     phenomenaSeen: number;
++    echoes: { era: string; at: number; slot: number }[];
++    phenomenonTraces: Record<string, number>;
++    surgeEndsAt: Record<string, number>;
+   };
+   prestige: {
+     singularities: string;
+@@ -123,6 +129,9 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
+         phenomena: state.stats.phenomena.map((p) => ({ ...p })),
+         nextPhenomenonAt: state.stats.nextPhenomenonAt,
+         phenomenaSeen: state.stats.phenomenaSeen,
++        echoes: state.stats.echoes.map((e) => ({ ...e })),
++        phenomenonTraces: { ...state.stats.phenomenonTraces },
++        surgeEndsAt: { ...state.stats.surgeEndsAt },
+       },
+       prestige: {
+         singularities: str(prestige.singularities),
+@@ -261,11 +270,63 @@ function phenomenaFrom(
+     if (typeof slot !== 'number' || !Number.isInteger(slot)) continue;
+     if (slot < 0 || slot >= PHENOMENON_SLOTS) continue;
+     if (kept.some((p) => p.n === n || p.slot === slot)) continue;
+-    kept.push({ era, appearedAt: at, n, slot });
++    // Un guardado de antes de los ecos no trae `echo`: era uno normal.
++    kept.push({ era, appearedAt: at, n, slot, echo: item.echo === true });
+   }
+   return kept;
+ }
+ 
++/**
++ * Los ecos por brotar, con el mismo criterio que los visibles: el que no tiene sentido (era
++ * desconocida, hora inválida o más lejos que su demora, cuadrante ocupado, o de más) se descarta.
++ */
++function echoesFrom(
++  raw: unknown,
++  playTimeSeconds: number,
++  visible: readonly ActivePhenomenon[],
++): readonly PendingEcho[] {
++  if (!Array.isArray(raw)) return [];
++  const kept: PendingEcho[] = [];
++  for (const item of raw) {
++    if (visible.length + kept.length >= PHENOMENON.maxVisible) break;
++    if (!isRecord(item)) continue;
++    const era = ERA_IDS.find((id) => id === item.era);
++    const { at, slot } = item;
++    if (era === undefined || typeof at !== 'number' || !Number.isFinite(at)) continue;
++    if (at < 0 || at > playTimeSeconds + PHENOMENON_ECHO.delaySeconds) continue;
++    if (typeof slot !== 'number' || !Number.isInteger(slot)) continue;
++    if (slot < 0 || slot >= PHENOMENON_SLOTS) continue;
++    if ([...visible, ...kept].some((p) => p.slot === slot)) continue;
++    kept.push({ era, at, slot });
++  }
++  return kept;
++}
++
++/** Trazas por era: si no es un entero ≥ 0, 0. Lo que pase del tope de la mejora vuelve al tope. */
++function tracesFrom(raw: unknown): Record<EraId, number> {
++  const counts = eraCounts();
++  if (!isRecord(raw)) return counts;
++  for (const id of UPGRADE_IDS) {
++    const effect = UPGRADES[id].effect;
++    if (effect.type !== 'phenomenonTrace') continue;
++    counts[effect.era] = Math.min(effect.maxCatches, countOrZero(raw[effect.era]));
++  }
++  return counts;
++}
++
++/** Fin del brote de cada era: una hora inválida, o más lejos de lo que dura uno, es "sin brote". */
++function surgesFrom(raw: unknown, playTimeSeconds: number): Record<EraId, number> {
++  const ends = eraCounts();
++  if (!isRecord(raw)) return ends;
++  for (const id of UPGRADE_IDS) {
++    const effect = UPGRADES[id].effect;
++    if (effect.type !== 'phenomenonSurge') continue;
++    const at = timeOrNull(raw[effect.era]) ?? 0;
++    ends[effect.era] = at <= playTimeSeconds + effect.seconds ? at : 0;
++  }
++  return ends;
++}
++
+ /** Un tiempo opcional: si no es un número finito ≥ 0, null (se reprograma solo). */
+ function timeOrNull(raw: unknown): number | null {
+   return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : null;
+@@ -353,6 +414,7 @@ function decodeState(raw: unknown): GameState {
+   }
+   // Una ráfaga "en el futuro" (reloj de juego que retrocedió) se repara como sin ráfaga.
+   const lastBurstAt = typeof burst === 'number' && burst <= playTimeSeconds ? burst : null;
++  const phenomena = phenomenaFrom(stats.phenomena, playTimeSeconds, phenomenaSeen);
+   return {
+     // Si falta, se repara como hecho: nunca mostrar el prólogo en medio de una partida.
+     bigBangDone: bool(raw.bigBangDone, true),
+@@ -371,9 +433,12 @@ function decodeState(raw: unknown): GameState {
+       playTimeSeconds,
+       starsProduced: decimalOr(stats.starsProduced, fresh.stats.starsProduced),
+       lastBurstAt,
+-      phenomena: phenomenaFrom(stats.phenomena, playTimeSeconds, phenomenaSeen),
++      phenomena,
+       nextPhenomenonAt: timeOrNull(stats.nextPhenomenonAt),
+       phenomenaSeen,
++      echoes: echoesFrom(stats.echoes, playTimeSeconds, phenomena),
++      phenomenonTraces: tracesFrom(stats.phenomenonTraces),
++      surgeEndsAt: surgesFrom(stats.surgeEndsAt, playTimeSeconds),
+     },
+     prestige: decodePrestige(raw.prestige),
+   };
+diff --git a/src/screens/effect-text.ts b/src/screens/effect-text.ts
+index 67ab5da..7a0b98b 100644
+--- a/src/screens/effect-text.ts
++++ b/src/screens/effect-text.ts
+@@ -1,4 +1,25 @@
+-import { D, type Decimal, type PermanentEffect, type UpgradeEffect } from '@/engine';
++import {
++  D,
++  GENERATORS,
++  PHENOMENON_ECHO,
++  type Decimal,
++  type PermanentEffect,
++  type UpgradeEffect,
++} from '@/engine';
++
++/**
++ * Los números de una descripción, ya formateados: cada texto usa los que nombra. Es `type` y no
++ * `interface` porque i18next pide firma de índice.
++ */
++export type EffectText = {
++  value: string;
++  /** `generatorCostGrowth`: el crecimiento sin la mejora. */
++  base?: string;
++  /** `phenomenonTrace`: el porcentaje máximo. */
++  limit?: string;
++  /** `phenomenonSurge`: cuánto dura. */
++  seconds?: string;
++};
+ 
+ /**
+  * Valor de `{{value}}` en la descripción de una mejora o mejora permanente, derivado del contenido
+@@ -6,12 +27,14 @@ import { D, type Decimal, type PermanentEffect, type UpgradeEffect } from '@/eng
+  * - `startingGenerators`: la cantidad con la que arranca cada universo.
+  * - `singularityMultiplier`: el porcentaje que suma (factor 1,5 → 50).
+  * - `unlocksProject`, `phenomena`, `autobuy`, `redHotBurst`: nada (su descripción no tiene número).
++ * - `generatorSynergy` y `phenomenonTrace`: el porcentaje por unidad o por fenómeno.
++ * - `generatorCostGrowth`: el crecimiento nuevo. `phenomenonEcho`: los segundos que paga el eco.
+  * - el resto: el factor mismo (se muestra como ×factor).
+  */
+ export function effectText(
+   effect: UpgradeEffect | PermanentEffect,
+   format: (value: Decimal) => string,
+-): { value: string } {
++): EffectText {
+   switch (effect.type) {
+     case 'unlocksProject':
+     case 'phenomena':
+@@ -22,6 +45,22 @@ export function effectText(
+       return { value: format(D(effect.count)) };
+     case 'singularityMultiplier':
+       return { value: format(D(effect.factor).sub(1).mul(100)) };
++    case 'generatorSynergy':
++      return { value: format(D(effect.perUnit).mul(100)) };
++    case 'generatorCostGrowth':
++      return {
++        value: format(D(effect.growth)),
++        base: format(D(GENERATORS[effect.generator].cost.growth)),
++      };
++    case 'phenomenonEcho':
++      return { value: format(D(PHENOMENON_ECHO.rewardSeconds)) };
++    case 'phenomenonTrace':
++      return {
++        value: format(D(effect.perCatch).mul(100)),
++        limit: format(D(effect.perCatch).mul(effect.maxCatches).mul(100)),
++      };
++    case 'phenomenonSurge':
++      return { value: format(D(effect.factor)), seconds: format(D(effect.seconds)) };
+     default:
+       return { value: format(D(effect.factor)) };
+   }

@@ -1,0 +1,250 @@
+diff --git a/src/screens/universe/cosmos-zone.tsx b/src/screens/universe/cosmos-zone.tsx
+index 6c5e57a..0bceae6 100644
+--- a/src/screens/universe/cosmos-zone.tsx
++++ b/src/screens/universe/cosmos-zone.tsx
+@@ -9,10 +9,11 @@ import {
+ import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+ import { usePathname } from 'expo-router';
+ import { useTranslation } from 'react-i18next';
+-import { D, PHENOMENON } from '@/engine';
++import { D } from '@/engine';
+ import { useFormat } from '@/hooks/use-format';
+ import { useGameStore } from '@/store/game-store';
+ import { markInteraction, useUiStore } from '@/store/ui-store';
++import { useIdentityPreview } from '@/visuals/identity-preview-store';
+ import { cosmosZoneWindow, subscribeCosmosZone } from '@/visuals/layout-registry';
+ import { catchablePhenomena } from '@/visuals/phenomenon-catch';
+ import {
+@@ -23,6 +24,7 @@ import {
+ } from '@/visuals/phenomenon-spot';
+ import { currentTapGain } from '@/visuals/tap-gain';
+ import { catchPhenomenonById, tapCosmos } from '@/visuals/tap';
++import { SurgeBadge } from './surge-badge';
+ 
+ /**
+  * La capa de toque del cosmos: ocupa toda la pantalla, detrás del HUD y de la hoja, y deja ver el
+@@ -45,13 +47,14 @@ export function CosmosZone() {
+       setOrigin((current) => (current.x === x && current.y === y ? current : { x, y }));
+     });
+   };
+-  // Un solo selector de valor simple (un string "era:id:cuadrante" por fenómeno, separados por ";"):
+-  // los que dibuja la escena y se pueden cazar (la misma lista que el toque). Cambia al aparecer o
++  // Un solo selector de valor simple (un string "era:id:cuadrante:segundos" por fenómeno, separados
++  // por ";"): los que dibuja la escena y se pueden cazar (la misma lista que el toque). Cambia al aparecer o
+   // irse alguno, no con el paso del tiempo.
+   const sequence = useUiStore((s) => s.sequence);
++  const previewing = useIdentityPreview((s) => s.scene !== null);
+   const phenomenaKey = useGameStore((s) =>
+-    catchablePhenomena(s.game, sequence)
+-      .map((p) => `${p.era}:${p.id}:${p.slot}`)
++    catchablePhenomena(s.game, sequence, previewing)
++      .map((p) => `${p.era}:${p.id}:${p.slot}:${p.reward ?? 0}`)
+       .join(';'),
+   );
+   const phenomena = useMemo(
+@@ -59,8 +62,13 @@ export function CosmosZone() {
+       phenomenaKey === ''
+         ? []
+         : phenomenaKey.split(';').map((item) => {
+-            const [era, id, slot] = item.split(':');
+-            return { era: era as PhenomenonEra, id: Number(id), slot: Number(slot) };
++            const [era, id, slot, reward] = item.split(':');
++            return {
++              era: era as PhenomenonEra,
++              id: Number(id),
++              slot: Number(slot),
++              reward: Number(reward),
++            };
+           }),
+     [phenomenaKey],
+   );
+@@ -113,7 +121,7 @@ export function CosmosZone() {
+               })}
+               accessibilityHint={t('universe.catchPhenomenonHint', {
+                 name: t(`phenomenon.${p.era}`),
+-                seconds: PHENOMENON.rewardSeconds,
++                seconds: p.reward,
+               })}
+               accessibilityActions={[{ name: 'activate' }]}
+               onAccessibilityAction={() => {
+@@ -161,6 +169,9 @@ export function CosmosZone() {
+         }
+       />
+       {catchButtons}
++      {zone !== null && sequence === null && (
++        <SurgeBadge top={zone.y - origin.y} left={zone.x - origin.x} width={zone.width} />
++      )}
+     </View>
+   );
+ }
+diff --git a/src/screens/universe/surge-badge.tsx b/src/screens/universe/surge-badge.tsx
+new file mode 100644
+index 0000000..cb47245
+--- /dev/null
++++ b/src/screens/universe/surge-badge.tsx
+@@ -0,0 +1,62 @@
++import { useEffect, useRef } from 'react';
++import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
++import { usePathname } from 'expo-router';
++import { useTranslation } from 'react-i18next';
++import { D, type UpgradeId } from '@/engine';
++import { useFormat } from '@/hooks/use-format';
++import { activeSurge } from '@/screens/upgrade-now';
++import { useGameStore } from '@/store/game-store';
++import { colors, radius, spacing, type } from '@/theme';
++
++/**
++ * El brote en curso, arriba en la zona del cosmos: qué lo da y cuánto le queda, para verlo sin abrir
++ * Mejoras. No recibe toques. El lector de pantalla lo anuncia una vez al empezar, no cada segundo.
++ */
++export function SurgeBadge({ top, left, width }: { top: number; left: number; width: number }) {
++  const { t } = useTranslation();
++  const format = useFormat();
++  const onMain = usePathname() === '/';
++  // Un valor simple ("id:factor:segundos"): cambia una vez por segundo, no en cada tick.
++  const key = useGameStore((s) => {
++    const surge = activeSurge(s.game);
++    return surge === null ? '' : `${surge.id}:${surge.factor}:${surge.seconds}`;
++  });
++  const active = key !== '';
++  const [id, factor, seconds] = key.split(':');
++  const name = active ? t(`upgrade.${id as UpgradeId}.name`) : '';
++  const value = active ? format(D(factor)) : '';
++
++  // Uno que ya corría al montar no se anuncia; cazar otra nube lo alarga, tampoco.
++  const announced = useRef(active);
++  useEffect(() => {
++    if (!active) {
++      announced.current = false;
++      return;
++    }
++    if (announced.current || !onMain) return;
++    announced.current = true;
++    AccessibilityInfo.announceForAccessibility(
++      t('universe.surgeStarted', { name, value, seconds }),
++    );
++  }, [active, onMain, t, name, value, seconds]);
++
++  if (!active) return null;
++  return (
++    <View pointerEvents="none" style={[styles.row, { top: top + spacing.sm, left, width }]}>
++      <Text style={styles.badge}>{t('universe.surge', { name, value, seconds })}</Text>
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  row: { position: 'absolute', alignItems: 'center' },
++  badge: {
++    ...type.body,
++    color: colors.number,
++    backgroundColor: colors.surface,
++    borderRadius: radius.md,
++    paddingHorizontal: spacing.md,
++    paddingVertical: spacing.xs,
++    overflow: 'hidden',
++  },
++});
+diff --git a/src/visuals/identity-preview-store.ts b/src/visuals/identity-preview-store.ts
+new file mode 100644
+index 0000000..48d3724
+--- /dev/null
++++ b/src/visuals/identity-preview-store.ts
+@@ -0,0 +1,22 @@
++import { create } from 'zustand';
++import type { SceneInput } from './cosmos/types';
++
++/** Lo que la vista previa de una mejora reemplaza de la escena real. */
++export type PreviewScene = Pick<
++  SceneInput,
++  | 'era'
++  | 'stage'
++  | 'intensity'
++  | 'planetFormed'
++  | 'layers'
++  | 'phenomena'
++  | 'traces'
++  | 'surge'
++  | 'prologue'
++>;
++
++/**
++ * La escena de la vista previa de una mejora con identidad (solo desarrollo), o null. Vive aparte de
++ * `identity-preview` para que la caza y el cosmos la lean sin depender de sus timers.
++ */
++export const useIdentityPreview = create<{ scene: PreviewScene | null }>(() => ({ scene: null }));
+diff --git a/src/visuals/phenomenon-catch.ts b/src/visuals/phenomenon-catch.ts
+index a6f01e5..bd68820 100644
+--- a/src/visuals/phenomenon-catch.ts
++++ b/src/visuals/phenomenon-catch.ts
+@@ -1,9 +1,10 @@
+-import { PHENOMENON, type GameState, type ResourceId } from '@/engine';
++import { phenomenonReward, type GameState, type ResourceId } from '@/engine';
+ import { useGameStore } from '@/store/game-store';
+ import { useUiStore } from '@/store/ui-store';
+ import { gainedResources } from './burst';
+ import type { ScenePhenomenon } from './cosmos/types';
+-import { PHENOMENON_HIT_DP } from './phenomenon-spot';
++import { useIdentityPreview } from './identity-preview-store';
++import { PHENOMENON_HIT_DP, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
+ import { scenePhenomena } from './scene-input';
+ import type { Point, SequenceKind, VisualEvent } from './visual-events';
+ 
+@@ -11,7 +12,7 @@ export interface CatchDeps {
+   emit: (event: VisualEvent) => void;
+   /** 0..1 de la zona del cosmos → dp del canvas. */
+   zoneToCanvas: (p: Point) => Point;
+-  /** "+N s" flotante en `at` (N = `PHENOMENON.rewardSeconds`). */
++  /** "+N s" flotante en `at` (N = `phenomenonReward` del cazado). */
+   float: (at: Point, seconds: number) => void;
+   /** Partículas de `from` al contador de `resource`, que salta al llegar. */
+   trail: (from: Point, resource: ResourceId) => void;
+@@ -20,14 +21,25 @@ export interface CatchDeps {
+ 
+ /**
+  * Los fenómenos que se pueden cazar ahora: los que dibuja la escena (`scenePhenomena`) y, mientras
+- * corre una cinemática a pantalla completa, ninguno. Dibujo, toque y botones accesibles comparten
++ * corre una cinemática a pantalla completa o la vista previa de una mejora, ninguno. Dibujo, toque y botones accesibles comparten
+  * esta lista: lo que se ve es lo que se caza y nada más.
+  */
+ export function catchablePhenomena(
+   game: GameState,
+   sequence: SequenceKind | null = useUiStore.getState().sequence,
++  previewing: boolean = useIdentityPreview.getState().scene !== null,
+ ): readonly ScenePhenomenon[] {
+-  return sequence === null ? scenePhenomena(game) : [];
++  return sequence === null && !previewing ? scenePhenomena(game) : [];
++}
++
++/** Dónde va a brotar el eco que programó esta caza (0..1 de la zona), o null si no dejó ninguno. */
++function echoSpot(before: GameState, after: GameState): Point | null {
++  if (after.stats.echoes.length <= before.stats.echoes.length) return null;
++  const { slot } = after.stats.echoes[after.stats.echoes.length - 1];
++  // Al brotar toma el siguiente número de orden: con él se sabe el lugar exacto. Si en ese segundo
++  // aparece otro fenómeno, cambia el punto pero no el cuadrante.
++  const seed = phenomenonSeed(after.prestige.crunches, after.stats.phenomenaSeen + 1);
++  return phenomenonSpot(seed, slot);
+ }
+ 
+ /**
+@@ -45,9 +57,18 @@ export function createPhenomenonCatch(deps: CatchDeps) {
+     const after = useGameStore.getState().game;
+     if (after === before) return false;
+     const center = deps.zoneToCanvas({ x: p.x, y: p.y });
+-    deps.emit({ type: 'phenomenonCaught', era: p.era, x: center.x, y: center.y, slot: p.slot });
++    const echo = echoSpot(before, after);
++    deps.emit({
++      type: 'phenomenonCaught',
++      era: p.era,
++      x: center.x,
++      y: center.y,
++      slot: p.slot,
++      ...(echo !== null && { echo: deps.zoneToCanvas(echo) }),
++    });
+     deps.sound();
+-    deps.float(center, PHENOMENON.rewardSeconds);
++    const caught = before.stats.phenomena.find((q) => q.n === p.n);
++    deps.float(center, phenomenonReward({ echo: caught?.echo === true }));
+     for (const resource of gainedResources(before, after)) deps.trail(center, resource);
+     return true;
+   };
