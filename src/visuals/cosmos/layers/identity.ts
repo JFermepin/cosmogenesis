@@ -21,6 +21,9 @@ const EMBER_MATCH_SECONDS = 0.5;
 /** La brasa se queda un instante donde nació y viaja a su grupo. */
 const EMBER_HOLD_SECONDS = 0.5;
 const EMBER_TRAVEL_SECONDS = 1.8;
+/** Viajes en curso que se recuerdan a la vez (cazas seguidas) y cuándo se olvida uno ya terminado. */
+const EMBER_MAX_JOURNEYS = 3;
+const EMBER_FORGET_SECONDS = 5;
 /** Centros (0..1 de la zona) de los 5 grupos de brasas, y radio del grupo en celdas. */
 export const EMBER_HOMES: readonly (readonly [number, number])[] = [
   [0.2, 0.2],
@@ -45,6 +48,14 @@ const SURGE_FADE = 0.75;
 const SURGE_END_SECONDS = 0.6;
 const SURGE_REDUCED = 0.5;
 
+/** Una brasa en viaje: su índice, cuándo nació y dónde (el destello cazado). */
+export interface EmberJourney {
+  index: number;
+  at: number;
+  x: number;
+  y: number;
+}
+
 export interface IdentityTrack {
   /** Oleada de poros: cuándo empezó y de dónde a dónde va. */
   waveAt: number;
@@ -56,10 +67,9 @@ export interface IdentityTrack {
   caughtAt: number;
   caughtX: number;
   caughtY: number;
-  /** Trazas ya vistas (-1: ninguna escena todavía) y la brasa en viaje (-1: ninguna). */
+  /** Trazas ya vistas (-1: ninguna escena todavía) y las brasas en viaje (cada una con su origen). */
   traces: number;
-  emberIndex: number;
-  emberAt: number;
+  journeys: EmberJourney[];
   /** Brote: el fin en tiempo de juego (lo identifica), lo último que quedaba y sus tiempos propios. */
   surgeEndsAt: number;
   surgeLeft: number;
@@ -80,8 +90,7 @@ export function createIdentityTrack(): IdentityTrack {
     caughtX: 0,
     caughtY: 0,
     traces: -1,
-    emberIndex: -1,
-    emberAt: -1e9,
+    journeys: [],
     surgeEndsAt: 0,
     surgeLeft: 0,
     surgeFrom: -1e9,
@@ -116,17 +125,25 @@ export function noteFusionCatch(track: IdentityTrack, time: number, x: number, y
 }
 
 /**
- * Sigue la cantidad de trazas de la escena: si sube, la última es una brasa recién cazada y viaja. La
- * primera vez (al cargar) y cuando baja (Big Crunch, reinicio) todas están ya en su grupo.
+ * Sigue la cantidad de trazas de la escena: si sube, la última es una brasa recién cazada y viaja desde
+ * donde se cazó el destello (si fue hace poco). Cada viaje guarda su propio origen: una caza nueva no
+ * mueve a las brasas que ya van en camino. La primera vez (al cargar) y cuando baja (Big Crunch,
+ * reinicio) todas están ya en su grupo.
  */
 export function syncTraces(track: IdentityTrack, traces: number, time: number): void {
   'worklet';
+  const journeys = track.journeys;
+  for (let i = journeys.length - 1; i >= 0; i--) {
+    if (time - journeys[i].at > EMBER_FORGET_SECONDS) journeys.splice(i, 1);
+  }
   if (traces === track.traces) return;
   if (track.traces >= 0 && traces > track.traces) {
-    track.emberIndex = traces - 1;
-    track.emberAt = time;
+    if (Math.abs(time - track.caughtAt) < EMBER_MATCH_SECONDS) {
+      journeys.push({ index: traces - 1, at: time, x: track.caughtX, y: track.caughtY });
+      if (journeys.length > EMBER_MAX_JOURNEYS) journeys.shift();
+    }
   } else {
-    track.emberIndex = -1;
+    journeys.length = 0;
   }
   track.traces = traces;
 }
@@ -175,13 +192,12 @@ function writeEmber(u: number[], at: number, r: LayerTarget, i: number, rm: bool
   const reach = ring === 0 ? 0 : EMBER_RADIUS;
   const homeX = r.zx + EMBER_HOMES[group][0] * r.zw + Math.cos(angle) * reach;
   const homeY = r.zy + EMBER_HOMES[group][1] * r.zh + Math.sin(angle) * reach;
-  const age = r.clock.time - track.emberAt;
-  const travels =
-    !rm &&
-    i === track.emberIndex &&
-    Math.abs(track.emberAt - track.caughtAt) < EMBER_MATCH_SECONDS &&
-    age >= 0;
-  if (!travels) {
+  let journey: EmberJourney | null = null;
+  for (let j = 0; j < track.journeys.length; j++) {
+    if (track.journeys[j].index === i) journey = track.journeys[j];
+  }
+  const age = journey === null ? 0 : r.clock.time - journey.at;
+  if (rm || journey === null || age < 0) {
     u[at] = homeX;
     u[at + 1] = homeY;
     u[at + 2] = EMBER_REST;
@@ -189,8 +205,8 @@ function writeEmber(u: number[], at: number, r: LayerTarget, i: number, rm: bool
   }
   const k = Math.min(1, Math.max(0, (age - EMBER_HOLD_SECONDS) / EMBER_TRAVEL_SECONDS));
   const eased = k * k * (3 - 2 * k);
-  u[at] = track.caughtX + (homeX - track.caughtX) * eased;
-  u[at + 1] = track.caughtY + (homeY - track.caughtY) * eased;
+  u[at] = journey.x + (homeX - journey.x) * eased;
+  u[at + 1] = journey.y + (homeY - journey.y) * eased;
   u[at + 2] = Math.min(1, age / 0.4) * (EMBER_REST + 1.2 * Math.exp(-1.5 * age));
 }
 

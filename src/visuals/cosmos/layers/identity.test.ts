@@ -184,10 +184,32 @@ describe('embers', () => {
   it('forgets the trip when the count goes down (Big Crunch)', () => {
     const track = createIdentityTrack();
     syncTraces(track, 3, 1);
+    noteFusionCatch(track, 2, 5, 6);
     syncTraces(track, 4, 2);
-    expect(track.emberIndex).toBe(3);
+    expect(track.journeys.map((j) => j.index)).toEqual([3]);
     syncTraces(track, 0, 3);
-    expect(track.emberIndex).toBe(-1);
+    expect(track.journeys).toEqual([]);
+  });
+
+  it('two catches less than a trip apart keep each ember on its own way', () => {
+    const r = target();
+    fill(r, lithium(3));
+    noteFusionCatch(r.identity, r.clock.time, 70, 150);
+    fill(r, lithium(4));
+    r.clock.time += 1;
+    noteFusionCatch(r.identity, r.clock.time, 20, 60);
+    fill(r, lithium(5));
+    const homes = fill(target(), lithium(5));
+    r.clock.time += 0.2;
+    const u = fill(r, lithium(5));
+    // La primera sigue saliendo de donde se cazó, sin saltar a su grupo ni al origen de la segunda.
+    const first = light(u, 3);
+    const k = Math.min(1, Math.max(0, (1.2 - 0.5) / 1.8));
+    const eased = k * k * (3 - 2 * k);
+    expect(first[0]).toBeCloseTo(70 + (light(homes, 3)[0] - 70) * eased, 3);
+    expect(first[1]).toBeCloseTo(150 + (light(homes, 3)[1] - 150) * eased, 3);
+    // La segunda nace donde se cazó la suya.
+    expect(light(u, 4).slice(0, 2)).toEqual([20, 60]);
   });
 });
 
