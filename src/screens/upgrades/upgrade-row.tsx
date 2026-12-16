@@ -11,18 +11,21 @@ import { useGameStore } from '@/store/game-store';
 import { purchaseFx } from '@/visuals/fx/purchase-fx';
 import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
 import { effectText } from '@/screens/effect-text';
+import { upgradeNow } from '@/screens/upgrade-now';
 import { colors, spacing, type } from '@/theme';
 import { useTutorialAnchor } from '@/tutorial/use-tutorial-anchor';
 
 /**
  * Mejora desbloqueada. Al comprarla la tarjeta queda en su lugar, marcada en verde, con
- * "Ya adquirida" donde estaba el botón.
+ * "Ya adquirida" donde estaba el botón y, si su efecto cambia con la partida, lo que da ahora.
  */
 export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
   const { t } = useTranslation();
   const format = useFormat();
   const def = UPGRADES[id];
   const bought = useGameStore((s) => s.game.upgrades.includes(id));
+  // Lo que da ahora, ya como texto: la tarjeta se redibuja solo si cambia lo que se lee.
+  const now = useGameStore((s) => (bought ? upgradeNow(s.game, id, t, format) : ''));
   const affordable = useGameStore((s) => canBuyUpgrade(s.game, id));
   const buttonRef = useRef<ComponentRef<typeof View>>(null);
   const { onLayout } = useTutorialAnchor(
@@ -52,14 +55,23 @@ export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
     >
       <View
         accessible={bought}
-        accessibilityLabel={bought ? t('upgrades.boughtA11y', { name, description }) : undefined}
+        accessibilityLabel={
+          !bought
+            ? undefined
+            : now === ''
+              ? t('upgrades.boughtA11y', { name, description })
+              : t('upgrades.boughtNowA11y', { name, description, now })
+        }
       >
         <Text style={type.heading}>{name}</Text>
         <Text style={type.muted}>{description}</Text>
         {bought ? (
           <View style={styles.bought}>
             <PixelIcon grid={CHECK_ICON} color={colors.good} size={18} testID={`check-${id}`} />
-            <Text style={[type.heading, styles.boughtTag]}>{t('upgrades.bought')}</Text>
+            <View>
+              <Text style={[type.heading, styles.boughtTag]}>{t('upgrades.bought')}</Text>
+              {now !== '' && <Text style={[type.body, styles.boughtNow]}>{now}</Text>}
+            </View>
           </View>
         ) : (
           <View ref={buttonRef} collapsable={false} onLayout={onLayout}>
@@ -90,4 +102,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   boughtTag: { color: colors.good },
+  boughtNow: { color: colors.number, textAlign: 'center' },
 });

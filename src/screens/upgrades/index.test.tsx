@@ -119,6 +119,18 @@ describe('UpgradesScreen', () => {
     });
   });
 
+  it('shows what a bought synergy gives now, also in its label, and follows the game', async () => {
+    const now = (value: string) => es.upgrades.now.synergy.replace('{{value}}', value);
+    resetGameStore(makeState({ upgrades: ['materialization'], generators: { fluctuation: 30 } }));
+    await render(<UpgradesScreen />);
+    const label = new RegExp(`^Adquirida: ${name('materialization')}\\. .+ ${now('1,3')}$`);
+    expect(within(screen.getByLabelText(label)).getByText(now('1,3'))).toBeTruthy();
+    await act(async () =>
+      resetGameStore(makeState({ upgrades: ['materialization'], generators: { fluctuation: 54 } })),
+    );
+    expect(screen.getByText(now('1,54'))).toBeTruthy();
+  });
+
   it('keeps the card in place when it is bought', async () => {
     resetGameStore(makeState({ resources: { energy: 1e6 } }));
     await render(<UpgradesScreen />);
