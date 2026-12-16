@@ -1,4 +1,12 @@
-import { D, GENERATORS_BY_ERA, UPGRADE_IDS, createInitialState, igniteBigBang } from '@/engine';
+import {
+  D,
+  GENERATORS_BY_ERA,
+  UPGRADES,
+  UPGRADE_IDS,
+  createInitialState,
+  igniteBigBang,
+  type UpgradeId,
+} from '@/engine';
 import { makeState } from '@/engine/testing';
 import { actorsKey, sameSceneInput, sceneActorsFor, sceneInputFrom } from './scene-input';
 
@@ -14,6 +22,8 @@ describe('sceneInputFrom', () => {
       planetFormed: false,
       layers: [],
       phenomena: [],
+      traces: 0,
+      surge: null,
       prologue: true,
       dimmed: false,
       reduceMotion: false,
@@ -81,5 +91,47 @@ describe('sceneActorsFor', () => {
     const state = createInitialState();
     const bought = { ...state, generators: { ...state.generators, [first]: D(3) } };
     expect(sceneActorsFor(bought, 'quantum')).toHaveLength(3);
+  });
+});
+
+describe('scene of the upgrades with identity', () => {
+  const inEra = (era: 'nucleosynthesis' | 'stellar', upgrades: UpgradeId[]) => {
+    const s = makeState({ era, upgrades });
+    return {
+      ...s,
+      stats: {
+        ...s.stats,
+        playTimeSeconds: 100,
+        phenomenonTraces: { ...s.stats.phenomenonTraces, nucleosynthesis: 4 },
+        surgeEndsAt: { ...s.stats.surgeEndsAt, stellar: 112 },
+      },
+    };
+  };
+
+  it('carries the traces of the era on screen, only with the upgrade', () => {
+    const lithium = inEra('nucleosynthesis', ['primordialLithium']);
+    expect(sceneInputFrom(lithium, flags).traces).toBe(4);
+    expect(sceneInputFrom(inEra('nucleosynthesis', []), flags).traces).toBe(0);
+    expect(sceneInputFrom(inEra('stellar', ['primordialLithium']), flags).traces).toBe(0);
+  });
+
+  it('carries the running surge of the era on screen until it ends', () => {
+    const effect = UPGRADES.starburst.effect;
+    if (effect.type !== 'phenomenonSurge') throw new Error('content changed');
+    const burst = inEra('stellar', ['starburst']);
+    const surge = { endsAt: 112, left: 12, total: effect.seconds };
+    expect(sceneInputFrom(burst, flags).surge).toEqual(surge);
+    const over = { ...burst, stats: { ...burst.stats, playTimeSeconds: 112 } };
+    expect(sceneInputFrom(over, flags).surge).toBeNull();
+    expect(sceneInputFrom(inEra('stellar', []), flags).surge).toBeNull();
+  });
+
+  it('is a new scene with another trace or another surge, not as the surge runs out', () => {
+    const a = sceneInputFrom(inEra('stellar', ['starburst']), flags);
+    const surge = a.surge!;
+    expect(sameSceneInput(a, { ...a, surge: { ...surge, left: 3 } })).toBe(true);
+    expect(sameSceneInput(a, { ...a, surge: { ...surge, endsAt: 120 } })).toBe(false);
+    expect(sameSceneInput(a, { ...a, surge: null })).toBe(false);
+    expect(sameSceneInput(a, { ...a, traces: a.traces + 1 })).toBe(false);
   });
 });

@@ -171,6 +171,8 @@ function sceneFor(era: EraId, layers: readonly UpgradeId[] = layersOf(era)): Sce
     planetFormed: false,
     layers,
     phenomena: [],
+    traces: 0,
+    surge: null,
     prologue: false,
     dimmed: false,
     reduceMotion: false,

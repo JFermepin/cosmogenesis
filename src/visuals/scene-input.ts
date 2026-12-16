@@ -1,13 +1,17 @@
 import {
   GENERATORS_BY_ERA,
   PHENOMENON,
+  UPGRADES,
+  phenomenonReward,
+  surgeSecondsLeft,
+  traceCount,
   type ActivePhenomenon,
   type EraId,
   type GameState,
 } from '@/engine';
 import { actorsFor, specialsFor, type Actor } from './actors';
 import { cosmosStage } from './cosmos-stage';
-import type { SceneInput, ScenePhenomenon } from './cosmos/types';
+import type { SceneInput, ScenePhenomenon, SceneSurge } from './cosmos/types';
 import {
   isPhenomenonEra,
   phenomenonOnScene,
@@ -52,6 +56,7 @@ function sceneOf(state: GameState, p: DrawablePhenomenon): ScenePhenomenon {
     y: spot.y,
     id,
     n: p.n,
+    reward: phenomenonReward(p),
     seconds: PHENOMENON.visibleSeconds,
     elapsed,
   };
@@ -70,12 +75,36 @@ export function scenePhenomena(state: GameState, sceneEra?: EraId): readonly Sce
 
 const NO_PHENOMENA: readonly ScenePhenomenon[] = [];
 
+/** Las trazas que cuentan en la era de la escena (0 sin la mejora `phenomenonTrace`). */
+function sceneTraces(state: GameState, era: EraId): number {
+  for (const id of state.upgrades) {
+    const { effect } = UPGRADES[id];
+    if (effect.type === 'phenomenonTrace' && effect.era === era) return traceCount(state, effect);
+  }
+  return 0;
+}
+
+/** El brote en curso de la era de la escena, o null. */
+function sceneSurge(state: GameState, era: EraId): SceneSurge | null {
+  const left = surgeSecondsLeft(state, era);
+  if (left <= 0) return null;
+  for (const id of state.upgrades) {
+    const { effect } = UPGRADES[id];
+    if (effect.type === 'phenomenonSurge' && effect.era === era) {
+      return { endsAt: state.stats.surgeEndsAt[era], left, total: effect.seconds };
+    }
+  }
+  return null;
+}
+
 export function sceneInputFrom(state: GameState, flags: SceneFlags): SceneInput {
   const stage = cosmosStage(state);
   return {
     ...stage,
     layers: sceneLayers(state, stage.era),
     phenomena: scenePhenomena(state, stage.era),
+    traces: sceneTraces(state, stage.era),
+    surge: sceneSurge(state, stage.era),
     prologue: !state.bigBangDone,
     dimmed: flags.dimmed,
     reduceMotion: flags.reduceMotion,
@@ -103,6 +132,9 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
     a.dimmed === b.dimmed &&
     a.reduceMotion === b.reduceMotion &&
     a.shake === b.shake &&
+    a.traces === b.traces &&
+    // El mismo brote: lo que le queda no cuenta (el renderer lleva su reloj).
+    a.surge?.endsAt === b.surge?.endsAt &&
     sameIds(a.phenomena, b.phenomena)
   );
 }

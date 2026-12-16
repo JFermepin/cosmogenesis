@@ -21,6 +21,8 @@ export interface ScenePhenomenon {
   id: number;
   /** Número de orden del fenómeno en la partida (`ActivePhenomenon.n`); la vista previa no lo tiene. */
   n?: number;
+  /** Segundos de producción que paga cazarlo (un eco paga menos); la vista previa no lo tiene. */
+  reward?: number;
   /** Cuánto queda visible desde que aparece. */
   seconds: number;
   /**
@@ -36,6 +38,15 @@ export interface ScenePhenomenon {
   preview?: boolean;
 }
 
+/** Un brote en curso (`phenomenonSurge`) de la era de la escena. */
+export interface SceneSurge {
+  /** Tiempo de juego en que termina: lo identifica (reiniciarlo lo cambia). */
+  endsAt: number;
+  /** Segundos que le quedaban al escribir la escena, y los que dura entero. */
+  left: number;
+  total: number;
+}
+
 /** Lo que el canvas necesita de la partida y de la app. Se reemplaza entero cuando cambia. */
 export interface SceneInput {
   era: EraId;
@@ -46,6 +57,10 @@ export interface SceneInput {
   layers: readonly UpgradeId[];
   /** Los fenómenos visibles que se dibujan, uno por cuadrante (ver `scenePhenomena`). */
   phenomena: readonly ScenePhenomenon[];
+  /** Trazas de fenómenos cazados de la era de la escena (Litio primordial): una brasa cada una. */
+  traces: number;
+  /** El brote en curso de la era de la escena, o null. */
+  surge: SceneSurge | null;
   /** Antes del Big Bang: el prólogo (vacío, punto de luz); la escena de la era todavía no existe. */
   prologue: boolean;
   /** Otra pestaña: escena al 35 %, mitad de velocidad, sin partículas ni actores. */
@@ -62,6 +77,8 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
   planetFormed: false,
   layers: [],
   phenomena: [],
+  traces: 0,
+  surge: null,
   prologue: false,
   dimmed: false,
   reduceMotion: false,
