@@ -1,0 +1,221 @@
+import { IDENTITY_LIGHTS, PHEN_LANES } from './scene-uniforms';
+
+/**
+ * Lo que comparten los dos programas del cosmos (`COSMOS_SKSL` y `DEEP_SKSL`): los uniformes, en el
+ * orden de `UNIFORM_ORDER`, y las funciones que usan los dos (tramado, transiciones, fenómenos, Big
+ * Crunch). Cada programa los antepone a lo suyo.
+ */
+export const SKSL_UNIFORMS = `
+uniform float width;
+uniform float2 center;
+uniform float phase;
+uniform float heat;
+uniform float crunch;
+uniform float scene;
+uniform float fog;
+uniform float fromScene;
+uniform float fromFog;
+uniform float dissolve;
+uniform float glow;
+uniform float3 palette[6];
+uniform float3 fromPalette[6];
+uniform float4 layerA;
+uniform float4 layerB;
+uniform float4 pulseA;
+uniform float4 pulseB;
+uniform float4 phenA[${PHEN_LANES}];
+uniform float4 phenB[${PHEN_LANES}];
+uniform float4 idA;
+uniform float4 idB;
+uniform float4 idC;
+uniform float3 idLights[${IDENTITY_LIGHTS}];
+uniform float4 fxA;
+uniform float4 fxB;
+uniform float4 webEdges[12];
+uniform float3 webLit[9];
+uniform float2 webA;
+uniform float4 diskA;
+uniform float4 bangA;
+uniform float2 bangB;
+uniform float4 crunchA;
+uniform float front;
+`;
+
+export const SKSL_COMMON = `
+float bayer2(float2 p) {
+  p = floor(p);
+  return fract(p.x * 0.5 + p.y * p.y * 0.75);
+}
+
+float nebula(float2 cell, float p) {
+  float n = sin(cell.x * 0.09 + p * 0.3)
+    + sin(cell.y * 0.12 - p * 0.2 + sin(cell.x * 0.05) * 2.0)
+    + sin((cell.x + cell.y) * 0.06 + p * 0.16);
+  float v = (n + 3.0) / 6.0;
+  return v * v;
+}
+
+// Onda de un golpe de cooling: un anillo que se expande desde el impacto.
+float coolingRing(float2 cell) {
+  float x = (length(cell + 0.5 - fxB.yz) / width - fxA.y) / 0.07;
+  return fxA.z * exp(-x * x);
+}
+
+// Luz de la transición disk en la celda p: el zoom enciende el centro, el anillo de polvo es una
+// elipse que gira, y la brasa es un resplandor que se enfría.
+float diskLight(float2 p) {
+  float2 d = p - center;
+  float r = length(d) / width;
+  float g = diskA.x * max(0.0, 0.45 - r * 1.5);
+  if (diskA.y > 0.0) {
+    float q = length(float2(d.x, d.y / 0.27)) / width;
+    float x = (q - diskA.z) / 0.07;
+    float swirl = 0.65 + 0.35 * sin(atan(d.y, d.x + 0.0001) * 3.0 - phase * 2.0);
+    g += diskA.y * exp(-x * x) * swirl;
+  }
+  g += diskA.w * 0.3 * max(0.0, 1.0 - r * 1.4);
+  return g;
+}
+
+float hash21(float2 p) {
+  return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+}
+
+// Punto (x, y) de 0..1 de la zona del cosmos, en celdas.
+float2 zoneAt(float2 q) {
+  return float2(width * q.x, center.y + (q.y - 0.5) * idB.y);
+}
+
+// Fenómeno (frente 1): una zona del propio fondo que respira y brilla, y estalla al cazarlo. b.y
+// elige el tipo: 0 burbuja de espuma, 1 destello de fusión, 2 nube que colapsa. Sin bucles ni enteros: cada carril le pasa sus dos float4.
+// Cada tipo tiene su silueta y su movimiento: la burbuja un anillo que late (PHEN_GAIN_RING, solo ella),
+// la fusión dos núcleos que chocan y destellan en estrella y la nube dos brazos en espiral.
+// Para afinar en el celular: ganancias de luz (PHEN_GAIN_*), ritmos (PHEN_*_RATE), tamaños por tipo
+// (PHEN_SCALE_*) y el foso oscuro que recorta al fenómeno contra el fondo (fuerza por tipo, borde
+// parejo hasta INNER y suave hasta REACH, ambos en radios). El fondo se recorta a 0.999: el contraste
+// sale de foso oscuro más luz.
+const float PHEN_GAIN_RING = 1.4;
+const float PHEN_RING_WIDTH = 0.9;
+const float PHEN_GAIN_VEIL = 0.3;
+const float PHEN_GAIN_SPARK = 1.8;
+const float PHEN_GAIN_HALO = 0.6;
+const float PHEN_GAIN_SWIRL = 1.0;
+const float PHEN_GAIN_RAYS = 1.6;
+const float PHEN_FUSION_RATE = 2.2;
+const float PHEN_CLOUD_RATE = 3.5;
+const float PHEN_GAIN_CORE = 1.0;
+const float PHEN_MOAT_QUANTUM = 0.6;
+const float PHEN_MOAT_OTHER = 0.75;
+const float PHEN_MOAT_INNER = 0.5;
+const float PHEN_MOAT_REACH = 1.6;
+const float PHEN_SCALE_FUSION = 1.5;
+const float PHEN_SCALE_CLOUD = 1.6;
+const float PHEN_BREATH_BASE = 0.8;
+const float PHEN_BREATH_AMP = 0.2;
+// Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
+float phenRadius(float4 b) {
+  float scale = b.y < 0.5 ? 1.0 : (b.y < 1.5 ? PHEN_SCALE_FUSION : PHEN_SCALE_CLOUD);
+  return max(b.z, 1.0) * scale;
+}
+float phenLight(float2 p, float4 a, float4 b) {
+  float2 d = p - a.xy;
+  float r = phenRadius(b);
+  float dist = length(d);
+  // El estallido usa el radio base (sin escalar por tipo): con la escala de la nube ocuparía media
+  // pantalla.
+  float rb = max(b.z, 1.0);
+  // Corte temprano: lo vivo llega a menos de 2 r (rayos de la fusión 1,3 r, cuerpo de la nube 1,1 r),
+  // el anillo del estallido a 4 rb, y sus colas son despreciables 12 celdas después.
+  if (dist > max(r * 2.0, rb * 4.0) + 12.0) {
+    return 0.0;
+  }
+  float t = b.w;
+  float breath = PHEN_BREATH_BASE + PHEN_BREATH_AMP * sin(t * 4.0);
+  float g = 0.0;
+  if (a.z <= 0.0) {
+    // Solo el estallido: no hace falta calcular el brillo vivo.
+    g = 0.0;
+  } else {
+    if (b.y < 0.5) {
+      // Burbuja: un anillo fino que late y un velo adentro.
+      float xr = (dist - r * breath) / PHEN_RING_WIDTH;
+      g = PHEN_GAIN_RING * exp(-xr * xr) + PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
+    } else if (b.y < 1.5) {
+      // Fusión: dos núcleos que giran, caen uno sobre el otro y destellan en una estrella de cuatro puntas.
+      float apart = abs(cos(t * PHEN_FUSION_RATE));
+      float flash = smoothstep(0.25, 0.85, 1.0 - apart);
+      float a = t * 1.7;
+      float2 o = float2(cos(a), sin(a)) * r * 0.7 * apart;
+      float2 s1 = d - o;
+      float2 s2 = d + o;
+      g = PHEN_GAIN_SPARK * (exp(-dot(s1, s1) / 10.0) + exp(-dot(s2, s2) / 10.0));
+      float2 q = abs(d);
+      float reach = r * (0.3 + 1.0 * flash);
+      float rays = max(0.0, 1.0 - q.x / reach) * exp(-q.y * q.y / 4.0)
+        + max(0.0, 1.0 - q.y / reach) * exp(-q.x * q.x / 4.0);
+      g += PHEN_GAIN_RAYS * flash * rays + PHEN_GAIN_HALO * flash * exp(-dist * dist / (r * r * 0.12));
+    } else {
+      // Nube: dos brazos de gas en espiral, con huecos oscuros, que giran y caen hacia un núcleo chico.
+      float ang = atan(d.y, d.x + 0.0001);
+      float turn = ang * 2.0 + 4.2 * log(dist / r + 0.12) + t * PHEN_CLOUD_RATE;
+      float arms = smoothstep(0.1, 0.85, 0.5 + 0.5 * cos(turn));
+      float body = 1.0 - smoothstep(r * 0.45, r * 1.1, dist);
+      g = PHEN_GAIN_SWIRL * arms * body + PHEN_GAIN_CORE * exp(-dist * dist / (r * r * 0.02));
+    }
+  }
+  float glowV = a.z * g;
+  // Estallido: un anillo que se expande y un destello que se apaga.
+  float burst = 0.0;
+  if (a.w > 0.0) {
+    float k = 1.0 - a.w;
+    float x = (dist - rb * (1.0 + 3.0 * k)) / (1.5 + 2.0 * k);
+    burst = a.w * (0.9 * exp(-x * x) + 0.8 * a.w * exp(-dist * dist / (rb * rb)));
+  }
+  return glowV + burst;
+}
+
+// Foso oscuro de los tres tipos: el fondo se recorta a 0.999 y sumar luz sola no se ve, así que un
+// disco más oscuro (parejo hasta INNER radios, suave hasta REACH) separa al fenómeno del fondo. Más
+// fuerte en la burbuja cuántica, cuyo campo ya llega al tope. 1.0 es "sin cambio": sin vida visible
+// (el estallido no oscurece) o fuera del foso.
+float phenShade(float2 p, float4 a, float4 b) {
+  if (a.z <= 0.0) {
+    return 1.0;
+  }
+  float r = phenRadius(b);
+  float dist = length(p - a.xy);
+  float depth = b.y < 0.5 ? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER;
+  float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);
+  return 1.0 - depth * a.z * edge;
+}
+
+// 0 sobre un fenómeno, 1 lejos: las mejoras nunca lo tiñen.
+float clearOfPhenomena(float2 p) {
+  float k = 1.0;
+  for (int i = 0; i < ${PHEN_LANES}; ++i) {
+    float4 a = phenA[i];
+    float4 b = phenB[i];
+    if (a.z > 0.0) k *= phenShade(p, a, b);
+  }
+  return smoothstep(0.55, 0.95, k);
+}
+
+// Big Crunch: el punto de la escena que se ve en la celda p es uno girado y más lejano al centro (más giro
+// cerca del centro), así todo parece caer en espiral hacia él.
+float2 crunchWarp(float2 p) {
+  float2 d = p + 0.5 - center;
+  float rr = length(d) / width;
+  float ang = crunchA.x * (1.0 + 1.5 * max(0.0, 1.0 - rr));
+  float cs = cos(ang);
+  float sn = sin(ang);
+  float2 q = float2(d.x * cs + d.y * sn, d.y * cs - d.x * sn);
+  return center + q * (1.0 + crunchA.y) - 0.5;
+}
+
+// Big Crunch: la luz que se concentra en el centro; cuanto más avanza, más chica y más brillante.
+float crunchCore(float2 p) {
+  float2 d = p - center;
+  float s = width * (0.3 - 0.26 * crunchA.w);
+  return crunchA.w * 1.1 * exp(-dot(d, d) / (s * s));
+}
+`;

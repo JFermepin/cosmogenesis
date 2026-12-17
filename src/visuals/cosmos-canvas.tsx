@@ -10,6 +10,7 @@ import { createAutoMeasure, stepAutoMeasure, type AutoMeasure } from './auto-qua
 import {
   commitPicture,
   createCosmosRenderer,
+  drewDeep,
   disposeRenderer,
   renderCosmos,
   type CosmosRenderer,
@@ -124,7 +125,7 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
           state.auto,
           timestamp - state.lastDrawn,
           !input.prologue && !input.dimmed && state.renderer.seq === null,
-          false,
+          drewDeep(state.renderer),
         );
         if (p95 !== null) scheduleOnRN(applyAutoMeasure, p95);
       }
