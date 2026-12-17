@@ -6,7 +6,9 @@ Lo marcado **[decisión mía]** lo decidió quien escribió el spec, sin consult
 
 ## Objetivo
 
-El autor sintió que el juego tiene pocas eras, que se pasa mucho tiempo en cada una y que termina rápido. Este frente lo lleva de 4 eras y ~5 h activas a **7 eras y ~16 h activas**. Cada era nueva trae sus generadores, su fenómeno, su escena y **una mecánica propia**, para que avanzar cambie cómo se juega y no solo los números.
+El autor sintió que el juego tiene pocas eras, que se pasa mucho tiempo en cada una y que termina rápido. Este frente lo lleva de 4 eras y ~5 h activas a **7 eras en ~6 h activas, con algo nuevo cada pocos minutos**. Cada era nueva trae sus generadores, su fenómeno, su escena y **una mecánica propia**, para que avanzar cambie cómo se juega y no solo los números.
+
+**Duración y ritmo.** La primera versión de este spec apuntaba a 15–20 h y medía 16. El autor pidió acortarla, después de ver que los juegos parecidos con final duran entre 4 y 18 h y que la queja más común es que el juego se frena, no que sea corto. La regla es **priorizar lo nuevo por sobre las horas**: arranque rápido, los tramos más largos cuando ya hay varias mecánicas para usar, y nunca una espera larga antes del final.
 
 **Sería un fracaso** que las eras nuevas se sintieran como la misma era con otros nombres, que una mecánica obligara a estar pendiente del teléfono, o que las escenas nuevas bajaran la fluidez en el celular.
 
@@ -30,13 +32,13 @@ El autor sintió que el juego tiene pocas eras, que se pasa mucho tiempo en cada
 | --- | ------------- | ------------------ | ---------------------- | ----------------------------------------------------------- |
 | 1–3 | (sin cambios) | Cuántica … Estelar | —                      | —                                                           |
 | 4   | `galactic`    | Era galáctica      | 400 millones de años   | 8.000 `heavyElement`                                        |
-| 5   | `solar`       | Era solar          | 9.230 millones de años | 200.000 `rareElement` **y** el Disco protoplanetario (60 ✦) |
-| 6   | `planet`      | Era planetaria     | 9.260 millones de años | 400.000 `protoplanet`                                       |
+| 5   | `solar`       | Era solar          | 9.230 millones de años | 100.000 `rareElement` **y** el Disco protoplanetario (60 ✦) |
+| 6   | `planet`      | Era planetaria     | 9.260 millones de años | 250.000 `protoplanet`                                       |
 | 7   | `livingEarth` | Tierra viva        | 9.400 millones de años | 500.000 `vapor`                                             |
 
 - `planet` conserva su id y cambia de contenido y de lugar: ya no es la cuarta era.
-- **Proyecto `rockyPlanet`** pasa a llamarse **"La Tierra"**: 100.000 `rock`, cierra la Era planetaria. Se desbloquea con 1 `rock`. No hace falta para abrir Tierra viva.
-- **Proyecto nuevo `firstCell`, "Primera célula"**: 4.000.000 `protocell`, se desbloquea con 1 `protocell`. Es el final del juego; después se puede seguir jugando.
+- **Proyecto `rockyPlanet`** pasa a llamarse **"La Tierra"**: 30.000 `rock`, cierra la Era planetaria. Se desbloquea con 1 `rock`. No hace falta para abrir Tierra viva.
+- **Proyecto nuevo `firstCell`, "Primera célula"**: 600.000 `protocell`, se desbloquea con 1 `protocell`. Es el final del juego; después se puede seguir jugando.
 - **La era siguiente bloqueada.** Al final de la lista de la Era galáctica, sin el Disco, la fila de la Era solar muestra un candado y "Necesitás el Disco protoplanetario. Se consigue con Singularidades, en la pestaña Constantes." Reemplaza al aviso actual `rockyPlanetHint`.
 - El reloj cósmico y sus rótulos usan los tiempos de la tabla.
 
@@ -71,12 +73,12 @@ El primero de cada era está siempre disponible; los demás se desbloquean con e
 
 Los cuatro pasos del frente 1: toque ×3, tope de calor ×3, fenómenos, autocompra. Toque siempre disponible; calor pide el toque; fenómenos pide 10 del 2.º generador; autocompra pide N del 3.º. Toque y calor se pagan con el 1.er recurso de la era; fenómenos, con el 2.º; autocompra, con el 3.º.
 
-| Era         | Toque                            | Calor                              | Fenómenos                     | Autocompra                                               |
-| ----------- | -------------------------------- | ---------------------------------- | ----------------------------- | -------------------------------------------------------- |
-| Galáctica   | `darkPull` Tirón oscuro 400      | `hotHalo` Halo caliente 2.000      | `quasars` Cuásares 5.000      | `cosmicWeb` Red cósmica 20.000 (20)                      |
-| Solar       | `solarWind` Viento solar 400     | `solarIgnition` Encendido 4.000    | `comets` Cometas 8.000        | `orbitalOrder` Orden orbital 60.000 (20)                 |
-| Planetaria  | `meteorRain` Lluvia de rocas 400 | `magmaOcean` Océano de magma 4.000 | `meteorites` Meteoritos 8.000 | `livingCrust` Corteza viva 150.000 (15)                  |
-| Tierra viva | `firstRain` Primera lluvia 400   | `warmSeas` Mares tibios 4.000      | `storms` Tormentas 8.000      | `selfSustainingLife` Vida que se sostiene 1.200.000 (15) |
+| Era         | Toque                            | Calor                              | Fenómenos                     | Autocompra                                             |
+| ----------- | -------------------------------- | ---------------------------------- | ----------------------------- | ------------------------------------------------------ |
+| Galáctica   | `darkPull` Tirón oscuro 400      | `hotHalo` Halo caliente 2.000      | `quasars` Cuásares 5.000      | `cosmicWeb` Red cósmica 20.000 (20)                    |
+| Solar       | `solarWind` Viento solar 400     | `solarIgnition` Encendido 4.000    | `comets` Cometas 8.000        | `orbitalOrder` Orden orbital 60.000 (20)               |
+| Planetaria  | `meteorRain` Lluvia de rocas 400 | `magmaOcean` Océano de magma 4.000 | `meteorites` Meteoritos 8.000 | `livingCrust` Corteza viva 150.000 (15)                |
+| Tierra viva | `firstRain` Primera lluvia 400   | `warmSeas` Mares tibios 4.000      | `storms` Tormentas 8.000      | `selfSustainingLife` Vida que se sostiene 500.000 (15) |
 
 ### Mejoras ×2 (una por generador, en el orden de los generadores)
 
@@ -87,7 +89,7 @@ Se pagan con lo que produce su generador y piden 5 unidades de él (8 en la Sola
 | Galáctica   | `coldDarkMatter` 3.000 · `tidalTails` 2.000 · `starburstMergers` 1.000 · `kilonova` 100      |
 | Solar       | `nebulaCollapse` 15.000 · `stickyDust` 12.000 · `frozenGrains` 8.000 · `runawayGrowth` 1.500 |
 | Planetaria  | `lateAccretion` 6.000 · `ironCatastrophe` 4.000 · `graniteRoots` 3.000 · `outgassing` 1.000  |
-| Tierra viva | `waterCycle` 6.000 · `mineralCatalysis` 6.000 · `ribozymes` 30.000 · `lipidMembranes` 1.000  |
+| Tierra viva | `waterCycle` 6.000 · `mineralCatalysis` 3.000 · `ribozymes` 30.000 · `lipidMembranes` 1.000  |
 
 `rProcess` y `kilonova` ya existen en la era `planet` y pasan a la Galáctica. `rProcess` sigue siendo ×2 a `supernova`, por 60 `heavyElement`, sin condición. `kilonova` pasa a ser el ×2 de `neutronMerger`.
 
@@ -112,9 +114,10 @@ Orden del contenido dentro de cada era: `rProcess` (solo Galáctica), escalera, 
 
 ### Prestige
 
+- **Memoria cósmica [decisión mía].** Después de un Big Crunch, los generadores de las eras que ya superaste en un universo anterior producen **×5**. "Superada" es toda era anterior a la más lejana que abriste; la más lejana no recibe el bono. Es automática y gratis, y no cambia nada del primer universo. Sin ella, cada Big Crunch obligaba a rehacer 50–70 min de eras conocidas. El título de cada era con el bono muestra "Memoria cósmica ×5", y el aviso del primer Big Crunch la explica en una línea. El engine guarda `prestige.furthestEra` (orden de la era) al hacer el Big Crunch.
 - **Singularidades:** cada era nueva abierta multiplica la ganancia del Big Crunch por 1,5 (hasta ×5,06). Es un campo del contenido (`singularityFactor`).
 - **Cuatro mejoras permanentes nuevas [decisión mía]**, ×3 a la producción de su era, para que un Big Crunch tardío siempre pague algo: `darkScaffolding` Andamio oscuro (Galáctica, 110 ✦), `solarSeeds` Semillas solares (450 ✦), `planetaryMemory` Memoria planetaria (900 ✦), `sparkOfLife` Chispa de vida (1.500 ✦).
-- **Forja y frecuencia de fenómenos [decisión mía]:** como los primeros Big Crunch pagan más, el último nivel de la Forja pasa de 150 a 250 ✦ y el de frecuencia, de 120 a 230 ✦. Se mantiene la regla: no se pagan antes del tercer Big Crunch.
+- **Forja y frecuencia de fenómenos [decisión mía]:** el último nivel de la Forja pasa de 150 a 200 ✦ y el de frecuencia, de 120 a 170 ✦. Se mantiene la regla: no se pagan antes del tercer Big Crunch.
 - **Arquetipo `fineTuned` [decisión mía]:** el −50 % pasa de "La Tierra" a la Primera célula, que es el nuevo final.
 
 ## 3. Mecánicas
@@ -250,6 +253,7 @@ La versión sube de 3 a **4**, con su fixture. Una partida v3 con la era `planet
 - `rockyPlanet` sale de los proyectos comprados y desbloqueados: ahora pertenece a una era todavía cerrada.
 - `firstWorld` se conserva si estaba: los logros no se quitan.
 - El Disco, si estaba comprado, abre la Era solar sin más. `rProcess` y `kilonova` se conservan.
+- `furthestEra` es 3 (estelar) si la partida ya hizo algún Big Crunch, y 0 si no.
 - Los campos nuevos toman su valor por defecto; uno inválido o fuera de rango vuelve a ese valor al cargar (`serialize.ts`), sin dañar el resto. `isStateValid` también comprueba sus rangos.
 - Los fixtures v1 a v3 no se tocan, y las tres cargan en la versión 4.
 
@@ -257,28 +261,29 @@ La versión sube de 3 a **4**, con su fixture. Una partida v3 con la era `planet
 
 Medido en el prototipo con el perfil base (caza 1 de 2 fenómenos):
 
-|                                                  | Hoy    | Con las eras nuevas          |
-| ------------------------------------------------ | ------ | ---------------------------- |
-| Primer Big Crunch disponible                     | 1,11 h | 1,13 h                       |
-| Era galáctica / Solar / Planetaria / Tierra viva | —      | 1,7 / 5,3 / 7,5 / 9,4 h      |
-| La Tierra                                        | 4,85 h | 8,6 h                        |
-| **Primera célula (final)**                       | —      | **16,0 h**                   |
-| Big Crunch                                       | 4      | 6                            |
-| Cazando todos los fenómenos                      | 4,19 h | 13,6 h                       |
-| Ídem, con la frecuencia al tope                  | 3,15 h | 10,8 h                       |
-| Sesiones de 1 h + 8 h cerrado                    | —      | 10,7 h activas (91 h reales) |
+|                                                  | Hoy    | Con las eras nuevas         |
+| ------------------------------------------------ | ------ | --------------------------- |
+| Primer Big Crunch disponible                     | 1,11 h | 1,13 h                      |
+| Era galáctica / Solar / Planetaria / Tierra viva | —      | 1,7 / 3,4 / 4,1 / 5,1 h     |
+| La Tierra                                        | 4,85 h | 4,6 h                       |
+| **Primera célula (final)**                       | —      | **6,3 h**                   |
+| Big Crunch                                       | 4      | 6                           |
+| Cazando todos los fenómenos                      | 4,19 h | 5,3 h                       |
+| Ídem, con la frecuencia al tope                  | 3,15 h | 4,3 h                       |
+| Sesiones de 1 h + 8 h cerrado                    | —      | 5,0 h activas (45 h reales) |
 
-- Constantes en sus extremos y arquetipos: entre ×0,70 y ×1,23 del perfil base (permitido: 0,6–1,6).
-- Casi nunca pasan más de ~36 min sin una mejora o era nueva. La excepción es un tramo de 78 min antes del final.
-- **Regla de Big Crunch del simulador:** la del pico, y además solo si lo ganado paga una permanente nueva y la era siguiente (o el final) está a más de 45 min. Ese tiempo es lo que falta pagar dividido por la producción actual de ese recurso; una era cerrada por falta del Disco cuenta como lejana. Sin esto el simulador reinicia sin ganar nada.
+- Constantes en sus extremos y arquetipos: entre ×0,83 y ×1,11 del perfil base (permitido: 0,6–1,6).
+- **Novedad:** se cuenta como nuevo la primera vez de una mejora, una era o un proyecto, y cada Big Crunch. El mayor tramo sin nada nuevo es de 28 min, justo después del último Big Crunch; todos los demás duran menos de 20. Volver a comprar algo tras un Big Crunch no cuenta.
+- Un jugador real es menos eficiente que el simulado: va a tardar más.
+- **Regla de Big Crunch del simulador:** la del pico, y además solo si lo ganado paga una permanente nueva y la era siguiente (o el final) está a más de 45 min. Ese tiempo es lo que falta pagar dividido por la producción actual de ese recurso; una era cerrada por falta del Disco cuenta como lejana. Si lo ganado ya paga el Disco y no quedan mejoras de la Galáctica por comprar, reinicia sin esperar al pico, y el Disco es lo primero que compra. Sin esto el simulador reinicia sin ganar nada.
 - El jugador simulado usa las mecánicas con una regla simple: fusiona cuando puede, pasa la órbita afuera con 25 `iceLine` y libera la presión llena.
-- **Objetivos nuevos:** final 15–20 h; La Tierra 7–10 h; 5–8 Big Crunch. Era 2 y primer Big Crunch, sin cambios. Los perfiles se comparan por el tiempo al final, no al planeta.
+- **Objetivos nuevos:** final 5–8 h; La Tierra 3,5–6 h; 5–8 Big Crunch; **ningún tramo de más de 30 min sin nada nuevo**, también como prueba automática. Era 2 y primer Big Crunch, sin cambios. Los perfiles se comparan por el tiempo al final, no al planeta.
 - **Guardas de `balance.test.ts`:** el valor medido con el contenido final ± 20 %. Si el contenido no cae en los objetivos, se ajustan los costos de las eras nuevas, no los de las tres primeras ni las guardas.
 - `npm run balance` agrega al informe la apertura de cada era y el mayor tramo sin nada nuevo.
 
 ## 9. Pruebas
 
-- **Engine (TDD):** cada mecánica en sus bordes (19 y 20 unidades, 24,9 % y 25 %, 59 y 60 s); la autocopia da lo mismo en un paso largo que en muchos cortos, también cruzando el techo y un brote; pausa offline; reseteo en el Big Crunch; la Era solar no se abre sin el Disco, ni siquiera con recursos; ganancia de Singularidades por era.
+- **Engine (TDD):** cada mecánica en sus bordes (19 y 20 unidades, 24,9 % y 25 %, 59 y 60 s); la autocopia da lo mismo en un paso largo que en muchos cortos, también cruzando el techo y un brote; pausa offline; reseteo en el Big Crunch; la Era solar no se abre sin el Disco, ni siquiera con recursos; ganancia de Singularidades por era; la memoria cósmica no toca el primer universo ni la era más lejana.
 - **Contenido:** cada generador gasta un recurso que alguien produce; ids de capas, fenómenos, sonidos y textos completos para las 7 eras, verificados por recorrido y no con listas a mano.
 - **Persistencia:** v3 con `planet` sola, con el proyecto comprado y con el Disco; ida y vuelta de los campos nuevos; valores corruptos.
 - **Visual:** compilan los dos programas; el orden y la cantidad de uniformes; periodicidad del reloj; con los bloques en 0 las tres primeras escenas quedan idénticas a hoy; los lugares de los fenómenos caen donde corresponde; movimiento reducido.

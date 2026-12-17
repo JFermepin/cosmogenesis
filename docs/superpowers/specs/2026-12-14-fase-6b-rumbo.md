@@ -68,7 +68,7 @@ Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games
 
 ### Frentes 3 y 5 — Duración y eras
 
-- Objetivo **mediano**: ~15–20 h activas, ~4–7 días reales con 1 h por día. Primera era en ~4–5 min; cada era siguiente ~1,5–2× más larga.
+- **Actualizado el 17/12/2026 por pedido del autor:** ~6 h activas, priorizando que siempre haya algo nuevo (ver el spec del frente 5). El objetivo original era ~15–20 h activas, ~4–7 días reales con 1 h por día. Primera era en ~4–5 min; cada era siguiente ~1,5–2× más larga.
 - **7 eras**: Cuántica → Nucleosíntesis → Estelar → **Galáctica** (nueva) → **Sistema solar** (nueva) → Planeta (pasa a tener generadores) → **Tierra viva** (nueva: océanos, química prebiótica, primera célula). Hay que actualizar el reloj cósmico.
 
 ### Frente 4 — Diario

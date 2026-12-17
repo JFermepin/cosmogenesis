@@ -64,7 +64,7 @@ index c0800ec..f5d9b0d 100644
  
  /** Edad del universo hoy: tope del último tramo. */
 diff --git a/src/engine/content/eras.ts b/src/engine/content/eras.ts
-index 250e64f..adc6395 100644
+index 250e64f..4829e78 100644
 --- a/src/engine/content/eras.ts
 +++ b/src/engine/content/eras.ts
 @@ -14,5 +14,29 @@ export const ERAS: Readonly<Record<EraId, Readonly<EraDef>>> = {
@@ -75,26 +75,26 @@ index 250e64f..adc6395 100644
 +  galactic: {
 +    id: 'galactic',
 +    order: 4,
-+    cost: { resource: 'heavyElement', amount: 8000 },
++    cost: { resource: 'heavyElement', amount: 8000.0 },
 +    singularityFactor: 1.5,
 +  },
 +  solar: {
 +    id: 'solar',
 +    order: 5,
-+    cost: { resource: 'rareElement', amount: 200000 },
++    cost: { resource: 'rareElement', amount: 100000 },
 +    unlock: { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' },
 +    singularityFactor: 1.5,
 +  },
 +  planet: {
 +    id: 'planet',
 +    order: 6,
-+    cost: { resource: 'protoplanet', amount: 400000 },
++    cost: { resource: 'protoplanet', amount: 250000 },
 +    singularityFactor: 1.5,
 +  },
 +  livingEarth: {
 +    id: 'livingEarth',
 +    order: 7,
-+    cost: { resource: 'vapor', amount: 500000 },
++    cost: { resource: 'vapor', amount: 500000.0 },
 +    singularityFactor: 1.5,
 +  },
  };
@@ -375,7 +375,7 @@ index 5aabc01..35bf77a 100644
    },
  };
 diff --git a/src/engine/content/projects.ts b/src/engine/content/projects.ts
-index f864ce0..2bf028d 100644
+index f864ce0..21cb04a 100644
 --- a/src/engine/content/projects.ts
 +++ b/src/engine/content/projects.ts
 @@ -2,17 +2,6 @@ import type { ProjectId } from './ids';
@@ -395,8 +395,8 @@ index f864ce0..2bf028d 100644
 -    cost: { resource: 'heavyElement', amount: 3e4 },
 -    unlock: { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' },
 -  },
-+  rockyPlanet: { id: 'rockyPlanet', era: 'planet', cost: { resource: 'rock', amount: 100000.0 }, unlock: { type: 'resourceAtLeast', resource: 'rock', amount: 1 } },
-+  firstCell: { id: 'firstCell', era: 'livingEarth', cost: { resource: 'protocell', amount: 4000000.0 }, unlock: { type: 'resourceAtLeast', resource: 'protocell', amount: 1 } },
++  rockyPlanet: { id: 'rockyPlanet', era: 'planet', cost: { resource: 'rock', amount: 30000.0 }, unlock: { type: 'resourceAtLeast', resource: 'rock', amount: 1 } },
++  firstCell: { id: 'firstCell', era: 'livingEarth', cost: { resource: 'protocell', amount: 600000 }, unlock: { type: 'resourceAtLeast', resource: 'protocell', amount: 1 } },
  };
 diff --git a/src/engine/content/resources.ts b/src/engine/content/resources.ts
 index 37095fe..078fe20 100644
@@ -461,7 +461,7 @@ index 019a991..a6943f2 100644
  /** Compra única en Singularidades; sobrevive al Big Crunch. */
  export interface PermanentUpgradeDef {
 diff --git a/src/engine/content/upgrades.ts b/src/engine/content/upgrades.ts
-index 7ccb257..58f6bce 100644
+index 7ccb257..1edc363 100644
 --- a/src/engine/content/upgrades.ts
 +++ b/src/engine/content/upgrades.ts
 @@ -268,16 +268,317 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
@@ -732,7 +732,7 @@ index 7ccb257..58f6bce 100644
 +  selfSustainingLife: {
 +    id: 'selfSustainingLife',
 +    era: 'livingEarth',
-+    cost: { resource: 'rna', amount: 1.2e06 },
++    cost: { resource: 'rna', amount: 500000 },
 +    effect: { type: 'autobuy', era: 'livingEarth' },
 +    unlock: { type: 'generatorAtLeast', generator: 'rnaWorld', count: 15 },
 +  },
@@ -746,7 +746,7 @@ index 7ccb257..58f6bce 100644
 +  mineralCatalysis: {
 +    id: 'mineralCatalysis',
 +    era: 'livingEarth',
-+    cost: { resource: 'organic', amount: 6000 },
++    cost: { resource: 'organic', amount: 3000 },
 +    effect: { type: 'generatorMultiplier', generator: 'hydrothermalVent', factor: 2 },
 +    unlock: { type: 'generatorAtLeast', generator: 'hydrothermalVent', count: 5 },
 +  },
@@ -787,10 +787,18 @@ index 7ccb257..58f6bce 100644
    },
  };
 diff --git a/src/engine/formulas.ts b/src/engine/formulas.ts
-index bfc07aa..eb88c39 100644
+index bfc07aa..5ce0b64 100644
 --- a/src/engine/formulas.ts
 +++ b/src/engine/formulas.ts
-@@ -192,6 +192,18 @@ function upgradeFactor(
+@@ -2,6 +2,7 @@ import { AFFORD_TOLERANCE, canAfford } from './afford';
+ import { activeArchetype, archetypeFactor, archetypeGeneratorFactor } from './archetypes';
+ import { D, snapDecimal, type Decimal, type DecimalSource } from './decimal';
+ import {
++  ERAS,
+   ARCHETYPES,
+   CONSTANTS,
+   ERA_IDS,
+@@ -192,6 +193,18 @@ function upgradeFactor(
        return effect.era === era ? traceMultiplier(state, effect) : 1;
      case 'phenomenonSurge':
        return effect.era === era && surgeSecondsLeft(state, era) > 0 ? effect.factor : 1;
@@ -809,6 +817,18 @@ index bfc07aa..eb88c39 100644
      default:
        return 1;
    }
+@@ -207,8 +220,10 @@ export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal
+     .mul(permanentGeneratorMultiplier(state, id))
+     .mul(constantFactor(state, id, 'generatorRate'))
+     .mul(thresholdMultiplier(state, id))
+-    .mul(archetypeGeneratorFactor(state, id));
++    .mul(archetypeGeneratorFactor(state, id))
++    .mul(ERAS[era].order < state.prestige.furthestEra ? MEMORY : 1);
+ }
++const MEMORY = 5;
+ 
+ export function productionPerSecond(state: GameState, id: GeneratorId): Decimal {
+   return state.generators[id]
 diff --git a/src/engine/mechanics.ts b/src/engine/mechanics.ts
 new file mode 100644
 index 0000000..5313290
@@ -892,7 +912,7 @@ index c1d2474..19c8010 100644
  
  /**
 diff --git a/src/engine/prestige.ts b/src/engine/prestige.ts
-index 77cccb1..1be20f0 100644
+index 77cccb1..54c4c75 100644
 --- a/src/engine/prestige.ts
 +++ b/src/engine/prestige.ts
 @@ -4,6 +4,7 @@ import {
@@ -913,8 +933,16 @@ index 77cccb1..1be20f0 100644
  }
  
  /** Singularidades que daría un Big Crunch ahora (entero). */
+@@ -54,6 +56,7 @@ export function bigCrunch(state: GameState): GameState {
+     singularities: prestige.singularities.add(gain),
+     totalSingularities: prestige.totalSingularities.add(gain),
+     crunches: prestige.crunches + 1,
++    furthestEra: Math.max(prestige.furthestEra, ...state.unlocked.eras.map((id) => ERAS[id].order)),
+     constants: { active: { ...prestige.constants.pending }, pending: prestige.constants.pending },
+     // La foto del arquetipo: se evalúa con las constantes desbloqueadas ahora, al empezar.
+     activeArchetype: archetypeFor(prestige.constants.pending, prestige.unlockedConstants),
 diff --git a/src/engine/sim/policy.ts b/src/engine/sim/policy.ts
-index 80e1f91..9e102cf 100644
+index 80e1f91..930ccfa 100644
 --- a/src/engine/sim/policy.ts
 +++ b/src/engine/sim/policy.ts
 @@ -22,6 +22,7 @@ import {
@@ -929,17 +957,29 @@ index 80e1f91..9e102cf 100644
    // mejora, no su efecto (el efecto real es para el jugador de carne y hueso, que no compra a
    // cada segundo).
    s = autobuyStep(buyEverything(s));
-+  if (!process.env.NOMERGE) s = merge(s);
++  s = merge(s);
 +  s = moveOrbit(s, s.generators.iceLine.gte(25) ? 'outer' : 'inner');
 +  if (s.stats.pressureSeconds >= 240) s = releasePressure(s);
    const result = tick(s, dtSeconds);
    if (result.discarded) throw new Error('tick discarded');
    // Cada fenómeno visible se caza o no por su cuenta (cazar uno no cambia a los demás).
+@@ -164,6 +168,11 @@ export function spendPrestige(state: GameState, profile: ConstantProfile): GameS
+         })),
+     ];
+     if (options.length === 0) break;
++    // La llave de la era siguiente va primero: la tarjeta bloqueada la nombra.
++    if (canBuyPermanentUpgrade(s, 'protoplanetaryDisk')) {
++      s = buyPermanentUpgrade(s, 'protoplanetaryDisk');
++      continue;
++    }
+     const cheapest = options.reduce((a, b) => (b.cost.lt(a.cost) ? b : a));
+     s = cheapest.buy(s);
+   }
 diff --git a/src/engine/sim/simulate.ts b/src/engine/sim/simulate.ts
-index 65256cd..09037d8 100644
+index 65256cd..bf7b9c9 100644
 --- a/src/engine/sim/simulate.ts
 +++ b/src/engine/sim/simulate.ts
-@@ -1,6 +1,10 @@
+@@ -1,6 +1,12 @@
  import {
    GENERATOR_IDS,
    PHENOMENON,
@@ -947,10 +987,12 @@ index 65256cd..09037d8 100644
 +  PERMANENT_UPGRADES,
 +  PERMANENT_UPGRADE_IDS,
 +  PROJECTS,
++  UPGRADES,
++  UPGRADE_IDS,
    type ConstantId,
    type EraId,
    type MilestoneId,
-@@ -8,7 +12,10 @@ import {
+@@ -8,7 +14,10 @@ import {
    type TieredUpgradeId,
  } from '../content';
  import { simulateOffline } from '../offline';
@@ -962,17 +1004,17 @@ index 65256cd..09037d8 100644
  import { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from '../prestige';
  import { progressEvents } from '../progress';
  import { constantLevels, createInitialState, tieredLevels, type GameState } from '../state';
-@@ -22,7 +29,8 @@ import {
+@@ -22,7 +31,8 @@ import {
  } from './policy';
  
  /** El proyecto que termina el MVP (y la simulación). */
 -const FINAL_PROJECT: ProjectId = 'rockyPlanet';
 +const FINAL_PROJECT: ProjectId = 'firstCell';
-+const ETA_CRUNCH = Number(process.env.ETA ?? 2700);
++const ETA_CRUNCH = 2700;
  /** Crunchea cuando la tasa de Singularidades/s cae por debajo de esta fracción de su pico. */
  export const CRUNCH_RATE_DROP = 0.95;
  /** Tolerancia relativa para considerar que dos universos duraron y dieron lo mismo. */
-@@ -121,7 +129,17 @@ export interface SimReport {
+@@ -121,7 +131,27 @@ export interface SimReport {
   * universo hasta comprarlo, en vez de crunchear).
   */
  export function considersCrunch(state: GameState): boolean {
@@ -988,14 +1030,42 @@ index 65256cd..09037d8 100644
 +  const rate = resourceRatePerSecond(state, cost!.resource);
 +  const eta = D(cost!.amount).sub(state.resources[cost!.resource]).div(rate.max(1e-9)).toNumber();
 +  return eta > ETA_CRUNCH;
++}
++
++/** La era siguiente esta cerrada y lo ganado ya paga la llave: no tiene sentido esperar al pico. */
++export function paysEraKey(state: GameState): boolean {
++  // Antes compra todas las mejoras de la era que tiene abierta: todavia le queda algo nuevo.
++  if (UPGRADE_IDS.some((id) => UPGRADES[id].era === 'galactic' && !state.upgrades.includes(id))) return false;
++  const next = nextEra(state);
++  const unlock = next === null ? undefined : ERAS[next].unlock;
++  if (unlock?.type !== 'permanentOwned' || isConditionMet(state, unlock)) return false;
++  return state.prestige.singularities.add(singularityGain(state)).gte(PERMANENT_UPGRADES[unlock.upgrade].cost);
  }
  
  /** Regla del pico: actualiza el pico o decide crunchear cuando la tasa cae. */
+@@ -291,7 +321,7 @@ export function simulate(options: SimOptions = {}): SimReport {
+       // Singularidades por segundo de este universo. La unidad no importa: `crunchCheck` solo
+       // compara la tasa contra su propio pico, como proporción.
+       const rate = singularityGainExact(s).toNumber() / s.stats.playTimeSeconds;
+-      const decision = crunchCheck(peak, rate);
++      const decision = paysEraKey(s) ? { crunch: true, peak } : crunchCheck(peak, rate);
+       peak = decision.peak;
+       if (decision.crunch) {
+         // Antes del crunch: gastar y elegir constantes (pending se activa en el crunch).
 diff --git a/src/engine/state.ts b/src/engine/state.ts
-index 4ba0966..45aa048 100644
+index 4ba0966..36c7639 100644
 --- a/src/engine/state.ts
 +++ b/src/engine/state.ts
-@@ -116,6 +116,11 @@ export interface GameState {
+@@ -26,6 +26,8 @@ export interface PrestigeState {
+   totalSingularities: Decimal;
+   /** Cantidad de Big Crunches (number: contador, no valor del juego). */
+   crunches: number;
++  /** Orden de la era mas lejana abierta en un universo ya cerrado (0: ninguno). */
++  furthestEra: number;
+   /**
+    * Segundos jugados en total, entre universos: tiempo activo más el offline acreditado.
+    * number: metadato, no valor del juego.
+@@ -116,6 +118,11 @@ export interface GameState {
      phenomenonTraces: Readonly<Record<EraId, number>>;
      /** Cuándo termina el brote de cada era (tiempo de juego); 0 si no hubo. */
      surgeEndsAt: Readonly<Record<EraId, number>>;
@@ -1007,7 +1077,15 @@ index 4ba0966..45aa048 100644
    };
    prestige: PrestigeState;
    /** false hasta detonar el Big Bang (prólogo); el Big Crunch lo vuelve a false. */
-@@ -186,6 +191,11 @@ export function createInitialState(): GameState {
+@@ -156,6 +163,7 @@ export function createInitialPrestige(): PrestigeState {
+     singularities: D(0),
+     totalSingularities: D(0),
+     crunches: 0,
++    furthestEra: 0,
+     lifetimeSeconds: 0,
+     constants: { active: constantLevels(), pending: constantLevels() },
+     unlockedConstants: [],
+@@ -186,6 +194,11 @@ export function createInitialState(): GameState {
        echoes: [],
        phenomenonTraces: eraCounts(),
        surgeEndsAt: eraCounts(),
