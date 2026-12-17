@@ -87,3 +87,20 @@ describe('seenAnimations', () => {
     expect(loadSettings(storage).seenAnimations).toBeUndefined();
   });
 });
+
+describe('graphics quality settings', () => {
+  it('round-trips the chosen quality and the automatic level', () => {
+    const storage = createMemoryStorage();
+    saveSettings(storage, { ...DEFAULT_TOGGLES, quality: 'medium', autoQuality: 'low' });
+    expect(loadSettings(storage)).toMatchObject({ quality: 'medium', autoQuality: 'low' });
+  });
+
+  it.each([
+    ['{"quality":"ultra"}'],
+    ['{"quality":2}'],
+    ['{"autoQuality":"auto"}'],
+    ['{"autoQuality":null}'],
+  ])('drops an invalid quality value %p and keeps the defaults', (raw) => {
+    expect(loadSettings(stored(raw))).toEqual(DEFAULT_TOGGLES);
+  });
+});

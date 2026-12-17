@@ -1,5 +1,11 @@
 import { DEFAULT_SOUND_SETTINGS } from '@/audio/sound-policy';
 import { isLanguage, type Language } from '@/i18n/languages';
+import {
+  isQualityLevel,
+  isQualitySetting,
+  type QualityLevel,
+  type QualitySetting,
+} from '@/visuals/quality';
 import { isRecord } from './serialize';
 import type { KeyValueStorage } from './storage';
 
@@ -48,6 +54,10 @@ export interface Settings extends Toggles {
   tutorialStep?: number;
   /** Animaciones que el jugador ya vio completas: desde entonces se pueden saltear. */
   seenAnimations?: SeenAnimation[];
+  /** Calidad gráfica elegida; sin guardar: automática. */
+  quality?: QualitySetting;
+  /** Último nivel bueno que midió el automático en este dispositivo; arranca ahí. */
+  autoQuality?: QualityLevel;
 }
 
 function isTutorialStep(value: unknown): value is number {
@@ -73,6 +83,8 @@ export function loadSettings(storage: KeyValueStorage): Settings {
       ...(Array.isArray(parsed.seenAnimations)
         ? { seenAnimations: seenList(parsed.seenAnimations) }
         : {}),
+      ...(isQualitySetting(parsed.quality) ? { quality: parsed.quality } : {}),
+      ...(isQualityLevel(parsed.autoQuality) ? { autoQuality: parsed.autoQuality } : {}),
       sfx: toggle('sfx'),
       music: toggle('music'),
       haptics: toggle('haptics'),

@@ -2,11 +2,20 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
+import { useSettingsStore } from '@/store/settings-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
 import { SettingsScreen } from '.';
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() } }));
+jest.mock('@/store/persistence', () => {
+  const actual = jest.requireActual('@/store/persistence');
+  return {
+    ...actual,
+    persistQuality: (quality: 'auto' | 'high' | 'medium' | 'low') =>
+      jest.requireActual('@/store/settings-store').useSettingsStore.setState({ quality }),
+  };
+});
 
 jest.setTimeout(30_000);
 
@@ -41,5 +50,22 @@ describe('Settings dev previews of the upgrades with identity', () => {
       expect(useUiStore.getState().identityPreview).toBe(id);
     }
     expect(router.back).toHaveBeenCalledTimes(IDENTITY_UPGRADE_IDS.length);
+  });
+});
+
+describe('Settings graphics quality', () => {
+  it('shows automatic and the three levels, with automatic chosen by default', async () => {
+    await render(<SettingsScreen />);
+    expect(screen.getByText(es.settings.quality)).toBeTruthy();
+    for (const key of ['auto', 'high', 'medium', 'low'] as const)
+      expect(screen.getByText(es.settings.qualityOptions[key])).toBeTruthy();
+    expect(screen.getByText(es.settings.qualityHint)).toBeTruthy();
+    expect(useSettingsStore.getState().quality).toBe('auto');
+  });
+
+  it('choosing a level stores it', async () => {
+    await render(<SettingsScreen />);
+    await fireEvent.press(screen.getByText(es.settings.qualityOptions.low));
+    expect(useSettingsStore.getState().quality).toBe('low');
   });
 });

@@ -33,6 +33,8 @@ export interface SceneConfig {
   /** Vista de Android que respalda el canvas de fondo. */
   surface: SurfaceType;
   pixelDp: number;
+  /** Píxel (dp) del programa de las eras nuevas; sin el campo, el mismo que `pixelDp`. */
+  deepPixelDp?: number;
   bgFps: number;
   particles: number;
 }

@@ -7,7 +7,7 @@ import { SUPPORTED_LANGUAGES, currentLanguage } from '@/i18n';
 import type { ToggleKey } from '@/persistence';
 import { isSentryEnabled, sendTestError } from '@/services/sentry';
 import { resetProgress } from '@/store/dev-reset';
-import { persistLanguage, persistToggle } from '@/store/persistence';
+import { persistLanguage, persistQuality, persistToggle } from '@/store/persistence';
 import { useSettingsStore } from '@/store/settings-store';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
@@ -16,6 +16,7 @@ import { DEV_PREVIEWS } from '@/visuals/dev-previews';
 import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
 import { PHENOMENON_ERAS } from '@/visuals/phenomenon-spot';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
+import { QUALITY_SETTINGS } from '@/visuals/quality';
 
 const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
 
@@ -39,6 +40,7 @@ export function SettingsScreen() {
       {TOGGLES.map((key) => (
         <ToggleRow key={key} setting={key} />
       ))}
+      <QualitySetting />
       {PERF_ENABLED && (
         <Pressable
           accessibilityRole="button"
@@ -50,6 +52,26 @@ export function SettingsScreen() {
       )}
       {__DEV__ && <DevSpeedSetting />}
     </ScrollView>
+  );
+}
+
+function QualitySetting() {
+  const { t } = useTranslation();
+  const quality = useSettingsStore((s) => s.quality);
+  return (
+    <>
+      <Text style={[type.heading, styles.section]}>{t('settings.quality')}</Text>
+      <ChipGroup
+        options={QUALITY_SETTINGS.map((key) => ({
+          key,
+          label: t(`settings.qualityOptions.${key}`),
+        }))}
+        selected={quality}
+        accessibilityLabel={t('settings.quality')}
+        onSelect={persistQuality}
+      />
+      <Text style={[type.muted, styles.hint]}>{t('settings.qualityHint')}</Text>
+    </>
   );
 }
 
