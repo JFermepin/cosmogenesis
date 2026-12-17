@@ -7,6 +7,7 @@ import {
   type Decimal,
   PHENOMENON,
   isStateValid,
+  MECHANIC_CLOCK_LIMITS,
   redHotBurst,
   TIERED_UPGRADES,
   UPGRADES,
@@ -588,8 +589,8 @@ describe('mechanics of the new eras', () => {
       merges: [undefined, null, -1, 1.5, '3'],
       orbit: [undefined, null, 'middle', 2],
       orbitMovedAt: [undefined, 'x', -5, 1001],
-      pressureSeconds: [undefined, null, -1, '9', 1e9],
-      copySeconds: [undefined, null, -1, '9', 1e9],
+      pressureSeconds: [undefined, null, -1, '9'],
+      copySeconds: [undefined, null, -1, '9'],
     };
     for (const key of Object.keys(bad) as (keyof typeof bad)[]) {
       for (const value of bad[key]) {
@@ -599,6 +600,14 @@ describe('mechanics of the new eras', () => {
         expect(loaded).not.toBeNull();
         expect(loaded!.state.stats).toEqual({ ...played.stats, [key]: initial[key] });
       }
+    }
+  });
+
+  it('trims a clock above its limit to the limit', () => {
+    for (const key of ['pressureSeconds', 'copySeconds'] as const) {
+      const raw = rawSave(played);
+      raw.state.stats[key] = MECHANIC_CLOCK_LIMITS[key] + 1;
+      expect(decodeSave(raw)!.state.stats[key]).toBe(MECHANIC_CLOCK_LIMITS[key]);
     }
   });
 });

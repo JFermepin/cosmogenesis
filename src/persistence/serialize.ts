@@ -347,10 +347,8 @@ function surgesFrom(raw: unknown, playTimeSeconds: number): Record<EraId, number
  */
 function mechanicsFrom(raw: Record<string, unknown>, playTimeSeconds: number) {
   const movedAt = timeOrNull(raw.orbitMovedAt);
-  const clock = (value: unknown, limit: number) => {
-    const at = timeOrNull(value) ?? 0;
-    return at <= limit ? at : 0;
-  };
+  // Lo que pase del tope vuelve al tope, como en las trazas.
+  const clock = (value: unknown, limit: number) => Math.min(limit, timeOrNull(value) ?? 0);
   return {
     merges: countOrZero(raw.merges),
     orbit: raw.orbit === 'outer' ? ('outer' as const) : ('inner' as const),
