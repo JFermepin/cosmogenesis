@@ -164,6 +164,34 @@ describe('prestige', () => {
   });
 });
 
+describe('era mechanics', () => {
+  it('merges, moves the orbit and releases the pressure through the engine', () => {
+    const s = makeState({
+      era: 'planet',
+      upgrades: ['galacticCannibalism', 'jupiterMigration', 'plateTectonics'],
+      generators: { dwarfGalaxy: 20 },
+    });
+    resetGameStore({ ...s, stats: { ...s.stats, pressureSeconds: 240 } });
+    const store = useGameStore.getState();
+    store.mergeGenerators();
+    store.moveOrbit('outer');
+    store.releasePressure();
+    const { stats } = useGameStore.getState().game;
+    expect(stats.merges).toBe(1);
+    expect(stats.orbit).toBe('outer');
+    expect(stats.pressureSeconds).toBe(0);
+  });
+
+  it('keeps the same state when an action is not available', () => {
+    resetGameStore(makeState({ era: 'planet' }));
+    const before = useGameStore.getState().game;
+    useGameStore.getState().mergeGenerators();
+    useGameStore.getState().moveOrbit('outer');
+    useGameStore.getState().releasePressure();
+    expect(useGameStore.getState().game).toBe(before);
+  });
+});
+
 describe('notices', () => {
   it('a milestone reached by an action queues one notice', () => {
     resetGameStore(makeState({ resources: { energy: 40 } }));

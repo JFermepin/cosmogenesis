@@ -12,8 +12,11 @@ import {
   catchPhenomenon,
   createInitialState,
   igniteBigBang as igniteBigBangState,
+  mergeGenerators,
+  moveOrbit,
   progressEvents,
   redHotBurst,
+  releasePressure,
   setAutobuy,
   setPendingConstant,
   simulateOffline,
@@ -25,6 +28,7 @@ import {
   type EraId,
   type GameState,
   type GeneratorId,
+  type OrbitSide,
   type PermanentUpgradeId,
   type ProjectId,
   type TieredUpgradeId,
@@ -58,6 +62,10 @@ interface GameStore {
   catchPhenomenon: (n: number) => void;
   /** Prende o apaga la autocompra de una era. */
   setAutobuy: (era: EraId, on: boolean) => void;
+  /** Las mecánicas de las eras nuevas; no hacen nada si no están disponibles. */
+  mergeGenerators: () => void;
+  moveOrbit: (to: OrbitSide) => void;
+  releasePressure: () => void;
   buyUpgrade: (id: UpgradeId) => void;
   buyProject: (id: ProjectId) => void;
   bigCrunch: () => void;
@@ -114,6 +122,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     buyGeneratorMany: (id, count) => apply((game) => buyGeneratorMany(game, id, count)),
     catchPhenomenon: (n) => apply((game) => catchPhenomenon(game, n)),
     setAutobuy: (era, on) => apply((game) => setAutobuy(game, era, on)),
+    mergeGenerators: () => apply(mergeGenerators),
+    moveOrbit: (to) => apply((game) => moveOrbit(game, to)),
+    releasePressure: () => apply(releasePressure),
     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
     buyProject: (id) => apply((game) => buyProject(game, id)),
     buyEra: (id) => apply((game) => buyEra(game, id)),

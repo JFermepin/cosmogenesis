@@ -35,6 +35,8 @@ export interface Feedback {
   /** Cambia a la era nueva y toca su fanfarria. */
   newEra(era: EraId): void;
   milestone(id: MilestoneId): void;
+  /** Una mecánica de era (fusionar, liberar la presión): suena como un hito. */
+  mechanic(): void;
   threshold(threshold: Threshold): void;
   bigCrunch(): void;
   /** Corta el barrido del crunch al saltearlo, sin tocar otros efectos. */
@@ -136,6 +138,7 @@ export function createFeedback({
     },
     // `stardust` es el hito de la supernova.
     milestone: (id) => emit({ type: 'milestone', supernova: id === 'stardust' }),
+    mechanic: () => emit({ type: 'milestone', supernova: false }),
     threshold: (threshold) => emit({ type: 'threshold', threshold }),
     bigCrunch: () => emit({ type: 'crunch' }),
     stopCrunch: () => safely(() => player.stopEffect('crunch')),

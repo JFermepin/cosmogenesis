@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { CONSTANT_IDS, singularityGain } from '@/engine';
+import { CONSTANT_IDS, COSMIC_MEMORY_FACTOR, D, singularityGain } from '@/engine';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
@@ -38,6 +38,9 @@ export function CrunchConfirm({ onClose }: { onClose: () => void }) {
             </Text>
             <Text style={[type.body, styles.body]}>{t('crunch.confirmGain', { value: gain })}</Text>
             <Text style={[type.body, styles.body]}>{t('crunch.confirmKeeps')}</Text>
+            <Text style={[type.body, styles.body]}>
+              {t('crunch.confirmMemory', { value: format(D(COSMIC_MEMORY_FACTOR)) })}
+            </Text>
             {changes.length === 0 ? (
               <Text style={[type.body, styles.body]}>{t('crunch.confirmNoChanges')}</Text>
             ) : (

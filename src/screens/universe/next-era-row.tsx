@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { D, ERAS, canBuyEra, nextEra } from '@/engine';
+import { D, ERAS, canBuyEra, isEraLocked, nextEra } from '@/engine';
 import { feedback } from '@/audio';
 import { Card } from '@/components/card';
+import { LOCK_ICON } from '@/components/lock-icon';
 import { PixelButton } from '@/components/pixel-button';
 import { PixelIcon } from '@/components/pixel-icon';
 import { useFormat } from '@/hooks/use-format';
@@ -30,7 +31,8 @@ const NEXT_ERA_ICON = [
 /**
  * La card de la era siguiente, al final de la lista de la última era desbloqueada: dice cuándo
  * ocurrió en el universo real, cuánto cuesta abrirla y la compra. No se muestra sin era por
- * abrir ni mirando una era anterior.
+ * abrir ni mirando una era anterior. Si además pide una mejora permanente que falta, en vez del
+ * botón hay un candado y dónde conseguirla.
  */
 export function NextEraRow({ index }: { index: number }) {
   const { t } = useTranslation();
@@ -39,6 +41,7 @@ export function NextEraRow({ index }: { index: number }) {
   const newest = useGameStore((s) => newestEra(s.game));
   const next = useGameStore((s) => nextEra(s.game));
   const affordable = useGameStore((s) => next !== null && canBuyEra(s.game, next));
+  const locked = useGameStore((s) => next !== null && isEraLocked(s.game, next));
   const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
   const cost = next === null ? null : ERAS[next].cost;
   if (next === null || cost === null || selected !== newest) return null;
@@ -47,6 +50,26 @@ export function NextEraRow({ index }: { index: number }) {
   const time = t(`era.${next}.time`);
   const amount = format(D(cost.amount), 'ceil');
   const resource = t(`resource.${cost.resource}`);
+
+  const { unlock } = ERAS[next];
+  if (locked && unlock?.type === 'permanentOwned') {
+    const need = t('nextEra.locked', { upgrade: t(`permanent.${unlock.upgrade}.name`) });
+    return (
+      <Card index={index} borderColor={colors.accent}>
+        <View accessible accessibilityLabel={`${t('nextEra.lockedA11y', { name })} ${need}`}>
+          <View style={styles.header}>
+            <PixelIcon grid={LOCK_ICON} color={colors.accent} size={18} />
+            <Text style={[type.muted, styles.kicker]} numberOfLines={1}>
+              {t('nextEra.kicker')}
+            </Text>
+          </View>
+          <Text style={type.heading}>{name}</Text>
+          <Text style={type.muted}>{time}</Text>
+          <Text style={[type.body, styles.need]}>{need}</Text>
+        </View>
+      </Card>
+    );
+  }
 
   const onBuy = () => {
     const bought = canBuyEra(useGameStore.getState().game, next);
@@ -84,4 +107,5 @@ export function NextEraRow({ index }: { index: number }) {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   kicker: { color: colors.accent },
+  need: { marginTop: spacing.sm },
 });

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { D, ERAS } from '@/engine';
-import { makeState } from '@/engine/testing';
+import { eraResources, makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore, useGameStore } from '@/store/game-store';
@@ -34,6 +34,29 @@ describe('NextEraRow', () => {
         es.nextEra.buy.replace('{{cost}}', costText).replace('{{resource}}', resourceName),
       ),
     ).toBeTruthy();
+  });
+
+  it('shows a padlock and what it needs, without a button, while the era is locked', async () => {
+    resetGameStore(makeState({ era: 'galactic', resources: eraResources('solar') }));
+    await render(<NextEraRow index={0} />);
+    const locked = es.nextEra.locked.replace('{{upgrade}}', es.permanent.protoplanetaryDisk.name);
+    const name = es.nextEra.lockedA11y.replace('{{name}}', es.era.solar.name);
+    expect(screen.getByText(locked)).toBeTruthy();
+    expect(screen.getByLabelText(`${name} ${locked}`)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('opens the solar era once the disk is owned', async () => {
+    resetGameStore(
+      makeState({
+        era: 'galactic',
+        resources: eraResources('solar'),
+        prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+      }),
+    );
+    await render(<NextEraRow index={0} />);
+    await fireEvent.press(screen.getByRole('button'));
+    expect(useGameStore.getState().game.unlocked.eras).toContain('solar');
   });
 
   it('is hidden when there is no era left to open', async () => {

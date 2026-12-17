@@ -99,6 +99,12 @@ describe('feedback effects', () => {
     expect(effects).toEqual(['buy-stellar', 'era-planet', 'tap-planet-6']);
   });
 
+  it('an era mechanic sounds like a milestone of its era', () => {
+    const { feedback, effects } = setup();
+    feedback.mechanic();
+    expect(effects).toEqual(['milestone-quantum']);
+  });
+
   it('plays the supernova for the stardust milestone', () => {
     const { feedback, effects } = setup();
     feedback.setEra('planet');

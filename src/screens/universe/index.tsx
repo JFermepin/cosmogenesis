@@ -7,6 +7,8 @@ import { spacing } from '@/theme';
 import { AutobuyToggle } from './autobuy-toggle';
 import { BuyAmountSelector } from './buy-amount-selector';
 import { GeneratorRow } from './generator-row';
+import { MechanicCards } from './mechanic-cards';
+import { MemoryTag } from './memory-tag';
 import { NextEraRow } from './next-era-row';
 import { ProjectRow } from './project-row';
 
@@ -24,9 +26,11 @@ export function UniverseScreen() {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
+        <MemoryTag />
         {/* El interruptor va primero: no se mueve cuando el selector aparece o se oculta. */}
         <AutobuyToggle />
         <BuyAmountSelector />
+        <MechanicCards />
         {generators.map((id, i) => (
           <GeneratorRow key={id} id={id} index={i} />
         ))}
