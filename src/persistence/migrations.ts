@@ -1,5 +1,5 @@
 /** Versión del formato de guardado que escribe esta app. */
-export const CURRENT_SAVE_VERSION = 3;
+export const CURRENT_SAVE_VERSION = 4;
 
 export type SaveMigration = (envelope: Record<string, unknown>) => Record<string, unknown>;
 
@@ -17,10 +17,20 @@ const withId = (list: unknown, id: string): unknown[] => {
   return ids.includes(id) ? ids : [...ids, id];
 };
 
+/** `list` sin `id` (un valor que no es array cuenta como vacío). */
+const withoutId = (list: unknown, id: string): unknown[] =>
+  Array.isArray(list) ? list.filter((item) => item !== id) : [];
+
+/** El orden de la Era estelar, escrito acá: una migración no cambia aunque cambie el contenido. */
+const STELLAR_ORDER = 3;
+
 /**
  * v1 → v2 (Fase 6): el Big Bang no existía, así que toda partida v1 ya lo pasó.
  * v2 → v3 (Fase 6b, frente 1): la ráfaga al rojo vivo pasa a pedir la mejora `redHot`; una partida
  * que ya pasó el Big Bang la recibe comprada, para no perder la ráfaga que ya tenía.
+ * v3 → v4 (Fase 6b, frente 5): la vieja era `planet`, que se abría con elementos pesados, es ahora la
+ * Galáctica, y el planeta rocoso pasa a una era más lejana: sale de los proyectos (el logro queda).
+ * Quien ya hizo un Big Crunch recibe la memoria cósmica hasta la Estelar.
  * Los demás campos nuevos de cada versión los completa `decodeSave` con su default.
  */
 export const MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
@@ -39,6 +49,30 @@ export const MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
         ...state,
         upgrades: withId(state.upgrades, 'redHot'),
         unlocked: { ...unlocked, upgrades: withId(unlocked.upgrades, 'redHot') },
+      },
+    };
+  },
+  3: (envelope) => {
+    const state = envelope.state;
+    if (!isRecord(state)) return envelope;
+    const unlocked = isRecord(state.unlocked) ? state.unlocked : {};
+    const eras = Array.isArray(unlocked.eras) ? unlocked.eras : [];
+    const prestige = state.prestige;
+    const crunched =
+      isRecord(prestige) && typeof prestige.crunches === 'number' && prestige.crunches > 0;
+    return {
+      ...envelope,
+      state: {
+        ...state,
+        projects: withoutId(state.projects, 'rockyPlanet'),
+        unlocked: {
+          ...unlocked,
+          eras: eras.map((id) => (id === 'planet' ? 'galactic' : id)),
+          projects: withoutId(unlocked.projects, 'rockyPlanet'),
+        },
+        ...(isRecord(prestige)
+          ? { prestige: { ...prestige, furthestEra: crunched ? STELLAR_ORDER : 0 } }
+          : {}),
       },
     };
   },

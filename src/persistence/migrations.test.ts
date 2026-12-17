@@ -1,10 +1,11 @@
 import fixtureV1 from './__fixtures__/save-v1.json';
 import fixtureV2 from './__fixtures__/save-v2.json';
 import fixtureV3 from './__fixtures__/save-v3.json';
+import fixtureV4 from './__fixtures__/save-v4.json';
 import { CURRENT_SAVE_VERSION, migrate } from './migrations';
 import { isLegacyProgress, shouldAutoComplete } from '@/tutorial/progress';
 import { decodeSave, encodeSave, type LoadedSave } from './serialize';
-import { ERA_IDS } from '@/engine';
+import { ERAS, ERA_IDS, isEraLocked } from '@/engine';
 
 /** Un contador por era, todos en cero. */
 const NO_ERA = Object.fromEntries(ERA_IDS.map((id) => [id, 0]));
@@ -91,7 +92,8 @@ function stripIdentityFields(envelope: Record<string, any>): void {
   for (const key of ['merges', 'orbit', 'orbitMovedAt', 'pressureSeconds', 'copySeconds']) {
     delete stats[key];
   }
-  expect(envelope.state.prestige.furthestEra).toBe(0);
+  // La v4 le da la estelar (orden 3) a quien ya hizo algún Big Crunch; los tres fixtures lo hicieron.
+  expect(envelope.state.prestige.furthestEra).toBe(3);
   delete envelope.state.prestige.furthestEra;
   for (const p of stats.phenomena ?? []) {
     expect(p.echo).toBe(false);
@@ -174,7 +176,7 @@ describe('save v1 fixture', () => {
     expect(loaded.state.unlocked.eras).toContain('nucleosynthesis');
   });
 
-  it('migrates v1 to v3 with the Big Bang done and the red-hot burst kept', () => {
+  it('migrates v1 to the current version with the Big Bang done and the red-hot burst kept', () => {
     const { loaded } = roundTrip(fixtureV1);
     expect(loaded.state.bigBangDone).toBe(true);
     expect(loaded.state.upgrades).toContain('redHot');
@@ -204,7 +206,7 @@ describe('save v2 fixture', () => {
     expect(loaded.state.stats.lastBurstAt).not.toBeNull();
   });
 
-  it('migrates v2 to v3 keeping the red-hot burst', () => {
+  it('migrates v2 to the current version keeping the red-hot burst', () => {
     const { loaded } = roundTrip(fixtureV2);
     expect(loaded.state.upgrades).toEqual(['strongerFluctuations', 'redHot']);
     expect(loaded.state.unlocked.upgrades).toContain('redHot');
@@ -273,7 +275,85 @@ describe('save v3 fixture', () => {
     const { reEncoded } = roundTrip(fixtureV3);
     dropUnlocked(reEncoded, fixture);
     dropNewIds(reEncoded, fixture);
+    expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
+    reEncoded.saveVersion = 3;
     stripIdentityFields(reEncoded);
+    expect(reEncoded).toEqual(fixture);
+  });
+});
+
+describe('v3 to v4 migration', () => {
+  /** Un guardado v3 que abrió la vieja era Planeta, con lo que se pida encima. */
+  function inOldPlanet(patch: { projects?: string[]; permanent?: string[]; crunches?: number }) {
+    const raw = JSON.parse(JSON.stringify(fixtureV3));
+    const { state } = raw;
+    state.unlocked.eras = ['quantum', 'nucleosynthesis', 'stellar', 'planet'];
+    state.upgrades = [...state.upgrades, 'rProcess', 'kilonova'];
+    state.projects = patch.projects ?? [];
+    state.unlocked.projects = patch.projects ?? [];
+    if (patch.projects) state.milestones = [...state.milestones, 'firstWorld'];
+    state.prestige.permanentUpgrades = patch.permanent ?? [];
+    state.prestige.crunches = patch.crunches ?? 3;
+    return raw;
+  }
+  const load = (raw: unknown) => decodeSave(migrate(raw))!.state;
+
+  it('turns the old planet era into the galactic one and keeps its upgrades', () => {
+    const s = load(inOldPlanet({}));
+    expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar', 'galactic']);
+    expect(s.upgrades).toEqual(expect.arrayContaining(['rProcess', 'kilonova']));
+    expect(s.unlocked.generators).toContain('darkHalo');
+  });
+
+  it('takes the rocky planet back but keeps its achievement', () => {
+    const s = load(inOldPlanet({ projects: ['rockyPlanet'], permanent: ['protoplanetaryDisk'] }));
+    expect(s.projects).toEqual([]);
+    expect(s.unlocked.projects).toEqual([]);
+    expect(s.milestones).toContain('firstWorld');
+  });
+
+  it('keeps the solar era locked without the disk and ready with it', () => {
+    expect(isEraLocked(load(inOldPlanet({})), 'solar')).toBe(true);
+    const withDisk = load(inOldPlanet({ permanent: ['protoplanetaryDisk'] }));
+    expect(isEraLocked(withDisk, 'solar')).toBe(false);
+    expect(withDisk.unlocked.eras).not.toContain('solar');
+  });
+
+  it('gives the cosmic memory of the stellar era only after some Big Crunch', () => {
+    expect(load(inOldPlanet({ crunches: 1 })).prestige.furthestEra).toBe(ERAS.stellar.order);
+    expect(load(inOldPlanet({ crunches: 0 })).prestige.furthestEra).toBe(0);
+  });
+
+  it('still shows the story of the Earth when it was pending', () => {
+    const raw = inOldPlanet({ projects: ['rockyPlanet'], permanent: ['protoplanetaryDisk'] });
+    const loaded = decodeSave(migrate({ ...raw, pendingEvents: ['firstWorld'] }))!;
+    expect(loaded.pendingEvents).toEqual(['firstWorld']);
+  });
+
+  it('leaves a broken state for decodeSave to reject', () => {
+    expect(migrate({ saveVersion: 3, state: 'x' })).toEqual({ saveVersion: 4, state: 'x' });
+    expect(decodeSave(migrate({ ...fixtureV3, state: null }))).toBeNull();
+  });
+});
+
+describe('save v4 fixture', () => {
+  it('loads the new eras, their mechanics and the cosmic memory', () => {
+    const { loaded } = roundTrip(fixtureV4);
+    const { stats, prestige, unlocked } = loaded.state;
+    expect(unlocked.eras).toEqual([...ERA_IDS]);
+    expect(stats.merges).toBe(4);
+    expect(stats.orbit).toBe('outer');
+    expect(stats.orbitMovedAt).toBe(3400);
+    expect(stats.pressureSeconds).toBe(95);
+    expect(stats.copySeconds).toBe(130);
+    expect(prestige.furthestEra).toBe(ERAS.solar.order);
+  });
+
+  it('re-encodes to the same JSON', () => {
+    const fixture = JSON.parse(JSON.stringify(fixtureV4));
+    const { reEncoded } = roundTrip(fixtureV4);
+    dropUnlocked(reEncoded, fixture);
+    dropNewIds(reEncoded, fixture);
     expect(reEncoded).toEqual(fixture);
   });
 });

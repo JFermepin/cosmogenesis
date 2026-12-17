@@ -1,0 +1,220 @@
+{
+  "saveVersion": 4,
+  "sequence": 12,
+  "savedAt": 1766000000000,
+  "state": {
+    "bigBangDone": true,
+    "resources": {
+      "energy": "1000000000000",
+      "quark": "0",
+      "hadron": "0",
+      "hydrogen": "0",
+      "helium": "0",
+      "atom": "0",
+      "gas": "0",
+      "star": "0",
+      "carbon": "0",
+      "oxygen": "0",
+      "heavyElement": "0",
+      "darkMatter": "5400",
+      "dwarfGalaxy": "0",
+      "galaxy": "0",
+      "rareElement": "0",
+      "dust": "0",
+      "planetesimal": "0",
+      "ice": "0",
+      "protoplanet": "0",
+      "magma": "0",
+      "iron": "0",
+      "rock": "0",
+      "vapor": "0",
+      "water": "0",
+      "organic": "0",
+      "rna": "320",
+      "protocell": "0"
+    },
+    "generators": {
+      "fluctuation": "60",
+      "quarkField": "0",
+      "confinement": "0",
+      "protonCapture": "0",
+      "heliumSynthesis": "0",
+      "recombination": "0",
+      "gasCloud": "40",
+      "stellarCollapse": "0",
+      "tripleAlpha": "0",
+      "oxygenFusion": "0",
+      "supernova": "0",
+      "darkHalo": "20",
+      "dwarfGalaxy": "120",
+      "galaxyMerger": "6",
+      "neutronMerger": "0",
+      "solarNebula": "0",
+      "accretion": "0",
+      "iceLine": "30",
+      "planetEmbryo": "0",
+      "bombardment": "0",
+      "ironCore": "0",
+      "crust": "0",
+      "volcano": "14",
+      "rainfall": "0",
+      "hydrothermalVent": "0",
+      "rnaWorld": "0",
+      "protocell": "0"
+    },
+    "upgrades": [
+      "strongerFluctuations",
+      "redHot",
+      "rProcess",
+      "kilonova",
+      "galacticCannibalism",
+      "jupiterMigration",
+      "plateTectonics",
+      "selfCopy"
+    ],
+    "projects": ["rockyPlanet"],
+    "milestones": [
+      "quantumVacuum",
+      "firstThreeMinutes",
+      "darkAges",
+      "firstWorld",
+      "galaxyEra",
+      "solarEra",
+      "moltenWorld"
+    ],
+    "unlocked": {
+      "eras": [
+        "quantum",
+        "nucleosynthesis",
+        "stellar",
+        "galactic",
+        "solar",
+        "planet",
+        "livingEarth"
+      ],
+      "generators": [
+        "fluctuation",
+        "protonCapture",
+        "gasCloud",
+        "quarkField",
+        "stellarCollapse",
+        "darkHalo",
+        "dwarfGalaxy",
+        "solarNebula",
+        "bombardment",
+        "rainfall",
+        "protocell"
+      ],
+      "upgrades": [
+        "strongerFluctuations",
+        "jeansInstability",
+        "vacuumResonance",
+        "redHot",
+        "deuteriumSpark",
+        "stellarWind",
+        "cosmicInflation",
+        "materialization",
+        "rProcess",
+        "darkPull",
+        "quasars",
+        "coldDarkMatter",
+        "tidalTails",
+        "starburstMergers",
+        "galacticCannibalism",
+        "solarWind",
+        "orbitalOrder",
+        "frozenGrains",
+        "jupiterMigration",
+        "meteorRain",
+        "outgassing",
+        "firstRain"
+      ],
+      "projects": ["rockyPlanet", "firstCell"]
+    },
+    "stats": {
+      "playTimeSeconds": 3600,
+      "starsProduced": "50",
+      "lastBurstAt": 3500,
+      "phenomena": [
+        {
+          "era": "stellar",
+          "appearedAt": 3590,
+          "n": 6,
+          "slot": 2,
+          "echo": false
+        },
+        {
+          "era": "stellar",
+          "appearedAt": 3595,
+          "n": 7,
+          "slot": 0,
+          "echo": false
+        }
+      ],
+      "nextPhenomenonAt": 3640,
+      "phenomenaSeen": 7,
+      "echoes": [],
+      "phenomenonTraces": {
+        "quantum": 0,
+        "nucleosynthesis": 0,
+        "stellar": 0,
+        "galactic": 0,
+        "solar": 0,
+        "planet": 0,
+        "livingEarth": 0
+      },
+      "surgeEndsAt": {
+        "quantum": 0,
+        "nucleosynthesis": 0,
+        "stellar": 0,
+        "galactic": 0,
+        "solar": 0,
+        "planet": 0,
+        "livingEarth": 0
+      },
+      "merges": 4,
+      "orbit": "outer",
+      "orbitMovedAt": 3400,
+      "pressureSeconds": 95,
+      "copySeconds": 130
+    },
+    "prestige": {
+      "singularities": "4",
+      "totalSingularities": "20",
+      "crunches": 6,
+      "furthestEra": 5,
+      "lifetimeSeconds": 3600,
+      "constants": {
+        "active": {
+          "gravity": 2,
+          "fineStructure": 2,
+          "darkEnergy": 0
+        },
+        "pending": {
+          "gravity": 2,
+          "fineStructure": 2,
+          "darkEnergy": 0
+        }
+      },
+      "unlockedConstants": ["gravity", "fineStructure"],
+      "permanentUpgrades": ["quantumFoam", "protoplanetaryDisk"],
+      "discoveredArchetypes": ["fiery"],
+      "activeArchetype": "fiery",
+      "tieredLevels": {
+        "stellarForge": 2,
+        "phenomenonFrequency": 1
+      },
+      "phenomenaCaught": {
+        "quantum": 12,
+        "nucleosynthesis": 5,
+        "stellar": 2,
+        "galactic": 0,
+        "solar": 0,
+        "planet": 0,
+        "livingEarth": 0
+      },
+      "autobuyOff": ["quantum"]
+    }
+  },
+  "pendingEvents": []
+}
