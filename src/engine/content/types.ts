@@ -38,6 +38,10 @@ export interface EraDef {
    * Big Bang.
    */
   cost: { resource: ResourceId; amount: DecimalSource } | null;
+  /** Además del costo: sin cumplirla no se puede comprar. */
+  unlock?: Condition;
+  /** Con la era abierta, multiplica la ganancia de Singularidades (los de varias eras se acumulan). */
+  singularityFactor?: number;
 }
 
 export interface ResourceDef {
@@ -80,7 +84,49 @@ export type UpgradeEffect =
   /** Cada fenómeno de la era cazado desde la compra suma `perCatch` a su producción, con tope. */
   | { type: 'phenomenonTrace'; era: EraId; perCatch: number; maxCatches: number }
   /** Cazar un fenómeno de la era multiplica su producción por `factor` durante `seconds`. */
-  | { type: 'phenomenonSurge'; era: EraId; factor: number; seconds: number };
+  | { type: 'phenomenonSurge'; era: EraId; factor: number; seconds: number }
+  /**
+   * Mecánica de la era: sacrificar la mitad de las unidades de `generator` suma `bonus` a la
+   * producción de la era hasta el Big Crunch. La primera pide `first` unidades; cada siguiente,
+   * `step` más.
+   */
+  | {
+      type: 'merge';
+      generator: GeneratorId;
+      era: EraId;
+      first: number;
+      step: number;
+      bonus: number;
+    }
+  /**
+   * Mecánica de la era: un lado a la vez. El generador del lado elegido produce ×`boost` y el otro
+   * ×`penalty`; para volver a cambiar hay que esperar `cooldownSeconds` de juego.
+   */
+  | {
+      type: 'orbit';
+      inner: GeneratorId;
+      outer: GeneratorId;
+      boost: number;
+      penalty: number;
+      cooldownSeconds: number;
+    }
+  /**
+   * Mecánica de la era: la presión se llena sola en `fullSeconds`. Liberarla (desde `minFraction`)
+   * paga `rewardSeconds` × p² segundos de producción y la vacía.
+   */
+  | { type: 'pressure'; fullSeconds: number; rewardSeconds: number; minFraction: number }
+  /**
+   * Mecánica de la era: la producción de `generator` crece sola, en línea recta, de ×1 a ×`max` en
+   * `fullSeconds`. Cada fenómeno de `era` cazado adelanta `catchSeconds`.
+   */
+  | {
+      type: 'selfCopy';
+      generator: GeneratorId;
+      era: EraId;
+      max: number;
+      fullSeconds: number;
+      catchSeconds: number;
+    };
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -133,7 +179,9 @@ export type PermanentEffect =
    * Solo habilita contenido: el proyecto tiene `unlock: permanentOwned` de esta permanente
    * (lo verifica content.test.ts). Las fórmulas lo ignoran.
    */
-  | { type: 'unlocksProject'; project: ProjectId };
+  | { type: 'unlocksProject'; project: ProjectId }
+  /** Ídem con una era: su `unlock` es `permanentOwned` de esta permanente. */
+  | { type: 'unlocksEra'; era: EraId };
 
 /** Compra única en Singularidades; sobrevive al Big Crunch. */
 export interface PermanentUpgradeDef {

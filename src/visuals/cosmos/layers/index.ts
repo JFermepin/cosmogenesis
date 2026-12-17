@@ -2,8 +2,8 @@
 import type { Actor } from '../../actors';
 import type { EraId } from '@/engine';
 import type { LayerTarget } from './common';
+import { drawGalacticLayers } from './galactic';
 import { drawNucleosynthesisLayers } from './nucleosynthesis';
-import { drawPlanetLayers } from './planet';
 import { drawQuantumLayers } from './quantum';
 import { drawStellarLayers } from './stellar';
 
@@ -44,8 +44,8 @@ export function drawSceneLayers(
     case 'stellar':
       drawStellarLayers(r, layers, actors, t, keep, zoom, rm);
       break;
-    case 'planet':
-      drawPlanetLayers(r, layers, actors, t, keep, rm);
+    case 'galactic':
+      drawGalacticLayers(r, layers, actors, t, keep, rm);
       break;
   }
 }

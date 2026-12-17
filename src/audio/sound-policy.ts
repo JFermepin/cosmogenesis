@@ -1,4 +1,4 @@
-import { ERA_IDS, type EraId } from '@/engine/content/ids';
+import type { EraId } from '@/engine/content/ids';
 
 /**
  * Qué suena y qué vibra según el evento, la era y los ajustes. Puro: lo usan la facade y
@@ -15,6 +15,21 @@ export const DEFAULT_SOUND_SETTINGS: Readonly<SoundSettings> = {
   sfx: true,
   music: false,
   haptics: true,
+};
+
+/** Eras con sonidos propios en `assets/sounds`. */
+export const SOUND_ERAS = ['quantum', 'nucleosynthesis', 'stellar', 'planet'] as const;
+export type SoundEra = (typeof SOUND_ERAS)[number];
+
+/** Los sonidos que usa cada era. Provisorio: las nuevas toman prestados los de una vecina. */
+const SOUND_ERA: Readonly<Record<EraId, SoundEra>> = {
+  quantum: 'quantum',
+  nucleosynthesis: 'nucleosynthesis',
+  stellar: 'stellar',
+  galactic: 'stellar',
+  solar: 'planet',
+  planet: 'planet',
+  livingEarth: 'planet',
 };
 
 export const EFFECT_VOLUME = 0.6;
@@ -49,12 +64,12 @@ export type SoundEvent =
   | { type: 'ignite' };
 
 export type SfxId =
-  | `tap-${EraId}-${number}`
-  | `buy-${EraId}`
-  | `land-${EraId}`
-  | `era-${EraId}`
-  | `milestone-${EraId}`
-  | `threshold-${EraId}-${Threshold}`
+  | `tap-${SoundEra}-${number}`
+  | `buy-${SoundEra}`
+  | `land-${SoundEra}`
+  | `era-${SoundEra}`
+  | `milestone-${SoundEra}`
+  | `threshold-${SoundEra}-${Threshold}`
   | 'nope'
   | 'hot'
   | 'supernova'
@@ -63,7 +78,7 @@ export type SfxId =
   | 'big-bang'
   | 'fusion-hit'
   | 'ignite';
-export type MusicId = `music-${EraId}`;
+export type MusicId = `music-${SoundEra}`;
 export type SoundId = SfxId | MusicId;
 
 export type HapticKind = 'light' | 'medium' | 'heavy' | 'reject';
@@ -77,8 +92,9 @@ export function tapAllowed(lastAt: number | null, now: number): boolean {
   return lastAt === null || now < lastAt || now - lastAt >= TAP_MIN_INTERVAL_MS;
 }
 
-export function soundFor(event: SoundEvent, era: EraId, settings: SoundSettings): SfxId | null {
+export function soundFor(event: SoundEvent, of: EraId, settings: SoundSettings): SfxId | null {
   if (!settings.sfx) return null;
+  const era = SOUND_ERA[of];
   switch (event.type) {
     case 'tap':
       return `tap-${era}-${tapStep(event.heat)}`;
@@ -110,7 +126,7 @@ export function soundFor(event: SoundEvent, era: EraId, settings: SoundSettings)
 }
 
 export function musicFor(era: EraId, settings: SoundSettings): MusicId | null {
-  return settings.music ? `music-${era}` : null;
+  return settings.music ? `music-${SOUND_ERA[era]}` : null;
 }
 
 const HAPTICS: Readonly<Record<SoundEvent['type'], HapticKind>> = {
@@ -141,14 +157,15 @@ export function hapticFor(event: SoundEvent, settings: SoundSettings): HapticKin
 }
 
 /** Los efectos de una era que suenan seguido: conviene tenerlos cargados de antemano. */
-export function frequentSounds(era: EraId): SfxId[] {
+export function frequentSounds(of: EraId): SfxId[] {
+  const era = SOUND_ERA[of];
   const taps = Array.from({ length: TAP_PITCH_STEPS }, (_, step): SfxId => `tap-${era}-${step}`);
   // Incluye los golpes de las secuencias: un impacto tardío rompe el momento.
   return [...taps, `buy-${era}`, `land-${era}`, 'nope', 'prologue-tap', 'big-bang', 'fusion-hit'];
 }
 
 export const ALL_SOUND_IDS: readonly SoundId[] = [
-  ...ERA_IDS.flatMap((era): SoundId[] => [
+  ...SOUND_ERAS.flatMap((era): SoundId[] => [
     ...Array.from({ length: TAP_PITCH_STEPS }, (_, step): SoundId => `tap-${era}-${step}`),
     `buy-${era}`,
     `land-${era}`,

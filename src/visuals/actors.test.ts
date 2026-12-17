@@ -148,11 +148,11 @@ describe('actorsFor', () => {
     expect(actors('quantum', counts).length).toBeLessThanOrEqual(MAX_ACTORS);
   });
 
-  it('has a fixed dust disk in the planet era, which has no generators', () => {
-    const list = actors('planet', owned());
-    expect(list.length).toBeGreaterThan(0);
+  it('shows the units of the new eras like those of any other', () => {
+    expect(actors('planet', owned())).toEqual([]);
+    const list = actors('planet', { ...owned(), bombardment: D(3) });
+    expect(list).toHaveLength(3);
     expect(list.every((a) => a.kind === 'dust')).toBe(true);
-    expect(actors('planet', everything(100))).toEqual(list);
   });
 });
 

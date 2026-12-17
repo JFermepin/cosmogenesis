@@ -108,8 +108,8 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
   shockWaves: { kind: 'remnants', era: 'stellar', cap: 3 },
   reionization: { kind: 'litGas', era: 'stellar', cap: 9 },
   starburst: { kind: 'starClusters', era: 'stellar', cap: 25 },
-  rProcess: { kind: 'goldDust', era: 'planet', cap: 24 },
-  kilonova: { kind: 'kilonovaFlashes', era: 'planet', cap: 2 },
+  rProcess: { kind: 'goldDust', era: 'galactic', cap: 24 },
+  kilonova: { kind: 'kilonovaFlashes', era: 'galactic', cap: 2 },
 };
 
 /** Las mejoras que tienen capa, en el orden de `UPGRADE_IDS`. */

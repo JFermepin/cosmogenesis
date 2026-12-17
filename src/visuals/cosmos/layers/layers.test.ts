@@ -20,7 +20,7 @@ import {
   type LayerTarget,
 } from './index';
 import { ECHO_SECONDS, layerFade, nthOfKind, shown } from './common';
-import { KILONOVA_PERIOD, KILONOVA_SECONDS, kilonovaFlash } from './planet';
+import { KILONOVA_PERIOD, KILONOVA_SECONDS, kilonovaFlash } from './galactic';
 
 function target(): LayerTarget {
   return {
@@ -233,7 +233,7 @@ describe('fillLayerUniforms', () => {
   });
 
   it('writes only its own block and tags it with the scene of the layers', () => {
-    for (const era of ERA_IDS) {
+    for (const era of ERA_IDS.filter((e) => layersOf(e).length > 0)) {
       const u = new Array<number>(LAYER_UNIFORM_FLOATS + 6).fill(-1);
       fillLayerUniforms(u, 3, target(), sceneFor(era), false, 1);
       expect(u.slice(0, 3)).toEqual([-1, -1, -1]);
@@ -325,8 +325,8 @@ describe('fillLayerUniforms in transitions and long sessions', () => {
   it('anchored layers follow the actors clock even with reduced motion', () => {
     const a = target();
     const b = target();
-    draw(a, 'planet', [ids('goldDust')], 7, 1, false);
-    draw(b, 'planet', [ids('goldDust')], 7, 1, true);
+    draw(a, 'galactic', [ids('goldDust')], 7, 1, false);
+    draw(b, 'galactic', [ids('goldDust')], 7, 1, true);
     expect(snapshot(b)).toEqual(snapshot(a));
   });
 });

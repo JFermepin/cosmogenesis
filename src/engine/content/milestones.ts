@@ -53,10 +53,46 @@ export const MILESTONES: Readonly<Record<MilestoneId, Readonly<MilestoneDef>>> =
     era: 'stellar',
     condition: { type: 'resourceAtLeast', resource: 'heavyElement', amount: 1 },
   },
+  galaxyEra: {
+    id: 'galaxyEra',
+    era: 'galactic',
+    condition: { type: 'eraUnlocked', era: 'galactic' },
+  },
+  cosmicGold: {
+    id: 'cosmicGold',
+    era: 'galactic',
+    condition: { type: 'resourceAtLeast', resource: 'rareElement', amount: 1 },
+  },
+  solarEra: {
+    id: 'solarEra',
+    era: 'solar',
+    condition: { type: 'eraUnlocked', era: 'solar' },
+  },
+  firstProtoplanet: {
+    id: 'firstProtoplanet',
+    era: 'solar',
+    condition: { type: 'resourceAtLeast', resource: 'protoplanet', amount: 1 },
+  },
+  moltenWorld: {
+    id: 'moltenWorld',
+    era: 'planet',
+    condition: { type: 'eraUnlocked', era: 'planet' },
+  },
   firstWorld: {
     id: 'firstWorld',
     era: 'planet',
     condition: { type: 'projectOwned', project: 'rockyPlanet' },
-    event: 'mvpComplete',
+    event: 'earthFormed',
+  },
+  firstOcean: {
+    id: 'firstOcean',
+    era: 'livingEarth',
+    condition: { type: 'resourceAtLeast', resource: 'water', amount: 1 },
+  },
+  firstLife: {
+    id: 'firstLife',
+    era: 'livingEarth',
+    condition: { type: 'projectOwned', project: 'firstCell' },
+    event: 'gameComplete',
   },
 };

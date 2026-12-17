@@ -506,7 +506,7 @@ describe('a disk transition', () => {
       const { d, director } = setup();
       createLiveHandler(d)(buy);
       expect(director.active()).toBe('disk');
-      expect(d.timeLabels!.show).toHaveBeenCalledWith(['stellar', 'planet']);
+      expect(d.timeLabels!.show).toHaveBeenCalledWith(['solar', 'planet']);
       jest.advanceTimersByTime(3699);
       const hits = d.sound.mock.calls.filter(([cue]) => cue.kind === 'fusionHit');
       expect(hits.map(([cue]) => (cue as { level: number }).level)).toEqual([1, 1, 1, 2]);

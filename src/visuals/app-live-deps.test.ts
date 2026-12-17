@@ -1,5 +1,6 @@
 import i18n from '@/i18n';
 import { useFxStore } from './fx/fx-store';
+import { D, ERAS } from '@/engine';
 import { eraResources, makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
@@ -55,35 +56,37 @@ afterEach(() => {
 });
 
 /**
- * Comprar la era `planet` con heavyElement de sobra alcanza a la vez el hito `stardust`: la era
+ * Comprar la era `galactic` con heavyElement de sobra alcanza a la vez el hito `stardust`: la era
  * espera 1400 ms. (Fase 6: las eras se compran, ya no se abren solas al juntar el recurso; el
  * hito se saca de la lista a mano para que lo alcance esta misma compra.)
  */
-function stardustAndPlanet() {
+function stardustAndGalaxy() {
   const base = makeState({
     era: 'stellar',
-    resources: { ...eraResources('stellar'), heavyElement: 2 },
+    resources: { ...eraResources('stellar'), heavyElement: D(ERAS.galactic.cost!.amount).add(2) },
     starsProduced: 10_000,
   });
-  resetGameStore({ ...base, milestones: base.milestones.filter((m) => m !== 'stardust') });
-  useGameStore.getState().buyEra('planet');
+  // `galaxyEra` ya estaba: si no, su título también se metería en la fila.
+  const milestones = base.milestones.filter((m) => m !== 'stardust');
+  resetGameStore({ ...base, milestones: [...milestones, 'galaxyEra'] });
+  useGameStore.getState().buyEra('galactic');
 }
 
 const hasEraNotice = () =>
-  useGameStore.getState().notices.some((n) => n.kind === 'era' && n.id === 'planet');
+  useGameStore.getState().notices.some((n) => n.kind === 'era' && n.id === 'galactic');
 
 describe('live handler wiring', () => {
   it('animates the deferred era and queues no notice while it stays live', () => {
-    stardustAndPlanet();
+    stardustAndGalaxy();
     expect(feedback.milestone).toHaveBeenCalledWith('stardust');
     expect(feedback.newEra).not.toHaveBeenCalled();
     jest.advanceTimersByTime(3000);
-    expect(feedback.newEra).toHaveBeenCalledWith('planet');
+    expect(feedback.newEra).toHaveBeenCalledWith('galactic');
     expect(hasEraNotice()).toBe(false);
   });
 
   it('re-queues the era notice when a modal opens before the deferred step', () => {
-    stardustAndPlanet();
+    stardustAndGalaxy();
     useGameStore.setState((s) => ({ notices: [...s.notices, { kind: 'saveCorrupted' }] }));
     jest.advanceTimersByTime(1400);
     // El título de la era espera al del hito (3000 ms): ahí falla y re-encola su aviso.
@@ -93,7 +96,7 @@ describe('live handler wiring', () => {
   });
 
   it('a Big Crunch discards the deferred steps of the old universe', () => {
-    stardustAndPlanet();
+    stardustAndGalaxy();
     useGameStore.getState().bigCrunch();
     expect(feedback.bigCrunch).toHaveBeenCalledTimes(1);
     jest.advanceTimersByTime(5000);
@@ -103,13 +106,13 @@ describe('live handler wiring', () => {
 
   it('animates nothing outside the Universe tab and notices come out as usual', () => {
     pathname = '/settings';
-    stardustAndPlanet();
+    stardustAndGalaxy();
     jest.advanceTimersByTime(5000);
     expect(emitVisual).not.toHaveBeenCalled();
     expect(feedback.milestone).not.toHaveBeenCalled();
     expect(feedback.newEra).not.toHaveBeenCalled();
     const { notices } = useGameStore.getState();
-    expect(notices).toContainEqual({ kind: 'era', id: 'planet' });
+    expect(notices).toContainEqual({ kind: 'era', id: 'galactic' });
     expect(notices).toContainEqual({ kind: 'milestone', id: 'stardust' });
   });
 });
@@ -126,7 +129,7 @@ describe('live titles with the real translations', () => {
   it.each(['es', 'en'] as const)('shows no raw keys in %s', async (lng) => {
     await i18n.changeLanguage(lng);
     useFxStore.setState({ items: [], waitingTitles: [] });
-    stardustAndPlanet();
+    stardustAndGalaxy();
     jest.advanceTimersByTime(3000);
     useGameStore.getState().bigCrunch();
     const shown = titles();

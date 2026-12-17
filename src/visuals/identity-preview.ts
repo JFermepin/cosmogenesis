@@ -12,13 +12,9 @@ import {
 import type { Actor } from './actors';
 import type { ScenePhenomenon, SceneSurge } from './cosmos/types';
 import { useIdentityPreview, type PreviewScene } from './identity-preview-store';
-import {
-  PHENOMENON_PREVIEW_SECONDS,
-  isPhenomenonEra,
-  phenomenonSpot,
-  type PhenomenonEra,
-} from './phenomenon-spot';
+import { PHENOMENON_PREVIEW_SECONDS, phenomenonSpot } from './phenomenon-spot';
 import { sceneActorsFor } from './scene-input';
+import { SCENE_LAYERS } from './scene-layers';
 import type { Point, VisualEvent } from './visual-events';
 
 const IDENTITY_EFFECTS: readonly UpgradeEffect['type'][] = [
@@ -30,8 +26,9 @@ const IDENTITY_EFFECTS: readonly UpgradeEffect['type'][] = [
 ];
 
 /** Las mejoras con identidad, en el orden del contenido: un botón cada una en Ajustes. */
-export const IDENTITY_UPGRADE_IDS: readonly UpgradeId[] = UPGRADE_IDS.filter((id) =>
-  IDENTITY_EFFECTS.includes(UPGRADES[id].effect.type),
+export const IDENTITY_UPGRADE_IDS: readonly UpgradeId[] = UPGRADE_IDS.filter(
+  // Las de las eras nuevas todavía no tienen capa (parte 2 del frente 5): no hay nada que mostrar.
+  (id) => IDENTITY_EFFECTS.includes(UPGRADES[id].effect.type) && SCENE_LAYERS[id] !== undefined,
 );
 
 /** Cuándo nace la capa, aparece el fenómeno, se caza y termina la vista previa (ms). */
@@ -53,7 +50,10 @@ const STAGES: Readonly<Record<EraId, PreviewScene['stage']>> = {
   quantum: 'plasma',
   nucleosynthesis: 'plasma',
   stellar: 'stellar',
+  galactic: 'planet',
+  solar: 'planet',
   planet: 'planet',
+  livingEarth: 'planet',
 };
 
 export interface IdentityPreviewDeps {
@@ -77,7 +77,7 @@ let lastId = -1_000_000;
 /** Identifica cada brote de muestra (el renderer los distingue por `endsAt`); negativo: no es real. */
 let lastSurge = 0;
 
-function phenomenonAt(era: PhenomenonEra, slot: number): ScenePhenomenon {
+function phenomenonAt(era: EraId, slot: number): ScenePhenomenon {
   const id = --lastId;
   const spot = phenomenonSpot(id, slot);
   const seconds = PHENOMENON_PREVIEW_SECONDS;
@@ -117,7 +117,7 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
       era,
       stage: STAGES[era],
       intensity: 0.5,
-      planetFormed: era === 'planet',
+      planetFormed: era === 'planet' || era === 'livingEarth',
       layers: [upgrade],
       phenomena: [],
       traces: effect.type === 'phenomenonTrace' ? PREVIEW_TRACES : 0,
@@ -133,7 +133,7 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
     effect.type === 'phenomenonEcho' ||
     effect.type === 'phenomenonTrace' ||
     effect.type === 'phenomenonSurge';
-  if (!reacts || !isPhenomenonEra(era)) {
+  if (!reacts) {
     at(PREVIEW_STILL_END_MS, finish);
     return;
   }

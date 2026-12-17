@@ -1,4 +1,12 @@
-export const ERA_IDS = ['quantum', 'nucleosynthesis', 'stellar', 'planet'] as const;
+export const ERA_IDS = [
+  'quantum',
+  'nucleosynthesis',
+  'stellar',
+  'galactic',
+  'solar',
+  'planet',
+  'livingEarth',
+] as const;
 export type EraId = (typeof ERA_IDS)[number];
 
 export const RESOURCE_IDS = [
@@ -13,6 +21,22 @@ export const RESOURCE_IDS = [
   'carbon',
   'oxygen',
   'heavyElement',
+  'darkMatter',
+  'dwarfGalaxy',
+  'galaxy',
+  'rareElement',
+  'dust',
+  'planetesimal',
+  'ice',
+  'protoplanet',
+  'magma',
+  'iron',
+  'rock',
+  'vapor',
+  'water',
+  'organic',
+  'rna',
+  'protocell',
 ] as const;
 export type ResourceId = (typeof RESOURCE_IDS)[number];
 
@@ -28,6 +52,22 @@ export const GENERATOR_IDS = [
   'tripleAlpha',
   'oxygenFusion',
   'supernova',
+  'darkHalo',
+  'dwarfGalaxy',
+  'galaxyMerger',
+  'neutronMerger',
+  'solarNebula',
+  'accretion',
+  'iceLine',
+  'planetEmbryo',
+  'bombardment',
+  'ironCore',
+  'crust',
+  'volcano',
+  'rainfall',
+  'hydrothermalVent',
+  'rnaWorld',
+  'protocell',
 ] as const;
 export type GeneratorId = (typeof GENERATOR_IDS)[number];
 
@@ -67,14 +107,57 @@ export const UPGRADE_IDS = [
   'reionization',
   'starburst',
   'rProcess',
+  'darkPull',
+  'hotHalo',
+  'quasars',
+  'cosmicWeb',
+  'coldDarkMatter',
+  'tidalTails',
+  'starburstMergers',
   'kilonova',
+  'galacticCannibalism',
+  'spiralArms',
+  'relativisticJet',
+  'solarWind',
+  'solarIgnition',
+  'comets',
+  'orbitalOrder',
+  'nebulaCollapse',
+  'stickyDust',
+  'frozenGrains',
+  'runawayGrowth',
+  'jupiterMigration',
+  'nearbySupernova',
+  'splitComet',
+  'meteorRain',
+  'magmaOcean',
+  'meteorites',
+  'livingCrust',
+  'lateAccretion',
+  'ironCatastrophe',
+  'graniteRoots',
+  'outgassing',
+  'plateTectonics',
+  'theia',
+  'lateBombardment',
+  'firstRain',
+  'warmSeas',
+  'storms',
+  'selfSustainingLife',
+  'waterCycle',
+  'mineralCatalysis',
+  'ribozymes',
+  'lipidMembranes',
+  'cometWater',
+  'selfCopy',
+  'primordialSoup',
 ] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
 
-export const PROJECT_IDS = ['rockyPlanet'] as const;
+export const PROJECT_IDS = ['rockyPlanet', 'firstCell'] as const;
 
 /** Momentos especiales que la UI muestra con un modal en lugar de un aviso simple. */
-export const MILESTONE_EVENTS = ['recombination', 'mvpComplete'] as const;
+export const MILESTONE_EVENTS = ['recombination', 'earthFormed', 'gameComplete'] as const;
 export type MilestoneEvent = (typeof MILESTONE_EVENTS)[number];
 export type ProjectId = (typeof PROJECT_IDS)[number];
 
@@ -89,7 +172,14 @@ export const MILESTONE_IDS = [
   'firstLight',
   'hoyleState',
   'stardust',
+  'galaxyEra',
+  'cosmicGold',
+  'solarEra',
+  'firstProtoplanet',
+  'moltenWorld',
   'firstWorld',
+  'firstOcean',
+  'firstLife',
 ] as const;
 export type MilestoneId = (typeof MILESTONE_IDS)[number];
 
@@ -106,6 +196,10 @@ export const PERMANENT_UPGRADE_IDS = [
   'eternalInflation',
   'singularityResonance',
   'protoplanetaryDisk',
+  'darkScaffolding',
+  'solarSeeds',
+  'planetaryMemory',
+  'sparkOfLife',
 ] as const;
 export type PermanentUpgradeId = (typeof PERMANENT_UPGRADE_IDS)[number];
 

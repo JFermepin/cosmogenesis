@@ -11,6 +11,10 @@ export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> = 
   quantum: 1,
   nucleosynthesis: 4,
   stellar: 4,
+  galactic: 4,
+  solar: 4,
+  planet: 4,
+  livingEarth: 4,
 };
 
 /**

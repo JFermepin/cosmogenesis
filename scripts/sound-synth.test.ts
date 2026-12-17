@@ -7,8 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { ALL_SOUND_IDS, type SoundId } from '../src/audio/sound-policy';
-import { ERA_IDS } from '../src/engine/content/ids';
+import { ALL_SOUND_IDS, SOUND_ERAS, type SoundId } from '../src/audio/sound-policy';
 import {
   MUSIC,
   SAMPLE_RATE,
@@ -93,7 +92,7 @@ describe('sound synthesis', () => {
   });
 
   it('raises the tap pitch with each step', () => {
-    for (const era of ERA_IDS) {
+    for (const era of SOUND_ERAS) {
       const low = samplesOf(`tap-${era}-0`);
       const high = samplesOf(`tap-${era}-6`);
       expect(high.length).toBe(low.length);
@@ -102,7 +101,7 @@ describe('sound synthesis', () => {
   });
 
   it('slows the buy arpeggio down as the universe cools', () => {
-    const lengths = ERA_IDS.map((era) => samplesOf(`buy-${era}`).length);
+    const lengths = SOUND_ERAS.map((era) => samplesOf(`buy-${era}`).length);
     expect(lengths).toEqual([...lengths].sort((a, b) => a - b));
   });
 
@@ -116,11 +115,11 @@ describe('sound synthesis', () => {
 
 describe('music loops', () => {
   it('uses the tempo of each era', () => {
-    expect(ERA_IDS.map((era) => MUSIC[era].bpm)).toEqual([150, 120, 92, 70]);
+    expect(SOUND_ERAS.map((era) => MUSIC[era].bpm)).toEqual([150, 120, 92, 70]);
   });
 
   it('lasts a whole number of bars', () => {
-    for (const era of ERA_IDS) {
+    for (const era of SOUND_ERAS) {
       const { bpm, div, chords } = MUSIC[era];
       const { length, stepSamples } = musicLoop(era);
       expect(stepSamples).toBe(Math.round((SAMPLE_RATE * 60) / bpm / div));
@@ -130,7 +129,7 @@ describe('music loops', () => {
   });
 
   it('wraps the tails to the start: it sounds like the loop already repeating', () => {
-    for (const era of ERA_IDS) {
+    for (const era of SOUND_ERAS) {
       const { voices, length } = musicLoop(era);
       const twice = [...voices, ...voices.map((v) => ({ ...v, start: v.start + length }))];
       const steady = mix(twice, length * 2).subarray(length);
@@ -142,7 +141,7 @@ describe('music loops', () => {
   });
 
   it('has no click at the boundary', () => {
-    for (const era of ERA_IDS) {
+    for (const era of SOUND_ERAS) {
       const samples = samplesOf(`music-${era}`);
       let largest = 0;
       for (let i = 1; i < samples.length; i++) {

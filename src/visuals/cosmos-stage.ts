@@ -1,12 +1,13 @@
 import { D, ERAS, ERA_IDS, GENERATORS_BY_ERA, type EraId, type GameState } from '@/engine';
 
+/** `planet`: la escena provisoria que comparten las cuatro últimas eras. */
 export type Stage = 'plasma' | 'transparent' | 'nebula' | 'stellar' | 'planet';
 
 export interface CosmosStage {
   /** Era más nueva desbloqueada: decide la paleta. */
   era: EraId;
   stage: Stage;
-  /** 0..1 en pasos de 0,05: unidades compradas de la era actual, sobre 100 (1 en planeta). */
+  /** 0..1 en pasos de 0,05: unidades compradas de la era actual, sobre 100. */
   intensity: number;
   planetFormed: boolean;
 }
@@ -25,7 +26,7 @@ export function newestEra(state: GameState): EraId {
  */
 function stageOf(state: GameState): Stage {
   const { unlocked, milestones, generators, stats } = state;
-  if (unlocked.eras.includes('planet')) return 'planet';
+  if (unlocked.eras.includes('galactic')) return 'planet';
   if (unlocked.eras.includes('stellar')) {
     // starsProduced y no el saldo: gastar las estrellas no apaga el cielo.
     return milestones.includes('firstLight') && stats.starsProduced.gte(1) ? 'stellar' : 'nebula';
@@ -38,8 +39,6 @@ function stageOf(state: GameState): Stage {
 }
 
 function intensityOf(state: GameState, era: EraId): number {
-  // Una era sin generadores (planeta) no tiene qué contar: va a pleno.
-  if (GENERATORS_BY_ERA[era].length === 0) return 1;
   const units = GENERATORS_BY_ERA[era].reduce((sum, id) => sum.add(state.generators[id]), D(0));
   // 100 unidades = 20 pasos de 5; dividir enteros evita valores como 0.35000000000000003.
   return Math.floor(units.min(100).toNumber() / 5) / 20;

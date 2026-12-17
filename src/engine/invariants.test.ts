@@ -1,7 +1,7 @@
 import {
   CONSTANT_IDS,
   D,
-  ERA_IDS,
+  ERAS,
   GENERATORS,
   GENERATOR_IDS,
   PERMANENT_UPGRADE_IDS,
@@ -22,6 +22,7 @@ import {
   tap,
   tick,
   unlockConstant,
+  type EraId,
   type GameState,
   type GeneratorId,
   type ResourceId,
@@ -46,6 +47,19 @@ interface Step {
   discarded: boolean;
 }
 
+/**
+ * Los ids de las eras abiertas y la siguiente: el jugador prueba también lo bloqueado, sin gastar
+ * casi todos sus intentos en eras lejanas.
+ */
+function inReach<T extends string>(
+  state: GameState,
+  ids: readonly T[],
+  eraOf: (id: T) => EraId,
+): readonly T[] {
+  const last = state.unlocked.eras.length + 1;
+  return ids.filter((id) => ERAS[eraOf(id)].order <= last);
+}
+
 function randomStep(
   state: GameState,
   random: () => number,
@@ -55,11 +69,13 @@ function randomStep(
   const roll = random();
   if (roll < 0.3) return { state: tap(state), discarded: false };
   if (roll < 0.6) {
-    const id = GENERATOR_IDS[Math.floor(random() * GENERATOR_IDS.length)];
+    const ids = inReach(state, GENERATOR_IDS, (g) => GENERATORS[g].era);
+    const id = ids[Math.floor(random() * ids.length)];
     return { state: buyGenerator(state, id), discarded: false };
   }
   if (roll < 0.65) {
-    const id = UPGRADE_IDS[Math.floor(random() * UPGRADE_IDS.length)];
+    const ids = inReach(state, UPGRADE_IDS, (u) => UPGRADES[u].era);
+    const id = ids[Math.floor(random() * ids.length)];
     return { state: buyUpgrade(state, id), discarded: false };
   }
   if (roll < 0.68) {
@@ -187,12 +203,11 @@ describe('engine invariants', () => {
     expect(state.upgrades.some((id) => UPGRADES[id].era === 'quantum')).toBe(true);
   });
 
-  it('a long run without prestige actions reaches every era and keeps the state valid', () => {
-    // maxDt 20 (ticks de 10 s en promedio, ~4 h de juego en 5000 pasos): con el contenido
-    // actual el jugador al azar no llega a la era Planeta con ticks de 5 s; con 12 ya llega,
-    // así que 20 deja margen sin sumar pasos (el test sigue en pocos segundos).
-    const state = run(makeState(), 2, 5000, 20, false);
-    expect(state.unlocked.eras).toEqual([...ERA_IDS]);
+  it('a long run without prestige actions gets past the stellar era and keeps the state valid', () => {
+    // maxDt 60: ticks de 30 s en promedio, ~12 h de juego en 5000 pasos. La Solar y las que siguen
+    // no llegan: piden el Disco, que se compra con Singularidades.
+    const state = run(makeState(), 2, 5000, 60, false);
+    expect(state.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar', 'galactic']);
   });
 
   it.each([1, 2, 3])('large numbers with seed %i keep the state valid', (seed) => {

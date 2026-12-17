@@ -37,22 +37,12 @@ describe('buyEverything', () => {
     expect(buyEverything(s)).toBe(s);
   });
 
-  it('cannot buy the rocky planet without the protoplanetary disk, however rich', () => {
-    const resources: Partial<Record<ResourceId, DecimalSource>> = { ...eraResources('planet') };
-    const { resource, amount } = PROJECTS.rockyPlanet.cost;
-    resources[resource] = D(amount).mul(1e6);
-    const s = buyEverything(makeState({ resources }));
-    expect(s.unlocked.eras).toContain('planet');
-    expect(s.unlocked.projects).not.toContain('rockyPlanet');
-    expect(s.projects).toEqual([]);
-  });
-
-  it('buys available upgrades and projects', () => {
-    const resources: Partial<Record<ResourceId, DecimalSource>> = { ...eraResources('planet') };
-    const { resource, amount } = PROJECTS.rockyPlanet.cost;
-    // El doble: las mejoras se compran antes que el proyecto y también gastan ese recurso.
-    resources[resource] = D(resources[resource] ?? 0).max(D(amount).mul(2));
-    resources.energy = D(resources.energy ?? 0).max(1e4);
+  it('buys available upgrades, eras and projects', () => {
+    const resources: Partial<Record<ResourceId, DecimalSource>> = {
+      ...eraResources('planet'),
+      energy: 1e4,
+      rock: D(PROJECTS.rockyPlanet.cost.amount).mul(2),
+    };
     const s = buyEverything(
       makeState({
         resources,
@@ -61,6 +51,7 @@ describe('buyEverything', () => {
       }),
     );
     expect(s.upgrades).toContain('strongerFluctuations');
+    expect(s.unlocked.eras).toContain('planet');
     expect(s.projects).toEqual(['rockyPlanet']);
     expect(UPGRADE_IDS.some((id) => canBuyUpgrade(s, id))).toBe(false);
     expect(PROJECT_IDS.some((id) => canBuyProject(s, id))).toBe(false);

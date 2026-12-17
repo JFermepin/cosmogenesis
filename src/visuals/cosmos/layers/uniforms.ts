@@ -7,7 +7,7 @@ import { SCENE_LAYERS } from '../../scene-layers';
 import { LAYER_TIME_PERIOD, LAYER_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
 import type { SceneInput } from '../types';
 import { ECHO_SECONDS, ECHO_SLOTS, layerFade, layerTime, shown, type LayerTarget } from './common';
-import { kilonovaFlash } from './planet';
+import { kilonovaFlash } from './galactic';
 
 /** Fuerza máxima del eco de un toque (se apaga con el avance). */
 const ECHO_STRENGTH = 0.5;

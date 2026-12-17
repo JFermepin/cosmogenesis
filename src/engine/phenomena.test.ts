@@ -6,6 +6,7 @@ import {
   TIERED_UPGRADES,
   type EraId,
   type ResourceId,
+  ERA_IDS,
 } from './content';
 import { D } from './decimal';
 import { productionPerSecond, resourceRatePerSecond } from './formulas';
@@ -75,10 +76,10 @@ const cycle = (state: GameState, dt: number): GameState =>
 const shownFrom = (state: GameState) => untilPhenomenon(tick(state, 1).state);
 
 describe('frontierEra and phenomenaEra', () => {
-  it('is the most advanced unlocked era with generators; the planet era does not count', () => {
+  it('is the most advanced unlocked era', () => {
     expect(frontierEra(makeState({ bigBangDone: false }))).toBeNull();
     expect(frontierEra(makeState())).toBe('quantum');
-    expect(frontierEra(makeState({ era: 'planet' }))).toBe('stellar');
+    for (const era of ERA_IDS) expect(frontierEra(makeState({ era }))).toBe(era);
   });
 
   it('needs the phenomena upgrade of the frontier era', () => {
@@ -101,8 +102,8 @@ describe('frontierEra and phenomenaEra', () => {
     expect(phenomenaEra(makeState({ era: 'stellar', upgrades: ['collapsingClouds'] }))).toBe(
       'stellar',
     );
-    // La era planeta no tiene generadores ni los suyos: siguen los de la estelar.
-    expect(phenomenaEra(makeState({ era: 'planet', upgrades: ['collapsingClouds'] }))).toBe(
+    // Al abrir una era nueva siguen los de la anterior.
+    expect(phenomenaEra(makeState({ era: 'galactic', upgrades: ['collapsingClouds'] }))).toBe(
       'stellar',
     );
   });

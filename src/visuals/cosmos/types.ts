@@ -1,6 +1,5 @@
 import type { EraId, UpgradeId } from '@/engine';
 import type { Stage } from '../cosmos-stage';
-import type { PhenomenonEra } from '../phenomenon-spot';
 
 export interface Rect {
   x: number;
@@ -11,7 +10,7 @@ export interface Rect {
 
 /** Un fenómeno visible, como lo dibuja la escena. */
 export interface ScenePhenomenon {
-  era: PhenomenonEra;
+  era: EraId;
   /** Cuadrante de la zona que ocupa (0..PHENOMENON_SLOTS - 1): un seguimiento y un carril propios. */
   slot: number;
   /** Lugar en la zona del cosmos, 0..1. */

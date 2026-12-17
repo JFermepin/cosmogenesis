@@ -37,7 +37,7 @@ describe('NextEraRow', () => {
   });
 
   it('is hidden when there is no era left to open', async () => {
-    resetGameStore(makeState({ era: 'planet' }));
+    resetGameStore(makeState({ era: 'livingEarth' }));
     await render(<NextEraRow index={0} />);
     expect(screen.queryByText(es.nextEra.kicker)).toBeNull();
   });

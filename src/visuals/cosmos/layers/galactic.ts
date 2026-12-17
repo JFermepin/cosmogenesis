@@ -1,5 +1,5 @@
 /**
- * Capas de la era del planeta. `goldDust` dora el polvo del disco: granos dorados que viajan junto
+ * Capas de la era galáctica. `goldDust` dora el polvo del disco: granos dorados que viajan junto
  * a los reales, y el shader hace brillar el anillo. `kilonovaFlashes` es un destello lejano cada
  * ~5 s: el shader pulsa el fondo (ver `uniforms.ts`) y acá va la cruz y el anillo de puntos, en el
  * mismo sitio y momento (los dos salen de `kilonovaFlash`).
@@ -71,8 +71,8 @@ function drawKilonovae(r: LayerTarget, t: number, cap: number, fade: number): vo
   }
 }
 
-/** Dibuja las capas de puntos de la era del planeta que haya entre `layers`. */
-export function drawPlanetLayers(
+/** Dibuja las capas de puntos de la era galáctica que haya entre `layers`. */
+export function drawGalacticLayers(
   r: LayerTarget,
   layers: readonly string[],
   actors: Actor[],
@@ -84,7 +84,7 @@ export function drawPlanetLayers(
   const tt = layerTime(t, rm);
   for (let i = 0; i < layers.length; i++) {
     const def = SCENE_LAYERS[layers[i] as keyof typeof SCENE_LAYERS];
-    if (def === undefined || def.era !== 'planet') continue;
+    if (def === undefined || def.era !== 'galactic') continue;
     const fade = layerFade(r, layers[i], rm) * keep;
     if (def.kind === 'goldDust') drawGold(r, actors, t, def.cap, fade);
     else if (def.kind === 'kilonovaFlashes') drawKilonovae(r, tt, def.cap, fade);

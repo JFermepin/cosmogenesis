@@ -1,12 +1,7 @@
 import { create } from 'zustand';
-import { PHENOMENON_SLOTS } from '@/engine';
+import { PHENOMENON_SLOTS, type EraId } from '@/engine';
 import type { ScenePhenomenon } from './cosmos/types';
-import {
-  PHENOMENON_ERAS,
-  PHENOMENON_PREVIEW_SECONDS,
-  phenomenonSpot,
-  type PhenomenonEra,
-} from './phenomenon-spot';
+import { PHENOMENON_PREVIEW_SECONDS, phenomenonSpot } from './phenomenon-spot';
 import type { Point, VisualEvent } from './visual-events';
 
 /**
@@ -18,7 +13,10 @@ export const usePreviewPhenomenon = create<{ phenomena: readonly ScenePhenomenon
 }));
 
 /** Lo que pide Ajustes: un fenómeno de una era, o los tres tipos a la vez ("varios"). */
-export type PhenomenonPreviewRequest = PhenomenonEra | 'several';
+export type PhenomenonPreviewRequest = EraId | 'several';
+
+/** Lo que muestra "varios": un fenómeno de cada tipo visual. */
+const SEVERAL: readonly EraId[] = ['quantum', 'nucleosynthesis', 'stellar'];
 
 /** Cuándo estalla la vista previa (antes de que se apague sola). */
 export const PREVIEW_CATCH_MS = 3000;
@@ -63,7 +61,7 @@ export function startPhenomenonPreview(request: PhenomenonPreviewRequest, deps: 
   const free = Array.from({ length: PHENOMENON_SLOTS }, (_, slot) => slot).filter(
     (slot) => !occupied.includes(slot),
   );
-  const eras = (request === 'several' ? PHENOMENON_ERAS : [request]).slice(0, free.length);
+  const eras = (request === 'several' ? SEVERAL : [request]).slice(0, free.length);
   const items = eras.map((era, i) => {
     const slot = free[i];
     const id = --lastId;

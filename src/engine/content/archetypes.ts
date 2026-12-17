@@ -12,7 +12,7 @@ export const ARCHETYPES: Readonly<Record<ArchetypeId, Readonly<ArchetypeDef>>> =
   fineTuned: {
     id: 'fineTuned',
     condition: { levels: { gravity: NEAR_ZERO, fineStructure: NEAR_ZERO, darkEnergy: NEAR_ZERO } },
-    effect: { type: 'projectCost', project: 'rockyPlanet', factor: 0.5 },
+    effect: { type: 'projectCost', project: 'firstCell', factor: 0.5 },
   },
   extreme: {
     id: 'extreme',

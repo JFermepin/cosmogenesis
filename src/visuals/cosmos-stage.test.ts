@@ -71,7 +71,13 @@ describe('cosmosStage: era and stage', () => {
     });
   });
 
-  it('marks the planet as formed with firstWorld', () => {
+  it('shares the provisional scene across the four new eras, each with its own era', () => {
+    for (const era of ['galactic', 'solar', 'planet', 'livingEarth'] as const) {
+      expect(cosmosStage(makeState({ era }))).toMatchObject({ era, stage: 'planet' });
+    }
+  });
+
+  it('marks the planet as formed with its project', () => {
     expect(cosmosStage(formedWorld())).toMatchObject({ stage: 'planet', planetFormed: true });
   });
 
@@ -165,8 +171,10 @@ describe('cosmosStage: intensity', () => {
     expect(cosmosStage(nucleo).intensity).toBe(0.05);
   });
 
-  it('is full in the planet era, which has no generators', () => {
-    const state = makeState({ era: 'planet', resources: eraResources('planet') });
-    expect(cosmosStage(state).intensity).toBe(1);
+  it('counts the units of the new eras too', () => {
+    const at = (bombardment: number) =>
+      cosmosStage(makeState({ era: 'planet', generators: { bombardment } })).intensity;
+    expect(at(0)).toBe(0);
+    expect(at(50)).toBe(0.5);
   });
 });

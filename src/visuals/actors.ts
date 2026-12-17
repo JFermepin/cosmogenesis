@@ -35,7 +35,10 @@ const KIND_BY_ERA: Readonly<Record<EraId, UnitActorKind>> = {
   quantum: 'spark',
   nucleosynthesis: 'atom',
   stellar: 'star',
+  galactic: 'star',
+  solar: 'dust',
   planet: 'dust',
+  livingEarth: 'dust',
 };
 
 /** Número pseudoaleatorio 0..1 fijo para un texto (FNV-1a con mezcla final). */

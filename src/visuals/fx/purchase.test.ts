@@ -180,25 +180,24 @@ describe('celebrations', () => {
 
   it('shows what a project really costs with the active archetype', () => {
     const base = makeState({
-      era: 'planet',
-      resources: { heavyElement: 1e12 },
-      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+      era: 'livingEarth',
+      resources: { protocell: 1e12 },
     });
     const fineTuned = makeState({
-      era: 'planet',
-      resources: { heavyElement: 1e12 },
-      prestige: { permanentUpgrades: ['protoplanetaryDisk'], activeArchetype: 'fineTuned' },
+      era: 'livingEarth',
+      resources: { protocell: 1e12 },
+      prestige: { activeArchetype: 'fineTuned' },
     });
     // El arquetipo cambia el costo: si no, el test no probaría nada.
-    expect(projectCost(fineTuned, 'rockyPlanet').eq(projectCost(base, 'rockyPlanet'))).toBe(false);
+    expect(projectCost(fineTuned, 'firstCell').eq(projectCost(base, 'firstCell'))).toBe(false);
     resetGameStore(fineTuned);
     const d = deps();
-    expect(createPurchaseFx(d).buyProject('rockyPlanet', { x: 0, y: 0 }, (c) => c.toString())).toBe(
+    expect(createPurchaseFx(d).buyProject('firstCell', { x: 0, y: 0 }, (c) => c.toString())).toBe(
       true,
     );
     expect(d.spend).toHaveBeenCalledWith(
-      'heavyElement',
-      projectCost(fineTuned, 'rockyPlanet').toString(),
+      'protocell',
+      projectCost(fineTuned, 'firstCell').toString(),
     );
   });
 });

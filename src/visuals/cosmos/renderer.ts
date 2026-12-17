@@ -149,7 +149,7 @@ import {
   startPhenomenonBurst,
   type PhenomenonTrack,
 } from './layers/phenomenon';
-import { PHENOMENON_KIND, isPhenomenonEra } from '../phenomenon-spot';
+import { PHENOMENON_KIND } from '../phenomenon-spot';
 import {
   BANG_UNIFORM_AT,
   COSMOS_SKSL,
@@ -1068,7 +1068,7 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       if (rm) return;
       const x = event.x / r.cell;
       const y = event.y / r.cell;
-      const kind = isPhenomenonEra(event.era) ? PHENOMENON_KIND[event.era] : 0;
+      const kind = PHENOMENON_KIND[event.era];
       // Al cuadrante del fenómeno cazado, aunque ya no esté en la escena.
       const track = r.phens[event.slot];
       if (track !== undefined) startPhenomenonBurst(track, r.clock.time, x, y, kind);
@@ -1341,7 +1341,7 @@ function drawCore(r: CosmosRenderer, era: EraId, t: number, rm: boolean): void {
   }
   addCross(r, 7, r.cx, r.cy, 2 + Math.round(punch * 3));
   addPoint(r, WHITE, r.cx, r.cy, false);
-  if (era === 'planet') {
+  if (era !== 'stellar') {
     for (let j = 0; j < 40; j++) {
       const a = (j / 40) * Math.PI * 2 + t * 0.1;
       addPoint(r, 3, r.cx + Math.cos(a) * 22, r.cy + Math.sin(a) * 6, false);
@@ -1447,7 +1447,7 @@ function drawActors(
 
 function drawPlanet(r: CosmosRenderer, scene: SceneInput, t: number): void {
   'worklet';
-  if (scene.era !== 'planet' || !scene.planetFormed) return;
+  if ((scene.era !== 'planet' && scene.era !== 'livingEarth') || !scene.planetFormed) return;
   const grow = Math.min(1, (t - r.clock.planetBorn) / PLANET_GROW_SECONDS);
   const a = t * 0.35;
   const X = r.cx + Math.cos(a) * 17;

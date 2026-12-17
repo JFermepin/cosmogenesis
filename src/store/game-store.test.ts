@@ -296,28 +296,11 @@ describe('notices', () => {
     expect(useGameStore.getState().notices).toEqual([]);
   });
 
-  it('a prestige action that advances progress goes through the progress pipeline', () => {
-    resetGameStore(
-      makeState({
-        era: 'planet',
-        resources: eraResources('planet'),
-        prestige: { singularities: D(1e6) },
-      }),
-    );
-    expect(useGameStore.getState().game.unlocked.projects).toEqual([]);
-    useGameStore.getState().buyPermanentUpgrade('protoplanetaryDisk');
-    const { game, notices } = useGameStore.getState();
-    expect(game.unlocked.projects).toEqual(['rockyPlanet']);
-    // Desbloquear un proyecto no es una era ni un hito: no encola avisos.
-    expect(notices).toEqual([]);
-  });
-
   it('buyProject delegates to the engine', () => {
     resetGameStore(
       makeState({
         era: 'planet',
-        resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
-        prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+        resources: { ...eraResources('planet'), rock: PROJECTS.rockyPlanet.cost.amount },
       }),
     );
     useGameStore.getState().buyProject('rockyPlanet');
@@ -510,12 +493,11 @@ describe('live handler', () => {
     expect(useGameStore.getState().game).not.toBe(before);
   });
 
-  it('the end-of-MVP modal is still queued when the animation titles firstWorld', () => {
+  it('the modal of the Earth is still queued when the animation titles firstWorld', () => {
     resetGameStore(
       makeState({
         era: 'planet',
-        resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
-        prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+        resources: { ...eraResources('planet'), rock: PROJECTS.rockyPlanet.cost.amount },
       }),
     );
     setLiveHandler((change) => liveEffects(change, false).handled);

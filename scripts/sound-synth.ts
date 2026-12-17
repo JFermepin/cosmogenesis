@@ -4,10 +4,10 @@ import {
   EFFECT_VOLUME,
   MUSIC_VOLUME,
   TAP_SEMITONES_PER_STEP,
+  type SoundEra,
   type SoundId,
   type Threshold,
 } from '../src/audio/sound-policy';
-import type { EraId } from '../src/engine/content/ids';
 import { CRUNCH_PULSES, crunchPulseArrivalMs, phaseStart } from '../src/visuals/sequence/timeline';
 
 /**
@@ -41,7 +41,7 @@ interface Energy {
 }
 
 /** Energía sonora por era (`SE` en el prototipo): baja a medida que el universo se enfría. */
-const SE: Readonly<Record<EraId, Energy>> = {
+const SE: Readonly<Record<SoundEra, Energy>> = {
   quantum: {
     wave: 'square',
     octave: 2,
@@ -85,7 +85,7 @@ const SE: Readonly<Record<EraId, Energy>> = {
 };
 
 export const MUSIC: Readonly<
-  Record<EraId, { bpm: number; div: number; chords: readonly (readonly number[])[] }>
+  Record<SoundEra, { bpm: number; div: number; chords: readonly (readonly number[])[] }>
 > = {
   quantum: {
     bpm: 150,
@@ -260,14 +260,14 @@ const arpeggio = (
   delay = 0,
 ) => freqs.map((f, i) => tone(wave, f, f, dur, vol, delay + i * step));
 
-function tap(era: EraId, step: number): Voice[] {
+function tap(era: SoundEra, step: number): Voice[] {
   const s = SE[era];
   const f = 440 * s.octave * Math.pow(SEMITONE, step * TAP_SEMITONES_PER_STEP);
   const glide = era === 'quantum' || era === 'nucleosynthesis' ? 1 : 1.02;
   return [tone(s.wave, f, f * glide, s.len, s.vol)];
 }
 
-function buy(era: EraId, random: Random): Voice[] {
+function buy(era: SoundEra, random: Random): Voice[] {
   const s = SE[era];
   const freqs = [0, 4, 7, 12, 16, 19].map((n) => 330 * s.octave * Math.pow(SEMITONE, n));
   return [
@@ -277,13 +277,13 @@ function buy(era: EraId, random: Random): Voice[] {
   ];
 }
 
-function land(era: EraId): Voice[] {
+function land(era: SoundEra): Voice[] {
   const s = SE[era];
   const f = (1046 * s.octave) / 2;
   return [tone(s.wave, f, f, 0.08, s.vol * 0.8)];
 }
 
-function newEra(era: EraId): Voice[] {
+function newEra(era: SoundEra): Voice[] {
   const s = SE[era];
   const freqs = [523, 659, 784, 1046, 784, 1046, 1318].map((f) => (f * s.octave) / 2);
   return [
@@ -292,7 +292,7 @@ function newEra(era: EraId): Voice[] {
   ];
 }
 
-function milestone(era: EraId, random: Random, supernova: boolean): Voice[] {
+function milestone(era: SoundEra, random: Random, supernova: boolean): Voice[] {
   const s = SE[era];
   const freqs = [659, 784, 988, 1318, 988, 1318, 1568, 2093].map((f) => (f * s.octave) / 2);
   return [
@@ -305,7 +305,7 @@ function milestone(era: EraId, random: Random, supernova: boolean): Voice[] {
 }
 
 /** No está en el prototipo: una escalera pentatónica que crece con el umbral. */
-function threshold(era: EraId, value: Threshold, random: Random): Voice[] {
+function threshold(era: SoundEra, value: Threshold, random: Random): Voice[] {
   const s = SE[era];
   const notes = { 10: 4, 25: 6, 50: 8, 100: 10 }[value];
   const freqs = [0, 2, 4, 7, 9, 12, 14, 16, 19, 24]
@@ -401,7 +401,7 @@ const ignite = (random: Random) => [
 const midi = (note: number) => 440 * Math.pow(2, (note - 69) / 12);
 
 /** Un compás por acorde: arpegio en cada paso y bajo cada dos tiempos. */
-export function musicLoop(era: EraId): { voices: Voice[]; length: number; stepSamples: number } {
+export function musicLoop(era: SoundEra): { voices: Voice[]; length: number; stepSamples: number } {
   const { bpm, div, chords } = MUSIC[era];
   const s = SE[era];
   const calm = era === 'stellar' || era === 'planet';
@@ -431,7 +431,7 @@ function effectVoices(id: SoundId): Voice[] {
   if (id === 'big-bang') return bigBang(random);
   if (id === 'fusion-hit') return fusionHit(random);
   if (id === 'ignite') return ignite(random);
-  const [kind, era, extra] = id.split('-') as [string, EraId, string?];
+  const [kind, era, extra] = id.split('-') as [string, SoundEra, string?];
   switch (kind) {
     case 'tap':
       return tap(era, Number(extra));
@@ -467,7 +467,7 @@ function limit(value: number): number {
 
 export function renderSound(id: SoundId): Float64Array {
   if (id.startsWith('music-')) {
-    const { voices, length } = musicLoop(id.slice('music-'.length) as EraId);
+    const { voices, length } = musicLoop(id.slice('music-'.length) as SoundEra);
     return mix(voices, length, { wrap: true }).map((v) => limit(v * MUSIC_GAIN));
   }
   const voices = effectVoices(id);

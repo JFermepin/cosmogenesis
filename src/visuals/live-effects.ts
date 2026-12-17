@@ -75,7 +75,10 @@ export interface LiveStep {
   flash: FlashKind | null;
 }
 
-/** La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. */
+/**
+ * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Galáctica, Solar y Tierra
+ * viva usan la disolución de siempre hasta tener la suya (parte 2 del frente 5).
+ */
 export function eraTransition(era: EraId): SequenceKind | null {
   switch (era) {
     case 'nucleosynthesis':
@@ -183,7 +186,7 @@ export function diskSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
     sound: { kind: 'fusionHit', level: i === DISK_MERGE_MS.length - 1 ? 2 : 1 },
     skippable: true,
   }));
-  return { kind: 'disk', era, labels: ['stellar', era], cues: [...fusions, title] };
+  return { kind: 'disk', era, labels: ['solar', era], cues: [...fusions, title] };
 }
 
 /**
@@ -216,7 +219,7 @@ const titleMs = (cue: TitleCue): number =>
   TITLE_MS[cue.key === 'fx.newEra' ? 'era' : cue.key === 'fx.milestone' ? 'milestone' : 'bigBang'];
 
 /** Hitos que se animan pero cuyo modal de logro se sigue encolando. */
-const KEEP_MODAL: readonly MilestoneId[] = ['firstWorld'];
+const KEEP_MODAL: readonly MilestoneId[] = ['firstWorld', 'firstLife'];
 
 /**
  * Un título a la vez: el siguiente espera a que termine el anterior. El título se separa en su
@@ -325,7 +328,7 @@ export function liveEffects(
   );
   for (const id of milestones) steps.push(milestoneStep(id, holdMs));
   for (const era of events.eras) {
-    // Las eras sin secuencia (`quantum`, que abre el Big Bang) usan la disolución de siempre.
+    // Las eras sin secuencia propia usan la disolución de siempre.
     const transition = eraTransition(era);
     if (transition !== null) {
       const spec =

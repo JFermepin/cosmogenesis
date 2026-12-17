@@ -246,42 +246,41 @@ describe('buying with floating-point noise', () => {
 
 describe('buyProject', () => {
   const cost = D(PROJECTS.rockyPlanet.cost.amount);
-  const withHeavy = (amount: Decimal) =>
-    makeState({
-      era: 'planet',
-      resources: { ...eraResources('planet'), heavyElement: amount },
-      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
-    });
+  const withRock = (amount: Decimal) =>
+    makeState({ era: 'planet', resources: { ...eraResources('planet'), rock: amount } });
 
   it('spends the cost and records the project', () => {
-    const s = withHeavy(cost);
+    const s = withRock(cost);
     expect(canBuyProject(s, 'rockyPlanet')).toBe(true);
     const r = buyProject(s, 'rockyPlanet');
     expect(r.projects).toEqual(['rockyPlanet']);
-    expect(r.resources.heavyElement.eq(0)).toBe(true);
+    expect(r.resources.rock.eq(0)).toBe(true);
   });
 
   it('can only be bought once', () => {
-    const once = buyProject(withHeavy(cost.mul(3)), 'rockyPlanet');
+    const once = buyProject(withRock(cost.mul(3)), 'rockyPlanet');
     expect(canBuyProject(once, 'rockyPlanet')).toBe(false);
     expect(buyProject(once, 'rockyPlanet')).toBe(once);
   });
 
   it('returns the same state when unaffordable', () => {
-    const s = withHeavy(cost.div(2));
+    const s = withRock(cost.div(2));
     expect(canBuyProject(s, 'rockyPlanet')).toBe(false);
     expect(buyProject(s, 'rockyPlanet')).toBe(s);
   });
 
   it('returns the same state when the project is not unlocked yet', () => {
     const base = makeState();
-    const rich = { ...base, resources: { ...base.resources, heavyElement: cost.mul(10) } };
+    const rich = {
+      ...base,
+      resources: { ...base.resources, heavyElement: cost.mul(10), rock: D(0) },
+    };
     expect(rich.unlocked.projects).toEqual([]);
     expect(buyProject(rich, 'rockyPlanet')).toBe(rich);
   });
 
   it('tolerates floating-point noise', () => {
-    const s = withHeavy(cost.mul(1 - 1e-12));
+    const s = withRock(cost.mul(1 - 1e-12));
     expect(buyProject(s, 'rockyPlanet').projects).toEqual(['rockyPlanet']);
   });
 });
@@ -325,8 +324,8 @@ describe('buyEra', () => {
 
   it('the next era is the one after the newest open era', () => {
     expect(nextEra(makeState())).toBe('nucleosynthesis');
-    expect(nextEra(makeState({ era: 'stellar' }))).toBe('planet');
-    expect(nextEra(makeState({ era: 'planet' }))).toBeNull();
+    expect(nextEra(makeState({ era: 'stellar' }))).toBe('galactic');
+    expect(nextEra(makeState({ era: 'livingEarth' }))).toBeNull();
     expect(nextEra(createInitialState())).toBeNull();
   });
 

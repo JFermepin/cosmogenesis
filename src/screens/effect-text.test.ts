@@ -81,6 +81,28 @@ describe('effectText for the upgrades with identity', () => {
   });
 });
 
+describe('effectText for the mechanics of the new eras', () => {
+  it('shows the bonus of a merge as a percentage', () => {
+    expect(effectText(UPGRADES.galacticCannibalism.effect, plain)).toEqual({ value: '50' });
+  });
+
+  it('shows both sides of the orbit', () => {
+    expect(effectText(UPGRADES.jupiterMigration.effect, plain)).toEqual({
+      value: '2',
+      base: '0.75',
+    });
+  });
+
+  it('shows what a full release pays, and the ceiling and boost of the self-copy', () => {
+    expect(effectText(UPGRADES.plateTectonics.effect, plain)).toEqual({ value: '60' });
+    expect(effectText(UPGRADES.selfCopy.effect, plain)).toEqual({ value: '3', seconds: '60' });
+  });
+
+  it('has no number for the upgrade that opens an era', () => {
+    expect(effectText(PERMANENT_UPGRADES.protoplanetaryDisk.effect, plain)).toEqual({ value: '' });
+  });
+});
+
 describe('effectText for the ladder', () => {
   it('shows the factor of the tap and heat steps', () => {
     expect(effectText(UPGRADES.vacuumResonance.effect, plain)).toEqual({ value: '3' });

@@ -5,9 +5,9 @@ import type { PermanentUpgradeDef } from './types';
  * Costos ajustados con el simulador de balance (`npm run balance`). Su política compra siempre la más
  * barata que alcance, así que el orden de los costos es el orden de compra del jugador simulado.
  * Con el perfil base cada Big Crunch compra algo:
- * 1º espuma cuántica, inflación eterna y mar de bariones; 2º cunas estelares; 3º resonancia;
- * 4º herencia cósmica; 5º ecos primordiales y el disco protoplanetario. El disco es lo más
- * caro: con él el perfil base necesita varios crunches antes del planeta (ver el reporte).
+ * 1º el disco protoplanetario (el simulador lo compra primero: abre la Era solar); después, las
+ * tres primeras eras y los globales; y en los últimos crunches, las ×3 de las eras nuevas, que hacen
+ * que un Big Crunch tardío siempre pague algo (ver el reporte).
  * El mar de bariones acorta mucho el universo pero baja un poco la ganancia (con la regla del
  * pico del simulador se crunchea antes); las cunas y la resonancia la suben.
  */
@@ -49,10 +49,30 @@ export const PERMANENT_UPGRADES: Readonly<
     cost: 25,
     effect: { type: 'singularityMultiplier', factor: 1.5 },
   },
-  /** Sin el disco no hay planeta: un solo universo no alcanza para terminar el MVP. */
+  /** Sin el disco no se abre la Era solar: un solo universo no alcanza para terminar el juego. */
   protoplanetaryDisk: {
     id: 'protoplanetaryDisk',
     cost: 60,
-    effect: { type: 'unlocksProject', project: 'rockyPlanet' },
+    effect: { type: 'unlocksEra', era: 'solar' },
+  },
+  darkScaffolding: {
+    id: 'darkScaffolding',
+    cost: 110,
+    effect: { type: 'eraMultiplier', era: 'galactic', factor: 3 },
+  },
+  solarSeeds: {
+    id: 'solarSeeds',
+    cost: 450,
+    effect: { type: 'eraMultiplier', era: 'solar', factor: 3 },
+  },
+  planetaryMemory: {
+    id: 'planetaryMemory',
+    cost: 900,
+    effect: { type: 'eraMultiplier', era: 'planet', factor: 3 },
+  },
+  sparkOfLife: {
+    id: 'sparkOfLife',
+    cost: 1500,
+    effect: { type: 'eraMultiplier', era: 'livingEarth', factor: 3 },
   },
 };

@@ -6,6 +6,7 @@ import { catchPhenomenon, phenomenonReward } from './phenomena';
 import { bigCrunch } from './prestige';
 import type { ActivePhenomenon, GameState } from './state';
 import { effectOf, makeState, type StateOverrides } from './testing';
+import { createInitialState } from './state';
 import { tick } from './tick';
 import { isStateValid } from './validate';
 
@@ -203,11 +204,12 @@ describe('phenomenonSurge', () => {
 });
 
 it('the Big Crunch clears echoes, traces and surges', () => {
+  const initial = createInitialState().stats;
   const s = withStats(makeState({ era: 'stellar', starsProduced: 1e6 }), {
     playTimeSeconds: 10,
     echoes: [{ era: 'quantum', at: 11, slot: 0 }],
-    phenomenonTraces: { quantum: 0, nucleosynthesis: 9, stellar: 0, planet: 0 },
-    surgeEndsAt: { quantum: 0, nucleosynthesis: 0, stellar: 25, planet: 0 },
+    phenomenonTraces: { ...initial.phenomenonTraces, nucleosynthesis: 9 },
+    surgeEndsAt: { ...initial.surgeEndsAt, stellar: 25 },
   });
   const next = bigCrunch(s);
   expect(next).not.toBe(s);

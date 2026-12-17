@@ -12,13 +12,7 @@ import {
 import { actorsFor, specialsFor, type Actor } from './actors';
 import { cosmosStage } from './cosmos-stage';
 import type { SceneInput, ScenePhenomenon, SceneSurge } from './cosmos/types';
-import {
-  isPhenomenonEra,
-  phenomenonOnScene,
-  phenomenonSeed,
-  phenomenonSpot,
-  type PhenomenonEra,
-} from './phenomenon-spot';
+import { phenomenonOnScene, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
 import { sceneLayers } from './scene-layers';
 
 export interface SceneFlags {
@@ -28,22 +22,17 @@ export interface SceneFlags {
   shake: boolean;
 }
 
-/** Un fenómeno de la partida cuya era tiene visual (los que se dibujan y se cazan). */
-type DrawablePhenomenon = ActivePhenomenon & { era: PhenomenonEra };
-
 /** Los fenómenos de la partida que se dibujan en la escena de `sceneEra` (nunca en el prólogo). */
 export function sceneActivePhenomena(
   state: GameState,
   sceneEra: EraId = cosmosStage(state).era,
-): readonly DrawablePhenomenon[] {
+): readonly ActivePhenomenon[] {
   if (!state.bigBangDone) return [];
-  return state.stats.phenomena.filter(
-    (p): p is DrawablePhenomenon => isPhenomenonEra(p.era) && phenomenonOnScene(p.era, sceneEra),
-  );
+  return state.stats.phenomena.filter((p) => phenomenonOnScene(p.era, sceneEra));
 }
 
 /** Un fenómeno de la partida como lo dibuja la escena: su era, su lugar, su id y cuánto lleva. */
-function sceneOf(state: GameState, p: DrawablePhenomenon): ScenePhenomenon {
+function sceneOf(state: GameState, p: ActivePhenomenon): ScenePhenomenon {
   const id = phenomenonSeed(state.prestige.crunches, p.n);
   const spot = phenomenonSpot(id, p.slot);
   // Siempre finito y dentro de su vida: un reloj raro no rompe la escena.

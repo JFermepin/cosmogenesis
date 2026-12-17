@@ -11,6 +11,7 @@ import {
   GENERATOR_IDS,
   GENERATOR_THRESHOLDS,
   MILESTONES,
+  MILESTONE_EVENTS,
   MILESTONE_IDS,
   PERMANENT_UPGRADES,
   PERMANENT_UPGRADE_IDS,
@@ -25,6 +26,9 @@ import {
   UPGRADES,
   UPGRADE_IDS,
 } from './index';
+
+/** Las mecánicas propias de las eras nuevas (frente 5). */
+const MECHANICS = ['merge', 'orbit', 'pressure', 'selfCopy'];
 
 describe('content integrity', () => {
   it('has at most one cost growth upgrade per generator', () => {
@@ -94,9 +98,9 @@ describe('content integrity', () => {
     }
   });
 
-  it('each era with generators has a full ladder of its own era: tap, heat, phenomena, autobuy', () => {
+  it('each era has a full ladder of its own: tap, heat, phenomena, autobuy', () => {
     const ladder = ['eraTapMultiplier', 'eraHeatCap', 'phenomena', 'autobuy'];
-    for (const era of ['quantum', 'nucleosynthesis', 'stellar'] as const) {
+    for (const era of ERA_IDS) {
       const steps = UPGRADE_IDS.filter((id) => {
         const effect = UPGRADES[id].effect;
         return ladder.includes(effect.type) && 'era' in effect && effect.era === era;
@@ -109,19 +113,73 @@ describe('content integrity', () => {
     ]);
   });
 
-  it('each era with generators has three identity upgrades, the last ones of the era', () => {
+  it('each era has three identity upgrades, the last ones of the era', () => {
     const identity = [
       'generatorSynergy',
       'generatorCostGrowth',
       'phenomenonEcho',
       'phenomenonTrace',
       'phenomenonSurge',
+      ...MECHANICS,
     ];
-    for (const era of ['quantum', 'nucleosynthesis', 'stellar'] as const) {
+    for (const era of ERA_IDS) {
       const ids = UPGRADE_IDS.filter((id) => UPGRADES[id].era === era);
       const own = ids.filter((id) => identity.includes(UPGRADES[id].effect.type));
       expect(own).toHaveLength(3);
       expect(ids.slice(-3)).toEqual(own);
+    }
+  });
+
+  it('each era after the stellar one has exactly one mechanic, built on its own generators', () => {
+    for (const era of ERA_IDS) {
+      const own = UPGRADE_IDS.filter(
+        (id) => UPGRADES[id].era === era && MECHANICS.includes(UPGRADES[id].effect.type),
+      );
+      expect(own).toHaveLength(ERAS[era].order > ERAS.stellar.order ? 1 : 0);
+      for (const id of own) {
+        const { effect } = UPGRADES[id];
+        if (effect.type === 'merge') {
+          expect(GENERATORS[effect.generator].era).toBe(era);
+          expect(effect.era).toBe(era);
+          expect(effect.first).toBeGreaterThanOrEqual(2);
+          expect(effect.step).toBeGreaterThan(0);
+          expect(effect.bonus).toBeGreaterThan(0);
+        } else if (effect.type === 'orbit') {
+          expect(GENERATORS[effect.inner].era).toBe(era);
+          expect(GENERATORS[effect.outer].era).toBe(era);
+          expect(effect.inner).not.toBe(effect.outer);
+          expect(effect.boost).toBeGreaterThan(1);
+          expect(effect.penalty).toBeGreaterThan(0);
+          expect(effect.penalty).toBeLessThan(1);
+          expect(effect.cooldownSeconds).toBeGreaterThan(0);
+        } else if (effect.type === 'pressure') {
+          expect(effect.fullSeconds).toBeGreaterThan(0);
+          expect(effect.rewardSeconds).toBeGreaterThan(0);
+          expect(effect.minFraction).toBeGreaterThan(0);
+          expect(effect.minFraction).toBeLessThan(1);
+        } else if (effect.type === 'selfCopy') {
+          expect(GENERATORS[effect.generator].era).toBe(era);
+          expect(effect.era).toBe(era);
+          expect(effect.max).toBeGreaterThan(1);
+          expect(effect.fullSeconds).toBeGreaterThan(effect.catchSeconds);
+          expect(effect.catchSeconds).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('every era after the first is paid with a resource of an earlier era', () => {
+    for (const id of ERA_IDS.slice(1)) {
+      const { resource } = ERAS[id].cost!;
+      expect(ERAS[RESOURCES[resource].era].order).toBeLessThan(ERAS[id].order);
+    }
+  });
+
+  it('each new era multiplies the singularity gain, the first three do not', () => {
+    for (const id of ERA_IDS) {
+      const factor = ERAS[id].singularityFactor;
+      if (ERAS[id].order > ERAS.stellar.order) expect(factor).toBeGreaterThan(1);
+      else expect(factor).toBeUndefined();
     }
   });
 
@@ -147,10 +205,10 @@ describe('content integrity', () => {
     }
   });
 
-  it('milestones are keyed by id, with exactly one recombination and one mvpComplete event', () => {
+  it('milestones are keyed by id, with exactly one milestone per event', () => {
     for (const id of MILESTONE_IDS) expect(MILESTONES[id].id).toBe(id);
     const events = MILESTONE_IDS.map((id) => MILESTONES[id].event).filter(Boolean);
-    expect(events.sort()).toEqual(['mvpComplete', 'recombination']);
+    expect(events.sort()).toEqual([...MILESTONE_EVENTS].sort());
   });
 
   it('only the first era opens by itself; the rest have a positive cost', () => {
@@ -243,6 +301,7 @@ describe('prestige content', () => {
       const effect = def.effect;
       if (effect.type === 'startingGenerators') expect(D(effect.count).gt(0)).toBe(true);
       else if (effect.type === 'unlocksProject') expect(PROJECT_IDS).toContain(effect.project);
+      else if (effect.type === 'unlocksEra') expect(ERA_IDS).toContain(effect.era);
       else expect(D(effect.factor).gt(1)).toBe(true);
     }
   });
@@ -251,7 +310,6 @@ describe('prestige content', () => {
     const unlockers = PERMANENT_UPGRADE_IDS.filter(
       (id) => PERMANENT_UPGRADES[id].effect.type === 'unlocksProject',
     );
-    expect(unlockers.length).toBeGreaterThan(0);
     for (const id of unlockers) {
       const effect = PERMANENT_UPGRADES[id].effect;
       if (effect.type !== 'unlocksProject') continue;
@@ -267,6 +325,19 @@ describe('prestige content', () => {
         project: id,
       });
     }
+  });
+
+  it('an era unlocked by a permanent upgrade is gated by owning exactly that upgrade', () => {
+    const declared = PERMANENT_UPGRADE_IDS.flatMap((id) => {
+      const effect = PERMANENT_UPGRADES[id].effect;
+      return effect.type === 'unlocksEra' ? [{ id, era: effect.era }] : [];
+    });
+    expect(declared.length).toBeGreaterThan(0);
+    for (const { id, era } of declared) {
+      expect(ERAS[era].unlock).toEqual({ type: 'permanentOwned', upgrade: id });
+    }
+    const gated = ERA_IDS.filter((id) => ERAS[id].unlock !== undefined);
+    expect(gated).toEqual(declared.map((d) => d.era));
   });
 
   it('starting generators belong to the first era (available right after a Big Crunch)', () => {

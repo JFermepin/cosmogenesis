@@ -1,21 +1,22 @@
-import type { EraId } from '@/engine';
+import { ERA_IDS, type EraId } from '@/engine';
 import type { Point } from './visual-events';
 
-/** Eras con fenómenos: las que tienen generadores. La era planeta no tiene. */
-export const PHENOMENON_ERAS = ['quantum', 'nucleosynthesis', 'stellar'] as const;
-export type PhenomenonEra = (typeof PHENOMENON_ERAS)[number];
+/** Todas las eras tienen sus fenómenos: los botones de la vista previa salen de acá. */
+export const PHENOMENON_ERAS: readonly EraId[] = ERA_IDS;
 
-/** Tipo visual de cada fenómeno en el shader (`phenB.y`). Objeto plano: se lee en un worklet. */
-export const PHENOMENON_KIND: Readonly<Record<PhenomenonEra, number>> = {
+/**
+ * Tipo visual de cada fenómeno en el shader (`phenB.y`). Objeto plano: se lee en un worklet.
+ * Provisorio: los de las cuatro últimas eras se ven como la nube estelar (parte 2 del frente 5).
+ */
+export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
   quantum: 0,
   nucleosynthesis: 1,
   stellar: 2,
+  galactic: 2,
+  solar: 2,
+  planet: 2,
+  livingEarth: 2,
 };
-
-export function isPhenomenonEra(era: EraId): era is PhenomenonEra {
-  'worklet';
-  return era === 'quantum' || era === 'nucleosynthesis' || era === 'stellar';
-}
 
 /**
  * Orden de las eras en la escena. Objeto plano: se lee en un worklet. Un test lo compara contra
@@ -25,14 +26,16 @@ const SCENE_RANK: Readonly<Record<EraId, number>> = {
   quantum: 0,
   nucleosynthesis: 1,
   stellar: 2,
-  planet: 3,
+  galactic: 3,
+  solar: 4,
+  planet: 5,
+  livingEarth: 6,
 };
 
 /**
  * Si un fenómeno de `era` se dibuja (y se caza) en la escena de `sceneEra`: cuando su era es
  * igual o anterior a la de la escena. Al abrir una era nueva siguen los fenómenos de la anterior
- * (el engine los mantiene hasta comprar los de la nueva; la planeta, sin los suyos, conserva los
- * de la estelar). Es LA regla de "lo que se ve es lo que se caza": la usan el renderer (dibujo) y
+ * (el engine los mantiene hasta comprar los de la nueva). Es LA regla de "lo que se ve es lo que se caza": la usan el renderer (dibujo) y
  * `scenePhenomena` (toque y botones accesibles).
  */
 export function phenomenonOnScene(era: EraId, sceneEra: EraId): boolean {

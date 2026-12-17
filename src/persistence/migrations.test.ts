@@ -4,6 +4,10 @@ import fixtureV3 from './__fixtures__/save-v3.json';
 import { CURRENT_SAVE_VERSION, migrate } from './migrations';
 import { isLegacyProgress, shouldAutoComplete } from '@/tutorial/progress';
 import { decodeSave, encodeSave, type LoadedSave } from './serialize';
+import { ERA_IDS } from '@/engine';
+
+/** Un contador por era, todos en cero. */
+const NO_ERA = Object.fromEntries(ERA_IDS.map((id) => [id, 0]));
 
 describe('migrate', () => {
   it('passes a current save through unchanged', () => {
@@ -73,7 +77,7 @@ function stripIdentityFields(envelope: Record<string, any>): void {
   expect(stats.echoes).toEqual([]);
   delete stats.echoes;
   for (const key of ['phenomenonTraces', 'surgeEndsAt']) {
-    expect(stats[key]).toEqual({ quantum: 0, nucleosynthesis: 0, stellar: 0, planet: 0 });
+    expect(stats[key]).toEqual(NO_ERA);
     delete stats[key];
   }
   for (const p of stats.phenomena ?? []) {
@@ -93,17 +97,32 @@ function stripV3Fields(envelope: Record<string, any>): void {
   delete envelope.state.stats.nextPhenomenonAt;
   expect(envelope.state.stats.phenomenaSeen).toBe(0);
   delete envelope.state.stats.phenomenaSeen;
-  expect(envelope.state.prestige.phenomenaCaught).toEqual({
-    quantum: 0,
-    nucleosynthesis: 0,
-    stellar: 0,
-    planet: 0,
-  });
+  expect(envelope.state.prestige.phenomenaCaught).toEqual(NO_ERA);
   delete envelope.state.prestige.phenomenaCaught;
   expect(envelope.state.prestige.autobuyOff).toEqual([]);
   delete envelope.state.prestige.autobuyOff;
   expect(envelope.state.prestige.tieredLevels.phenomenonFrequency).toBe(0);
   delete envelope.state.prestige.tieredLevels.phenomenonFrequency;
+}
+
+/**
+ * El contenido creció después del fixture: los ids nuevos se completan en cero. Los saca de los
+ * registros por id después de comprobarlo, para comparar el resto campo por campo.
+ */
+function dropNewIds(reEncoded: Record<string, any>, fixture: Record<string, any>): void {
+  const records = (e: Record<string, any>) => [
+    e.state.resources,
+    e.state.generators,
+    e.state.prestige.phenomenaCaught,
+  ];
+  records(fixture).forEach((old, i) => {
+    const now = records(reEncoded)[i];
+    if (old === undefined) return;
+    for (const id of Object.keys(now).filter((key) => !(key in old))) {
+      expect({ id, value: Number(now[id]) }).toEqual({ id, value: 0 });
+      delete now[id];
+    }
+  });
 }
 
 /** Carga un fixture con el código actual y lo vuelve a codificar (JSON plano). */
@@ -152,6 +171,7 @@ describe('save v1 fixture', () => {
     const fixture = JSON.parse(JSON.stringify(fixtureV1));
     const { reEncoded } = roundTrip(fixtureV1);
     dropUnlocked(reEncoded, fixture);
+    dropNewIds(reEncoded, fixture);
     expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
     reEncoded.saveVersion = 1;
     stripV3Fields(reEncoded);
@@ -181,6 +201,7 @@ describe('save v2 fixture', () => {
     const fixture = JSON.parse(JSON.stringify(fixtureV2));
     const { reEncoded } = roundTrip(fixtureV2);
     dropUnlocked(reEncoded, fixture);
+    dropNewIds(reEncoded, fixture);
     expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
     reEncoded.saveVersion = 2;
     stripV3Fields(reEncoded);
@@ -225,7 +246,10 @@ describe('save v3 fixture', () => {
       quantum: 12,
       nucleosynthesis: 5,
       stellar: 2,
+      galactic: 0,
+      solar: 0,
       planet: 0,
+      livingEarth: 0,
     });
     expect(loaded.state.prestige.autobuyOff).toEqual(['quantum']);
     expect(loaded.state.prestige.tieredLevels).toEqual({ stellarForge: 2, phenomenonFrequency: 1 });
@@ -235,6 +259,7 @@ describe('save v3 fixture', () => {
     const fixture = JSON.parse(JSON.stringify(fixtureV3));
     const { reEncoded } = roundTrip(fixtureV3);
     dropUnlocked(reEncoded, fixture);
+    dropNewIds(reEncoded, fixture);
     stripIdentityFields(reEncoded);
     expect(reEncoded).toEqual(fixture);
   });

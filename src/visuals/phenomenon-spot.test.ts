@@ -8,18 +8,16 @@ import {
   PHENOMENON_HIT_DP,
   PHENOMENON_KIND,
   PHENOMENON_RADIUS_DP,
-  isPhenomenonEra,
   phenomenonOnScene,
   phenomenonSeed,
   phenomenonSpot,
 } from './phenomenon-spot';
 
 describe('phenomenon-spot', () => {
-  it('has one visual kind per era with generators, and none for the planet', () => {
-    expect(PHENOMENON_ERAS).toEqual(['quantum', 'nucleosynthesis', 'stellar']);
-    expect(new Set(PHENOMENON_ERAS.map((era) => PHENOMENON_KIND[era])).size).toBe(3);
-    expect(isPhenomenonEra('stellar')).toBe(true);
-    expect(isPhenomenonEra('planet')).toBe(false);
+  it('every era has phenomena with a visual kind the shader draws', () => {
+    expect(PHENOMENON_ERAS).toEqual(ERA_IDS);
+    for (const era of ERA_IDS) expect([0, 1, 2]).toContain(PHENOMENON_KIND[era]);
+    expect(new Set(ERA_IDS.slice(0, 3).map((era) => PHENOMENON_KIND[era])).size).toBe(3);
   });
 
   it('touches generously: the hit radius is at least 48 dp and wider than the drawn glow', () => {
@@ -131,7 +129,9 @@ describe('phenomenonOnScene', () => {
   it('earlier phenomena stay on later scenes, later ones never show on earlier scenes', () => {
     expect(phenomenonOnScene('quantum', 'nucleosynthesis')).toBe(true);
     expect(phenomenonOnScene('nucleosynthesis', 'stellar')).toBe(true);
-    expect(phenomenonOnScene('stellar', 'planet')).toBe(true);
+    expect(phenomenonOnScene('stellar', 'galactic')).toBe(true);
+    expect(phenomenonOnScene('planet', 'livingEarth')).toBe(true);
+    expect(phenomenonOnScene('solar', 'galactic')).toBe(false);
     expect(phenomenonOnScene('quantum', 'planet')).toBe(true);
     expect(phenomenonOnScene('stellar', 'quantum')).toBe(false);
     expect(phenomenonOnScene('nucleosynthesis', 'quantum')).toBe(false);

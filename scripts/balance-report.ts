@@ -8,7 +8,10 @@ const ERA_NAMES: Record<EraId, string> = {
   quantum: 'Cuántica',
   nucleosynthesis: 'Nucleosíntesis',
   stellar: 'Estelar',
-  planet: 'Planeta',
+  galactic: 'Galáctica',
+  solar: 'Solar',
+  planet: 'Planetaria',
+  livingEarth: 'Tierra viva',
 };
 
 function esc(text: string): string {

@@ -217,32 +217,24 @@ describe('era gating', () => {
   });
 
   it('opens the eras one by one as they are bought, never all at once', () => {
-    let s = makeState({ resources: eraResources('planet') });
+    let s = makeState({ resources: eraResources('galactic') });
     expect(s.unlocked.eras).toEqual(['quantum']);
     s = buyEra(s, 'nucleosynthesis');
     expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis']);
-    s = buyEra(buyEra(s, 'stellar'), 'planet');
-    expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar', 'planet']);
+    s = buyEra(buyEra(s, 'stellar'), 'galactic');
+    expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar', 'galactic']);
   });
 
-  it('unlocks the planet era with the first heavy element, and its project with the disk', () => {
-    const prestige = { permanentUpgrades: ['protoplanetaryDisk' as const] };
-    const stellar = eraResources('stellar');
-    expect(
-      makeState({ era: 'stellar', resources: { ...stellar, heavyElement: 0.5 }, prestige }).unlocked
-        .projects,
-    ).toEqual([]);
-    const s = makeState({ era: 'planet', resources: eraResources('planet'), prestige });
-    expect(s.unlocked.eras).toContain('planet');
-    expect(s.unlocked.projects).toEqual(['rockyPlanet']);
-    expect(s.unlocked.upgrades).toContain('rProcess');
-  });
-
-  it('keeps the rocky planet locked in the planet era without the protoplanetary disk', () => {
-    const s = makeState({ era: 'planet', resources: eraResources('planet') });
-    expect(s.unlocked.eras).toContain('planet');
-    expect(s.unlocked.upgrades).toContain('rProcess');
-    expect(s.unlocked.projects).toEqual([]);
+  it('shows the Earth with the first rock and the first cell with the first protocell', () => {
+    const planet = eraResources('planet');
+    expect(makeState({ era: 'planet', resources: planet }).unlocked.projects).toEqual([]);
+    const withRock = makeState({ era: 'planet', resources: { ...planet, rock: 1 } });
+    expect(withRock.unlocked.projects).toEqual(['rockyPlanet']);
+    // Su era todavía no se abrió: tener el recurso no alcanza.
+    const early = makeState({ era: 'planet', resources: { ...planet, protocell: 1 } });
+    expect(early.unlocked.projects).toEqual([]);
+    const living = makeState({ era: 'livingEarth', resources: { protocell: 1 } });
+    expect(living.unlocked.projects).toEqual(['firstCell']);
   });
 
   it('does not open the nucleosynthesis era by reaching its cost: it is bought', () => {

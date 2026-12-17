@@ -16,12 +16,37 @@ export const PALETTES: Readonly<Record<EraId, Palette>> = {
     '#fff2d0',
   ],
   stellar: ['#0c0618', '#1e0d3a', '#3a1660', '#6a2280', '#b0408a', '#ff7ab0', '#3fe0d0', '#ffd23f'],
+  // Provisorias hasta las escenas propias (parte 2 del frente 5).
+  galactic: [
+    '#05070f',
+    '#0c1626',
+    '#17303f',
+    '#4a3a2a',
+    '#a5783a',
+    '#f3cf7a',
+    '#e87aa8',
+    '#ffe9b0',
+  ],
+  solar: ['#0b0705', '#21140c', '#432a17', '#7a5228', '#c08a3e', '#ffd98a', '#9ae4ff', '#fff1c4'],
   planet: ['#0a0604', '#1e0c0a', '#3a1610', '#64241a', '#a8402c', '#e5734f', '#3fe0d0', '#ffd23f'],
+  livingEarth: [
+    '#040b14',
+    '#0a1f33',
+    '#123c52',
+    '#3f4a3a',
+    '#7a6a48',
+    '#bfe3dc',
+    '#52e08a',
+    '#d9a6ff',
+  ],
 };
 
 export const BACKGROUND_SPEED: Readonly<Record<EraId, number>> = {
   quantum: 1.25,
   nucleosynthesis: 0.7,
   stellar: 0.35,
+  galactic: 0.3,
+  solar: 0.26,
   planet: 0.22,
+  livingEarth: 0.18,
 };

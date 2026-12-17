@@ -1,11 +1,17 @@
 import { PHENOMENON_SLOTS, type EraId } from '@/engine';
 
-/** Escena de cada era en el shader. */
+/**
+ * Escena de cada era en el shader. Provisorio: las cuatro últimas comparten la 3 (cada una con su
+ * paleta) hasta tener sus escenas propias (parte 2 del frente 5).
+ */
 export const SCENE_IDS: Readonly<Record<EraId, number>> = {
   quantum: 0,
   nucleosynthesis: 1,
   stellar: 2,
+  galactic: 3,
+  solar: 3,
   planet: 3,
+  livingEarth: 3,
 };
 
 /** Aristas, luces de estrellas y floats de la telaraña de `darkAges` (ver `webEdges`, `webLit`, `webA`). */

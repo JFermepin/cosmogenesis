@@ -182,6 +182,10 @@ describe('liveEffects', () => {
     expect(eraTransition('nucleosynthesis')).toBe('cooling');
     expect(eraTransition('stellar')).toBe('darkAges');
     expect(eraTransition('planet')).toBe('disk');
+    // Provisorio: las otras eras nuevas abren con la disolución de siempre.
+    for (const era of ['galactic', 'solar', 'livingEarth'] as const) {
+      expect(eraTransition(era)).toBeNull();
+    }
   });
 
   describe('cooling into nucleosynthesis', () => {
@@ -338,7 +342,7 @@ describe('liveEffects', () => {
         reduce,
       );
 
-    it('starts one disk sequence with the labels rolling from the stellar era', () => {
+    it('starts one disk sequence with the labels rolling from the solar era', () => {
       const { steps, handled } = buy(false);
       expect(steps).toHaveLength(1);
       const [s] = steps;
@@ -348,7 +352,7 @@ describe('liveEffects', () => {
       expect(s.visuals).toEqual([]);
       expect(s.sequence?.kind).toBe('disk');
       expect(s.sequence?.era).toBe('planet');
-      expect(s.sequence?.labels).toEqual(['stellar', 'planet']);
+      expect(s.sequence?.labels).toEqual(['solar', 'planet']);
       expect(handled.eras).toEqual(['planet']);
     });
 

@@ -55,15 +55,30 @@ describe('milestones', () => {
     expect(state.milestones).toContain('firstQuark');
   });
 
-  it('buying the planet reaches the final milestone', () => {
+  it('buying the Earth and the first cell reaches their milestones', () => {
     const s = makeState({
-      era: 'planet',
-      resources: { ...eraResources('planet'), heavyElement: PROJECTS.rockyPlanet.cost.amount },
-      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+      era: 'livingEarth',
+      resources: {
+        rock: PROJECTS.rockyPlanet.cost.amount,
+        protocell: PROJECTS.firstCell.cost.amount,
+      },
     });
-    expect(s.milestones).toContain('stardust');
     expect(s.milestones).not.toContain('firstWorld');
-    expect(buyProject(s, 'rockyPlanet').milestones).toContain('firstWorld');
+    expect(s.milestones).not.toContain('firstLife');
+    const earth = buyProject(s, 'rockyPlanet');
+    expect(earth.milestones).toContain('firstWorld');
+    expect(buyProject(earth, 'firstCell').milestones).toContain('firstLife');
+  });
+
+  it('opening each new era registers its milestone', () => {
+    const milestoneOf = {
+      galactic: 'galaxyEra',
+      solar: 'solarEra',
+      planet: 'moltenWorld',
+    } as const;
+    for (const [era, id] of Object.entries(milestoneOf)) {
+      expect(makeState({ era: era as keyof typeof milestoneOf }).milestones).toContain(id);
+    }
   });
 });
 

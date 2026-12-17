@@ -91,7 +91,7 @@ describe('numbers that come from the content', () => {
       (id) => !['phenomena', 'autobuy', 'redHotBurst'].includes(UPGRADES[id].effect.type),
     ).map((id) => `upgrade.${id}.description`),
     ...PERMANENT_UPGRADE_IDS.filter(
-      (id) => PERMANENT_UPGRADES[id].effect.type !== 'unlocksProject',
+      (id) => !['unlocksProject', 'unlocksEra'].includes(PERMANENT_UPGRADES[id].effect.type),
     ).map((id) => `permanent.${id}.description`),
     ...ARCHETYPE_IDS.map((id) => `archetype.${id}.bonus`),
   ];

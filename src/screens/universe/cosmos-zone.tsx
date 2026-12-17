@@ -9,19 +9,14 @@ import {
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { D } from '@/engine';
+import { D, type EraId } from '@/engine';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { markInteraction, useUiStore } from '@/store/ui-store';
 import { useIdentityPreview } from '@/visuals/identity-preview-store';
 import { cosmosZoneWindow, subscribeCosmosZone } from '@/visuals/layout-registry';
 import { catchablePhenomena } from '@/visuals/phenomenon-catch';
-import {
-  PHENOMENON_HIT_DP,
-  phenomenonSeed,
-  phenomenonSpot,
-  type PhenomenonEra,
-} from '@/visuals/phenomenon-spot';
+import { PHENOMENON_HIT_DP, phenomenonSeed, phenomenonSpot } from '@/visuals/phenomenon-spot';
 import { currentTapGain } from '@/visuals/tap-gain';
 import { catchPhenomenonById, tapCosmos } from '@/visuals/tap';
 import { SurgeBadge } from './surge-badge';
@@ -64,7 +59,7 @@ export function CosmosZone() {
         : phenomenaKey.split(';').map((item) => {
             const [era, id, slot, reward] = item.split(':');
             return {
-              era: era as PhenomenonEra,
+              era: era as EraId,
               id: Number(id),
               slot: Number(slot),
               reward: Number(reward),

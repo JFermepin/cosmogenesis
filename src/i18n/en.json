@@ -698,7 +698,6 @@
   "universe": {
     "tap": "Disturb the vacuum",
     "tapHint": "+{{value}} {{resource}}",
-    "rockyPlanetHint": "The rocky planet requires {{name}} (permanent upgrade).",
     "catchPhenomenon": "Catch phenomenon: {{name}}, {{place}}",
     "phenomenonPlace": {
       "0": "top left",
@@ -841,11 +840,6 @@
       "title": "The universe becomes transparent",
       "body": "Electrons joined the nuclei and light travels freely for the first time. You'll find the full story in the Journal tab.",
       "action": "Continue"
-    },
-    "mvpComplete": {
-      "title": "First rocky planet!",
-      "body": "You took the universe from the quantum vacuum to a world where life might one day arise. The universe keeps going.",
-      "action": "Keep playing"
     },
     "earthFormed": {
       "title": "The Earth!",

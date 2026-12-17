@@ -90,12 +90,11 @@ describe('archetype effects', () => {
       prestige: { unlockedConstants: ALL, constants: { active, pending: active } },
     });
 
-  it('fine-tuned halves the rocky planet cost', () => {
+  it('fine-tuned halves the cost of the first cell, the end of the game', () => {
     const base = withActive(lv(2, 0, 0));
     const tuned = withActive(lv(0, 0, 0));
-    expect(projectCost(tuned, 'rockyPlanet').eq(projectCost(base, 'rockyPlanet').div(2))).toBe(
-      true,
-    );
+    expect(projectCost(tuned, 'firstCell').eq(projectCost(base, 'firstCell').div(2))).toBe(true);
+    expect(projectCost(tuned, 'rockyPlanet').eq(projectCost(base, 'rockyPlanet'))).toBe(true);
   });
 
   it('fiery doubles supernovas only', () => {
