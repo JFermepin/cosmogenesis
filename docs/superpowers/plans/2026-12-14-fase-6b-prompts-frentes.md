@@ -2,7 +2,7 @@
 
 Todo se trabaja en la rama **`fase-6b`**: `main` queda con el MVP y no se toca. Se fusiona a `main` recién al final de la fase, después de probar todo en el celular y de la revisión de cierre.
 
-Orden: **1 → 2 → 5 → 3 → (4 ∥ 6)**. El diseño de un frente puede adelantarse mientras se ejecuta el anterior (solo escribe docs); el plan necesita el código del frente anterior ya integrado en `fase-6b`.
+Orden (actualizado el 2026-12-17, tras probar la parte 1 del frente 5): **1 → 2 → 5 parte 1 → estilo visual → 5 parte 2 → 7 (interfaz) → 3 → (4 ∥ 6) → sonidos → pulido final**. El diseño de un frente puede adelantarse mientras se ejecuta el anterior (solo escribe docs); el plan necesita el código del frente anterior ya integrado en `fase-6b`.
 
 Cada chat de diseño (Opus) termina con el spec y el plan aprobados, más el prompt del chat de ejecución (Sonnet). Cada chat de ejecución termina con el prompt del chat siguiente.
 
@@ -168,27 +168,73 @@ cosas anotadas en "Pulido final" (mecánicas propias para Nucleosíntesis y Este
 y más 3D). Hablame en español.
 ```
 
+## Chat 4c-0 — Estilo visual (Opus)
+
+```
+Cosmogenesis, Fase 6b: decisión de estilo visual, antes de la parte 2 del frente 5. Rama `fase-6b`; no tocar
+`main`. Leé `CLAUDE.md`, el spec `docs/superpowers/specs/2026-12-16-frente-5-eras-nuevas-design.md`
+(secciones 4 y 5) y sus maquetas en `docs/superpowers/specs/prototipos/`.
+
+Quiero ver si se puede mantener la misma estética, escenas y animaciones, pero con un poco más de densidad de
+píxeles y usando perspectiva para dar profundidad, como la opción C "Desde adentro" del fondo de la Era solar
+(`2026-12-16-frente-5-solar-escena.html`). No es pasar todo a 3D: es tener ese recurso para detalles que hoy
+no existen, también en animaciones y transiciones.
+
+Tarea: `superpowers:brainstorming` corto, con maquetas de una era (actual contra una o dos propuestas más
+densas y con profundidad) en el compañero visual, y el costo de fluidez en el celular de cada una. Dejá la
+decisión como un apartado de estilo en el spec del frente 5. Lo que se elija lo usan las cuatro eras nuevas
+desde la parte 2; las tres eras viejas se actualizan en el pulido final. Al terminar, dame el prompt del chat
+4c (plan de la parte 2). Hablame en español.
+```
+
+---
+
 ## Chat 4c — Frente 5, parte 2: plan de los gráficos (Opus)
 
 ```
 Cosmogenesis, Fase 6b, frente 5 (eras nuevas), parte 2: plan. Rama `fase-6b`, con la parte 1 ya integrada y
 probada en el celular. Leé `CLAUDE.md` y el spec aprobado
-`docs/superpowers/specs/2026-12-16-frente-5-eras-nuevas-design.md` (secciones 4, 5, 9 y 10). No hace falta
-rediseñar: las maquetas elegidas están en `docs/superpowers/specs/prototipos/2026-12-16-frente-5-*.html`.
+`docs/superpowers/specs/2026-12-16-frente-5-eras-nuevas-design.md` (secciones 4, 5, 9 y 10, y el apartado de
+estilo que dejó el chat 4c-0). No hace falta rediseñar: las maquetas elegidas están en
+`docs/superpowers/specs/prototipos/2026-12-16-frente-5-*.html`.
 
-Tarea: `superpowers:writing-plans` para las escenas, las mejoras visibles, los fenómenos, las transiciones, las
-vistas previas de Ajustes y los sonidos de las cuatro eras nuevas. Primero la arquitectura de dos programas SkSL
+Tarea: `superpowers:writing-plans` para las escenas, las mejoras visibles, los fenómenos, las transiciones y las
+vistas previas de Ajustes de las cuatro eras nuevas. Los sonidos quedan fuera: tienen su propia etapa. Primero la arquitectura de dos programas SkSL
 con la Galáctica completa, con una parada para que yo mida la fluidez en el celular; después las otras tres.
 Entregá el plan como parches de git verificados tarea por tarea, igual que en la parte 1.
 
 Provisorio que dejó la parte 1 y hay que reemplazar: `SCENE_IDS` (las cuatro eras usan la escena 3), las paletas
-de las eras nuevas, `SOUND_ERA` en `src/audio/sound-policy.ts`, los fenómenos nuevos dibujados como nube y las
+de las eras nuevas, los fenómenos nuevos dibujados como nube y las
 transiciones a Galáctica, Solar y Tierra viva, que hoy son una disolución.
 
-Ajustes que pedí después de probar la parte 1: (completar).
+Ajustes tras probar la parte 1: ninguno ahora; va por buen camino. Mis retoques quedan para más adelante.
 
 Al terminar, dame el prompt del chat de ejecución (Sonnet). Ese chat, al cerrar el frente, me tiene que recordar
 las dos cosas anotadas en "Pulido final". Hablame en español.
+```
+
+---
+
+## Chat 4d — Frente 7: interfaz y línea de tiempo (Opus)
+
+```
+Cosmogenesis, Fase 6b, frente 7 (interfaz). Rama `fase-6b`, con el frente 5 completo. Leé `CLAUDE.md`, el
+documento de rumbo y `docs/superpowers/plans/2026-12-14-fase-6b-prompts-frentes.md` ("Pulido final").
+
+Quiero:
+- Que al tocar el nombre de la era se abra una línea de tiempo desde el Big Bang: las eras pasadas, la actual
+  y las que faltan, para saber qué viene.
+- Rediseñar las tarjetas de mejora, que no me gustan como están.
+- Que el texto de la era se note más.
+- Reubicar los recursos: donde están hoy me resulta incómodo.
+- Que Singularidades aparezca bloqueado desde el inicio, con un mensaje del tipo "llegá hasta la era X para
+  verlo".
+- Revisar las observaciones de interfaz de la parte 1 del frente 5 anotadas en "Pulido final" (las tarjetas de
+  mecánicas tapan los generadores, entre otras).
+
+Tarea: `superpowers:brainstorming` con maquetas en el compañero visual, spec y `superpowers:writing-plans`.
+Los textos nuevos, claros; el reajuste general de textos viene al final. Al terminar, dame el prompt del chat
+de ejecución (Sonnet). Hablame en español.
 ```
 
 ---
@@ -197,7 +243,7 @@ las dos cosas anotadas en "Pulido final". Hablame en español.
 
 ```
 Cosmogenesis, Fase 6b, frente 3 (ritmo y rebalanceo del juego completo). Rama `fase-6b`, con los frentes
-1, 2 y 5 integrados. Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
+1, 2, 5 y 7 integrados. Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
 
 Objetivos decididos en el frente 5 (reemplazan a las 15–20 h del rumbo): final a 5–8 h activas, La Tierra a
 3,5–6 h, 5–8 Big Crunch y nunca más de 30 min sin algo nuevo;
@@ -246,6 +292,14 @@ paralelo, cada uno en su worktree. Al terminar, dame el prompt del chat de ejecu
 
 ---
 
+## Sonidos (después de los frentes 4 y 6)
+
+Frente propio. El autor quiere evaluar una herramienta hecha para sonidos (Epidemic Sound, Suno u otra, por MCP).
+Antes de usar cualquiera, confirmar que su licencia permita incluir los audios dentro de una app publicada.
+Hasta entonces las eras nuevas usan sonidos prestados (`SOUND_ERA` en `src/audio/sound-policy.ts`).
+
+---
+
 ## Cierre de la Fase 6b
 
 Después del último chat de ejecución: `superpowers:verification-before-completion` (`npx jest --no-cache`, `npx tsc --noEmit`), `npm run balance` comparado contra la línea base, prueba completa en el celular, revisión de cierre de fase con `opus` y, si al autor le cierra, merge de `fase-6b` a `main`. Después vienen los 8 paquetes con parche de SDK (`npx expo install --check`) y la Fase 7.
@@ -253,6 +307,12 @@ Después del último chat de ejecución: `superpowers:verification-before-comple
 ## Pulido final (pendientes que dejan los frentes)
 
 Se atienden al final de la fase, todos juntos, con el OK del autor:
+
+- **Reajuste general de textos (pedido del autor):** hay cosas que no se entienden o quedan ambiguas. Se hace con el juego y el progreso completos.
+- **Gráficos de las tres eras viejas:** llevarlas al estilo que se elija en el chat 4c-0.
+- **Frente 5, parte 1, textos:** "galaxias enanas" es el nombre del recurso y del generador, y la tarjeta Fusionar cuenta generadores; "Fusión galáctica" (generador) se parece a "Fusionar" (acción); "Memoria planetaria" (permanente) se parece a "Memoria cósmica"; las permanentes nuevas nombran eras que no se vieron.
+- **Frente 5, parte 1, interfaz (ver en el frente 7):** las tarjetas de mecánicas se ven en todas las eras y tapan los generadores; la órbita en espera solo suena al tocar el otro lado; un doble toque en Fusionar puede fusionar dos veces; la fila de la Era solar cerrada no muestra el costo; la presión llena no da señal ni avisa que se pausa con el juego cerrado; la entrada en cascada se repite entre tarjetas y generadores.
+- **Frente 5, parte 1, balance (ver en el frente 3):** `LADDER_ERAS` (`src/engine/sim/arc.ts`) solo vigila las tres primeras eras.
 
 - **Frente 2, visual (R3/cierre):** la luz de las mejoras (`identityLight`) le resta contraste al foso oscuro de los fenómenos; atenuarla con `clearOfPhenomena` (o aplicarla después del foso) y mover los cúmulos (0,78; 0,3) y (0,72; 0,68), que caen en las zonas donde nacen las nubes. Cambia un visual aprobado: no hacerlo sin OK.
 - **Frente 2, visual menor:** las cáscaras de supernova se leen como anillo cuando el fondo se satura (bajar su pico); las cáscaras aparecen sin rampa de entrada; una segunda oleada de poros corta la anterior; los estallidos de fenómenos se tiñen (`clearOfPhenomena` ignora los carriles `a.z = 0`); `zoneAt` asume que la zona ocupa todo el ancho (`idB.w` está libre para `zw`); `writeHalos` aloca un arreglo por cuadro.
