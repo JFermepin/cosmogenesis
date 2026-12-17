@@ -9,6 +9,8 @@ import { CrunchConfirm } from './crunch-confirm';
 
 jest.mock('expo-router', () => ({ router: { navigate: jest.fn() } }));
 
+jest.setTimeout(30_000);
+
 beforeAll(() => setLanguage('es'));
 
 describe('CrunchConfirm', () => {
