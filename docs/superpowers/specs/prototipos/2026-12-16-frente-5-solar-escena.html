@@ -1,0 +1,80 @@
+<style>
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:14px 0}
+.opt{border:2px solid #7774;border-radius:14px;padding:12px;cursor:pointer}
+.opt.selected{border-color:#e0b860}
+canvas{width:100%;max-width:280px;aspect-ratio:108/156;image-rendering:pixelated;border-radius:12px;background:#04100f;display:block;margin:0 auto 10px}
+.opt p{margin:4px 0;font-size:14px}.opt h3{margin:4px 0}button.b{margin-top:6px;padding:6px 14px;border-radius:8px;border:0;background:#1a6f7c;color:#fff;cursor:pointer}
+</style>
+<h2>Era solar: ¿qué fondo te gusta más?</h2><p class="subtitle">Tocá una opción para elegirla. Cada 8 segundos cruza un cometa: es el fenómeno de la era. Su cola siempre apunta en contra del Sol, como en la realidad.</p><div class="row"><div class="opt" data-choice="solar-A" onclick="pick(this)"><canvas data-v="0"></canvas><h3>A · Disco inclinado</h3><p>El Sol recién encendido con su disco de polvo, visto de costado.</p></div><div class="opt" data-choice="solar-B" onclick="pick(this)"><canvas data-v="1"></canvas><h3>B · Disco de frente</h3><p>Visto desde arriba: anillos de polvo que giran, con surcos entre ellos.</p></div><div class="opt" data-choice="solar-C" onclick="pick(this)"><canvas data-v="2"></canvas><h3>C · Desde adentro</h3><p>Estás dentro del disco: el Sol al fondo y rocas que pasan cerca.</p></div></div>
+<script>
+const FS=`precision highp float;
+uniform float t;uniform float mode;uniform vec3 up;uniform float born;
+const vec2 R=vec2(108.,156.);float tint=0.;vec3 tc=vec3(0.);
+float bayer2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float stars(vec2 c){float s=h(floor(c));return s>.991?.35+.35*sin(t*(.6+s)+s*900.):0.;}
+float on(float u,float k){return abs(u-k)<.5?born:0.;}
+const vec3 P0=vec3(0.0431,0.0392,0.0392);
+const vec3 P1=vec3(0.1647,0.1255,0.0980);
+const vec3 P2=vec3(0.3608,0.2667,0.1490);
+const vec3 P3=vec3(0.6275,0.4706,0.2039);
+const vec3 P4=vec3(0.9176,0.7373,0.2980);
+const vec3 P5=vec3(1.0000,0.9647,0.8235);
+
+float dust(float r,float a,float sp){
+  float k=floor(r/1.6);float w=a+t*sp*9./pow(k*1.6+6.,1.2)+h(vec2(k,2.))*6.28;
+  return noise(vec2(cos(w),sin(w))*(2.+r*.28)+k*7.3);}
+float rings(float r){
+  float g=1.-.8*exp(-pow((r-17.)/1.8,2.))-.75*exp(-pow((r-29.)/2.4,2.))-.6*exp(-pow((r-42.)/2.,2.));
+  return g*smoothstep(6.,11.,r)*smoothstep(56.,46.,r);}
+float plane(vec2 q){float r=length(q);
+  return rings(r)*(.18+.5*exp(-r/26.))*(.45+1.1*dust(r,atan(q.y,q.x+.001),1.));}
+float sun(vec2 d,float s){float r=length(d);return 1.2*exp(-pow(r/s,4.))+.55*exp(-r/(s*1.8));}
+void comet(vec2 p,vec2 S0,inout float v){
+  float n=floor(t/8.),u=fract(t/8.)*8.;float life=smoothstep(.3,1.2,u)*(1.-smoothstep(5.8,7.,u));if(life<=0.)return;
+  float m=mod(n,2.);vec2 c=mix(vec2(16.,20.),vec2(84.,34.),u/7.);if(m>.5)c=mix(vec2(94.,104.),vec2(22.,134.),u/7.);
+  vec2 ax=normalize(c-S0);vec2 d=p-c;float x=dot(d,ax),y=dot(d,vec2(-ax.y,ax.x));
+  v*=1.-.85*life*exp(-pow(length(d)/13.,4.));
+  float w=1.3+max(x,0.)*.15;float tail=step(0.,x)*exp(-x/15.)*exp(-y*y/(w*w))*(.75+.35*noise(vec2(x*.35-t*5.,y*.6)));
+  float head=exp(-dot(d,d)/6.);
+  v=max(v,life*(1.2*head+.95*tail));tint=max(tint,life*min(1.,2.2*tail+1.5*exp(-dot(d,d)/14.)));tc=vec3(.45,.78,.95);}
+float scene(vec2 p,vec2 cell){
+  float v=.03+.06*noise(p*.05+t*.02);vec2 S0;
+  if(mode<.5){S0=vec2(54.,74.);vec2 d=rot(-.3)*(p-S0);v+=stars(cell)+plane(vec2(d.x,d.y/.36))+sun(p-S0,6.);}
+  else if(mode<1.5){S0=vec2(54.,74.);vec2 d=p-S0;v+=stars(cell)*step(50.,length(d))+plane(vec2(d.x,d.y/.94))+sun(d,6.);}
+  else{S0=vec2(54.,62.);float Y=p.y-52.;v+=stars(cell)*step(Y,0.);
+    if(Y>.5){float Z=640./Y,X=(p.x-54.)*Z/80.;vec2 q=vec2(X,Z-64.);float r=length(q);
+      v+=plane(q*.85)*1.15*smoothstep(0.,3.,Y)+.10*noise(vec2(X*.5,Z*.5-t*.6))*smoothstep(20.,90.,Y);}
+    v+=.22*exp(-abs(Y-4.)/5.)*exp(-abs(p.x-54.)/40.)+sun(p-S0,7.)*(1.-.35*smoothstep(62.,66.,p.y));
+    for(int i=0;i<9;i++){float f=float(i);float z=fract(h(vec2(f,1.))+t*.035);float s=1.+z*z*9.;
+      vec2 c=vec2(54.+(h(vec2(f,2.))-.5)*(60.+170.*z*z),64.+z*z*95.);vec2 d=p-c;
+      float e=length(d*vec2(1.,1.25))+1.6*noise(d*.5+f*9.)*min(1.,s*.3);
+      if(e<s){vec2 L=normalize(S0-c);v=mix(v,.10+.75*smoothstep(-.2,1.,dot(d/s,L)),smoothstep(0.,.1,z));}}}
+  comet(p,S0,v);return v;}
+
+void main(){vec2 cell=floor(vec2(gl_FragCoord.x,R.y-gl_FragCoord.y));
+  float v=clamp(scene(cell+.5,cell),0.,.999);
+  float th=bayer2(.5*cell)*.25+bayer2(cell)+.03125;
+  float s=v*5.99,l=floor(s);if(fract(s)>th)l+=1.;l=min(l,5.);
+  vec3 c=P0;if(l>.5)c=P1;if(l>1.5)c=P2;if(l>2.5)c=P3;if(l>3.5)c=P4;if(l>4.5)c=P5;
+  if(tint>th)c=l>4.5?mix(tc,vec3(1.),.75):(l>2.5?tc:tc*.55);
+  gl_FragColor=vec4(c,1.);}`;
+const chosen=[1,1,1];const born=[];function rebuy(i){born[i]=performance.now()}
+function pick(el,row){const c=el.dataset.choice;if(row!==undefined){chosen[row]=c.endsWith('B')?2:1;rebuy(6)}
+  el.parentNode.querySelectorAll('.opt').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');
+  if(window.brainstorm&&brainstorm.choice)brainstorm.choice(c)}
+const views=[...document.querySelectorAll('canvas')].map(cv=>{const i=+cv.dataset.v;cv.width=108;cv.height=156;
+  const g=cv.getContext('webgl',{preserveDrawingBuffer:true}),pr=g.createProgram();
+  for(const [k,s] of [[g.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);
+    if(!g.getShaderParameter(o,g.COMPILE_STATUS))document.body.insertAdjacentHTML('afterbegin','<pre>'+g.getShaderInfoLog(o)+'</pre>');g.attachShader(pr,o)}
+  g.linkProgram(pr);g.useProgram(pr);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+  const l=g.getAttribLocation(pr,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+  const u=n=>g.getUniformLocation(pr,n);return {g,i,t:u('t'),m:u('mode'),u:u('up'),b:u('born')}});
+const T0=performance.now()-(+(new URLSearchParams(location.search).get('t0')||0))*1000;
+function draw(now){for(const {g,i,t,m,u,b} of views){const k=i%2+1,r=i>>1,U=i==6?chosen:[r==0?k:0,r==1?k:0,r==2?k:0];
+  g.uniform1f(t,(now-T0)/1000);g.uniform1f(m,i);g.uniform3f(u,...(true?[0,0,0]:U));g.uniform1f(b,Math.min(1,Math.max(0,(now-(born[i]||0))/1200)));g.drawArrays(g.TRIANGLES,0,3)}requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script>

@@ -1,0 +1,103 @@
+<style>
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:14px 0}
+.opt{border:2px solid #7774;border-radius:14px;padding:12px;cursor:pointer}
+.opt.selected{border-color:#e0b860}
+canvas{width:100%;max-width:280px;aspect-ratio:108/156;image-rendering:pixelated;border-radius:12px;background:#04100f;display:block;margin:0 auto 10px}
+.opt p{margin:4px 0;font-size:14px}.opt h3{margin:4px 0}button.b{margin-top:6px;padding:6px 14px;border-radius:8px;border:0;background:#1a6f7c;color:#fff;cursor:pointer}
+</style>
+<h2>Era solar: ¿cómo se ve cada mejora?</h2><p class="subtitle">Elegí A o B en cada fila. Abajo de todo se ven juntas las que elijas.</p><h3>1 · Migración de Júpiter</h3><p class="subtitle">El jugador mueve la órbita: adentro da más Acreción; afuera, más Línea de hielo. Acá va y viene solo cada 6 segundos.</p><div class="row"><div class="opt" data-choice="jupiter-A" onclick="pick(this,0)"><canvas data-v="0"></canvas><h3>A · Surco limpio</h3><p>Júpiter limpia el polvo de su órbita. El lado del disco que está potenciado brilla más.</p><button class="b" onclick="event.stopPropagation();rebuy(0)">Comprar de nuevo</button></div><div class="opt" data-choice="jupiter-B" onclick="pick(this,0)"><canvas data-v="1"></canvas><h3>B · Surco con ondas</h3><p>Lo mismo, con Júpiter más grande y dos ondas de polvo que arrastra a su paso.</p><button class="b" onclick="event.stopPropagation();rebuy(1)">Comprar de nuevo</button></div></div><h3>2 · Supernova vecina</h3><p class="subtitle">Cada Supernova potencia la Nebulosa solar.</p><div class="row"><div class="opt" data-choice="supernova-A" onclick="pick(this,1)"><canvas data-v="2"></canvas><h3>A · Granos radiactivos</h3><p>El disco queda sembrado de granos violetas que titilan y giran con el polvo.</p><button class="b" onclick="event.stopPropagation();rebuy(2)">Comprar de nuevo</button></div><div class="opt" data-choice="supernova-B" onclick="pick(this,1)"><canvas data-v="3"></canvas><h3>B · Frente de choque</h3><p>Cada 6 segundos una onda violeta barre el disco desde una esquina.</p><button class="b" onclick="event.stopPropagation();rebuy(3)">Comprar de nuevo</button></div></div><h3>3 · Cometa partido</h3><p class="subtitle">Cazar un cometa hace pasar otro, que paga la mitad. Acá se cazan solos.</p><div class="row"><div class="opt" data-choice="cometa-A" onclick="pick(this,2)"><canvas data-v="4"></canvas><h3>A · Cinturón de hielo</h3><p>Un anillo de hielo celeste en el borde del disco.</p><button class="b" onclick="event.stopPropagation();rebuy(4)">Comprar de nuevo</button></div><div class="opt" data-choice="cometa-B" onclick="pick(this,2)"><canvas data-v="5"></canvas><h3>B · Órbitas de cometas</h3><p>Tres órbitas alargadas, marcadas por un rastro de hielo.</p><button class="b" onclick="event.stopPropagation();rebuy(5)">Comprar de nuevo</button></div></div><h3>Las tres juntas</h3><div class="row"><div class="opt" style="max-width:300px"><canvas data-v="6"></canvas><p>Empieza con B, A, A.</p></div></div>
+<script>
+const FS=`precision highp float;
+uniform float t;uniform float mode;uniform vec3 up;uniform float born;
+const vec2 R=vec2(108.,156.);float tint=0.;vec3 tc=vec3(0.);
+float bayer2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float stars(vec2 c){float s=h(floor(c));return s>.991?.35+.35*sin(t*(.6+s)+s*900.):0.;}
+float on(float u,float k){return abs(u-k)<.5?born:0.;}
+const vec3 P0=vec3(0.0431,0.0392,0.0392);
+const vec3 P1=vec3(0.1647,0.1255,0.0980);
+const vec3 P2=vec3(0.3608,0.2667,0.1490);
+const vec3 P3=vec3(0.6275,0.4706,0.2039);
+const vec3 P4=vec3(0.9176,0.7373,0.2980);
+const vec3 P5=vec3(1.0000,0.9647,0.8235);
+
+float dust(float r,float a,float sp){
+  float k=floor(r/1.6);float w=a+t*sp*9./pow(k*1.6+6.,1.2)+h(vec2(k,2.))*6.28;
+  return noise(vec2(cos(w),sin(w))*(2.+r*.28)+k*7.3);}
+float gap(float r,float c,float w){return exp(-pow((r-c)/w,2.));}
+float rings(float r){return smoothstep(6.,11.,r)*smoothstep(56.,46.,r);}
+void comet(vec2 p,vec2 S0,vec2 a,vec2 b,float u,float dur,inout float v){
+  float life=smoothstep(0.,.8,u)*step(u,dur);if(life<=0.)return;
+  vec2 c=mix(a,b,u/7.);vec2 ax=normalize(c-S0);vec2 d=p-c;float x=dot(d,ax),y=dot(d,vec2(-ax.y,ax.x));
+  float moat=life*exp(-pow(length(d)/13.,4.));v*=1.-.85*moat;tint*=1.-moat;
+  float w=1.3+max(x,0.)*.15;float tail=step(0.,x)*exp(-x/15.)*exp(-y*y/(w*w))*(.75+.35*noise(vec2(x*.35-t*5.,y*.6)));
+  v=max(v,life*(1.2*exp(-dot(d,d)/6.)+.95*tail));
+  float tt=life*min(1.,2.2*tail+1.5*exp(-dot(d,d)/14.));if(tt>tint){tint=tt;tc=vec3(.45,.78,.95);}}
+void burst(vec2 p,vec2 c,float u,inout float v){if(u>0.&&u<1.)v+=1.1*(1.-u)*exp(-length(p-c)/(4.+16.*u));}
+float scene(vec2 p,vec2 cell){
+  vec2 S0=vec2(54.,74.);vec2 d=p-S0;vec2 q=vec2(d.x,d.y/.94);float r=length(q),a=atan(q.y,q.x+.001);
+  float v=.03+.06*noise(p*.05+t*.02)+stars(cell)*step(52.,r);
+  float jA=on(up.x,1.),jB=on(up.x,2.),J=max(jA,jB);
+  float cyc=fract(t/12.)*12.;float pos=smoothstep(1.,4.,cyc)*(1.-smoothstep(7.,10.,cyc));
+  float rj=mix(21.,38.,pos);
+  float g=1.-.8*gap(r,17.,1.8)*(1.-J)-.75*gap(r,29.,2.4)*(1.-J)-.6*gap(r,42.,2.)*(1.-J);
+  g*=1.-.93*J*exp(-pow((r-rj)/6.2,4.));
+  float prof=rings(r);
+  float dd=dust(r,a,1.);
+  float disk=g*prof*(.18+.5*exp(-r/26.))*(.45+1.1*dd);
+  disk*=1.+J*(.45*(1.-pos)*smoothstep(rj,rj-5.,r)+.55*pos*smoothstep(rj,rj+5.,r));
+  float aj=t*.3;
+  float da=mod(a-aj+3.14159,6.28318)-3.14159;
+  if(jB>0.){float out1=(r-rj);float lag=da+out1*.075;lag=mod(lag+3.14159,6.28318)-3.14159;
+    disk+=jB*prof*.5*exp(-lag*lag/.03)*exp(-abs(out1)/13.)*step(4.,abs(out1));}
+  // Supernova vecina
+  float nA=on(up.y,1.),nB=on(up.y,2.);
+  if(nA>0.){float k=floor(r/2.2);float w=a+t*9./pow(k*2.2+6.,1.2);float seg=floor(k*3.+6.);
+    float s=floor((w/6.28318+20.)*seg);float hh=h(vec2(s,k));float tw=.55+.45*sin(t*(1.+hh*2.)+hh*70.);
+    float on1=nA*step(.90,hh)*smoothstep(9.,13.,r)*smoothstep(52.,47.,r)*max(.25,g);
+    disk+=on1*.38*tw;tint=max(tint,on1*(.45+.55*tw));tc=vec3(.80,.42,.95);}
+  if(nB>0.){float f=fract(t/6.)*190.-20.;vec2 o=vec2(-18.,10.);float x=length(p-o)+6.*noise(p*.09)-f;
+    float w=nB*exp(-x*x/(x>0.?10.:160.));disk+=w*(.45*prof*g+.05);tint=max(tint,w*.8*prof*g);tc=vec3(.80,.42,.95);}
+  v+=disk;
+  // Cometa partido
+  float cA=on(up.z,1.),cB=on(up.z,2.);
+  if(cA>0.){float k=floor(r/1.5);float w=a-t*.04;float n=noise(vec2(cos(w),sin(w))*13.+k*3.1);
+    float b=cA*exp(-pow((r-50.5)/2.6,2.))*smoothstep(.35,.75,n);v+=b*.42;if(b>.05&&b>tint){tint=min(1.,b*1.5);tc=vec3(.36,.62,.78);}}
+  if(cB>0.)for(int i=0;i<3;i++){float f=float(i);vec2 e=rot(.5+f*2.1)*d;e.x-=26.;vec2 n=vec2(e.x/44.,e.y/(15.+f*3.));float l=length(n);
+    float an=atan(n.y,n.x);float b=cB*exp(-pow((l-1.)/.045,2.))*(.22+.5*pow(.5+.5*cos(an-t*.6-f*2.),4.));v+=b;if(b>tint){tint=min(1.,b*1.7);tc=vec3(.45,.78,.95);}}
+  float rr=length(d);float sun=1.2*exp(-pow(rr/6.,4.))+.55*exp(-rr/10.8);v+=sun;if(rr<9.)tint=0.;
+  // Jupiter
+  if(J>0.){vec2 c=vec2(cos(aj),sin(aj)*.94)*rj;vec2 e=d-c;float el=length(e);float R0=jB>0.?6.2:5.2;
+    if(el<R0){vec2 L=-normalize(c);float lit=smoothstep(-.7,.8,dot(e/R0,L));float band=.82+.18*sin(e.y*2.4+1.);
+      v=mix(v,.38+.5*lit,J);tint=J*(sin(e.y*1.9+.6)>-.1?1.:.0);tc=vec3(.90,.46,.28);}}
+  if(up.z>.5){float u=fract(t/10.)*10.;vec2 A=vec2(16.,20.),B=vec2(84.,34.),C=vec2(98.,112.),D=vec2(30.,140.);
+    comet(p,S0,A,B,u-.2,3.8,v);burst(p,mix(A,B,3.8/7.),u-4.,v);
+    comet(p,S0,C,D,u-5.1,3.4,v);burst(p,mix(C,D,3.4/7.),u-8.5,v);}
+  return v;}
+
+void main(){vec2 cell=floor(vec2(gl_FragCoord.x,R.y-gl_FragCoord.y));
+  float v=clamp(scene(cell+.5,cell),0.,.999);
+  float th=bayer2(.5*cell)*.25+bayer2(cell)+.03125;
+  float s=v*5.99,l=floor(s);if(fract(s)>th)l+=1.;l=min(l,5.);
+  vec3 c=P0;if(l>.5)c=P1;if(l>1.5)c=P2;if(l>2.5)c=P3;if(l>3.5)c=P4;if(l>4.5)c=P5;
+  if(tint>th)c=l>4.5?mix(tc,vec3(1.),.75):(l>2.5?tc:tc*.55);
+  gl_FragColor=vec4(c,1.);}`;
+const chosen=[2,1,1];const born=[];function rebuy(i){born[i]=performance.now()}
+function pick(el,row){const c=el.dataset.choice;if(row!==undefined){chosen[row]=c.endsWith('B')?2:1;rebuy(6)}
+  el.parentNode.querySelectorAll('.opt').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');
+  if(window.brainstorm&&brainstorm.choice)brainstorm.choice(c)}
+const views=[...document.querySelectorAll('canvas')].map(cv=>{const i=+cv.dataset.v;cv.width=108;cv.height=156;
+  const g=cv.getContext('webgl',{preserveDrawingBuffer:true}),pr=g.createProgram();
+  for(const [k,s] of [[g.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);
+    if(!g.getShaderParameter(o,g.COMPILE_STATUS))document.body.insertAdjacentHTML('afterbegin','<pre>'+g.getShaderInfoLog(o)+'</pre>');g.attachShader(pr,o)}
+  g.linkProgram(pr);g.useProgram(pr);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+  const l=g.getAttribLocation(pr,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+  const u=n=>g.getUniformLocation(pr,n);return {g,i,t:u('t'),m:u('mode'),u:u('up'),b:u('born')}});
+const T0=performance.now()-(+(new URLSearchParams(location.search).get('t0')||0))*1000;
+function draw(now){for(const {g,i,t,m,u,b} of views){const k=i%2+1,r=i>>1,U=i==6?chosen:[r==0?k:0,r==1?k:0,r==2?k:0];
+  g.uniform1f(t,(now-T0)/1000);g.uniform1f(m,i);g.uniform3f(u,...(false?[0,0,0]:U));g.uniform1f(b,Math.min(1,Math.max(0,(now-(born[i]||0))/1200)));g.drawArrays(g.TRIANGLES,0,3)}requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script>

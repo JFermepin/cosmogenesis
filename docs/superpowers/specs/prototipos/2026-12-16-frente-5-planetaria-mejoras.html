@@ -1,0 +1,107 @@
+<style>
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:14px 0}
+.opt{border:2px solid #7774;border-radius:14px;padding:12px;cursor:pointer}
+.opt.selected{border-color:#e0b860}
+canvas{width:100%;max-width:280px;aspect-ratio:108/156;image-rendering:pixelated;border-radius:12px;background:#04100f;display:block;margin:0 auto 10px}
+.opt p{margin:4px 0;font-size:14px}.opt h3{margin:4px 0}button.b{margin-top:6px;padding:6px 14px;border-radius:8px;border:0;background:#1a6f7c;color:#fff;cursor:pointer}
+</style>
+<h2>Era planetaria: ¿cómo se ve cada mejora?</h2><p class="subtitle">Elegí A o B en cada fila. Abajo de todo se ven juntas las que elijas.</p><h3>1 · Tectónica de placas</h3><p class="subtitle">La presión se acumula sola; el jugador la libera en una erupción. Acá se carga y estalla cada 9 segundos.</p><div class="row"><div class="opt" data-choice="placas-A" onclick="pick(this,0)"><canvas data-v="0"></canvas><h3>A · Grietas</h3><p>La corteza se parte en placas. Las grietas brillan más a medida que sube la presión, y al liberarla estallan.</p><button class="b" onclick="event.stopPropagation();rebuy(0)">Comprar de nuevo</button></div><div class="opt" data-choice="placas-B" onclick="pick(this,0)"><canvas data-v="1"></canvas><h3>B · Volcanes</h3><p>Siete volcanes con penachos que crecen con la presión y se disparan en la erupción.</p><button class="b" onclick="event.stopPropagation();rebuy(1)">Comprar de nuevo</button></div></div><h3>2 · Theia</h3><p class="subtitle">Cada Bombardeo potencia el Núcleo de hierro. Theia es el mundo que chocó con la Tierra y formó la Luna.</p><div class="row"><div class="opt" data-choice="theia-A" onclick="pick(this,1)"><canvas data-v="2"></canvas><h3>A · La Luna</h3><p>La Luna, con sus manchas, pasa por delante y por detrás.</p><button class="b" onclick="event.stopPropagation();rebuy(2)">Comprar de nuevo</button></div><div class="opt" data-choice="theia-B" onclick="pick(this,1)"><canvas data-v="3"></canvas><h3>B · Anillo y Luna joven</h3><p>Los restos del choque forman un anillo, con una Luna más chica que crece ahí.</p><button class="b" onclick="event.stopPropagation();rebuy(3)">Comprar de nuevo</button></div></div><h3>3 · Vetas de metal</h3><p class="subtitle">Cada meteorito cazado suma +1 % a la era, hasta +25 %. Acá cae uno cada 8 segundos.</p><div class="row"><div class="opt" data-choice="vetas-A" onclick="pick(this,2)"><canvas data-v="4"></canvas><h3>A · Cráteres</h3><p>Cada impacto deja su cráter, que gira con el planeta.</p><button class="b" onclick="event.stopPropagation();rebuy(4)">Comprar de nuevo</button></div><div class="opt" data-choice="vetas-B" onclick="pick(this,2)"><canvas data-v="5"></canvas><h3>B · Vetas doradas</h3><p>Cada impacto deja un estallido de metal dorado incrustado en la roca.</p><button class="b" onclick="event.stopPropagation();rebuy(5)">Comprar de nuevo</button></div></div><h3>Las tres juntas</h3><div class="row"><div class="opt" style="max-width:300px"><canvas data-v="6"></canvas><p>Empieza con A, A, A.</p></div></div>
+<script>
+const FS=`precision highp float;
+uniform float t;uniform float mode;uniform vec3 up;uniform float born;
+const vec2 R=vec2(108.,156.);float tint=0.;vec3 tc=vec3(0.);
+float bayer2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float stars(vec2 c){float s=h(floor(c));return s>.991?.35+.35*sin(t*(.6+s)+s*900.):0.;}
+float on(float u,float k){return abs(u-k)<.5?born:0.;}
+const vec3 P0=vec3(0.0275,0.0275,0.0431);
+const vec3 P1=vec3(0.1137,0.1020,0.1333);
+const vec3 P2=vec3(0.3294,0.1333,0.1647);
+const vec3 P3=vec3(0.7098,0.2118,0.1216);
+const vec3 P4=vec3(1.0000,0.4902,0.1725);
+const vec3 P5=vec3(1.0000,0.9137,0.6588);
+
+float PLT=0.;
+float n3(vec3 q){return (noise(q.xy+3.)+noise(q.yz+17.)+noise(q.zx+41.))/3.;}
+float ground(vec3 P,float lit){
+  float n=n3(P*2.2)*.62+n3(P*6.+5.)*.38;
+  float lava=smoothstep(.50+.06*PLT,.60+.06*PLT,n);float crust=.10+.34*lit*(.45+n3(P*13.));
+  return mix(crust,.46+.46*n3(P*5.+vec3(t*.12)),lava);}
+vec3 spin(vec3 q,float a){float c=cos(a),s=sin(a);return vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s);}
+
+const vec2 C0=vec2(54.,74.);const float R0=40.;const float SP=.09;
+vec3 nrm(vec2 p){vec2 e=(p-C0)/R0;return vec3(e,sqrt(max(0.,1.-dot(e,e))));}
+vec2 hitAt(float n){return mod(n,2.)<.5?vec2(64.,58.):vec2(40.,66.);}
+void meteor(vec2 p,inout float v){float n=floor(t/8.),u=fract(t/8.)*8.;float life=smoothstep(.2,1.,u)*step(u,6.);
+  vec2 b=hitAt(n);vec2 a=b+(mod(n,2.)<.5?vec2(24.,-38.):vec2(-24.,-42.));
+  vec2 c=mix(a,b,u/6.);vec2 ax=normalize(a-b);vec2 d=p-c;float x=dot(d,ax),y=dot(d,vec2(-ax.y,ax.x));
+  if(u>6.&&u<7.)v+=1.1*(7.-u)*exp(-length(p-b)/(4.+16.*(u-6.)));if(life<=0.)return;
+  float moat=life*exp(-pow(length(d)/13.,4.));v*=1.-.88*moat;tint*=1.-moat;
+  float w=2.6*exp(-max(x,0.)/9.)+.4;float tr=step(0.,x)*exp(-x/10.)*exp(-y*y/(w*w))*(.7+.5*noise(vec2(x*.5-t*7.,y)));
+  v=max(v,life*(exp(-pow(length(d)/3.6,4.))+.9*tr));float tt=life*min(1.,2.*tr+1.5*exp(-dot(d,d)/20.));
+  if(tt>tint){tint=tt;tc=vec3(.48,.92,.55);}}
+float seg(vec2 p,vec2 a,vec2 b){vec2 ab=b-a;float m=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.);return length(p-a-ab*m);}
+float scene(vec2 p,vec2 cell){
+  float tA=on(up.x,1.),tB=on(up.x,2.),mA=on(up.y,1.),mB=on(up.y,2.),kA=on(up.z,1.),kB=on(up.z,2.);
+  vec3 L=normalize(vec3(-.55,-.6,.45));vec2 e=(p-C0)/R0;float r=length(e);float v=.02+.04*noise(p*.05);
+  float cy=fract(t/9.)*9.;float pr=smoothstep(0.,6.,cy)*step(cy,6.);float er=step(6.,cy)*exp(-(cy-6.)*1.3);
+  PLT=max(tA,.0);
+  if(r<1.){vec3 N=nrm(p);float lit=smoothstep(-.15,.9,dot(N,L));vec3 P=spin(N,t*SP);
+    v=ground(P,lit)*(.50+.5*smoothstep(0.,.35,N.z));
+    if(tA>0.){float n1=n3(P*1.9+vec3(11.))-.5,n2=n3(P*1.7+vec3(37.,5.,2.))-.5;float wd=.016+.012*pr+.03*er;
+      float ln=max(exp(-n1*n1/(wd*wd)),exp(-n2*n2/(wd*wd)));
+      v=mix(v,.50+.35*pr+.6*er,tA*ln*(.75+.25*N.z));}
+    if(tB>0.)for(int k=0;k<7;k++){float f=float(k);float la=h(vec2(f,1.))*1.5-.75,lo=f*.9+h(vec2(f,2.));
+      vec3 Q=vec3(cos(la)*sin(lo),sin(la),cos(la)*cos(lo));float g=distance(P,Q);
+      v+=tB*(.55+.5*pr+er)*exp(-g*g/(.006+.006*pr+.02*er));v*=1.-tB*.5*exp(-pow((g-.20)/.05,2.));}
+    if(kA+kB>0.){for(int k=0;k<15;k++){float f=float(k);vec3 Q;float fresh=0.,am=1.;
+        if(k<11){float la=h(vec2(f,11.))*2.-1.,lo=f*2.4;Q=vec3(cos(la)*sin(lo),sin(la),cos(la)*cos(lo));}
+        else{float n=floor(t/8.)-(f-11.);float tn=n*8.+6.;float ago=t-tn;am=step(0.,ago)*step(0.,n);Q=spin(nrm(hitAt(n)),tn*SP);fresh=exp(-max(ago,0.)*.7);}
+        float s=.10+.10*h(vec2(f,14.));float g=distance(P,Q)/s;if(g<3.4){
+        if(kA>0.){float bowl=smoothstep(1.,.75,g);vec3 off=P-Q;float side=dot(normalize(off+1e-4),spin(L,t*SP));
+          v=mix(v,.10+.16*max(0.,-side)+1.1*fresh,kA*am*bowl*.9);v+=kA*am*exp(-pow((g-1.12)/.2,2.))*(.20+.24*side+.6*fresh);}
+        else{vec3 off=P-Q;float an=atan(off.y,off.x+off.z*.7);float ray=pow(.5+.5*cos(an*(4.+floor(f*.37))+g*1.3+f),6.)*exp(-g*.9)*smoothstep(.3,.7,g)+exp(-g*g*4.);
+          float a2=kB*am*ray;v=max(v,a2*.8+fresh*a2);if(a2>tint){tint=min(1.,a2*1.5);tc=vec3(.95,.82,.45);}}}}}
+    v+=.22*pow(1.-N.z,3.);}
+  else{v+=stars(cell)+.50*exp(-(r-1.)*R0/4.5)*(.55+.45*dot(normalize(e),normalize(L.xy)));
+    if(tA>0.&&er>.02)for(int k=0;k<5;k++){float f=float(k);float a=f*1.31+floor(t/9.)*.9;vec2 ax=vec2(cos(a),sin(a));vec2 d=p-C0-ax*R0;
+      float x=dot(d,ax),y=dot(d,vec2(-ax.y,ax.x));float w=1.3+max(x,0.)*.38;float age=cy-6.;v+=tA*1.5*exp(-y*y/(w*w))*step(-1.,x)*exp(-max(x,0.)/9.)*smoothstep(4.+age*22.,age*22.-4.,x)*(.45+.8*noise(vec2(x*.4-age*9.,y*.5+f*7.)))*min(1.,er*1.8);}}
+  if(tB>0.)for(int k=0;k<7;k++){float f=float(k);float la=h(vec2(f,1.))*1.5-.75,lo=f*.9+h(vec2(f,2.));
+    vec3 V=spin(vec3(cos(la)*sin(lo),sin(la),cos(la)*cos(lo)),-t*SP);if(V.z>-.25){float H=5.+6.*pr+12.*er;vec2 a=C0+V.xy*R0,b=a+V.xy*H;
+      float q=dot(p-a,V.xy)/max(dot(b-a,V.xy),.01);if(r>1.||V.z>0.){float w=1.+1.8*clamp(q,0.,1.);float sd=seg(p,a,b);
+      v+=tB*length(V.xy)*(.45+.35*pr+.5*er)*exp(-sd*sd/(w*w))*(.6+.5*noise(vec2(q*6.-t*2.,f)));}}}
+  if(mB>0.){vec2 q=rot(.32)*(p-C0);float front=step(0.,q.y);float rr=length(vec2(q.x,q.y/.26));float a=atan(q.y/.26,q.x);
+    if(r>1.||front>.5){float k=floor(rr/1.5);float w=a-t*.5*40./max(rr,1.);float g=noise(vec2(cos(w),sin(w))*11.+k*5.);
+      float b=mB*smoothstep(44.,46.5,rr)*smoothstep(57.,54.,rr)*smoothstep(.35,.7,g);v=max(v,b*.62);if(b>.1){tint=max(tint,b);tc=vec3(.72,.74,.82);}}}
+  if(mA+mB>0.){float a=t*.35+2.2;vec2 c=C0+rot(-.32)*vec2(cos(a)*(mA>0.?46.:50.),sin(a)*(mA>0.?17.:13.));float Rm=mA>0.?7.:4.2;
+    vec2 d=(p-c)/Rm;float dm=length(d);if(dm<1.&&(r>1.||sin(a)>0.)){vec3 N=vec3(d,sqrt(1.-dm*dm));float lit=smoothstep(-.2,.9,dot(N,L));
+      float m=noise(d*2.3+4.);v=mix(v,.10+.78*lit*(.62+.55*smoothstep(.35,.6,m)),max(mA,mB));tint=1.;tc=vec3(.72,.74,.82);}}
+  if(up.z>.5)meteor(p,v);
+  return v;}
+
+void main(){vec2 cell=floor(vec2(gl_FragCoord.x,R.y-gl_FragCoord.y));
+  float v=clamp(scene(cell+.5,cell),0.,.999);
+  float th=bayer2(.5*cell)*.25+bayer2(cell)+.03125;
+  float s=v*5.99,l=floor(s);if(fract(s)>th)l+=1.;l=min(l,5.);
+  vec3 c=P0;if(l>.5)c=P1;if(l>1.5)c=P2;if(l>2.5)c=P3;if(l>3.5)c=P4;if(l>4.5)c=P5;
+  if(tint>th)c=l>4.5?mix(tc,vec3(1.),.75):(l>2.5?tc:tc*.55);
+  gl_FragColor=vec4(c,1.);}`;
+const chosen=[1,1,1];const born=[];function rebuy(i){born[i]=performance.now()}
+function pick(el,row){const c=el.dataset.choice;if(row!==undefined){chosen[row]=c.endsWith('B')?2:1;rebuy(6)}
+  el.parentNode.querySelectorAll('.opt').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');
+  if(window.brainstorm&&brainstorm.choice)brainstorm.choice(c)}
+const views=[...document.querySelectorAll('canvas')].map(cv=>{const i=+cv.dataset.v;cv.width=108;cv.height=156;
+  const g=cv.getContext('webgl',{preserveDrawingBuffer:true}),pr=g.createProgram();
+  for(const [k,s] of [[g.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);
+    if(!g.getShaderParameter(o,g.COMPILE_STATUS))document.body.insertAdjacentHTML('afterbegin','<pre>'+g.getShaderInfoLog(o)+'</pre>');g.attachShader(pr,o)}
+  g.linkProgram(pr);g.useProgram(pr);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+  const l=g.getAttribLocation(pr,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+  const u=n=>g.getUniformLocation(pr,n);return {g,i,t:u('t'),m:u('mode'),u:u('up'),b:u('born')}});
+const T0=performance.now()-(+(new URLSearchParams(location.search).get('t0')||0))*1000;
+function draw(now){for(const {g,i,t,m,u,b} of views){const k=i%2+1,r=i>>1,U=i==6?chosen:[r==0?k:0,r==1?k:0,r==2?k:0];
+  g.uniform1f(t,(now-T0)/1000);g.uniform1f(m,i);g.uniform3f(u,...(false?[0,0,0]:U));g.uniform1f(b,Math.min(1,Math.max(0,(now-(born[i]||0))/1200)));g.drawArrays(g.TRIANGLES,0,3)}requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script>

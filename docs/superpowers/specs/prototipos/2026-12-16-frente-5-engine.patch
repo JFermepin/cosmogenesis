@@ -1,0 +1,1074 @@
+diff --git a/src/engine/actions.ts b/src/engine/actions.ts
+index 4ffb073..440d467 100644
+--- a/src/engine/actions.ts
++++ b/src/engine/actions.ts
+@@ -14,6 +14,7 @@ import {
+ } from './content';
+ import { canAfford, spend } from './afford';
+ import { updateProgress } from './progress';
++import { isConditionMet } from './conditions';
+ import { bulkCost, hasUpgradeEffect, maxAffordable, projectCost, tapGains } from './formulas';
+ import type { Decimal } from './decimal';
+ import type { GameState } from './state';
+@@ -157,6 +158,8 @@ export function nextEra(state: GameState): EraId | null {
+ export function canBuyEra(state: GameState, id: EraId): boolean {
+   const cost = ERAS[id].cost;
+   if (cost === null || nextEra(state) !== id) return false;
++  const unlock = ERAS[id].unlock;
++  if (unlock && !isConditionMet(state, unlock)) return false;
+   return canAfford(state.resources[cost.resource], cost.amount);
+ }
+ 
+diff --git a/src/engine/content/archetypes.ts b/src/engine/content/archetypes.ts
+index c805679..f4b6891 100644
+--- a/src/engine/content/archetypes.ts
++++ b/src/engine/content/archetypes.ts
+@@ -12,7 +12,7 @@ export const ARCHETYPES: Readonly<Record<ArchetypeId, Readonly<ArchetypeDef>>> =
+   fineTuned: {
+     id: 'fineTuned',
+     condition: { levels: { gravity: NEAR_ZERO, fineStructure: NEAR_ZERO, darkEnergy: NEAR_ZERO } },
+-    effect: { type: 'projectCost', project: 'rockyPlanet', factor: 0.5 },
++    effect: { type: 'projectCost', project: 'firstCell', factor: 0.5 },
+   },
+   extreme: {
+     id: 'extreme',
+diff --git a/src/engine/content/balance.ts b/src/engine/content/balance.ts
+index 2abb136..3610e16 100644
+--- a/src/engine/content/balance.ts
++++ b/src/engine/content/balance.ts
+@@ -11,6 +11,10 @@ export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> =
+   quantum: 1,
+   nucleosynthesis: 4,
+   stellar: 4,
++  galactic: 4,
++  solar: 4,
++  planet: 4,
++  livingEarth: 4,
+ };
+ 
+ /**
+diff --git a/src/engine/content/cosmic-time.ts b/src/engine/content/cosmic-time.ts
+index c0800ec..f5d9b0d 100644
+--- a/src/engine/content/cosmic-time.ts
++++ b/src/engine/content/cosmic-time.ts
+@@ -11,7 +11,10 @@ export const ERA_COSMIC_START_SECONDS: Readonly<Record<EraId, number>> = {
+   quantum: 1e-6,
+   nucleosynthesis: 180,
+   stellar: 100e6 * YEAR,
+-  planet: 9e9 * YEAR,
++  galactic: 400e6 * YEAR,
++  solar: 9.23e9 * YEAR,
++  planet: 9.26e9 * YEAR,
++  livingEarth: 9.4e9 * YEAR,
+ };
+ 
+ /** Edad del universo hoy: tope del último tramo. */
+diff --git a/src/engine/content/eras.ts b/src/engine/content/eras.ts
+index 250e64f..adc6395 100644
+--- a/src/engine/content/eras.ts
++++ b/src/engine/content/eras.ts
+@@ -14,5 +14,29 @@ export const ERAS: Readonly<Record<EraId, Readonly<EraDef>>> = {
+     cost: { resource: 'hadron', amount: 2500 },
+   },
+   stellar: { id: 'stellar', order: 3, cost: { resource: 'atom', amount: 250000 } },
+-  planet: { id: 'planet', order: 4, cost: { resource: 'heavyElement', amount: 1 } },
++  galactic: {
++    id: 'galactic',
++    order: 4,
++    cost: { resource: 'heavyElement', amount: 8000 },
++    singularityFactor: 1.5,
++  },
++  solar: {
++    id: 'solar',
++    order: 5,
++    cost: { resource: 'rareElement', amount: 200000 },
++    unlock: { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' },
++    singularityFactor: 1.5,
++  },
++  planet: {
++    id: 'planet',
++    order: 6,
++    cost: { resource: 'protoplanet', amount: 400000 },
++    singularityFactor: 1.5,
++  },
++  livingEarth: {
++    id: 'livingEarth',
++    order: 7,
++    cost: { resource: 'vapor', amount: 500000 },
++    singularityFactor: 1.5,
++  },
+ };
+diff --git a/src/engine/content/generators.ts b/src/engine/content/generators.ts
+index 1b7a6d0..7bf32ff 100644
+--- a/src/engine/content/generators.ts
++++ b/src/engine/content/generators.ts
+@@ -79,4 +79,116 @@ export const GENERATORS: Readonly<Record<GeneratorId, Readonly<GeneratorDef>>> =
+     produces: { resource: 'heavyElement', perSecond: 0.05 },
+     unlock: { type: 'resourceAtLeast', resource: 'oxygen', amount: 60 },
+   },
++  darkHalo: {
++    id: 'darkHalo',
++    era: 'galactic',
++    cost: { resource: 'heavyElement', base: 500, growth: 1.15 },
++    produces: { resource: 'darkMatter', perSecond: 1 },
++    unlock: { type: 'always' },
++  },
++  dwarfGalaxy: {
++    id: 'dwarfGalaxy',
++    era: 'galactic',
++    cost: { resource: 'darkMatter', base: 600, growth: 1.17 },
++    produces: { resource: 'dwarfGalaxy', perSecond: 0.5 },
++    unlock: { type: 'resourceAtLeast', resource: 'darkMatter', amount: 240 },
++  },
++  galaxyMerger: {
++    id: 'galaxyMerger',
++    era: 'galactic',
++    cost: { resource: 'dwarfGalaxy', base: 300, growth: 1.2 },
++    produces: { resource: 'galaxy', perSecond: 0.3 },
++    unlock: { type: 'resourceAtLeast', resource: 'dwarfGalaxy', amount: 120 },
++  },
++  neutronMerger: {
++    id: 'neutronMerger',
++    era: 'galactic',
++    cost: { resource: 'galaxy', base: 150, growth: 1.22 },
++    produces: { resource: 'rareElement', perSecond: 0.1 },
++    unlock: { type: 'resourceAtLeast', resource: 'galaxy', amount: 60 },
++  },
++  solarNebula: {
++    id: 'solarNebula',
++    era: 'solar',
++    cost: { resource: 'rareElement', base: 2000, growth: 1.15 },
++    produces: { resource: 'dust', perSecond: 1 },
++    unlock: { type: 'always' },
++  },
++  accretion: {
++    id: 'accretion',
++    era: 'solar',
++    cost: { resource: 'dust', base: 600, growth: 1.17 },
++    produces: { resource: 'planetesimal', perSecond: 0.5 },
++    unlock: { type: 'resourceAtLeast', resource: 'dust', amount: 240 },
++  },
++  iceLine: {
++    id: 'iceLine',
++    era: 'solar',
++    cost: { resource: 'planetesimal', base: 300, growth: 1.2 },
++    produces: { resource: 'ice', perSecond: 0.3 },
++    unlock: { type: 'resourceAtLeast', resource: 'planetesimal', amount: 120 },
++  },
++  planetEmbryo: {
++    id: 'planetEmbryo',
++    era: 'solar',
++    cost: { resource: 'ice', base: 150, growth: 1.22 },
++    produces: { resource: 'protoplanet', perSecond: 0.1 },
++    unlock: { type: 'resourceAtLeast', resource: 'ice', amount: 60 },
++  },
++  bombardment: {
++    id: 'bombardment',
++    era: 'planet',
++    cost: { resource: 'protoplanet', base: 3000, growth: 1.15 },
++    produces: { resource: 'magma', perSecond: 1 },
++    unlock: { type: 'always' },
++  },
++  ironCore: {
++    id: 'ironCore',
++    era: 'planet',
++    cost: { resource: 'magma', base: 600, growth: 1.17 },
++    produces: { resource: 'iron', perSecond: 0.5 },
++    unlock: { type: 'resourceAtLeast', resource: 'magma', amount: 240 },
++  },
++  crust: {
++    id: 'crust',
++    era: 'planet',
++    cost: { resource: 'iron', base: 300, growth: 1.2 },
++    produces: { resource: 'rock', perSecond: 0.3 },
++    unlock: { type: 'resourceAtLeast', resource: 'iron', amount: 120 },
++  },
++  volcano: {
++    id: 'volcano',
++    era: 'planet',
++    cost: { resource: 'rock', base: 150, growth: 1.22 },
++    produces: { resource: 'vapor', perSecond: 0.1 },
++    unlock: { type: 'resourceAtLeast', resource: 'rock', amount: 60 },
++  },
++  rainfall: {
++    id: 'rainfall',
++    era: 'livingEarth',
++    cost: { resource: 'vapor', base: 5000, growth: 1.15 },
++    produces: { resource: 'water', perSecond: 1 },
++    unlock: { type: 'always' },
++  },
++  hydrothermalVent: {
++    id: 'hydrothermalVent',
++    era: 'livingEarth',
++    cost: { resource: 'water', base: 600, growth: 1.17 },
++    produces: { resource: 'organic', perSecond: 0.5 },
++    unlock: { type: 'resourceAtLeast', resource: 'water', amount: 240 },
++  },
++  rnaWorld: {
++    id: 'rnaWorld',
++    era: 'livingEarth',
++    cost: { resource: 'organic', base: 300, growth: 1.2 },
++    produces: { resource: 'rna', perSecond: 0.3 },
++    unlock: { type: 'resourceAtLeast', resource: 'organic', amount: 120 },
++  },
++  protocell: {
++    id: 'protocell',
++    era: 'livingEarth',
++    cost: { resource: 'rna', base: 150, growth: 1.22 },
++    produces: { resource: 'protocell', perSecond: 0.1 },
++    unlock: { type: 'resourceAtLeast', resource: 'rna', amount: 60 },
++  },
+ };
+diff --git a/src/engine/content/ids.ts b/src/engine/content/ids.ts
+index 0a805f4..2ec9d7e 100644
+--- a/src/engine/content/ids.ts
++++ b/src/engine/content/ids.ts
+@@ -1,4 +1,4 @@
+-export const ERA_IDS = ['quantum', 'nucleosynthesis', 'stellar', 'planet'] as const;
++export const ERA_IDS = ['quantum', 'nucleosynthesis', 'stellar', 'galactic', 'solar', 'planet', 'livingEarth'] as const;
+ export type EraId = (typeof ERA_IDS)[number];
+ 
+ export const RESOURCE_IDS = [
+@@ -13,6 +13,22 @@ export const RESOURCE_IDS = [
+   'carbon',
+   'oxygen',
+   'heavyElement',
++  'darkMatter',
++  'dwarfGalaxy',
++  'galaxy',
++  'rareElement',
++  'dust',
++  'planetesimal',
++  'ice',
++  'protoplanet',
++  'magma',
++  'iron',
++  'rock',
++  'vapor',
++  'water',
++  'organic',
++  'rna',
++  'protocell',
+ ] as const;
+ export type ResourceId = (typeof RESOURCE_IDS)[number];
+ 
+@@ -28,6 +44,22 @@ export const GENERATOR_IDS = [
+   'tripleAlpha',
+   'oxygenFusion',
+   'supernova',
++  'darkHalo',
++  'dwarfGalaxy',
++  'galaxyMerger',
++  'neutronMerger',
++  'solarNebula',
++  'accretion',
++  'iceLine',
++  'planetEmbryo',
++  'bombardment',
++  'ironCore',
++  'crust',
++  'volcano',
++  'rainfall',
++  'hydrothermalVent',
++  'rnaWorld',
++  'protocell',
+ ] as const;
+ export type GeneratorId = (typeof GENERATOR_IDS)[number];
+ 
+@@ -67,11 +99,54 @@ export const UPGRADE_IDS = [
+   'reionization',
+   'starburst',
+   'rProcess',
++  'darkPull',
++  'hotHalo',
++  'quasars',
++  'cosmicWeb',
++  'coldDarkMatter',
++  'tidalTails',
++  'starburstMergers',
+   'kilonova',
++  'galacticCannibalism',
++  'spiralArms',
++  'relativisticJet',
++  'solarWind',
++  'solarIgnition',
++  'comets',
++  'orbitalOrder',
++  'nebulaCollapse',
++  'stickyDust',
++  'frozenGrains',
++  'runawayGrowth',
++  'jupiterMigration',
++  'nearbySupernova',
++  'splitComet',
++  'meteorRain',
++  'magmaOcean',
++  'meteorites',
++  'livingCrust',
++  'lateAccretion',
++  'ironCatastrophe',
++  'graniteRoots',
++  'outgassing',
++  'plateTectonics',
++  'theia',
++  'lateBombardment',
++  'firstRain',
++  'warmSeas',
++  'storms',
++  'selfSustainingLife',
++  'waterCycle',
++  'mineralCatalysis',
++  'ribozymes',
++  'lipidMembranes',
++  'cometWater',
++  'selfCopy',
++  'primordialSoup',
+ ] as const;
+ export type UpgradeId = (typeof UPGRADE_IDS)[number];
+ 
+-export const PROJECT_IDS = ['rockyPlanet'] as const;
++export const PROJECT_IDS = ['rockyPlanet', 'firstCell'] as const;
+ 
+ /** Momentos especiales que la UI muestra con un modal en lugar de un aviso simple. */
+ export const MILESTONE_EVENTS = ['recombination', 'mvpComplete'] as const;
+@@ -106,6 +181,10 @@ export const PERMANENT_UPGRADE_IDS = [
+   'eternalInflation',
+   'singularityResonance',
+   'protoplanetaryDisk',
++  'darkScaffolding',
++  'solarSeeds',
++  'planetaryMemory',
++  'sparkOfLife',
+ ] as const;
+ export type PermanentUpgradeId = (typeof PERMANENT_UPGRADE_IDS)[number];
+ 
+diff --git a/src/engine/content/permanent-upgrades.ts b/src/engine/content/permanent-upgrades.ts
+index 5aabc01..35bf77a 100644
+--- a/src/engine/content/permanent-upgrades.ts
++++ b/src/engine/content/permanent-upgrades.ts
+@@ -53,6 +53,26 @@ export const PERMANENT_UPGRADES: Readonly<
+   protoplanetaryDisk: {
+     id: 'protoplanetaryDisk',
+     cost: 60,
+-    effect: { type: 'unlocksProject', project: 'rockyPlanet' },
++    effect: { type: 'unlocksEra', era: 'solar' },
++  },
++  darkScaffolding: {
++    id: 'darkScaffolding',
++    cost: 110,
++    effect: { type: 'eraMultiplier', era: 'galactic', factor: 3 },
++  },
++  solarSeeds: {
++    id: 'solarSeeds',
++    cost: 450,
++    effect: { type: 'eraMultiplier', era: 'solar', factor: 3 },
++  },
++  planetaryMemory: {
++    id: 'planetaryMemory',
++    cost: 900,
++    effect: { type: 'eraMultiplier', era: 'planet', factor: 3 },
++  },
++  sparkOfLife: {
++    id: 'sparkOfLife',
++    cost: 1500,
++    effect: { type: 'eraMultiplier', era: 'livingEarth', factor: 3 },
+   },
+ };
+diff --git a/src/engine/content/projects.ts b/src/engine/content/projects.ts
+index f864ce0..2bf028d 100644
+--- a/src/engine/content/projects.ts
++++ b/src/engine/content/projects.ts
+@@ -2,17 +2,6 @@ import type { ProjectId } from './ids';
+ import type { ProjectDef } from './types';
+ 
+ export const PROJECTS: Readonly<Record<ProjectId, Readonly<ProjectDef>>> = {
+-  /**
+-   * Fin del MVP: se desbloquea con el disco protoplanetario (mejora permanente), así que hace
+-   * falta al menos un Big Crunch. Costo, según el simulador de balance (regla del pico): un
+-   * universo con todas las permanentes junta ~1e5 elementos pesados antes de crunchear en el
+-   * perfil base y ~5,5e4 con G−3 (el peor perfil); 3e4 deja margen para todos con la política
+-   * y la regla del pico del simulador (un jugador real puede crunchear antes o después).
+-   */
+-  rockyPlanet: {
+-    id: 'rockyPlanet',
+-    era: 'planet',
+-    cost: { resource: 'heavyElement', amount: 3e4 },
+-    unlock: { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' },
+-  },
++  rockyPlanet: { id: 'rockyPlanet', era: 'planet', cost: { resource: 'rock', amount: 100000.0 }, unlock: { type: 'resourceAtLeast', resource: 'rock', amount: 1 } },
++  firstCell: { id: 'firstCell', era: 'livingEarth', cost: { resource: 'protocell', amount: 4000000.0 }, unlock: { type: 'resourceAtLeast', resource: 'protocell', amount: 1 } },
+ };
+diff --git a/src/engine/content/resources.ts b/src/engine/content/resources.ts
+index 37095fe..078fe20 100644
+--- a/src/engine/content/resources.ts
++++ b/src/engine/content/resources.ts
+@@ -13,4 +13,20 @@ export const RESOURCES: Readonly<Record<ResourceId, Readonly<ResourceDef>>> = {
+   carbon: { id: 'carbon', era: 'stellar' },
+   oxygen: { id: 'oxygen', era: 'stellar' },
+   heavyElement: { id: 'heavyElement', era: 'stellar' },
++  darkMatter: { id: 'darkMatter', era: 'galactic' },
++  dwarfGalaxy: { id: 'dwarfGalaxy', era: 'galactic' },
++  galaxy: { id: 'galaxy', era: 'galactic' },
++  rareElement: { id: 'rareElement', era: 'galactic' },
++  dust: { id: 'dust', era: 'solar' },
++  planetesimal: { id: 'planetesimal', era: 'solar' },
++  ice: { id: 'ice', era: 'solar' },
++  protoplanet: { id: 'protoplanet', era: 'solar' },
++  magma: { id: 'magma', era: 'planet' },
++  iron: { id: 'iron', era: 'planet' },
++  rock: { id: 'rock', era: 'planet' },
++  vapor: { id: 'vapor', era: 'planet' },
++  water: { id: 'water', era: 'livingEarth' },
++  organic: { id: 'organic', era: 'livingEarth' },
++  rna: { id: 'rna', era: 'livingEarth' },
++  protocell: { id: 'protocell', era: 'livingEarth' },
+ };
+diff --git a/src/engine/content/types.ts b/src/engine/content/types.ts
+index 019a991..a6943f2 100644
+--- a/src/engine/content/types.ts
++++ b/src/engine/content/types.ts
+@@ -38,6 +38,9 @@ export interface EraDef {
+    * Big Bang.
+    */
+   cost: { resource: ResourceId; amount: DecimalSource } | null;
++  unlock?: Condition;
++  /** Multiplica la ganancia del Big Crunch si la era esta abierta. */
++  singularityFactor?: number;
+ }
+ 
+ export interface ResourceDef {
+@@ -80,7 +83,11 @@ export type UpgradeEffect =
+   /** Cada fenómeno de la era cazado desde la compra suma `perCatch` a su producción, con tope. */
+   | { type: 'phenomenonTrace'; era: EraId; perCatch: number; maxCatches: number }
+   /** Cazar un fenómeno de la era multiplica su producción por `factor` durante `seconds`. */
+-  | { type: 'phenomenonSurge'; era: EraId; factor: number; seconds: number };
++  | { type: 'phenomenonSurge'; era: EraId; factor: number; seconds: number }
++  | { type: 'merge'; generator: GeneratorId; era: EraId; first: number; step: number; bonus: number }
++  | { type: 'orbit'; inner: GeneratorId; outer: GeneratorId; boost: number; penalty: number; cooldownSeconds: number }
++  | { type: 'pressure'; fullSeconds: number; rewardSeconds: number; minFraction: number }
++  | { type: 'selfCopy'; generator: GeneratorId; era: EraId; max: number; fullSeconds: number; catchSeconds: number };
+ 
+ export interface UpgradeDef {
+   id: UpgradeId;
+@@ -133,7 +140,8 @@ export type PermanentEffect =
+    * Solo habilita contenido: el proyecto tiene `unlock: permanentOwned` de esta permanente
+    * (lo verifica content.test.ts). Las fórmulas lo ignoran.
+    */
+-  | { type: 'unlocksProject'; project: ProjectId };
++  | { type: 'unlocksProject'; project: ProjectId }
++  | { type: 'unlocksEra'; era: EraId };
+ 
+ /** Compra única en Singularidades; sobrevive al Big Crunch. */
+ export interface PermanentUpgradeDef {
+diff --git a/src/engine/content/upgrades.ts b/src/engine/content/upgrades.ts
+index 7ccb257..58f6bce 100644
+--- a/src/engine/content/upgrades.ts
++++ b/src/engine/content/upgrades.ts
+@@ -268,16 +268,317 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
+   },
+   rProcess: {
+     id: 'rProcess',
+-    era: 'planet',
++    era: 'galactic',
+     cost: { resource: 'heavyElement', amount: 60 },
+     effect: { type: 'generatorMultiplier', generator: 'supernova', factor: 2 },
+     unlock: { type: 'always' },
+   },
++  darkPull: {
++    id: 'darkPull',
++    era: 'galactic',
++    cost: { resource: 'darkMatter', amount: 400 },
++    effect: { type: 'eraTapMultiplier', era: 'galactic', factor: 3 },
++    unlock: { type: 'always' },
++  },
++  hotHalo: {
++    id: 'hotHalo',
++    era: 'galactic',
++    cost: { resource: 'darkMatter', amount: 2000 },
++    effect: { type: 'eraHeatCap', era: 'galactic', factor: 3 },
++    unlock: { type: 'upgradeOwned', upgrade: 'darkPull' },
++  },
++  quasars: {
++    id: 'quasars',
++    era: 'galactic',
++    cost: { resource: 'dwarfGalaxy', amount: 5000 },
++    effect: { type: 'phenomena', era: 'galactic' },
++    unlock: { type: 'generatorAtLeast', generator: 'dwarfGalaxy', count: 10 },
++  },
++  cosmicWeb: {
++    id: 'cosmicWeb',
++    era: 'galactic',
++    cost: { resource: 'galaxy', amount: 20000 },
++    effect: { type: 'autobuy', era: 'galactic' },
++    unlock: { type: 'generatorAtLeast', generator: 'galaxyMerger', count: 20 },
++  },
++  coldDarkMatter: {
++    id: 'coldDarkMatter',
++    era: 'galactic',
++    cost: { resource: 'darkMatter', amount: 3000 },
++    effect: { type: 'generatorMultiplier', generator: 'darkHalo', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'darkHalo', count: 5 },
++  },
++  tidalTails: {
++    id: 'tidalTails',
++    era: 'galactic',
++    cost: { resource: 'dwarfGalaxy', amount: 2000 },
++    effect: { type: 'generatorMultiplier', generator: 'dwarfGalaxy', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'dwarfGalaxy', count: 5 },
++  },
++  starburstMergers: {
++    id: 'starburstMergers',
++    era: 'galactic',
++    cost: { resource: 'galaxy', amount: 1000 },
++    effect: { type: 'generatorMultiplier', generator: 'galaxyMerger', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'galaxyMerger', count: 5 },
++  },
+   kilonova: {
+     id: 'kilonova',
++    era: 'galactic',
++    cost: { resource: 'rareElement', amount: 100 },
++    effect: { type: 'generatorMultiplier', generator: 'neutronMerger', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'neutronMerger', count: 5 },
++  },
++  galacticCannibalism: {
++    id: 'galacticCannibalism',
++    era: 'galactic',
++    cost: { resource: 'dwarfGalaxy', amount: 8000 },
++    effect: { type: 'merge', generator: 'dwarfGalaxy', era: 'galactic', first: 20, step: 10, bonus: 0.5 },
++    unlock: { type: 'generatorAtLeast', generator: 'dwarfGalaxy', count: 15 },
++  },
++  spiralArms: {
++    id: 'spiralArms',
++    era: 'galactic',
++    cost: { resource: 'galaxy', amount: 6000 },
++    effect: { type: 'generatorSynergy', source: 'galaxyMerger', target: 'stellarCollapse', perUnit: 0.02 },
++    unlock: { type: 'generatorAtLeast', generator: 'galaxyMerger', count: 10 },
++  },
++  relativisticJet: {
++    id: 'relativisticJet',
++    era: 'galactic',
++    cost: { resource: 'galaxy', amount: 15000 },
++    effect: { type: 'phenomenonSurge', era: 'galactic', factor: 2, seconds: 20 },
++    unlock: { type: 'upgradeOwned', upgrade: 'quasars' },
++  },
++  solarWind: {
++    id: 'solarWind',
++    era: 'solar',
++    cost: { resource: 'dust', amount: 400 },
++    effect: { type: 'eraTapMultiplier', era: 'solar', factor: 3 },
++    unlock: { type: 'always' },
++  },
++  solarIgnition: {
++    id: 'solarIgnition',
++    era: 'solar',
++    cost: { resource: 'dust', amount: 4000 },
++    effect: { type: 'eraHeatCap', era: 'solar', factor: 3 },
++    unlock: { type: 'upgradeOwned', upgrade: 'solarWind' },
++  },
++  comets: {
++    id: 'comets',
++    era: 'solar',
++    cost: { resource: 'planetesimal', amount: 8000 },
++    effect: { type: 'phenomena', era: 'solar' },
++    unlock: { type: 'generatorAtLeast', generator: 'accretion', count: 10 },
++  },
++  orbitalOrder: {
++    id: 'orbitalOrder',
++    era: 'solar',
++    cost: { resource: 'ice', amount: 60000 },
++    effect: { type: 'autobuy', era: 'solar' },
++    unlock: { type: 'generatorAtLeast', generator: 'iceLine', count: 20 },
++  },
++  nebulaCollapse: {
++    id: 'nebulaCollapse',
++    era: 'solar',
++    cost: { resource: 'dust', amount: 15000 },
++    effect: { type: 'generatorMultiplier', generator: 'solarNebula', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'solarNebula', count: 8 },
++  },
++  stickyDust: {
++    id: 'stickyDust',
++    era: 'solar',
++    cost: { resource: 'planetesimal', amount: 12000 },
++    effect: { type: 'generatorMultiplier', generator: 'accretion', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'accretion', count: 8 },
++  },
++  frozenGrains: {
++    id: 'frozenGrains',
++    era: 'solar',
++    cost: { resource: 'ice', amount: 8000 },
++    effect: { type: 'generatorMultiplier', generator: 'iceLine', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'iceLine', count: 8 },
++  },
++  runawayGrowth: {
++    id: 'runawayGrowth',
++    era: 'solar',
++    cost: { resource: 'protoplanet', amount: 1500 },
++    effect: { type: 'generatorMultiplier', generator: 'planetEmbryo', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'planetEmbryo', count: 8 },
++  },
++  jupiterMigration: {
++    id: 'jupiterMigration',
++    era: 'solar',
++    cost: { resource: 'planetesimal', amount: 10000 },
++    effect: { type: 'orbit', inner: 'accretion', outer: 'iceLine', boost: 2, penalty: 0.75, cooldownSeconds: 60 },
++    unlock: { type: 'generatorAtLeast', generator: 'iceLine', count: 5 },
++  },
++  nearbySupernova: {
++    id: 'nearbySupernova',
++    era: 'solar',
++    cost: { resource: 'planetesimal', amount: 40000 },
++    effect: { type: 'generatorSynergy', source: 'supernova', target: 'solarNebula', perUnit: 0.02 },
++    unlock: { type: 'generatorAtLeast', generator: 'solarNebula', count: 15 },
++  },
++  splitComet: {
++    id: 'splitComet',
++    era: 'solar',
++    cost: { resource: 'ice', amount: 30000 },
++    effect: { type: 'phenomenonEcho', era: 'solar' },
++    unlock: { type: 'upgradeOwned', upgrade: 'comets' },
++  },
++  meteorRain: {
++    id: 'meteorRain',
++    era: 'planet',
++    cost: { resource: 'magma', amount: 400 },
++    effect: { type: 'eraTapMultiplier', era: 'planet', factor: 3 },
++    unlock: { type: 'always' },
++  },
++  magmaOcean: {
++    id: 'magmaOcean',
++    era: 'planet',
++    cost: { resource: 'magma', amount: 4000 },
++    effect: { type: 'eraHeatCap', era: 'planet', factor: 3 },
++    unlock: { type: 'upgradeOwned', upgrade: 'meteorRain' },
++  },
++  meteorites: {
++    id: 'meteorites',
++    era: 'planet',
++    cost: { resource: 'iron', amount: 8000 },
++    effect: { type: 'phenomena', era: 'planet' },
++    unlock: { type: 'generatorAtLeast', generator: 'ironCore', count: 10 },
++  },
++  livingCrust: {
++    id: 'livingCrust',
++    era: 'planet',
++    cost: { resource: 'rock', amount: 150000 },
++    effect: { type: 'autobuy', era: 'planet' },
++    unlock: { type: 'generatorAtLeast', generator: 'crust', count: 15 },
++  },
++  lateAccretion: {
++    id: 'lateAccretion',
+     era: 'planet',
+-    cost: { resource: 'heavyElement', amount: 600 },
+-    effect: { type: 'generatorMultiplier', generator: 'supernova', factor: 3 },
+-    unlock: { type: 'resourceAtLeast', resource: 'heavyElement', amount: 300 },
++    cost: { resource: 'magma', amount: 6000 },
++    effect: { type: 'generatorMultiplier', generator: 'bombardment', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'bombardment', count: 5 },
++  },
++  ironCatastrophe: {
++    id: 'ironCatastrophe',
++    era: 'planet',
++    cost: { resource: 'iron', amount: 4000 },
++    effect: { type: 'generatorMultiplier', generator: 'ironCore', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'ironCore', count: 5 },
++  },
++  graniteRoots: {
++    id: 'graniteRoots',
++    era: 'planet',
++    cost: { resource: 'rock', amount: 3000 },
++    effect: { type: 'generatorMultiplier', generator: 'crust', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'crust', count: 5 },
++  },
++  outgassing: {
++    id: 'outgassing',
++    era: 'planet',
++    cost: { resource: 'vapor', amount: 1000 },
++    effect: { type: 'generatorMultiplier', generator: 'volcano', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'volcano', count: 5 },
++  },
++  plateTectonics: {
++    id: 'plateTectonics',
++    era: 'planet',
++    cost: { resource: 'iron', amount: 15000 },
++    effect: { type: 'pressure', fullSeconds: 240, rewardSeconds: 60, minFraction: 0.25 },
++    unlock: { type: 'generatorAtLeast', generator: 'ironCore', count: 10 },
++  },
++  theia: {
++    id: 'theia',
++    era: 'planet',
++    cost: { resource: 'iron', amount: 100000 },
++    effect: { type: 'generatorSynergy', source: 'bombardment', target: 'ironCore', perUnit: 0.01 },
++    unlock: { type: 'generatorAtLeast', generator: 'bombardment', count: 15 },
++  },
++  lateBombardment: {
++    id: 'lateBombardment',
++    era: 'planet',
++    cost: { resource: 'rock', amount: 60000 },
++    effect: { type: 'phenomenonTrace', era: 'planet', perCatch: 0.01, maxCatches: 25 },
++    unlock: { type: 'upgradeOwned', upgrade: 'meteorites' },
++  },
++  firstRain: {
++    id: 'firstRain',
++    era: 'livingEarth',
++    cost: { resource: 'water', amount: 400 },
++    effect: { type: 'eraTapMultiplier', era: 'livingEarth', factor: 3 },
++    unlock: { type: 'always' },
++  },
++  warmSeas: {
++    id: 'warmSeas',
++    era: 'livingEarth',
++    cost: { resource: 'water', amount: 4000 },
++    effect: { type: 'eraHeatCap', era: 'livingEarth', factor: 3 },
++    unlock: { type: 'upgradeOwned', upgrade: 'firstRain' },
++  },
++  storms: {
++    id: 'storms',
++    era: 'livingEarth',
++    cost: { resource: 'organic', amount: 8000 },
++    effect: { type: 'phenomena', era: 'livingEarth' },
++    unlock: { type: 'generatorAtLeast', generator: 'hydrothermalVent', count: 10 },
++  },
++  selfSustainingLife: {
++    id: 'selfSustainingLife',
++    era: 'livingEarth',
++    cost: { resource: 'rna', amount: 1.2e06 },
++    effect: { type: 'autobuy', era: 'livingEarth' },
++    unlock: { type: 'generatorAtLeast', generator: 'rnaWorld', count: 15 },
++  },
++  waterCycle: {
++    id: 'waterCycle',
++    era: 'livingEarth',
++    cost: { resource: 'water', amount: 6000 },
++    effect: { type: 'generatorMultiplier', generator: 'rainfall', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'rainfall', count: 5 },
++  },
++  mineralCatalysis: {
++    id: 'mineralCatalysis',
++    era: 'livingEarth',
++    cost: { resource: 'organic', amount: 6000 },
++    effect: { type: 'generatorMultiplier', generator: 'hydrothermalVent', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'hydrothermalVent', count: 5 },
++  },
++  ribozymes: {
++    id: 'ribozymes',
++    era: 'livingEarth',
++    cost: { resource: 'rna', amount: 30000 },
++    effect: { type: 'generatorMultiplier', generator: 'rnaWorld', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'rnaWorld', count: 5 },
++  },
++  lipidMembranes: {
++    id: 'lipidMembranes',
++    era: 'livingEarth',
++    cost: { resource: 'protocell', amount: 1000 },
++    effect: { type: 'generatorMultiplier', generator: 'protocell', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'protocell', count: 5 },
++  },
++  cometWater: {
++    id: 'cometWater',
++    era: 'livingEarth',
++    cost: { resource: 'water', amount: 60000 },
++    effect: { type: 'generatorSynergy', source: 'iceLine', target: 'rainfall', perUnit: 0.02 },
++    unlock: { type: 'generatorAtLeast', generator: 'rainfall', count: 10 },
++  },
++  selfCopy: {
++    id: 'selfCopy',
++    era: 'livingEarth',
++    cost: { resource: 'rna', amount: 60000 },
++    effect: { type: 'selfCopy', generator: 'rnaWorld', max: 3, fullSeconds: 600, catchSeconds: 60, era: 'livingEarth' },
++    unlock: { type: 'generatorAtLeast', generator: 'rnaWorld', count: 5 },
++  },
++  primordialSoup: {
++    id: 'primordialSoup',
++    era: 'livingEarth',
++    cost: { resource: 'organic', amount: 250000 },
++    effect: { type: 'phenomenonSurge', era: 'livingEarth', factor: 2, seconds: 20 },
++    unlock: { type: 'upgradeOwned', upgrade: 'storms' },
+   },
+ };
+diff --git a/src/engine/formulas.ts b/src/engine/formulas.ts
+index bfc07aa..eb88c39 100644
+--- a/src/engine/formulas.ts
++++ b/src/engine/formulas.ts
+@@ -192,6 +192,18 @@ function upgradeFactor(
+       return effect.era === era ? traceMultiplier(state, effect) : 1;
+     case 'phenomenonSurge':
+       return effect.era === era && surgeSecondsLeft(state, era) > 0 ? effect.factor : 1;
++    case 'merge':
++      return effect.era === era ? 1 + effect.bonus * state.stats.merges : 1;
++    case 'orbit': {
++      const inner = state.stats.orbit === 'inner';
++      if (id === effect.inner) return inner ? effect.boost : effect.penalty;
++      if (id === effect.outer) return inner ? effect.penalty : effect.boost;
++      return 1;
++    }
++    case 'selfCopy':
++      return effect.generator === id
++        ? 1 + (effect.max - 1) * Math.min(1, state.stats.copySeconds / effect.fullSeconds)
++        : 1;
+     default:
+       return 1;
+   }
+diff --git a/src/engine/mechanics.ts b/src/engine/mechanics.ts
+new file mode 100644
+index 0000000..5313290
+--- /dev/null
++++ b/src/engine/mechanics.ts
+@@ -0,0 +1,45 @@
++import { UPGRADES, type UpgradeEffect } from './content';
++import { D } from './decimal';
++import { addProduction } from './production';
++import { updateProgress } from './progress';
++import type { GameState } from './state';
++
++type Of<T extends UpgradeEffect['type']> = Extract<UpgradeEffect, { type: T }>;
++export function ownedEffect<T extends UpgradeEffect['type']>(s: GameState, type: T): Of<T> | null {
++  for (const id of s.upgrades) if (UPGRADES[id].effect.type === type) return UPGRADES[id].effect as Of<T>;
++  return null;
++}
++export function copyFullAt(s: GameState): number[] {
++  const e = ownedEffect(s, 'selfCopy');
++  return e === null ? [] : [s.stats.playTimeSeconds + e.fullSeconds - s.stats.copySeconds];
++}
++export function advanceMechanics(s: GameState, dt: number): GameState {
++  const c = ownedEffect(s, 'selfCopy');
++  const p = ownedEffect(s, 'pressure');
++  if (!c && !p) return s;
++  return { ...s, stats: { ...s.stats,
++    copySeconds: c ? Math.min(c.fullSeconds, s.stats.copySeconds + dt) : 0,
++    pressureSeconds: p ? Math.min(p.fullSeconds, s.stats.pressureSeconds + dt) : 0 } };
++}
++export function merge(s: GameState): GameState {
++  const e = ownedEffect(s, 'merge');
++  if (!e) return s;
++  const n = s.generators[e.generator];
++  if (n.lt(e.first + e.step * s.stats.merges)) return s;
++  return updateProgress({ ...s, generators: { ...s.generators, [e.generator]: n.sub(n.div(2).floor()) }, stats: { ...s.stats, merges: s.stats.merges + 1 } });
++}
++export function moveOrbit(s: GameState, to: 'inner' | 'outer'): GameState {
++  const e = ownedEffect(s, 'orbit');
++  const t = s.stats.playTimeSeconds;
++  if (!e || s.stats.orbit === to || (s.stats.orbitMovedAt !== null && t - s.stats.orbitMovedAt < e.cooldownSeconds)) return s;
++  return { ...s, stats: { ...s.stats, orbit: to, orbitMovedAt: t } };
++}
++export function releasePressure(s: GameState): GameState {
++  const e = ownedEffect(s, 'pressure');
++  if (!e) return s;
++  const f = s.stats.pressureSeconds / e.fullSeconds;
++  if (f < e.minFraction) return s;
++  const q = addProduction(s, e.rewardSeconds * f * f);
++  return updateProgress({ ...q, stats: { ...q.stats, pressureSeconds: 0 } });
++}
++export const mechD = D;
+diff --git a/src/engine/offline.ts b/src/engine/offline.ts
+index 64fa693..5bcc847 100644
+--- a/src/engine/offline.ts
++++ b/src/engine/offline.ts
+@@ -61,7 +61,7 @@ export function simulateOffline(state: GameState, seconds: number): OfflineResul
+     ...state,
+     stats: { ...state.stats, surgeEndsAt: eraCounts() },
+   };
+-  const result = tick(before, efficiency.mul(credited).toNumber());
++  const result = tick(before, efficiency.mul(credited).toNumber(), true);
+   if (result.discarded) {
+     return { state, summary: emptySummary(state, absent), discarded: true };
+   }
+diff --git a/src/engine/phenomena.ts b/src/engine/phenomena.ts
+index c1d2474..19c8010 100644
+--- a/src/engine/phenomena.ts
++++ b/src/engine/phenomena.ts
+@@ -228,7 +228,12 @@ function afterCatch(state: GameState, caught: ActivePhenomenon): GameState['stat
+       surgeEndsAt = { ...surgeEndsAt, [era]: now + effect.seconds };
+     }
+   }
+-  return { ...state.stats, echoes, phenomenonTraces, surgeEndsAt };
++  let copySeconds = state.stats.copySeconds;
++  for (const id of state.upgrades) {
++    const e = UPGRADES[id].effect;
++    if (e.type === 'selfCopy' && e.era === era) copySeconds = Math.min(e.fullSeconds, copySeconds + e.catchSeconds);
++  }
++  return { ...state.stats, echoes, phenomenonTraces, surgeEndsAt, copySeconds };
+ }
+ 
+ /**
+diff --git a/src/engine/prestige.ts b/src/engine/prestige.ts
+index 77cccb1..1be20f0 100644
+--- a/src/engine/prestige.ts
++++ b/src/engine/prestige.ts
+@@ -4,6 +4,7 @@ import {
+   CONSTANTS,
+   CONSTANT_IDS,
+   CONSTANT_LEVELS,
++  ERAS,
+   PERMANENT_UPGRADES,
+   TIERED_UPGRADES,
+   SINGULARITY_GAIN,
+@@ -22,7 +23,8 @@ export function singularityGainExact(state: GameState): Decimal {
+   return state.stats.starsProduced
+     .pow(p)
+     .mul(k)
+-    .mul(permanentFactor(state, 'singularityMultiplier'));
++    .mul(permanentFactor(state, 'singularityMultiplier'))
++    .mul(state.unlocked.eras.reduce((acc, id) => acc * (ERAS[id].singularityFactor ?? 1), 1));
+ }
+ 
+ /** Singularidades que daría un Big Crunch ahora (entero). */
+diff --git a/src/engine/sim/policy.ts b/src/engine/sim/policy.ts
+index 80e1f91..9e102cf 100644
+--- a/src/engine/sim/policy.ts
++++ b/src/engine/sim/policy.ts
+@@ -22,6 +22,7 @@ import {
+ } from '../prestige';
+ import type { ActivePhenomenon, GameState } from '../state';
+ import { tick } from '../tick';
++import { merge, moveOrbit, releasePressure } from '../mechanics';
+ 
+ /**
+  * Jugador simulado codicioso (lo usan playthrough.test.ts, el simulador y la guardia de balance).
+@@ -110,6 +111,9 @@ export function playStep(
+   // mejora, no su efecto (el efecto real es para el jugador de carne y hueso, que no compra a
+   // cada segundo).
+   s = autobuyStep(buyEverything(s));
++  if (!process.env.NOMERGE) s = merge(s);
++  s = moveOrbit(s, s.generators.iceLine.gte(25) ? 'outer' : 'inner');
++  if (s.stats.pressureSeconds >= 240) s = releasePressure(s);
+   const result = tick(s, dtSeconds);
+   if (result.discarded) throw new Error('tick discarded');
+   // Cada fenómeno visible se caza o no por su cuenta (cazar uno no cambia a los demás).
+diff --git a/src/engine/sim/simulate.ts b/src/engine/sim/simulate.ts
+index 65256cd..09037d8 100644
+--- a/src/engine/sim/simulate.ts
++++ b/src/engine/sim/simulate.ts
+@@ -1,6 +1,10 @@
+ import {
+   GENERATOR_IDS,
+   PHENOMENON,
++  ERAS,
++  PERMANENT_UPGRADES,
++  PERMANENT_UPGRADE_IDS,
++  PROJECTS,
+   type ConstantId,
+   type EraId,
+   type MilestoneId,
+@@ -8,7 +12,10 @@ import {
+   type TieredUpgradeId,
+ } from '../content';
+ import { simulateOffline } from '../offline';
+-import { igniteBigBang } from '../actions';
++import { igniteBigBang, nextEra } from '../actions';
++import { isConditionMet } from '../conditions';
++import { D } from '../decimal';
++import { resourceRatePerSecond } from '../formulas';
+ import { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from '../prestige';
+ import { progressEvents } from '../progress';
+ import { constantLevels, createInitialState, tieredLevels, type GameState } from '../state';
+@@ -22,7 +29,8 @@ import {
+ } from './policy';
+ 
+ /** El proyecto que termina el MVP (y la simulación). */
+-const FINAL_PROJECT: ProjectId = 'rockyPlanet';
++const FINAL_PROJECT: ProjectId = 'firstCell';
++const ETA_CRUNCH = Number(process.env.ETA ?? 2700);
+ /** Crunchea cuando la tasa de Singularidades/s cae por debajo de esta fracción de su pico. */
+ export const CRUNCH_RATE_DROP = 0.95;
+ /** Tolerancia relativa para considerar que dos universos duraron y dieron lo mismo. */
+@@ -121,7 +129,17 @@ export interface SimReport {
+  * universo hasta comprarlo, en vez de crunchear).
+  */
+ export function considersCrunch(state: GameState): boolean {
+-  return canBigCrunch(state) && !state.unlocked.projects.includes(FINAL_PROJECT);
++  if (!canBigCrunch(state)) return false;
++  // Crunchea solo si lo ganado paga algo nuevo y la era siguiente no esta cerca.
++  const purse = state.prestige.singularities.add(singularityGain(state));
++  const left = PERMANENT_UPGRADE_IDS.filter((id) => !state.prestige.permanentUpgrades.includes(id));
++  if (!left.some((id) => purse.gte(PERMANENT_UPGRADES[id].cost))) return false;
++  const next = nextEra(state);
++  const { cost, unlock } = next === null ? { cost: PROJECTS[FINAL_PROJECT].cost, unlock: undefined } : ERAS[next];
++  if (unlock && !isConditionMet(state, unlock)) return true;
++  const rate = resourceRatePerSecond(state, cost!.resource);
++  const eta = D(cost!.amount).sub(state.resources[cost!.resource]).div(rate.max(1e-9)).toNumber();
++  return eta > ETA_CRUNCH;
+ }
+ 
+ /** Regla del pico: actualiza el pico o decide crunchear cuando la tasa cae. */
+diff --git a/src/engine/state.ts b/src/engine/state.ts
+index 4ba0966..45aa048 100644
+--- a/src/engine/state.ts
++++ b/src/engine/state.ts
+@@ -116,6 +116,11 @@ export interface GameState {
+     phenomenonTraces: Readonly<Record<EraId, number>>;
+     /** Cuándo termina el brote de cada era (tiempo de juego); 0 si no hubo. */
+     surgeEndsAt: Readonly<Record<EraId, number>>;
++    merges: number;
++    orbit: 'inner' | 'outer';
++    orbitMovedAt: number | null;
++    pressureSeconds: number;
++    copySeconds: number;
+   };
+   prestige: PrestigeState;
+   /** false hasta detonar el Big Bang (prólogo); el Big Crunch lo vuelve a false. */
+@@ -186,6 +191,11 @@ export function createInitialState(): GameState {
+       echoes: [],
+       phenomenonTraces: eraCounts(),
+       surgeEndsAt: eraCounts(),
++      merges: 0,
++      orbit: 'inner',
++      orbitMovedAt: null,
++      pressureSeconds: 0,
++      copySeconds: 0,
+     },
+     prestige: createInitialPrestige(),
+     bigBangDone: false,
+diff --git a/src/engine/tick.ts b/src/engine/tick.ts
+index 5be7b92..1a067d1 100644
+--- a/src/engine/tick.ts
++++ b/src/engine/tick.ts
+@@ -4,6 +4,7 @@ import { addProduction } from './production';
+ import { updateProgress } from './progress';
+ import type { GameState } from './state';
+ import { isStateValid } from './validate';
++import { advanceMechanics, copyFullAt } from './mechanics';
+ 
+ export { addProduction } from './production';
+ 
+@@ -17,18 +18,22 @@ export interface TickResult {
+  * Produce durante `dt` y deja el reloj al final. Si un brote termina adentro, parte el paso en
+  * ese instante: el resultado no depende del tamaño del paso.
+  */
+-function produce(state: GameState, dt: number): GameState {
++function produce(state: GameState, dt: number, frozen: boolean): GameState {
+   const start = state.stats.playTimeSeconds;
+   const end = start + dt;
+   const cuts = ERA_IDS.map((era) => state.stats.surgeEndsAt[era])
++    .concat(frozen ? [] : copyFullAt(state))
+     .filter((at) => at > start && at < end)
+     .sort((a, b) => a - b);
+   let s = state;
+   let from = start;
+   for (const to of [...cuts, end]) {
+     // El último tramo, sin cortes, es `dt` exacto (no `end - start`, que arrastra redondeo).
+-    const produced = addProduction(s, cuts.length === 0 ? dt : to - from);
+-    s = { ...produced, stats: { ...produced.stats, playTimeSeconds: to } };
++    const span = cuts.length === 0 ? dt : to - from;
++    const mid = frozen ? s : advanceMechanics(s, span / 2);
++    const produced = addProduction(mid, span);
++    s = frozen ? produced : advanceMechanics(produced, span / 2);
++    s = { ...s, stats: { ...s.stats, playTimeSeconds: to } };
+     from = to;
+   }
+   return s;
+@@ -39,12 +44,12 @@ function produce(state: GameState, dt: number): GameState {
+  * con un salto mayor se descarta el visible y se reprograma el próximo desde el final (sin
+  * fenómenos offline ni en segundo plano).
+  */
+-export function tick(state: GameState, dtSeconds: number): TickResult {
++export function tick(state: GameState, dtSeconds: number, frozen = false): TickResult {
+   if (!state.bigBangDone) return { state, discarded: false };
+   if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) {
+     return { state, discarded: false };
+   }
+-  const produced = produce(state, dtSeconds);
++  const produced = produce(state, dtSeconds, frozen);
+   const next = advancePhenomena(
+     updateProgress({
+       ...produced,

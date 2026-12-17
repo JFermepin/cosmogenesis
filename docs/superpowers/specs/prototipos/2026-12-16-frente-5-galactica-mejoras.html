@@ -1,0 +1,119 @@
+<style>
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:14px 0}
+.opt{border:2px solid #7774;border-radius:14px;padding:12px;cursor:pointer}
+.opt.selected{border-color:#e0b860}
+canvas{width:100%;max-width:280px;aspect-ratio:108/156;image-rendering:pixelated;border-radius:12px;background:#04100f;display:block;margin:0 auto 10px}
+.opt p{margin:4px 0;font-size:14px}.opt h3{margin:4px 0}button.b{margin-top:6px;padding:6px 14px;border-radius:8px;border:0;background:#1a6f7c;color:#fff;cursor:pointer}
+</style>
+<h2>Galáctica: la estela corregida</h2>
+<p class="subtitle">Una galaxia se fusiona cada 8 segundos. La estela pasa por donde pasó la galaxia y termina de caer después que ella.</p>
+<div class="row">
+<div class="opt"><canvas data-v="0"></canvas><h3>Canibalismo solo</h3><button class="b" onclick="rebuy(0)">Comprar de nuevo</button></div>
+<div class="opt"><canvas data-v="6"></canvas><h3>Las tres juntas</h3><p>Satélites, brazos con cunas rosas y chorros.</p><button class="b" onclick="rebuy(6)">Comprar de nuevo</button></div></div>
+<script>
+const chosen=[1,2,1];const born=[0,0,0,0,0,0,0];
+function rebuy(i){born[i]=performance.now()}
+function pick(el,row){chosen[row]=el.dataset.choice.endsWith('B')?2:1;rebuy(6);el.parentNode.querySelectorAll('.opt').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');
+  if(window.brainstorm&&brainstorm.choice)brainstorm.choice(el.dataset.choice)}
+const FS=`precision highp float;
+uniform float t;uniform vec3 up;uniform float born;uniform float qOn;float tint=0.;float sur=0.;
+const vec2 R=vec2(108.,156.);
+float bayer2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float smallGal(vec2 d,float a,float size,float incl){
+  d=rot(a)*d;d.y/=incl;float r=length(d)/size;
+  return .95*exp(-r*r*5.)+.5*exp(-r*1.9);}
+float stars(vec2 c){float s=h(floor(c));return s>.991?.35+.35*sin(t*(.6+s)+s*900.):0.;}
+float on(float u,float k){return abs(u-k)<.5?born:0.;}
+vec2 orbit(float a,float rad,float i){vec2 o=vec2(cos(a)*46.,sin(a)*(25.+i*9.))*rad;return rot(-.55+i*.75)*o;}
+// Posición del satélite hace "ago" segundos: la estela une sus posiciones pasadas reales.
+vec2 sat(float f,float ago,float cu,float eat){
+  float x=eat*clamp((cu-ago-3.)/3.5,0.,1.);
+  return orbit((t-ago)*.16+f*2.2+2.6*x*x*x,1.-x*x,f);}
+float big(vec2 p){
+  vec2 C=vec2(54.,74.);vec2 d=rot(.42)*(p-C);
+  vec2 q=vec2(d.x,d.y/.36);float r=length(q);
+  vec2 s=rot(-t*.07)*q;
+  float clump=.55+1.5*noise(s*.13)*noise(s*.31+9.);
+  float arms=max(on(up.y,1.),on(up.y,2.));
+  float ph=2.*atan(q.y,q.x+.001)-4.6*log(max(r,1.)/6.)+t*.25;
+  float arm=pow(.5+.5*cos(ph),2.5)*smoothstep(7.,15.,r);
+  float disk=.72*exp(-r/24.)*clump;
+  disk=mix(disk,.95*exp(-r/34.)*clump*(.22+1.15*arm)*smoothstep(62.,40.,r),arms);
+  float v=.05+.07*noise(p*.04+t*.02)+disk;
+  v+=.85*exp(-dot(d,d*vec2(1.,2.2))/110.);
+  float lane=exp(-pow((d.y-3.2-.0016*d.x*d.x)/1.7,2.))*smoothstep(50.,18.,abs(d.x));
+  v*=1.-.72*lane*(1.-.5*arms);
+  float knots=on(up.y,2.)*smoothstep(.45,.8,arm)*smoothstep(.56,.72,noise(s*.22+31.))*smoothstep(56.,40.,r);
+  tint=max(tint,knots);v+=.3*knots;
+  // Canibalismo
+  float cu=fract(t/8.)*8.,fall=smoothstep(4.,6.6,cu),hit=smoothstep(6.4,6.7,cu)*(1.-smoothstep(6.7,8.,cu));
+  float tail=0.;float cA=on(up.x,1.),cB=on(up.x,2.);
+  if(cA>0.)for(int i=0;i<3;i++){float f=float(i);float n=floor(t/8.);
+    float eat=abs(mod(n,3.)-f)<.5?1.:0.;float back=abs(mod(n-1.,3.)-f)<.5?smoothstep(0.,2.5,cu):1.;
+    vec2 prev=p-C-sat(f,0.,cu,eat);
+    v+=cA*back*(1.-eat*smoothstep(6.45,6.6,cu))*.95*smallGal(prev,t*.16+f*2.2,3.4+f*.7,.6);
+    for(int k=1;k<15;k++){float g=float(k);float ago=g*.05+g*g*.022;
+      vec2 e=p-C-sat(f,ago,cu,eat);vec2 ab=e-prev;
+      float m=clamp(-dot(prev,ab)/max(dot(ab,ab),.01),0.,1.);vec2 c=prev+ab*m;
+      float gone=eat*smoothstep(6.45,6.6,cu-ago);float w=1.1+g*.13;
+      tail=max(tail,back*(1.-gone)*.5*(1.-g/15.)*exp(-dot(c,c)/(w*w)));prev=e;}}
+  v+=cA*tail;
+  if(cB>0.){for(int i=0;i<2;i++){float f=float(i);vec2 e=rot(-.75+f*1.5)*(p-C);
+    float a=atan(e.y/(20.+f*5.),e.x/(47.-f*5.));float l=length(vec2(e.x/(47.-f*5.),e.y/(20.+f*5.)));
+    float arc=smoothstep(-.35,.5,cos(a-2.-f*2.4-t*.05));
+    v+=cB*arc*exp(-pow((l-1.-.05*sin(a*2.))/.055,2.))*(.28+.35*noise(vec2(a*9.-t*.5,f))+.45*hit);}}
+  v+=max(cA,cB)*hit*.75*exp(-length(p-C)/13.);
+  // Chorro
+  float y=abs(d.y),jA=on(up.z,1.),jB=on(up.z,2.);
+  if(jA>0.){float w=.75+y*.028;float L=30.+30.*sur;
+    v+=jA*exp(-pow(d.x/w,2.))*smoothstep(3.,8.,y)*smoothstep(L+6.,L-12.,y)*(.34+.5*sur+.16*sin(y*.5-t*4.));}
+  if(jB>0.){float g=1.+.28*sur;vec2 e=vec2(d.x/(13.*g),(y-21.*g)/(18.*g));float l=length(e);
+    v+=jB*(smoothstep(1.05,.85,l)*(.10+.16*sur)*(.5+noise(d*.16+t*.15))+exp(-pow((l-.93)/.08,2.))*(.15+.3*sur)*(.4+noise(d*.2-t*.2)));}
+  v+=sur*.14*exp(-length(p-C)/22.);
+  return v;}
+// Cuásar: sombra negra, disco fino inclinado y arco de luz por encima.
+void quasar(vec2 p,vec2 c,float life,inout float v){
+  if(life<=0.)return;
+  vec2 d=rot(-.25)*(p-c);float r=length(d);
+  float k=life*(.85+.15*sin(t*5.));
+  v*=1.-.9*life*exp(-pow(r/17.,4.));
+  float disk=exp(-pow(d.y/1.3,2.))*exp(-pow(d.x/10.,4.));
+  float arc=exp(-pow((r-5.6)/1.,2.))*(d.y<0.?1.:.45);
+  float hole=smoothstep(4.9,3.9,r)*step(1.6,abs(d.y));
+  v=max(v,k*max(disk,.9*arc))*(1.-hole*life);
+  v+=.16*k*exp(-r/7.)*(1.-hole);}
+void main(){
+  vec2 cell=floor(vec2(gl_FragCoord.x,R.y-gl_FragCoord.y));vec2 p=cell+.5;float v;
+  float n=floor(t/10.),u=fract(t/10.)*10.;
+  sur=qOn*smoothstep(4.,4.3,u)*(1.-smoothstep(4.8,9.5,u));
+  v=big(p)+stars(cell);
+  float life=qOn*smoothstep(.6,1.6,u)*step(u,4.);
+  vec2 qc=vec2(mod(n,2.)<.5?30.:78.,mod(n,3.)<.5?36.:(mod(n,3.)<1.5?118.:60.));
+  quasar(p,qc,life,v);tint*=1.-life*exp(-pow(length(p-qc)/17.,4.));
+  if(qOn>0.&&u>4.&&u<5.){float k=u-4.;v+=1.1*(1.-k)*exp(-length(p-qc)/(4.+16.*k));}
+  v=clamp(v,0.,.999);
+  float th=bayer2(.5*cell)*.25+bayer2(cell)+.03125;
+  float s=v*5.99,l=floor(s);if(fract(s)>th)l+=1.;l=min(l,5.);
+  vec3 c=vec3(.016,.055,.07);
+  if(l>.5)c=vec3(.035,.14,.19);if(l>1.5)c=vec3(.08,.28,.35);
+  if(l>2.5)c=vec3(.25,.50,.50);if(l>3.5)c=vec3(.88,.72,.38);if(l>4.5)c=vec3(1.,.95,.78);
+  if(tint>th)c=l>3.5?vec3(1.,.66,.78):vec3(.82,.28,.52);
+  gl_FragColor=vec4(c,1.);}`;
+const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+const views=[...document.querySelectorAll('canvas')].map((cv)=>{const i=+cv.dataset.v;
+  cv.width=108;cv.height=156;const g=cv.getContext('webgl',{preserveDrawingBuffer:true});
+  const pr=g.createProgram();
+  for(const [k,s] of [[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);
+    if(!g.getShaderParameter(o,g.COMPILE_STATUS))document.body.insertAdjacentHTML('beforeend','<pre>'+g.getShaderInfoLog(o)+'</pre>');g.attachShader(pr,o)}
+  g.linkProgram(pr);g.useProgram(pr);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());
+  g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+  g.enableVertexAttribArray(0);g.bindAttribLocation(pr,0,'a');const l=g.getAttribLocation(pr,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+  return {g,t:g.getUniformLocation(pr,'t'),u:g.getUniformLocation(pr,'up'),b:g.getUniformLocation(pr,'born'),q:g.getUniformLocation(pr,'qOn'),i}});
+const T0=performance.now()-(+(new URLSearchParams(location.search).get("t0")||0))*1000;
+function draw(now){const t=(now-T0)/1000;for(const v of views){v.g.uniform1f(v.t,t);const i=v.i,k=i%2+1,r=i>>1,U=i==6?chosen:[r==0?k:0,r==1?k:0,r==2?k:0];v.g.uniform3f(v.u,...U);v.g.uniform1f(v.b,Math.min(1,Math.max(0,(now-born[i])/1200)));v.g.uniform1f(v.q,i>=4?1:0);v.g.drawArrays(v.g.TRIANGLES,0,3)}requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script>

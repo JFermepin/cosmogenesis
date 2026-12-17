@@ -1,0 +1,90 @@
+<style>
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:14px 0}
+.opt{border:2px solid #7774;border-radius:14px;padding:12px;cursor:pointer}
+.opt.selected{border-color:#e0b860}
+canvas{width:100%;max-width:280px;aspect-ratio:108/156;image-rendering:pixelated;border-radius:12px;background:#04100f;display:block;margin:0 auto 10px}
+.opt p{margin:4px 0;font-size:14px}.opt h3{margin:4px 0}
+</style>
+<h2>Era galáctica: ¿qué fondo te gusta más?</h2>
+<p class="subtitle">Tocá una opción para elegirla. Cada tanto se enciende un cuásar: es el fenómeno de la era, igual en las tres. Las mejoras todavía no están.</p>
+<div class="row">
+<div class="opt" data-choice="galactica-A" onclick="pick(this)"><canvas></canvas><h3>A · Campo profundo</h3><p>Muchas galaxias chicas a distintas distancias, como en las fotos del Hubble.</p></div>
+<div class="opt" data-choice="galactica-B" onclick="pick(this)"><canvas></canvas><h3>B · La gran galaxia</h3><p>Una sola galaxia enorme que gira, vista de costado, con su franja de polvo.</p></div>
+<div class="opt" data-choice="galactica-C" onclick="pick(this)"><canvas></canvas><h3>C · Lente gravitatoria</h3><p>Un halo de materia oscura invisible en el centro curva la luz de las galaxias de atrás.</p></div>
+</div>
+<script>
+function pick(el){document.querySelectorAll('.opt').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');
+  if(window.brainstorm&&brainstorm.choice)brainstorm.choice(el.dataset.choice)}
+const FS=`precision highp float;
+uniform float t;uniform float mode;
+const vec2 R=vec2(108.,156.);
+float bayer2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float smallGal(vec2 d,float a,float size,float incl){
+  d=rot(a)*d;d.y/=incl;float r=length(d)/size;
+  return .95*exp(-r*r*5.)+.5*exp(-r*1.9);}
+float field(vec2 p){
+  float v=.05+.09*noise(p*.045+t*.02);
+  for(int i=0;i<18;i++){float f=float(i);
+    float z=h(vec2(f,3.));
+    vec2 c=vec2(mod(h(vec2(f,1.))*R.x+t*(.25+z*.6),R.x+24.)-12.,mod(fract(f*.618+.13)*R.y,R.y));
+    v+=(.35+.65*z)*smallGal(p-c,h(vec2(f,5.))*3.14+t*.03,2.+z*z*9.,.28+.6*h(vec2(f,7.)));}
+  return v;}
+float stars(vec2 c){float s=h(floor(c));return s>.991?.35+.35*sin(t*(.6+s)+s*900.):0.;}
+float big(vec2 p){
+  vec2 d=rot(.42)*(p-vec2(54.,74.));
+  vec2 q=vec2(d.x,d.y/.3);float r=length(q);
+  vec2 s=rot(-t*.07)*q;
+  float clump=.55+.75*noise(s*.13)*noise(s*.31+9.)*2.;
+  float v=.05+.07*noise(p*.04+t*.02);
+  v+=.72*exp(-r/24.)*clump;
+  v+=.85*exp(-dot(d,d*vec2(1.,2.2))/110.);
+  float lane=exp(-pow((d.y-3.2-.0016*d.x*d.x)/1.7,2.))*smoothstep(50.,18.,abs(d.x));
+  return v*(1.-.72*lane);}
+// Cuásar: sombra negra, disco fino inclinado y arco de luz por encima.
+void quasar(vec2 p,vec2 c,float life,inout float v){
+  if(life<=0.)return;
+  vec2 d=rot(-.25)*(p-c);float r=length(d);
+  float k=life*(.85+.15*sin(t*5.));
+  v*=1.-.9*life*exp(-pow(r/17.,4.));
+  float disk=exp(-pow(d.y/1.3,2.))*exp(-pow(d.x/10.,4.));
+  float arc=exp(-pow((r-5.6)/1.,2.))*(d.y<0.?1.:.45);
+  float hole=smoothstep(4.9,3.9,r)*step(1.6,abs(d.y));
+  v=max(v,k*max(disk,.9*arc))*(1.-hole*life);
+  v+=.16*k*exp(-r/7.)*(1.-hole);}
+void main(){
+  vec2 cell=floor(vec2(gl_FragCoord.x,R.y-gl_FragCoord.y));vec2 p=cell+.5;float v;
+  if(mode<.5)v=field(p);
+  else if(mode<1.5)v=big(p)+stars(cell);
+  else{vec2 d=p-vec2(54.,76.);float r=length(d);
+    vec2 src=vec2(54.,76.)+d*(1.-27.*27./max(r*r,60.));
+    v=field(mod(src,R));
+    v*=smoothstep(8.,27.,r)*.75+.25;v+=.10*exp(-pow((r-27.)/7.,2.));}
+  float n=floor(t/7.),u=fract(t/7.)*7.;
+  float life=smoothstep(.8,1.8,u)*(1.-smoothstep(3.5,6.2,u));
+  vec2 qc=vec2(mod(n,2.)<.5?30.:78.,mod(n,3.)<.5?36.:(mod(n,3.)<1.5?118.:60.));
+  quasar(p,qc,life,v);
+  v=clamp(v,0.,.999);
+  float th=bayer2(.5*cell)*.25+bayer2(cell)+.03125;
+  float s=v*5.99,l=floor(s);if(fract(s)>th)l+=1.;l=min(l,5.);
+  vec3 c=vec3(.016,.055,.07);
+  if(l>.5)c=vec3(.035,.14,.19);if(l>1.5)c=vec3(.08,.28,.35);
+  if(l>2.5)c=vec3(.25,.50,.50);if(l>3.5)c=vec3(.88,.72,.38);if(l>4.5)c=vec3(1.,.95,.78);
+  gl_FragColor=vec4(c,1.);}`;
+const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+const views=[...document.querySelectorAll('canvas')].map((cv,i)=>{
+  cv.width=108;cv.height=156;const g=cv.getContext('webgl',{preserveDrawingBuffer:true});
+  const pr=g.createProgram();
+  for(const [k,s] of [[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);
+    if(!g.getShaderParameter(o,g.COMPILE_STATUS))document.body.insertAdjacentHTML('beforeend','<pre>'+g.getShaderInfoLog(o)+'</pre>');g.attachShader(pr,o)}
+  g.linkProgram(pr);g.useProgram(pr);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());
+  g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+  g.enableVertexAttribArray(0);g.bindAttribLocation(pr,0,'a');const l=g.getAttribLocation(pr,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+  return {g,t:g.getUniformLocation(pr,'t'),m:g.getUniformLocation(pr,'mode'),i}});
+const T0=performance.now()-2500;
+function draw(now){const t=(now-T0)/1000;for(const v of views){v.g.uniform1f(v.t,t);v.g.uniform1f(v.m,v.i);v.g.drawArrays(v.g.TRIANGLES,0,3)}requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script>
