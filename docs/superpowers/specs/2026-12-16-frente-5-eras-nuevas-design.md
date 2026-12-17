@@ -172,6 +172,50 @@ Siguen las reglas del frente 1: 10 s visibles, cuatro cuadrantes, 22 s de produc
 
 ## 5. Visual
 
+### Estilo: más densidad y profundidad
+
+Decidido por el autor el 17/12/2026, con la maqueta `prototipos/2026-12-17-estilo-galactica.html` (la Galáctica en tres versiones, con botones de fusión, de entrada a la era y de tamaño de píxel, y un medidor de costo). El autor quería más definición y profundidad, como la opción C "Desde adentro" de la Solar, sin perder la estética: los mismos colores, el tramado, el píxel gordo y las escenas ya aprobadas.
+
+**Enfoques considerados:**
+
+- A: el estilo actual, con píxel de 4 dp y escenas planas.
+- **B, elegido: el mismo encuadre de cada escena aprobada, pero con perspectiva real y píxel de 3 dp.**
+- C: una cámara metida dentro de la escena, como la opción C de la Solar. Impacta más, pero su fondo cargado compite con los fenómenos y las mejoras, y cuesta más. Sus planos se usan cuando la cámara viaja.
+- Píxel de 2 dp: descartado. Cuesta cuatro veces más y se pierde el píxel gordo.
+
+**Costo medido** en la maqueta, sin contar las partículas. Es el fondo de pantalla entera, comparado con la era estelar completa de hoy, que es el límite del spec. Se midió en la GPU de una PC; en el celular la proporción puede cambiar.
+
+|           | 4 dp | 3 dp | 2 dp |
+| --------- | ---- | ---- | ---- |
+| A, actual | ×1,2 | —    | —    |
+| B         | ×1,3 | ×2,1 | ×4,2 |
+| C         | ×1,6 | ×2,6 | ×5,4 |
+
+La profundidad cuesta poco; lo caro es la densidad. Por eso existe el ajuste de calidad de más abajo.
+
+#### Reglas del estilo
+
+1. **La perspectiva es la base de las cuatro escenas, no un efecto aparte.** Cada escena tiene una cámara real (distancia, elevación, giro y foco) y está hecha de cosas con lugar en 3D: planos, capas con espesor y objetos. Los objetos se tapan entre sí (el polvo cruza delante del núcleo, la Luna pasa por delante y por detrás del planeta), cambian de tamaño con la distancia y producen paralaje. La cámara tiene un vaivén lento, de un ciclo cada 25–40 s. Con movimiento reducido queda quieta.
+2. **Las mejoras, las mecánicas, los fenómenos y las transiciones también usan la cámara:** la onda de una fusión recorre el plano del disco en perspectiva, Júpiter cambia de tamaño al pasar a la órbita de afuera, y las grietas y los cráteres siguen la curva del globo. Las transiciones son viajes de cámara: alejarse, entrar o rodear. Los planos "desde adentro" de la opción C aparecen en esos viajes y en momentos fuertes, como fusionar o liberar la presión.
+3. **La cámara nunca saca a un fenómeno de su lugar.** Los fenómenos siguen en coordenadas de pantalla, con su radio de toque de 64 dp, y se dibujan encima de la escena con su foso. El vaivén solo mueve el fondo.
+4. **Se conserva la estética:** la misma paleta de 6 niveles por era, el tramado Bayer, el píxel cuadrado sin suavizar, los fenómenos de la sección 4 y las variantes de la tabla de Referencia. Lo que cambia es el detalle y la profundidad, no el dibujo.
+5. **Las escenas se escriben en unidades del mundo, no en celdas.** El píxel solo decide con cuánto detalle se muestra la escena: una misma escena tiene que verse igual de compuesta a 4 dp o a 3 dp, como en la maqueta (`p = (cell + 0,5) · dp / 4`). Lo que depende de una sola celda (estrellas sueltas, destellos) ajusta su cantidad a la densidad, para que el cielo no se llene más con píxeles más chicos.
+6. **El tamaño de píxel va por programa.** Las eras viejas siguen en 4 dp hasta el pulido final, y las cuatro nuevas usan el nivel de calidad. En una disolución entre programas, cada escena se dibuja en su propia superficie, con su tamaño de píxel, y se componen como dice "Técnica". Las partículas y los puntos usan el tamaño de píxel de la escena en la que están.
+
+#### Ajuste de calidad gráfica
+
+| Nivel | Píxel de las eras nuevas | Fondo  | Costo aproximado contra la estelar |
+| ----- | ------------------------ | ------ | ---------------------------------- |
+| Alta  | 3 dp                     | 60 fps | ×2,1                               |
+| Media | 3 dp                     | 30 fps | ~×1 por segundo                    |
+| Baja  | 4 dp                     | 30 fps | ~×0,65 por segundo                 |
+
+- Partículas, toques e interfaz van siempre a 60 fps. Durante una transición el fondo se redibuja en cada cuadro, como hoy, en todos los niveles.
+- **Automático por defecto.** En cada sesión, el juego mide los primeros ~10 s de escena (con el mismo criterio que el medidor de Ajustes) y, si el p95 del cuadro supera 18,2 ms, baja un nivel. Nunca sube solo durante la sesión. **[decisión mía]** Recuerda el último nivel bueno del dispositivo y arranca ahí.
+- En Ajustes, "Calidad gráfica" ofrece Automática, Alta, Media y Baja, con textos en `es.json` y `en.json`. El nivel elegido se guarda con los ajustes, no con la partida.
+- `PERF_BUDGET` deja de ser una constante: es el punto de partida, y el nivel de calidad elige `pixelDp` y `bgFps`.
+- **El A55 decide el nivel por defecto, no si el estilo es viable.** Si ni Baja le alcanza, primero se recortan las octavas de ruido y las capas del disco, y después los segmentos de las estelas (ver "Técnica").
+
 ### Referencia
 
 Las maquetas están en `prototipos/2026-12-16-frente-5-*.html`, con su GLSL adentro. Incluyen variantes descartadas: valen solo las de esta tabla.
@@ -229,7 +273,7 @@ Duran lo mismo que las actuales, se pueden saltear, y con movimiento reducido so
 - El segundo programa se compila al entrar a la era estelar, al cargar una partida más avanzada o al pedir una vista previa que lo use. Nunca en el primer cuadro de una transición de era.
 - Se respetan las reglas del frente 2 para SkSL y para el reloj periódico de 1.200 s. Las maquetas usan tiempo corrido: hay que convertir sus frecuencias.
 - El `hash` con `sin` de las maquetas pierde precisión en GPU móviles: se usa el del shader actual.
-- **Fluidez:** se mide en el Galaxy A55 con el medidor de Ajustes, con todas las mejoras compradas. Ninguna escena nueva puede rendir peor que la era estelar completa. Si no llega, se recortan primero las octavas de ruido y los segmentos de la estela.
+- **Fluidez:** se mide en el Galaxy A55 con el medidor de Ajustes, con todas las mejoras compradas, en los tres niveles de calidad. En **Media**, ninguna escena nueva puede rendir peor que la era estelar completa; Alta queda para los teléfonos que la sostengan. Si no llega, se recortan primero las octavas de ruido y las capas del disco, y después los segmentos de la estela. El medidor suma un selector de nivel de calidad.
 
 ### Ajustes > Ver animaciones
 
@@ -286,7 +330,7 @@ Medido en el prototipo con el perfil base (caza 1 de 2 fenómenos):
 - **Engine (TDD):** cada mecánica en sus bordes (19 y 20 unidades, 24,9 % y 25 %, 59 y 60 s); la autocopia da lo mismo en un paso largo que en muchos cortos, también cruzando el techo y un brote; pausa offline; reseteo en el Big Crunch; la Era solar no se abre sin el Disco, ni siquiera con recursos; ganancia de Singularidades por era; la memoria cósmica no toca el primer universo ni la era más lejana.
 - **Contenido:** cada generador gasta un recurso que alguien produce; ids de capas, fenómenos, sonidos y textos completos para las 7 eras, verificados por recorrido y no con listas a mano.
 - **Persistencia:** v3 con `planet` sola, con el proyecto comprado y con el Disco; ida y vuelta de los campos nuevos; valores corruptos.
-- **Visual:** compilan los dos programas; el orden y la cantidad de uniformes; periodicidad del reloj; con los bloques en 0 las tres primeras escenas quedan idénticas a hoy; los lugares de los fenómenos caen donde corresponde; movimiento reducido.
+- **Visual:** compilan los dos programas; cada escena nueva da la misma composición en 4 y 3 dp (unidades del mundo); el nivel automático baja con cuadros lentos y nunca sube solo; los fenómenos no se mueven con el vaivén de la cámara; el orden y la cantidad de uniformes; periodicidad del reloj; con los bloques en 0 las tres primeras escenas quedan idénticas a hoy; los lugares de los fenómenos caen donde corresponde; movimiento reducido.
 - **UI:** estados de cada tarjeta, fila de la era bloqueada, etiquetas accesibles.
 - **Cierre:** `npx jest --no-cache`, `npx tsc --noEmit`, `npm run balance`, revisión con `opus` y prueba en el celular.
 
@@ -295,7 +339,7 @@ Medido en el prototipo con el perfil base (caza 1 de 2 fenómenos):
 En dos partes, cada una jugable y con su prueba en el celular:
 
 1. **Engine, contenido, guardado, textos, controles y balance.** Mientras tanto las cuatro eras usan la escena actual del planeta con su propia paleta, y sus fenómenos se dibujan como la nube estelar, para que se puedan ver y cazar. El autor ya puede jugar las eras y opinar sobre el ritmo.
-2. **Escenas, mejoras visibles, fenómenos, transiciones y sonido.** Primero la arquitectura de dos programas con la Galáctica completa, medida en el celular, y después las otras tres.
+2. **Escenas, mejoras visibles, fenómenos, transiciones y sonido**, con el estilo de la sección 5. Primero la arquitectura de dos programas, el tamaño de píxel por programa y el ajuste de calidad, con la Galáctica completa, medida en el celular en los tres niveles. Después las otras tres.
 
 ## Para el frente 6 (final)
 
@@ -307,4 +351,4 @@ En dos partes, cada una jugable y con su prueba en el celular:
 Recordarle al autor dos cosas que pidió ver con el juego terminado:
 
 1. Si Nucleosíntesis y Estelar suman una mecánica propia, en un frente aparte.
-2. Si se hace un repaso gráfico de todas las eras: un poco más de densidad de píxeles y un estilo más 3D, como la opción C "Desde adentro" de la Solar, sin perder la identidad.
+2. Ya decidido (17/12/2026): las tres eras viejas pasan al estilo de la sección 5 en el pulido final, con escenas en unidades del mundo, perspectiva y el ajuste de calidad. Recordarle que ese trabajo sigue pendiente.

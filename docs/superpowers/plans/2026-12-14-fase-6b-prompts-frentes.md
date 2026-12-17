@@ -195,12 +195,12 @@ desde la parte 2; las tres eras viejas se actualizan en el pulido final. Al term
 Cosmogenesis, Fase 6b, frente 5 (eras nuevas), parte 2: plan. Rama `fase-6b`, con la parte 1 ya integrada y
 probada en el celular. Leé `CLAUDE.md` y el spec aprobado
 `docs/superpowers/specs/2026-12-16-frente-5-eras-nuevas-design.md` (secciones 4, 5, 9 y 10, y el apartado de
-estilo que dejó el chat 4c-0). No hace falta rediseñar: las maquetas elegidas están en
+estilo que dejó el chat 4c-0: perspectiva real en todo, píxel de 3 dp por programa y ajuste de calidad automático). No hace falta rediseñar: las maquetas elegidas están en
 `docs/superpowers/specs/prototipos/2026-12-16-frente-5-*.html`.
 
 Tarea: `superpowers:writing-plans` para las escenas, las mejoras visibles, los fenómenos, las transiciones y las
-vistas previas de Ajustes de las cuatro eras nuevas. Los sonidos quedan fuera: tienen su propia etapa. Primero la arquitectura de dos programas SkSL
-con la Galáctica completa, con una parada para que yo mida la fluidez en el celular; después las otras tres.
+vistas previas de Ajustes de las cuatro eras nuevas. Los sonidos quedan fuera: tienen su propia etapa. Primero la arquitectura de dos programas SkSL,
+el píxel por programa y el ajuste de calidad, con la Galáctica completa, con una parada para que yo mida la fluidez en el celular; después las otras tres.
 Entregá el plan como parches de git verificados tarea por tarea, igual que en la parte 1.
 
 Provisorio que dejó la parte 1 y hay que reemplazar: `SCENE_IDS` (las cuatro eras usan la escena 3), las paletas
@@ -309,7 +309,7 @@ Después del último chat de ejecución: `superpowers:verification-before-comple
 Se atienden al final de la fase, todos juntos, con el OK del autor:
 
 - **Reajuste general de textos (pedido del autor):** hay cosas que no se entienden o quedan ambiguas. Se hace con el juego y el progreso completos.
-- **Gráficos de las tres eras viejas:** llevarlas al estilo que se elija en el chat 4c-0.
+- **Gráficos de las tres eras viejas:** llevarlas al estilo decidido en el chat 4c-0 (spec del frente 5, sección 5, "Estilo"): escenas en unidades del mundo, perspectiva real con cámara, píxel según el nivel de calidad. Hasta entonces quedan en 4 dp.
 - **Frente 5, parte 1, textos:** "galaxias enanas" es el nombre del recurso y del generador, y la tarjeta Fusionar cuenta generadores; "Fusión galáctica" (generador) se parece a "Fusionar" (acción); "Memoria planetaria" (permanente) se parece a "Memoria cósmica"; las permanentes nuevas nombran eras que no se vieron.
 - **Frente 5, parte 1, interfaz (ver en el frente 7):** las tarjetas de mecánicas se ven en todas las eras y tapan los generadores; la órbita en espera solo suena al tocar el otro lado; un doble toque en Fusionar puede fusionar dos veces; la fila de la Era solar cerrada no muestra el costo; la presión llena no da señal ni avisa que se pausa con el juego cerrado; la entrada en cascada se repite entre tarjetas y generadores.
 - **Frente 5, parte 1, balance (ver en el frente 3):** `LADDER_ERAS` (`src/engine/sim/arc.ts`) solo vigila las tres primeras eras.
@@ -320,5 +320,5 @@ Se atienden al final de la fase, todos juntos, con el OK del autor:
 - **Frente 2, menores:** el anuncio del brote suena tarde si empieza fuera de la pantalla principal; constantes duplicadas entre el shader y TS (1,05, 2,6, centros de cúmulos); `validate.ts` no acota las trazas a `maxCatches`.
 - **Dependencias:** `npx expo-doctor` marca 8 paquetes con versión de parche desactualizada (`npx expo install --check`).
 - **Recordárselo al autor al cerrar el frente 5:** Nucleosíntesis y Estelar no tienen mecánica propia (las cuatro eras nuevas sí: fusionar, órbita, presión, crecimiento propio; la cuántica tiene "Al rojo vivo"). Quiere ver cómo queda el juego y decidir si les suma una en un frente aparte.
-- **Recordárselo al autor al cerrar el frente 5:** evaluar (quizás en un frente aparte) un repaso gráfico de todas las eras: un poco más de densidad de píxeles, sin perder la identidad, y un estilo más 3D como la opción C "Desde adentro" del fondo de la Era solar, que le gustó mucho (maqueta `2026-12-16-frente-5-solar-escena.html` en `specs/prototipos/`).
+- **Recordárselo al autor al cerrar el frente 5:** el repaso gráfico de las tres eras viejas ya está decidido (estilo B a 3 dp, con perspectiva; maqueta `2026-12-17-estilo-galactica.html`) y queda para esta etapa.
 - **Ajustes del autor** tras sus pruebas en el celular: se listan al llegar a esta etapa.
