@@ -207,6 +207,11 @@ describe('checkTargets', () => {
     );
   });
 
+  it('flags the end out of time', () => {
+    const failures = checkTargets([{ name: 'base', report: fakeReport({ finalAt: 9 * 3600 }) }]);
+    expect(failures).toContain('base: end at 9.00 h (target 5–8)');
+  });
+
   it('explains a stalled base profile instead of a missing end time', () => {
     const failures = checkTargets([{ name: 'base', report: stalledReport(1.4, 3) }]);
     const end = failures.find((f) => f.includes('end'));

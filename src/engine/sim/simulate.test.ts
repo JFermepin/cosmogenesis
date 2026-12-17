@@ -6,12 +6,13 @@ import {
   UPGRADES_BY_ERA,
 } from '../content';
 import { D, type DecimalSource } from '../decimal';
-import { buyPermanentUpgrade } from '../prestige';
+import { buyPermanentUpgrade, canBigCrunch, singularityGain } from '../prestige';
 import { constantLevels } from '../state';
 import { eraResources, makeState, type StateOverrides } from '../testing';
 import {
   CRUNCH_RATE_DROP,
   DEFAULT_DT,
+  NEAR_GOAL_SECONDS,
   STALL_TOLERANCE,
   crunchChanges,
   crunchCheck,
@@ -46,6 +47,19 @@ describe('considersCrunch', () => {
       prestige: { permanentUpgrades: [...PERMANENT_UPGRADE_IDS] },
     });
     expect(considersCrunch(s)).toBe(false);
+  });
+
+  it('does not crunch when the gain is too small for the upgrades still missing', () => {
+    const poor = makeState({ ...farFromSolar, starsProduced: D(10) });
+    const { permanentUpgrades } = poor.prestige;
+    const missing = PERMANENT_UPGRADE_IDS.filter((id) => !permanentUpgrades.includes(id));
+    expect(canBigCrunch(poor)).toBe(true);
+    expect(missing.length).toBeGreaterThan(0);
+    for (const id of missing) {
+      expect(singularityGain(poor).toNumber()).toBeLessThan(Number(PERMANENT_UPGRADES[id].cost));
+    }
+    expect(secondsToGoal(poor)).toBeGreaterThan(NEAR_GOAL_SECONDS);
+    expect(considersCrunch(poor)).toBe(false);
   });
 
   it('does not crunch with the next era already affordable', () => {
@@ -187,7 +201,7 @@ describe('crunchChanges', () => {
 
 describe('simulate', () => {
   // Corrida corta compartida: alcanza para cruzar varios crunches reales (con el contenido
-  // actual, con G = 2, el final llega a ~5 h). La corrida completa hasta el
+  // actual, el perfil base llega al final a ~6,1 h). La corrida completa hasta el
   // final la cubre la guardia de balance. dt = 10 desvía los tiempos ~1% (ver SimOptions.dt), no la estructura que se
   // verifica acá, y ahorra algo de tiempo. G = 2 ejercita las constantes activas desde el
   // segundo universo.
@@ -200,7 +214,7 @@ describe('simulate', () => {
 
   it('stops at the horizon without reaching the end or stalling', () => {
     expect(report.stalled).toBe(false);
-    // El final cae a ~5 h: con este horizonte la corrida termina por tiempo.
+    // El final cae a ~6,1 h en el perfil base: con este horizonte la corrida termina por tiempo.
     expect(report.totalSeconds).toBeLessThanOrEqual(OPTIONS.maxHours * 3600);
     expect(report.finalAt).toBeNull();
   });
