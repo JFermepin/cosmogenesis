@@ -27,6 +27,11 @@ export interface PrestigeState {
   /** Cantidad de Big Crunches (number: contador, no valor del juego). */
   crunches: number;
   /**
+   * Orden de la era más lejana abierta en un universo ya cerrado (0: ninguno). Se graba en el Big
+   * Crunch y no baja: de acá sale la memoria cósmica.
+   */
+  furthestEra: number;
+  /**
    * Segundos jugados en total, entre universos: tiempo activo más el offline acreditado.
    * number: metadato, no valor del juego.
    */
@@ -156,6 +161,7 @@ export function createInitialPrestige(): PrestigeState {
     singularities: D(0),
     totalSingularities: D(0),
     crunches: 0,
+    furthestEra: 0,
     lifetimeSeconds: 0,
     constants: { active: constantLevels(), pending: constantLevels() },
     unlockedConstants: [],

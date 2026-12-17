@@ -69,7 +69,7 @@ function stripV2Fields(envelope: Record<string, any>): void {
 }
 
 /**
- * Campos del frente 2 (la versión sigue en 3): un guardado anterior no los trae y se completan con
+ * Campos de los frentes 2 y 5: un guardado anterior no los trae y se completan con
  * su valor por defecto.
  */
 function stripIdentityFields(envelope: Record<string, any>): void {
@@ -80,6 +80,8 @@ function stripIdentityFields(envelope: Record<string, any>): void {
     expect(stats[key]).toEqual(NO_ERA);
     delete stats[key];
   }
+  expect(envelope.state.prestige.furthestEra).toBe(0);
+  delete envelope.state.prestige.furthestEra;
   for (const p of stats.phenomena ?? []) {
     expect(p.echo).toBe(false);
     delete p.echo;

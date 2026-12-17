@@ -3,6 +3,7 @@ import {
   CONSTANT_IDS,
   CONSTANT_LEVELS,
   D,
+  ERAS,
   ERA_IDS,
   GENERATOR_IDS,
   MILESTONES,
@@ -77,6 +78,7 @@ export interface SerializedState {
     singularities: string;
     totalSingularities: string;
     crunches: number;
+    furthestEra: number;
     lifetimeSeconds: number;
     constants: { active: Levels; pending: Levels };
     unlockedConstants: string[];
@@ -137,6 +139,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         singularities: str(prestige.singularities),
         totalSingularities: str(prestige.totalSingularities),
         crunches: prestige.crunches,
+        furthestEra: prestige.furthestEra,
         lifetimeSeconds: prestige.lifetimeSeconds,
         constants: {
           active: { ...prestige.constants.active },
@@ -337,6 +340,12 @@ function countOrZero(raw: unknown): number {
   return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? raw : 0;
 }
 
+/** La era más lejana de otros universos: un orden que no existe vuelve a 0 (sin memoria cósmica). */
+function furthest(raw: unknown): number {
+  const order = countOrZero(raw);
+  return order <= ERAS[ERA_IDS[ERA_IDS.length - 1]].order ? order : 0;
+}
+
 function levels(raw: unknown): Levels {
   const source = isRecord(raw) ? raw : {};
   return Object.fromEntries(
@@ -382,6 +391,7 @@ function decodePrestige(raw: unknown): GameState['prestige'] {
     singularities,
     totalSingularities: total.lt(singularities) ? singularities : total,
     crunches: crunches as number,
+    furthestEra: furthest(raw.furthestEra),
     lifetimeSeconds: seconds(raw.lifetimeSeconds),
     constants: { active: constantsActive, pending: lock(levels(constants.pending)) },
     unlockedConstants,

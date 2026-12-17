@@ -7,6 +7,7 @@ export { GENERATORS } from './generators';
 export { UPGRADES } from './upgrades';
 export { PROJECTS } from './projects';
 export {
+  COSMIC_MEMORY_FACTOR,
   GENERATOR_THRESHOLDS,
   PHENOMENA_SEEN_LIMIT,
   PHENOMENON,

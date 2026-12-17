@@ -4,6 +4,8 @@ import { D, snapDecimal, type Decimal, type DecimalSource } from './decimal';
 import {
   ARCHETYPES,
   CONSTANTS,
+  COSMIC_MEMORY_FACTOR,
+  ERAS,
   ERA_IDS,
   CONSTANT_IDS,
   GENERATORS,
@@ -197,6 +199,11 @@ function upgradeFactor(
   }
 }
 
+/** Memoria cósmica de la era: lo que multiplica su producción (1 si todavía no se superó). */
+export function cosmicMemory(state: GameState, era: EraId): number {
+  return ERAS[era].order < state.prestige.furthestEra ? COSMIC_MEMORY_FACTOR : 1;
+}
+
 export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal {
   const era = GENERATORS[id].era;
   const fromUpgrades = state.upgrades.reduce(
@@ -207,7 +214,8 @@ export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal 
     .mul(permanentGeneratorMultiplier(state, id))
     .mul(constantFactor(state, id, 'generatorRate'))
     .mul(thresholdMultiplier(state, id))
-    .mul(archetypeGeneratorFactor(state, id));
+    .mul(archetypeGeneratorFactor(state, id))
+    .mul(cosmicMemory(state, era));
 }
 
 export function productionPerSecond(state: GameState, id: GeneratorId): Decimal {

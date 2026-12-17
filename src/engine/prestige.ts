@@ -4,6 +4,7 @@ import {
   CONSTANTS,
   CONSTANT_IDS,
   CONSTANT_LEVELS,
+  ERAS,
   PERMANENT_UPGRADES,
   TIERED_UPGRADES,
   SINGULARITY_GAIN,
@@ -16,13 +17,24 @@ import { permanentFactor } from './formulas';
 import { updateProgress } from './progress';
 import { createInitialState, type GameState, type PrestigeState } from './state';
 
+/** Producto de los `singularityFactor` de las eras abiertas en este universo. */
+function eraSingularityFactor(state: GameState): number {
+  return state.unlocked.eras.reduce((acc, id) => acc * (ERAS[id].singularityFactor ?? 1), 1);
+}
+
+/** Orden de la era más lejana abierta, contando los universos ya cerrados. */
+function furthestEra(state: GameState): number {
+  return Math.max(state.prestige.furthestEra, ...state.unlocked.eras.map((id) => ERAS[id].order));
+}
+
 /** k · producido^p · multiplicadores, sin redondear (el simulador mide tasas con esto). */
 export function singularityGainExact(state: GameState): Decimal {
   const { k, p } = SINGULARITY_GAIN;
   return state.stats.starsProduced
     .pow(p)
     .mul(k)
-    .mul(permanentFactor(state, 'singularityMultiplier'));
+    .mul(permanentFactor(state, 'singularityMultiplier'))
+    .mul(eraSingularityFactor(state));
 }
 
 /** Singularidades que daría un Big Crunch ahora (entero). */
@@ -54,6 +66,7 @@ export function bigCrunch(state: GameState): GameState {
     singularities: prestige.singularities.add(gain),
     totalSingularities: prestige.totalSingularities.add(gain),
     crunches: prestige.crunches + 1,
+    furthestEra: furthestEra(state),
     constants: { active: { ...prestige.constants.pending }, pending: prestige.constants.pending },
     // La foto del arquetipo: se evalúa con las constantes desbloqueadas ahora, al empezar.
     activeArchetype: archetypeFor(prestige.constants.pending, prestige.unlockedConstants),
@@ -127,7 +140,7 @@ export function canBuyPermanentUpgrade(state: GameState, id: PermanentUpgradeId)
 export function buyPermanentUpgrade(state: GameState, id: PermanentUpgradeId): GameState {
   if (!canBuyPermanentUpgrade(state, id)) return state;
   const { singularities, permanentUpgrades } = state.prestige;
-  // Como las demás acciones: lo que la permanente desbloquea (p. ej. el planeta) aparece ya.
+  // Como las demás acciones: lo que la permanente desbloquea (p. ej. la Era solar) vale ya.
   return updateProgress(
     withPrestige(state, {
       singularities: spend(singularities, PERMANENT_UPGRADES[id].cost),

@@ -13,6 +13,7 @@ import {
   type UpgradeId,
 } from './content';
 import { canAfford, spend } from './afford';
+import { isConditionMet } from './conditions';
 import { updateProgress } from './progress';
 import { bulkCost, hasUpgradeEffect, maxAffordable, projectCost, tapGains } from './formulas';
 import type { Decimal } from './decimal';
@@ -154,9 +155,15 @@ export function nextEra(state: GameState): EraId | null {
   return null;
 }
 
+/** Si la era pide algo además de su costo (`EraDef.unlock`) y todavía no se cumple. */
+export function isEraLocked(state: GameState, id: EraId): boolean {
+  const { unlock } = ERAS[id];
+  return unlock !== undefined && !isConditionMet(state, unlock);
+}
+
 export function canBuyEra(state: GameState, id: EraId): boolean {
   const cost = ERAS[id].cost;
-  if (cost === null || nextEra(state) !== id) return false;
+  if (cost === null || nextEra(state) !== id || isEraLocked(state, id)) return false;
   return canAfford(state.resources[cost.resource], cost.amount);
 }
 

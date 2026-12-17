@@ -1,4 +1,4 @@
-import { PHENOMENON, PHENOMENON_ECHO, PHENOMENON_SLOTS } from './content';
+import { ERAS, ERA_IDS, PHENOMENON, PHENOMENON_ECHO, PHENOMENON_SLOTS } from './content';
 import { D } from './decimal';
 import { createInitialState, type GameState } from './state';
 import { makeState } from './testing';
@@ -39,6 +39,17 @@ describe('isStateValid', () => {
     const base = createInitialState();
     expect(isStateValid({ ...base, stats: { ...base.stats, playTimeSeconds: NaN } })).toBe(false);
     expect(isStateValid({ ...base, stats: { ...base.stats, playTimeSeconds: -1 } })).toBe(false);
+  });
+
+  it('rejects a furthest era that does not exist', () => {
+    const base = createInitialState();
+    const withFurthest = (furthestEra: number) => ({
+      ...base,
+      prestige: { ...base.prestige, furthestEra },
+    });
+    const last = ERAS[ERA_IDS[ERA_IDS.length - 1]].order;
+    for (const bad of [-1, 1.5, NaN, last + 1]) expect(isStateValid(withFurthest(bad))).toBe(false);
+    expect(isStateValid(withFurthest(last))).toBe(true);
   });
 
   it('rejects an invalid lifetime', () => {

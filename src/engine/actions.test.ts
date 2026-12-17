@@ -1,6 +1,7 @@
 import { D, type Decimal } from './decimal';
 import {
   ERAS,
+  ERA_IDS,
   GENERATORS,
   PROJECTS,
   PROLOGUE_TAPS,
@@ -34,6 +35,7 @@ import {
   canBuyUpgrade,
   canRedHotBurst,
   igniteBigBang,
+  isEraLocked,
   nextEra,
   prologueTaps,
   redHotBurst,
@@ -336,6 +338,26 @@ describe('buyEra', () => {
     const next = buyEra(s, 'nucleosynthesis');
     expect(next.unlocked.eras).toEqual(['quantum', 'nucleosynthesis']);
     expect(next.resources[cost.resource].eq(D(cost.amount).mul(2))).toBe(true);
+  });
+
+  it('a locked era cannot be bought, however rich, until its permanent upgrade is owned', () => {
+    const rich = makeState({ era: 'galactic', resources: { rareElement: 1e12 } });
+    expect(nextEra(rich)).toBe('solar');
+    expect(isEraLocked(rich, 'solar')).toBe(true);
+    expect(canBuyEra(rich, 'solar')).toBe(false);
+    expect(buyEra(rich, 'solar')).toBe(rich);
+    const withDisk = makeState({
+      era: 'galactic',
+      resources: { rareElement: 1e12 },
+      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+    });
+    expect(isEraLocked(withDisk, 'solar')).toBe(false);
+    expect(buyEra(withDisk, 'solar').unlocked.eras).toContain('solar');
+  });
+
+  it('only the solar era has a lock', () => {
+    const s = makeState();
+    expect(ERA_IDS.filter((id) => isEraLocked(s, id))).toEqual(['solar']);
   });
 
   it('cannot buy an era it cannot afford, out of order, twice or the first one', () => {

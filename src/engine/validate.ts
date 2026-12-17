@@ -2,6 +2,7 @@ import {
   ARCHETYPE_IDS,
   CONSTANT_IDS,
   CONSTANT_LEVELS,
+  ERAS,
   ERA_IDS,
   PERMANENT_UPGRADE_IDS,
   PHENOMENA_SEEN_LIMIT,
@@ -14,6 +15,9 @@ import {
 } from './content';
 import { isValidDecimal, type Decimal } from './decimal';
 import type { ActivePhenomenon, GameState, PendingEcho } from './state';
+
+/** El orden de la última era del contenido. */
+const LAST_ERA_ORDER = ERAS[ERA_IDS[ERA_IDS.length - 1]].order;
 
 function allValidAndNonNegative(values: Decimal[]): boolean {
   return values.every((v) => isValidDecimal(v) && v.gte(0));
@@ -138,6 +142,9 @@ export function isStateValid(state: GameState): boolean {
     prestige.lifetimeSeconds >= 0 &&
     Number.isInteger(prestige.crunches) &&
     prestige.crunches >= 0 &&
+    Number.isInteger(prestige.furthestEra) &&
+    prestige.furthestEra >= 0 &&
+    prestige.furthestEra <= LAST_ERA_ORDER &&
     levelsValid(prestige.constants.active) &&
     levelsValid(prestige.constants.pending) &&
     knownUniqueIds(prestige.unlockedConstants, CONSTANT_IDS) &&

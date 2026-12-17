@@ -552,3 +552,18 @@ describe('frente 1 fields', () => {
     expect(loaded!.state.prestige.autobuyOff).toEqual(['quantum']);
   });
 });
+
+describe('furthestEra', () => {
+  it('round-trips, and loads as 0 when missing or out of range', () => {
+    const state = makeState({ prestige: { furthestEra: 4, crunches: 1 } });
+    expect(decodeSave(rawSave(state))!.state.prestige.furthestEra).toBe(4);
+    for (const bad of [undefined, null, -1, 2.5, '4', 99]) {
+      const envelope = rawSave(state);
+      envelope.state.prestige.furthestEra = bad;
+      const loaded = decodeSave(envelope);
+      expect(loaded).not.toBeNull();
+      expect(loaded!.state.prestige.furthestEra).toBe(0);
+      expect(loaded!.state.prestige.crunches).toBe(1);
+    }
+  });
+});

@@ -3,12 +3,14 @@ import {
   CONSTANTS,
   CONSTANT_IDS,
   CONSTANT_LEVELS,
+  ERAS,
   ERA_IDS,
   PERMANENT_UPGRADES,
   SINGULARITY_GAIN,
   TIERED_UPGRADES,
+  type EraId,
 } from './content';
-import { buyEra, igniteBigBang } from './actions';
+import { buyEra, canBuyEra, igniteBigBang } from './actions';
 import { generatorMultiplier } from './formulas';
 import { progressEvents } from './progress';
 import {
@@ -22,6 +24,7 @@ import {
   constantUnlockStatus,
   setPendingConstant,
   singularityGain,
+  singularityGainExact,
   unlockConstant,
 } from './prestige';
 import { constantLevels, createInitialState, type PrestigeState } from './state';
@@ -332,6 +335,38 @@ describe('buyPermanentUpgrade', () => {
   it('keeps the total singularities (it is a statistic)', () => {
     const s = rich(1e6, { totalSingularities: D(1e6) });
     expect(buyPermanentUpgrade(s, 'quantumFoam').prestige.totalSingularities.eq(1e6)).toBe(true);
+  });
+});
+
+describe('singularities of the new eras', () => {
+  const gainAt = (era: EraId) => singularityGainExact(makeState({ era, starsProduced: 1e6 }));
+
+  it('the first three eras do not change the gain', () => {
+    expect(gainAt('nucleosynthesis').eq(gainAt('stellar'))).toBe(true);
+  });
+
+  it('each new era open multiplies it by its factor, and they accumulate', () => {
+    const base = gainAt('stellar');
+    let expected = D(1);
+    for (const era of ['galactic', 'solar', 'planet', 'livingEarth'] as const) {
+      expected = expected.mul(ERAS[era].singularityFactor!);
+      expect(gainAt(era).div(base).toNumber()).toBeCloseTo(expected.toNumber(), 9);
+    }
+    expect(expected.toNumber()).toBeCloseTo(5.0625, 9);
+  });
+});
+
+describe('buying the protoplanetary disk', () => {
+  it('opens the way to the solar era right away', () => {
+    const s = makeState({
+      era: 'galactic',
+      resources: { rareElement: ERAS.solar.cost!.amount },
+      prestige: { singularities: D(PERMANENT_UPGRADES.protoplanetaryDisk.cost) },
+    });
+    expect(canBuyEra(s, 'solar')).toBe(false);
+    const next = buyPermanentUpgrade(s, 'protoplanetaryDisk');
+    expect(next.prestige.permanentUpgrades).toEqual(['protoplanetaryDisk']);
+    expect(canBuyEra(next, 'solar')).toBe(true);
   });
 });
 

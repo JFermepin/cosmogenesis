@@ -18,6 +18,12 @@ export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> = 
 };
 
 /**
+ * Memoria cósmica: lo que multiplica la producción de las eras anteriores a la más lejana que se
+ * abrió en un universo ya cerrado. Rehacer lo conocido lleva minutos, no una hora.
+ */
+export const COSMIC_MEMORY_FACTOR = 5;
+
+/**
  * Fenómenos al azar: cada uno llega por su cuenta. `intervalSeconds` es la espera media (la
  * mejora de frecuencia la multiplica); la espera real es exponencial, acotada a
  * [`minDelaySeconds`, `maxDelayFactor` × media]. El primero de cada universo llega a los
