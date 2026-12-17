@@ -21,6 +21,7 @@ describe('sceneInputFrom', () => {
       intensity: 0,
       planetFormed: false,
       layers: [],
+      features: [],
       phenomena: [],
       traces: 0,
       surge: null,
@@ -133,5 +134,33 @@ describe('scene of the upgrades with identity', () => {
     expect(sameSceneInput(a, { ...a, surge: { ...surge, endsAt: 120 } })).toBe(false);
     expect(sameSceneInput(a, { ...a, surge: null })).toBe(false);
     expect(sameSceneInput(a, { ...a, traces: a.traces + 1 })).toBe(false);
+  });
+});
+
+describe('sceneInputFrom features', () => {
+  /** Una partida en la galáctica con estas unidades. */
+  const galactic = (generators: Record<string, number>) => {
+    const s = makeState({ bigBangDone: true, generators });
+    const eras = ['quantum', 'nucleosynthesis', 'stellar', 'galactic'] as const;
+    return { ...s, unlocked: { ...s.unlocked, eras: [...eras] } };
+  };
+
+  it('reads the units of each generator of a new era, up to 100', () => {
+    const state = galactic({ darkHalo: 7, dwarfGalaxy: 250.6, neutronMerger: 3 });
+    const input = sceneInputFrom(state, flags);
+    expect(input.era).toBe('galactic');
+    expect(input.features).toEqual([7, 100, 0, 3]);
+  });
+
+  it('is empty in the old eras', () => {
+    const state = makeState({ bigBangDone: true, generators: { supernova: 4 } });
+    expect(sceneInputFrom(state, flags).features).toEqual([]);
+  });
+
+  it('a new unit changes the scene input', () => {
+    const a = sceneInputFrom(galactic({ darkHalo: 7 }), flags);
+    const b = sceneInputFrom(galactic({ darkHalo: 8 }), flags);
+    expect(sameSceneInput(a, b)).toBe(false);
+    expect(sameSceneInput(a, { ...a, features: [...a.features] })).toBe(true);
   });
 });

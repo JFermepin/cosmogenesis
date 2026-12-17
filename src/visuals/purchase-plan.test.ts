@@ -1,5 +1,6 @@
 import { D, createInitialState } from '@/engine';
 import { actorsFor, specialsFor } from './actors';
+import { FEATURE_SPOTS } from './deep-features';
 import { MAX_HIDDEN_UNITS, planPurchase } from './purchase-plan';
 
 describe('planPurchase', () => {
@@ -47,5 +48,25 @@ describe('planPurchase in bulk', () => {
     );
     const big = planPurchase('fluctuation', D(0), D(500), 'quantum')!;
     expect(big.hide.length).toBeLessThanOrEqual(MAX_HIDDEN_UNITS + 1);
+  });
+});
+
+describe('planPurchase in the new eras', () => {
+  it('flies to the feature of the generator and hides it until it lands', () => {
+    const plan = planPurchase('dwarfGalaxy', D(3), D(4), 'galactic')!;
+    expect(plan.hide).toEqual(['feature:dwarfGalaxy']);
+    expect(plan.target).toEqual(FEATURE_SPOTS.dwarfGalaxy);
+    expect(plan.threshold).toBeNull();
+  });
+
+  it('still celebrates a threshold, with no special actor', () => {
+    const plan = planPurchase('darkHalo', D(9), D(10), 'galactic')!;
+    expect(plan.threshold).toBe(10);
+    expect(plan.hide).toEqual(['feature:darkHalo']);
+  });
+
+  it('a purchase of an older era seen from a new one only flies (no actor, no feature)', () => {
+    const plan = planPurchase('supernova', D(3), D(4), 'galactic')!;
+    expect(plan.hide).toEqual([]);
   });
 });

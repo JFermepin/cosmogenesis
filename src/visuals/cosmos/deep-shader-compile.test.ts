@@ -8,7 +8,10 @@ import type { CanvasKit, RuntimeEffect } from 'canvaskit-wasm';
 import { PALETTES } from '../palettes';
 import { DEEP_SKSL, DEEP_TURN } from './deep-shader';
 import {
+  BOOST_P_AT,
   CLEAR_OLD_SCENE,
+  FEAT_A_AT,
+  LAYER_UNIFORM_AT,
   COSMOS_SKSL,
   DEEP_A_AT,
   DEEP_UNIFORM_COUNT,
@@ -70,6 +73,8 @@ function uniforms(era: EraId, world: number, scale: number, count = DEEP_UNIFORM
   if (count === DEEP_UNIFORM_COUNT) {
     u[DEEP_A_AT] = scale;
     u[DEEP_A_AT + 1] = 7;
+    u[DEEP_A_AT + 2] = 1;
+    u[DEEP_A_AT + 3] = 1;
   }
   return u;
 }
@@ -144,13 +149,14 @@ describe('DEEP_SKSL compiled by Skia', () => {
 
   it('maps its pixels to world cells with deepA.x (3 dp pixels over 4 dp cells)', () => {
     // El mismo mundo de 40 celdas: con píxel de mundo (40 px) o con píxel de 3/4 de celda (53 px).
-    const coarse = lightCenter(draw(deep!, uniforms('galactic', 40, 1), 40), 40);
-    const fine = lightCenter(draw(deep!, uniforms('galactic', 40, 0.75), 53), 53);
+    // La solar tiene la luz concentrada (el Sol): su centro de luz marca dónde cae el mundo.
+    const coarse = lightCenter(draw(deep!, uniforms('solar', 40, 1), 40), 40);
+    const fine = lightCenter(draw(deep!, uniforms('solar', 40, 0.75), 53), 53);
     // La luz queda en el mismo lugar del mundo: en píxeles finos, 4/3 más lejos del origen.
     expect(Math.abs(fine.x * 0.75 - coarse.x)).toBeLessThan(1);
     expect(Math.abs(fine.y * 0.75 - coarse.y)).toBeLessThan(1);
     // Sin la escala, el mismo dibujo en 53 px quedaría corrido 1/3 (más de 4 celdas).
-    const unscaled = lightCenter(draw(deep!, uniforms('galactic', 40, 1), 53), 53);
+    const unscaled = lightCenter(draw(deep!, uniforms('solar', 40, 1), 53), 53);
     expect(Math.abs(unscaled.x * 0.75 - coarse.x)).toBeGreaterThan(2);
   });
 
@@ -201,5 +207,97 @@ describe('the dissolve between programs', () => {
     const u = uniforms('galactic', 40, 1);
     u[8] = CLEAR_OLD_SCENE;
     expect(alphas(draw(deep!, u, 40)).solid).toBe(1600);
+  });
+});
+
+describe('the galactic scene', () => {
+  const W = 60;
+  const at = (time: number, set: (u: number[]) => void = () => {}) => {
+    const u = uniforms('galactic', W, 1);
+    u[DEEP_A_AT + 1] = time;
+    // Ninguna capa: la escena de layerB.x no es la galáctica.
+    u[LAYER_UNIFORM_AT + 4] = -9;
+    set(u);
+    return draw(deep!, u, W);
+  };
+  const differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
+  /** Píxeles de los dos niveles más altos de la paleta (dorado y blanco). */
+  const bright = (px: number[]) => {
+    const pal = paletteOf('galactic').map((c) => Math.round(c * 255));
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (
+        [4, 5].some(
+          (k) => Math.abs(px[i] - pal[k * 3]) <= 1 && Math.abs(px[i + 1] - pal[k * 3 + 1]) <= 1,
+        )
+      )
+        n++;
+    }
+    return n;
+  };
+
+  it('is complete with nothing bought: a lit core among darker levels', () => {
+    const px = at(30);
+    expect(bright(px)).toBeGreaterThan(20);
+    expect(bright(px)).toBeLessThan((W * W) / 4);
+    const levels = new Set<string>();
+    for (let i = 0; i < px.length; i += 4) levels.add(px.slice(i, i + 3).join());
+    expect(levels.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('galaxyMerger grows and lights the core', () => {
+    const none = at(30);
+    const full = at(30, (u) => (u[FEAT_A_AT + 2] = 1));
+    expect(bright(full)).toBeGreaterThan(bright(none));
+  });
+
+  it('darkHalo and dwarfGalaxy change the scene, neutronMerger lights flashes on the disk', () => {
+    const none = at(30);
+    expect(
+      differ(
+        none,
+        at(30, (u) => (u[FEAT_A_AT] = 1)),
+      ),
+    ).toBeGreaterThan(40);
+    expect(
+      differ(
+        none,
+        at(30, (u) => (u[FEAT_A_AT + 1] = 1)),
+      ),
+    ).toBeGreaterThan(20);
+    // Algún destello en algún momento de su ciclo.
+    let flashes = 0;
+    for (const t of [30.3, 31.1, 32.4, 35.6, 40.2]) {
+      flashes += differ(
+        at(t),
+        at(t, (u) => (u[FEAT_A_AT + 3] = 1)),
+      );
+    }
+    expect(flashes).toBeGreaterThan(10);
+  });
+
+  it('a purchase pulse lights its feature for a moment', () => {
+    expect(
+      differ(
+        at(30),
+        at(30, (u) => (u[BOOST_P_AT + 2] = 1)),
+      ),
+    ).toBeGreaterThan(20);
+  });
+
+  it('draws the gold dust of rProcess only on the galactic scene', () => {
+    const gold = (scene: number) =>
+      at(30, (u) => {
+        u[LAYER_UNIFORM_AT + 4] = scene;
+        u[LAYER_UNIFORM_AT + 7] = 1;
+      });
+    expect(differ(at(30), gold(SCENE_IDS.galactic))).toBeGreaterThan(10);
+    expect(gold(SCENE_IDS.solar)).toEqual(at(30));
+  });
+
+  it('moves with the clock and loops with it: every sine turns whole times in the period', () => {
+    expect(differ(at(30), at(31))).toBeGreaterThan(20);
+    // Al dar la vuelta no hay salto: a lo sumo unos píxeles por el redondeo de sin con ángulos grandes.
+    expect(differ(at(0), at(LAYER_TIME_PERIOD))).toBeLessThan(10);
   });
 });

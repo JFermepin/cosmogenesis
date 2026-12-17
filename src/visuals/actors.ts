@@ -1,4 +1,5 @@
 import { GENERATORS_BY_ERA, type EraId, type GameState, type GeneratorId } from '@/engine';
+import { isDeepEra } from './deep-features';
 import { THRESHOLDS, type Threshold } from './celebrations';
 
 export const MAX_ACTORS = 70;
@@ -103,6 +104,8 @@ export function actorsFor(
   owned: OwnedGenerators,
   specials: readonly SpecialRef[],
 ): Actor[] {
+  // En las eras nuevas cada generador hace crecer un rasgo de la escena: no hay actores sueltos.
+  if (isDeepEra(era)) return [];
   const generators = GENERATORS_BY_ERA[era];
   const kind = KIND_BY_ERA[era];
 

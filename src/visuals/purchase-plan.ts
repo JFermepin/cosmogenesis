@@ -1,6 +1,7 @@
 import { GENERATORS, type Decimal, type EraId, type GeneratorId } from '@/engine';
 import { placeActor, specialActorId, unitActorId } from './actors';
 import { crossedThreshold, type Threshold } from './celebrations';
+import { featureId, featureSpot, isDeepEra } from './deep-features';
 import type { Point } from './visual-events';
 
 export interface PurchasePlan {
@@ -31,6 +32,11 @@ export function planPurchase(
   if (GENERATORS[generator].era !== sceneEra) {
     const spot = placeActor(`${generator}:elsewhere:${first}`);
     return { hide: [], target: { x: spot.x, y: spot.y }, threshold };
+  }
+  // Eras nuevas: no hay actor por unidad; el proyectil vuela al rasgo del generador, que crece al llegar.
+  if (isDeepEra(sceneEra)) {
+    const spot = featureSpot(generator);
+    return { hide: [featureId(generator)], target: { x: spot.x, y: spot.y }, threshold };
   }
   // Compra en lote: se esconden todas las unidades nuevas (hasta el tope) y aparecen juntas.
   const count = Math.min(MAX_HIDDEN_UNITS, Math.max(1, Math.floor(after.toNumber()) - first));

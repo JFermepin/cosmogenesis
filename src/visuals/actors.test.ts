@@ -15,6 +15,7 @@ import {
   unitActorId,
   type OwnedGenerators,
 } from './actors';
+import { isDeepEra } from './deep-features';
 
 function owned(counts: Partial<Record<GeneratorId, number>> = {}): OwnedGenerators {
   return Object.fromEntries(GENERATOR_IDS.map((id) => [id, D(counts[id] ?? 0)])) as OwnedGenerators;
@@ -135,24 +136,20 @@ describe('actorsFor', () => {
     expect([units('gasCloud'), units('stellarCollapse')]).toEqual([30, 29]);
   });
 
-  it.each(ERA_IDS)('respects the cap and keeps every special visible (%s)', (era) => {
-    const counts = everything(1e6);
-    const specials = specialsFor(era, counts);
-    const list = actorsFor(era, counts, specials);
-    expect(list.length).toBeLessThanOrEqual(MAX_ACTORS);
-    expect(list.filter((a) => a.kind === 'special')).toHaveLength(specials.length);
-  });
+  it.each(ERA_IDS.filter((era) => !isDeepEra(era)))(
+    'respects the cap and keeps every special visible (%s)',
+    (era) => {
+      const counts = everything(1e6);
+      const specials = specialsFor(era, counts);
+      const list = actorsFor(era, counts, specials);
+      expect(list.length).toBeLessThanOrEqual(MAX_ACTORS);
+      expect(list.filter((a) => a.kind === 'special')).toHaveLength(specials.length);
+    },
+  );
 
   it('handles counts beyond the range of a double', () => {
     const counts = { ...owned(), fluctuation: D('1e1000') };
     expect(actors('quantum', counts).length).toBeLessThanOrEqual(MAX_ACTORS);
-  });
-
-  it('shows the units of the new eras like those of any other', () => {
-    expect(actors('planet', owned())).toEqual([]);
-    const list = actors('planet', { ...owned(), bombardment: D(3) });
-    expect(list).toHaveLength(3);
-    expect(list.every((a) => a.kind === 'dust')).toBe(true);
   });
 });
 
@@ -166,4 +163,15 @@ describe('actor ids', () => {
     const unit = actors.find((actor) => actor.id === unitActorId('fluctuation', 9))!;
     expect(placeActor(unit.id)).toMatchObject({ x: unit.x, y: unit.y });
   });
+});
+
+describe('actors in the new eras', () => {
+  it.each(['galactic', 'solar', 'planet', 'livingEarth'] as const)(
+    '%s has no loose actors: its generators grow features of the scene',
+    (era) => {
+      const owned = { ...createInitialState().generators };
+      for (const id of GENERATORS_BY_ERA[era]) owned[id] = D(60);
+      expect(actorsFor(era, owned, specialsFor(era, owned))).toEqual([]);
+    },
+  );
 });

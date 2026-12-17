@@ -16,17 +16,18 @@ export const PALETTES: Readonly<Record<EraId, Palette>> = {
     '#fff2d0',
   ],
   stellar: ['#0c0618', '#1e0d3a', '#3a1660', '#6a2280', '#b0408a', '#ff7ab0', '#3fe0d0', '#ffd23f'],
-  // Provisorias hasta las escenas propias (parte 2 del frente 5).
+  // La de la maqueta de estilo: petróleo y dorado.
   galactic: [
-    '#05070f',
-    '#0c1626',
-    '#17303f',
-    '#4a3a2a',
-    '#a5783a',
-    '#f3cf7a',
+    '#040e12',
+    '#092430',
+    '#144759',
+    '#408080',
+    '#e0b861',
+    '#fff2c7',
     '#e87aa8',
     '#ffe9b0',
   ],
+  // Provisorias hasta sus escenas (parte 2 del frente 5).
   solar: ['#0b0705', '#21140c', '#432a17', '#7a5228', '#c08a3e', '#ffd98a', '#9ae4ff', '#fff1c4'],
   planet: ['#0a0604', '#1e0c0a', '#3a1610', '#64241a', '#a8402c', '#e5734f', '#3fe0d0', '#ffd23f'],
   livingEarth: [

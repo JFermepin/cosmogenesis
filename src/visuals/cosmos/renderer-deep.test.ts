@@ -20,6 +20,7 @@ import {
   CLEAR_OLD_SCENE,
   DEEP_A_AT,
   DEEP_UNIFORM_COUNT,
+  FEAT_A_AT,
   LAYER_TIME_PERIOD,
   SCENE_IDS,
   UNIFORM_COUNT,
@@ -153,5 +154,13 @@ describe('the renderer with two background programs', () => {
     expect(f.deep[0][8]).toBe(SCENE_IDS.galactic);
     expect(f.deep[0][6]).toBe(SCENE_IDS.solar);
     expect(f.deep[0][10]).toBeLessThan(1);
+  });
+
+  it('hands the features of the new era to the deep program', () => {
+    const { frame } = harness();
+    const f = frame('galactic', { features: [100, 10, 0, 50] });
+    expect(f.deep[0].slice(FEAT_A_AT, FEAT_A_AT + 4).map((v) => +v.toFixed(2))).toEqual([
+      1, 0.4, 0, 0.8,
+    ]);
   });
 });

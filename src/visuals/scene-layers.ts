@@ -36,9 +36,11 @@ export type LayerKind =
   | 'remnants'
   | 'litGas'
   | 'starClusters'
-  // Planeta
+  // Galáctica
   | 'goldDust'
-  | 'kilonovaFlashes';
+  | 'kilonovaFlashes'
+  // Eras nuevas: los ×2 refuerzan el rasgo de su generador (ver `slot`).
+  | 'boost';
 
 export const LAYER_KINDS: readonly LayerKind[] = [
   'foam',
@@ -65,6 +67,7 @@ export const LAYER_KINDS: readonly LayerKind[] = [
   'starClusters',
   'goldDust',
   'kilonovaFlashes',
+  'boost',
 ];
 
 export interface SceneLayerDef {
@@ -72,6 +75,11 @@ export interface SceneLayerDef {
   era: EraId;
   /** Tope de elementos de la capa (burbujas, tríos, rayos...). Las que solo cambian a los actores o al fondo valen 1. */
   cap: number;
+  /**
+   * Eras nuevas: el ×2 de qué generador es (0 a 3, en el orden de `GENERATORS_BY_ERA`). Refuerza el
+   * rasgo de ese generador en la escena, con un pulso de luz al comprarlo.
+   */
+  slot?: number;
 }
 
 /** Ninguna capa pide más elementos que esto. */
@@ -109,7 +117,22 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
   reionization: { kind: 'litGas', era: 'stellar', cap: 9 },
   starburst: { kind: 'starClusters', era: 'stellar', cap: 25 },
   rProcess: { kind: 'goldDust', era: 'galactic', cap: 24 },
-  kilonova: { kind: 'kilonovaFlashes', era: 'galactic', cap: 2 },
+  coldDarkMatter: { kind: 'boost', era: 'galactic', cap: 1, slot: 0 },
+  tidalTails: { kind: 'boost', era: 'galactic', cap: 1, slot: 1 },
+  starburstMergers: { kind: 'boost', era: 'galactic', cap: 1, slot: 2 },
+  kilonova: { kind: 'kilonovaFlashes', era: 'galactic', cap: 2, slot: 3 },
+  nebulaCollapse: { kind: 'boost', era: 'solar', cap: 1, slot: 0 },
+  stickyDust: { kind: 'boost', era: 'solar', cap: 1, slot: 1 },
+  frozenGrains: { kind: 'boost', era: 'solar', cap: 1, slot: 2 },
+  runawayGrowth: { kind: 'boost', era: 'solar', cap: 1, slot: 3 },
+  lateAccretion: { kind: 'boost', era: 'planet', cap: 1, slot: 0 },
+  ironCatastrophe: { kind: 'boost', era: 'planet', cap: 1, slot: 1 },
+  graniteRoots: { kind: 'boost', era: 'planet', cap: 1, slot: 2 },
+  outgassing: { kind: 'boost', era: 'planet', cap: 1, slot: 3 },
+  waterCycle: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 0 },
+  mineralCatalysis: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 1 },
+  ribozymes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 2 },
+  lipidMembranes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 3 },
 };
 
 /** Las mejoras que tienen capa, en el orden de `UPGRADE_IDS`. */

@@ -1,0 +1,135 @@
+/**
+ * El bloque del programa de las eras nuevas (`DEEP_UNIFORM_ORDER`): rasgos de los generadores, ×2,
+ * sus pulsos y el estado de la escena de la que viene una disolución. Todo son worklets.
+ */
+import { GENERATORS_BY_ERA, type EraId } from '@/engine';
+import { featureId, featureLevel } from '../../deep-features';
+import { SCENE_LAYERS } from '../../scene-layers';
+import {
+  BOOST_A_AT,
+  BOOST_B_AT,
+  BOOST_P_AT,
+  DEEP_A_AT,
+  FEAT_A_AT,
+  FEAT_B_AT,
+  LAYER_TIME_PERIOD,
+  UNIFORM_COUNT,
+  DEEP_UNIFORM_COUNT,
+} from '../scene-uniforms';
+import type { SceneInput } from '../types';
+import { layerFade, type LayerTarget } from './common';
+
+/** Segundos que tarda un rasgo en alcanzar el nivel de sus unidades nuevas. */
+export const FEATURE_EASE_SECONDS = 1.5;
+/** Segundos del pulso de luz del rasgo cuando llega el proyectil de una compra. */
+export const FEATURE_PULSE_SECONDS = 0.8;
+export const DEEP_SLOTS = 4;
+
+export interface DeepTrack {
+  era: EraId | null;
+  /** Nivel visible de cada rasgo (0..1) y al que va. */
+  level: number[];
+  target: number[];
+  /** El nivel de los rasgos y de los ×2 de la era anterior (para la disolución). */
+  prevLevel: number[];
+  prevBoost: number[];
+  boost: number[];
+  lastTime: number;
+}
+
+export function createDeepTrack(): DeepTrack {
+  'worklet';
+  return {
+    era: null,
+    level: [0, 0, 0, 0],
+    target: [0, 0, 0, 0],
+    prevLevel: [0, 0, 0, 0],
+    prevBoost: [0, 0, 0, 0],
+    boost: [0, 0, 0, 0],
+    lastTime: 0,
+  };
+}
+
+/** Lo que necesita del renderer: las capas, el reloj, lo escondido hasta que llega y lo que llegó. */
+export interface DeepTarget extends LayerTarget {
+  hidden: { id: string; until: number }[];
+  born: { id: string; at: number }[];
+  deepTrack: DeepTrack;
+}
+
+function isHiddenId(r: DeepTarget, id: string): boolean {
+  'worklet';
+  for (let i = 0; i < r.hidden.length; i++) if (r.hidden[i].id === id) return true;
+  return false;
+}
+
+/**
+ * Escribe el bloque deep en `d` (desde `UNIFORM_COUNT`). `pixelScale`: celdas de mundo por píxel del
+ * programa deep. `keep` apaga los ×2 con los actores en una transición, como las capas.
+ */
+export function fillDeepUniforms(
+  d: number[],
+  r: DeepTarget,
+  scene: SceneInput,
+  pixelScale: number,
+  rm: boolean,
+  keep: number,
+): void {
+  'worklet';
+  for (let i = UNIFORM_COUNT; i < DEEP_UNIFORM_COUNT; i++) d[i] = 0;
+  const t = r.clock.time;
+  d[DEEP_A_AT] = pixelScale;
+  d[DEEP_A_AT + 1] = t % LAYER_TIME_PERIOD;
+  // El vaivén de la cámara: quieto con movimiento reducido.
+  d[DEEP_A_AT + 2] = rm ? 0 : 1;
+  d[DEEP_A_AT + 3] = 1;
+  const k = r.deepTrack;
+  const gens = GENERATORS_BY_ERA[scene.era];
+  if (k.era !== scene.era) {
+    // Otra era: la que se va queda como "la de antes" y la nueva arranca en su nivel, sin crecer.
+    for (let i = 0; i < DEEP_SLOTS; i++) {
+      k.prevLevel[i] = k.level[i];
+      k.prevBoost[i] = k.boost[i];
+      const n = scene.features[i] ?? 0;
+      k.level[i] = featureLevel(n);
+      k.target[i] = k.level[i];
+    }
+    k.era = scene.era;
+    k.lastTime = t;
+  }
+  const dt = Math.max(0, t - k.lastTime);
+  k.lastTime = t;
+  for (let i = 0; i < DEEP_SLOTS; i++) {
+    // Una compra en vuelo no hace crecer el rasgo hasta que el proyectil llega.
+    if (i < gens.length && !isHiddenId(r, featureId(gens[i]))) {
+      k.target[i] = featureLevel(scene.features[i] ?? 0);
+    }
+    const step = rm ? 1 : dt / FEATURE_EASE_SECONDS;
+    const gap = k.target[i] - k.level[i];
+    k.level[i] = Math.abs(gap) <= step ? k.target[i] : k.level[i] + Math.sign(gap) * step;
+    d[FEAT_A_AT + i] = k.level[i];
+    d[FEAT_B_AT + i] = k.prevLevel[i];
+    d[BOOST_B_AT + i] = k.prevBoost[i];
+    k.boost[i] = 0;
+  }
+  for (let i = 0; i < scene.layers.length; i++) {
+    const def = SCENE_LAYERS[scene.layers[i] as keyof typeof SCENE_LAYERS];
+    if (def === undefined || def.era !== scene.era || def.slot === undefined) continue;
+    const fade = layerFade(r, scene.layers[i], rm) * keep;
+    k.boost[def.slot] = fade;
+    d[BOOST_A_AT + def.slot] = fade;
+    // El pulso de compra: sube y baja mientras la capa aparece.
+    if (!rm && fade > 0 && fade < 1) d[BOOST_P_AT + def.slot] = Math.sin(Math.PI * fade);
+  }
+  if (rm) return;
+  // El pulso del rasgo cuando llega el proyectil de una compra.
+  for (let i = 0; i < r.born.length; i++) {
+    const age = t - r.born[i].at;
+    if (age < 0 || age >= FEATURE_PULSE_SECONDS) continue;
+    for (let g = 0; g < gens.length && g < DEEP_SLOTS; g++) {
+      if (r.born[i].id !== featureId(gens[g])) continue;
+      const p = 1 - age / FEATURE_PULSE_SECONDS;
+      if (p > d[BOOST_P_AT + g]) d[BOOST_P_AT + g] = p;
+    }
+  }
+}
