@@ -752,6 +752,7 @@
       "action": "Fusionar {{amount}}",
       "actionA11y": "Fusionar {{amount}} galaxias enanas: la era galáctica suma {{value}} %",
       "missing": "Tenés {{owned}} de {{needed}} galaxias enanas",
+      "missingA11y": "Fusionar galaxias enanas: tenés {{owned}} de {{needed}}",
       "done": "Fusionaste {{amount}} galaxias enanas. La era galáctica produce ×{{value}}."
     },
     "orbit": {
@@ -769,6 +770,7 @@
       "action": "Liberar · +{{seconds}} s",
       "actionA11y": "Liberar la presión: adelanta {{seconds}} segundos de producción",
       "low": "Falta presión",
+      "lowA11y": "Liberar la presión: falta presión",
       "done": "Erupción: se adelantaron {{seconds}} segundos de producción."
     },
     "selfCopy": {

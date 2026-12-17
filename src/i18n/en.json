@@ -752,6 +752,7 @@
       "action": "Merge {{amount}}",
       "actionA11y": "Merge {{amount}} dwarf galaxies: the galactic era gains {{value}}%",
       "missing": "You have {{owned}} of {{needed}} dwarf galaxies",
+      "missingA11y": "Merge dwarf galaxies: you have {{owned}} of {{needed}}",
       "done": "You merged {{amount}} dwarf galaxies. The galactic era produces ×{{value}}."
     },
     "orbit": {
@@ -769,6 +770,7 @@
       "action": "Release · +{{seconds}} s",
       "actionA11y": "Release the pressure: brings {{seconds}} seconds of production forward",
       "low": "Not enough pressure",
+      "lowA11y": "Release the pressure: not enough pressure",
       "done": "Eruption: {{seconds}} seconds of production brought forward."
     },
     "selfCopy": {

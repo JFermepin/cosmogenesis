@@ -155,7 +155,9 @@ function MergeCard({ id, effect, index }: CardProps<'merge'>) {
         nope={kicks.nope}
         label={v.ready ? t('mechanic.merge.action', { amount: v.amount }) : missing}
         accessibilityLabel={
-          v.ready ? t('mechanic.merge.actionA11y', { amount: v.amount, value: bonus }) : missing
+          v.ready
+            ? t('mechanic.merge.actionA11y', { amount: v.amount, value: bonus })
+            : t('mechanic.merge.missingA11y', { owned: v.owned, needed: v.needed })
         }
       />
     </Shell>
@@ -273,7 +275,7 @@ function PressureCard({ id, effect, index }: CardProps<'pressure'>) {
         accessibilityLabel={
           v.ready
             ? t('mechanic.pressure.actionA11y', { seconds: v.seconds })
-            : t('mechanic.pressure.low')
+            : t('mechanic.pressure.lowA11y')
         }
       />
     </Shell>

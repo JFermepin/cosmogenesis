@@ -75,7 +75,10 @@ describe('MechanicCards', () => {
     it('says what is missing and does not merge', async () => {
       load({ era: 'galactic', upgrades, generators: { dwarfGalaxy: 14 } });
       await render(<MechanicCards />);
-      const button = screen.getByRole('button', { name: 'Tenés 14 de 20 galaxias enanas' });
+      const button = screen.getByRole('button', {
+        name: 'Fusionar galaxias enanas: tenés 14 de 20',
+      });
+      expect(screen.getByText('Tenés 14 de 20 galaxias enanas')).toBeTruthy();
       expect(button.props.accessibilityState).toEqual({ disabled: true });
       await fireEvent.press(button);
       expect(game().stats.merges).toBe(0);
@@ -150,7 +153,9 @@ describe('MechanicCards', () => {
       load({ era: 'planet', upgrades }, { pressureSeconds: 59 });
       await render(<MechanicCards />);
       expect(screen.getByText('Presión: 24 %')).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: es.mechanic.pressure.low }));
+      const name = 'Liberar la presión: falta presión';
+      await fireEvent.press(screen.getByRole('button', { name }));
+      expect(screen.getByText(es.mechanic.pressure.low)).toBeTruthy();
       expect(game().stats.pressureSeconds).toBe(59);
       expect(feedback.buyFailed).toHaveBeenCalledTimes(1);
     });
