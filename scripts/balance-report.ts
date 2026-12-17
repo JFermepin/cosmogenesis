@@ -1,7 +1,13 @@
 import { ERA_IDS, type EraId } from '../src/engine/content';
 import { PULSE_MAX_PURCHASES, PULSE_TOLERANCE, type PulseMetric } from '../src/engine/sim/pulse';
 import type { SimReport } from '../src/engine/sim/simulate';
-import { BALANCE_TARGETS, summarize, type BalanceResult } from '../src/engine/sim/targets';
+import {
+  BALANCE_TARGETS,
+  erasFirstReachedAt,
+  longestNoveltyGap,
+  summarize,
+  type BalanceResult,
+} from '../src/engine/sim/targets';
 
 const WIDTH = 720;
 const ERA_NAMES: Record<EraId, string> = {
@@ -28,10 +34,10 @@ function playedUniverses(report: SimReport) {
   return report.universes.filter((u) => u.endedAt !== null || u.startedAt < report.totalSeconds);
 }
 
-/** Estado corto de un perfil: planeta, estancamiento o tope de tiempo. */
+/** Estado corto de un perfil: final, estancamiento o tope de tiempo. */
 function profileStatus(report: SimReport): string {
   const s = summarize(report);
-  if (s.planetHours !== null) return `Planeta rocoso comprado a las ${fixed(s.planetHours, 2)} h`;
+  if (s.finalHours !== null) return `Primera célula a las ${fixed(s.finalHours, 2)} h`;
   if (s.stalledHours !== null) {
     return `Se estanca a las ${fixed(s.stalledHours, 2)} h tras ${s.crunches} crunches`;
   }
@@ -128,9 +134,9 @@ function byHours(a: number | null, b: number | null): number {
   return a - b;
 }
 
-function planetChart(results: readonly BalanceResult[]): string {
+function finalChart(results: readonly BalanceResult[]): string {
   const rows = results
-    .map((r) => ({ name: r.name, hours: summarize(r.report).planetHours, report: r.report }))
+    .map((r) => ({ name: r.name, hours: summarize(r.report).finalHours, report: r.report }))
     .sort((a, b) => byHours(a.hours, b.hours));
   const L = 128,
     R = 64,
@@ -140,13 +146,13 @@ function planetChart(results: readonly BalanceResult[]): string {
     BAR = 20;
   const iw = WIDTH - L - R;
   const H = T + rows.length * ROW + B;
-  const [lo, hi] = BALANCE_TARGETS.planetHours;
+  const [lo, hi] = BALANCE_TARGETS.finalHours;
   const xs = ticks(Math.max(hi, ...rows.map((r) => r.hours ?? 0)));
   const xMax = xs[xs.length - 1];
   const x = (h: number) => L + (h / xMax) * iw;
   // Las líneas del objetivo cruzan solo las filas con barra (van primero): el estado de las
-  // filas sin planeta nunca queda debajo de una línea, sea cual sea la escala. Si ningún perfil
-  // llega al planeta no se dibujan: queda solo el texto del objetivo.
+  // filas sin final nunca queda debajo de una línea, sea cual sea la escala. Si ningún perfil
+  // llega al final no se dibujan: queda solo el texto del objetivo.
   const withBar = rows.filter((r) => r.hours !== null).length;
   const refBottom = T + withBar * ROW;
   const bars = rows
@@ -158,19 +164,19 @@ function planetChart(results: readonly BalanceResult[]): string {
         `<rect class="hit" x="${L}" y="${T + i * ROW}" width="${iw}" height="${ROW}" tabindex="0" data-value="${esc(value)}" data-label="${esc(detail)}"/>`;
       if (r.hours === null) {
         const status = profileStatus(r.report);
-        return `<g class="row">${label}<text class="tick" x="${L + 4}" y="${textY}">${esc(status)}</text>${hit('sin planeta', `${r.name} · ${status}`)}</g>`;
+        return `<g class="row">${label}<text class="tick" x="${L + 4}" y="${textY}">${esc(status)}</text>${hit('sin final', `${r.name} · ${status}`)}</g>`;
       }
       const w = Math.max(1, x(r.hours) - L);
       return `<g class="row">${label}<path class="bar" d="${barPath(L, yRow, w, BAR)}"/><text class="value" x="${L + w + 6}" y="${textY}">${fixed(r.hours)} h</text>${hit(`${fixed(r.hours, 2)} h`, r.name)}</g>`;
     })
     .join('');
-  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Horas hasta comprar el planeta rocoso por perfil de constantes">
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Horas hasta la primera célula por perfil de constantes">
     ${withBar === 0 ? '' : [lo, hi].map((h) => `<line class="reference" x1="${x(h)}" x2="${x(h)}" y1="${T - 8}" y2="${refBottom}"/>`).join('')}
     <text class="tick" x="${(x(lo) + x(hi)) / 2}" y="${T - 12}" text-anchor="middle">objetivo ${lo}–${hi} h</text>
     ${bars}
     <line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H - B}"/>
     ${xs.map((h) => `<text class="tick" x="${x(h)}" y="${H - B + 18}" text-anchor="middle">${h}</text>`).join('')}
-    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas hasta comprar el planeta rocoso</text>
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas hasta la primera célula</text>
   </svg>`;
 }
 
@@ -294,10 +300,25 @@ function profilesTable(results: readonly BalanceResult[]): string {
   const rows = results
     .map((r) => {
       const s = summarize(r.report);
-      return `<tr><th scope="row">${esc(r.name)}</th><td>${fixed(s.era2Minutes)}</td><td>${fixed(s.firstCrunchHours, 2)}</td><td>${fixed(firstCrunchEnd(r.report), 2)}</td><td>${s.crunches}</td><td>${fixed(s.planetHours, 2)}</td><td>${esc(profileStatus(r.report))}</td></tr>`;
+      return `<tr><th scope="row">${esc(r.name)}</th><td>${fixed(s.era2Minutes)}</td><td>${fixed(s.firstCrunchHours, 2)}</td><td>${fixed(firstCrunchEnd(r.report), 2)}</td><td>${s.crunches}</td><td>${fixed(s.earthHours, 2)}</td><td>${fixed(s.finalHours, 2)}</td><td>${fixed(s.noveltyGapMinutes, 0)}</td><td>${esc(profileStatus(r.report))}</td></tr>`;
     })
     .join('');
-  return `<table><thead><tr><th scope="col">Perfil</th><th scope="col">Era 2 (min)</th><th scope="col">1er crunch disponible (h)</th><th scope="col">1er crunch real (h)</th><th scope="col">Crunches</th><th scope="col">Planeta rocoso (h)</th><th scope="col">Estado</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table><thead><tr><th scope="col">Perfil</th><th scope="col">Era 2 (min)</th><th scope="col">1er crunch disponible (h)</th><th scope="col">1er crunch real (h)</th><th scope="col">Crunches</th><th scope="col">La Tierra (h)</th><th scope="col">Primera célula (h)</th><th scope="col">Mayor tramo sin novedad (min)</th><th scope="col">Estado</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/** Cuándo se abre cada era por primera vez y el mayor tramo sin nada nuevo. */
+function pacingTable(base: SimReport): string {
+  const reached = erasFirstReachedAt(base);
+  const rows = ERA_IDS.map((era) => {
+    const at = reached[era];
+    return `<tr><th scope="row">Era ${ERA_NAMES[era]}</th><td>${at === undefined ? '—' : fixed(at / 3600, 2)}</td></tr>`;
+  }).join('');
+  return `<table><thead><tr><th scope="col">Era</th><th scope="col">Se abre (h)</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function noveltyText(base: SimReport): string {
+  const { from, seconds } = longestNoveltyGap(base);
+  return `Mayor tramo sin nada nuevo: ${fixed(seconds / 60, 0)} min, desde las ${fixed(from / 3600, 2)} h (objetivo: hasta ${BALANCE_TARGETS.noveltyGapMinutes[1]} min).`;
 }
 
 function universesTable(base: SimReport): string {
@@ -321,19 +342,25 @@ const STYLE = `
 .viz-root { color-scheme: light; --surface-1: #ffffff; --page: #f9f9f9; --text-primary: #191919;
   --text-secondary: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
   --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
+  --on-series-5: #0b0b0b; --on-series-6: #ffffff; --on-series-7: #ffffff;
   --on-series-1: #ffffff; --on-series-2: #ffffff; --on-series-3: #ffffff; --on-series-4: #0b0b0b; }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .viz-root { color-scheme: dark;
   --surface-1: #191919; --page: #0b0b0b; --text-primary: #efefef; --text-secondary: #9c9c9c;
   --grid: #303030; --axis: #474747; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
-  --series-4: #d28e05; --on-series-4: #ffffff; } }
+  --series-4: #d28e05; --on-series-4: #ffffff; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
+  --on-series-5: #ffffff; --on-series-7: #0b0b0b; } }
 :root[data-theme="dark"] .viz-root { color-scheme: dark; --surface-1: #191919; --page: #0b0b0b;
   --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #303030; --axis: #474747;
-  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --on-series-4: #ffffff; }
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --on-series-4: #ffffff;
+  --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
+  --on-series-5: #ffffff; --on-series-7: #0b0b0b; }
 body { margin: 0; }
 .viz-root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text-primary);
   background: var(--page); padding: 24px; min-height: 100vh; box-sizing: border-box; display: block; }
 .viz-root > * { max-width: 720px; margin-inline: auto; }
-section { background: var(--surface-1); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; }
+section { background: var(--surface-1); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;
+  overflow-x: auto; }
 h1 { font-size: 22px; } h2 { font-size: 16px; margin: 0 0 4px; }
 p.sub { color: var(--text-secondary); margin: 0 0 12px; font-size: 13px; }
 section > svg { width: 100%; height: auto; display: block; overflow: visible; }
@@ -350,7 +377,7 @@ section > svg { width: 100%; height: auto; display: block; overflow: visible; }
 .crunch:has(.dot-hit:hover, .dot-hit:focus) .dot { r: 6; }
 .hit:focus-visible, .dot-hit:focus-visible { stroke: var(--text-primary); stroke-width: 1.5; }
 .row:has(.hit:hover, .hit:focus) .row-label { fill: var(--text-primary); }
-.legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
 .legend span { display: inline-flex; gap: 6px; align-items: center; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
 th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
@@ -436,8 +463,9 @@ export function renderReportHtml(
 <p class="sub">Jugador simulado (estrategia codiciosa, crunch al pico de Singularidades por hora).${generatedAt ? ` Generado ${esc(generatedAt)}.` : ''}</p>
 <section><h2>Objetivos</h2>${status}</section>
 <section><h2>Singularidades acumuladas · perfil base</h2><p class="sub">Cada punto es un Big Crunch. ${esc(profileStatus(base.report))}.</p>${singularitiesChart(base.report)}</section>
-<section><h2>Horas hasta comprar el planeta rocoso por perfil de constantes</h2><p class="sub">Cada perfil lleva una constante a −3 o +3; el resto queda en 0.</p>${planetChart(results)}</section>
-<section><h2>Tiempo en cada era por universo · perfil base</h2><p class="sub">Llegar a la era Planeta no es comprar el planeta rocoso: ese proyecto es el final del recorrido.</p>${eraLegend()}${erasChart(base.report)}</section>
+<section><h2>Horas hasta la primera célula por perfil de constantes</h2><p class="sub">Cada perfil lleva una constante a −3 o +3; el resto queda en 0.</p>${finalChart(results)}</section>
+<section><h2>Tiempo en cada era por universo · perfil base</h2><p class="sub">Abrir Tierra viva no es terminar: el final del recorrido es la Primera célula.</p>${eraLegend()}${erasChart(base.report)}</section>
+<section><h2>Apertura de las eras · perfil base</h2><p class="sub">${esc(noveltyText(base.report))} Cuenta como nuevo la primera vez de una mejora, una era o un proyecto, y cada Big Crunch.</p>${pacingTable(base.report)}</section>
 <section><h2>Tabla por perfil</h2>${profilesTable(results)}</section>
 <section><h2>Pulso de compras por umbral · perfil base, primer universo</h2><p class="sub">Cuántas compras del generador hacen falta, tras cruzar cada umbral, para que el intervalo entre compras deje de ser más de ${Math.round(PULSE_TOLERANCE * 100)} % más corto que el previo (fin de la ráfaga). Corrida aparte con dt = 1 s. ${noBaseline} umbrales sin línea base (no se juzgan).</p>${pulseChart(pulse)}${pulseTable(pulse)}</section>
 <section><h2>Tabla por universo · perfil base</h2><p class="sub">El crunch real del simulador es el óptimo de su regla del pico (no el de un jugador): el objetivo de 1–2 h mide cuándo el crunch está disponible. La última columna es solo informativa.</p>${universesTable(base.report)}</section>

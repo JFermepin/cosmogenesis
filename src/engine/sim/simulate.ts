@@ -1,6 +1,12 @@
 import {
+  ERAS,
+  ERA_IDS,
   GENERATOR_IDS,
+  PERMANENT_UPGRADES,
+  PERMANENT_UPGRADE_IDS,
   PHENOMENON,
+  PROJECTS,
+  UPGRADES_BY_ERA,
   type ConstantId,
   type EraId,
   type MilestoneId,
@@ -8,7 +14,8 @@ import {
   type TieredUpgradeId,
 } from '../content';
 import { simulateOffline } from '../offline';
-import { igniteBigBang } from '../actions';
+import { igniteBigBang, isEraLocked, nextEra } from '../actions';
+import { resourceRatePerSecond } from '../formulas';
 import { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from '../prestige';
 import { progressEvents } from '../progress';
 import { constantLevels, createInitialState, tieredLevels, type GameState } from '../state';
@@ -21,8 +28,10 @@ import {
   type ConstantProfile,
 } from './policy';
 
-/** El proyecto que termina el MVP (y la simulación). */
-const FINAL_PROJECT: ProjectId = 'rockyPlanet';
+/** El proyecto que termina el juego (y la simulación). */
+const FINAL_PROJECT: ProjectId = 'firstCell';
+/** Con la era siguiente (o el final) más cerca que esto, en segundos, no conviene reiniciar. */
+export const NEAR_GOAL_SECONDS = 2700;
 /** Crunchea cuando la tasa de Singularidades/s cae por debajo de esta fracción de su pico. */
 export const CRUNCH_RATE_DROP = 0.95;
 /** Tolerancia relativa para considerar que dos universos duraron y dieron lo mismo. */
@@ -30,7 +39,7 @@ export const STALL_TOLERANCE = 0.01;
 
 /**
  * Segundos por paso por defecto. Medido contra dt = 1 con el contenido actual: dt 5 desvía
- * < 1% el tiempo al planeta, dt 10 ~1% (la Era 2, ~3%), dt 20 ~3% y dt 30 ~5%. Subirlo casi no
+ * < 1% el tiempo al final, dt 10 ~1% (la Era 2, ~3%), dt 20 ~3% y dt 30 ~5%. Subirlo casi no
  * acelera: el costo lo domina tocar mientras el toque rinde, proporcional al tiempo simulado.
  */
 export const DEFAULT_DT = 5;
@@ -95,16 +104,22 @@ export interface SimReport {
   /** Primera vez que se alcanzó cada hito. */
   milestoneAt: Partial<Record<MilestoneId, number>>;
   firstCrunchAvailableAt: number | null;
-  planetAt: number | null;
+  /** Cuándo se compró el proyecto final (null si no llegó). */
+  finalAt: number | null;
+  /**
+   * Cuándo hubo algo nuevo: la primera vez de cada mejora, era o proyecto, y cada Big Crunch. Volver a
+   * comprar algo después de un crunch no cuenta.
+   */
+  noveltyAt: readonly number[];
   crunches: number;
   totalSeconds: number;
   /** Segundos jugados activamente (sin sesiones, igual a totalSeconds). */
   activeSeconds: number;
-  /** Tiempo activo al llegar al planeta (null si no llegó). */
-  planetActiveSeconds: number | null;
+  /** Tiempo activo al llegar al final (null si no llegó). */
+  finalActiveSeconds: number | null;
   /**
    * La simulación se cortó porque los universos se repetían sin progreso posible
-   * (ver `isStalled`): el perfil nunca llegaría al planeta.
+   * (ver `isStalled`): el perfil nunca llegaría al final.
    */
   stalled: boolean;
   /** Cuándo se cortó por estancamiento (null si no se estancó). */
@@ -115,13 +130,50 @@ export interface SimReport {
   purchases?: PurchaseRecord[];
 }
 
+/** Segundos que faltan para pagar la era siguiente, o el proyecto final, a la tasa de ahora. */
+export function secondsToGoal(state: GameState): number {
+  const next = nextEra(state);
+  // Una era cerrada no se alcanza esperando.
+  if (next !== null && isEraLocked(state, next)) return Infinity;
+  const cost = next === null ? PROJECTS[FINAL_PROJECT].cost : ERAS[next].cost;
+  if (cost === null) return 0;
+  const missing = state.resources[cost.resource].neg().add(cost.amount);
+  if (missing.lte(0)) return 0;
+  const rate = resourceRatePerSecond(state, cost.resource);
+  return rate.gt(0) ? missing.div(rate).toNumber() : Infinity;
+}
+
+/** Las ✦ que tendría para gastar si cruncheara ahora. */
+const purseAfterCrunch = (state: GameState) =>
+  state.prestige.singularities.add(singularityGain(state));
+
 /**
  * Si el jugador simulado evalúa la regla del pico en este paso: el crunch tiene que estar
- * disponible y el planeta todavía no desbloqueado (con el planeta a la vista sigue jugando ese
- * universo hasta comprarlo, en vez de crunchear).
+ * disponible, lo ganado tiene que pagar alguna permanente nueva, y la era siguiente (o el final) no
+ * puede estar cerca. Sin esto reinicia sin ganar nada.
  */
 export function considersCrunch(state: GameState): boolean {
-  return canBigCrunch(state) && !state.unlocked.projects.includes(FINAL_PROJECT);
+  if (!canBigCrunch(state)) return false;
+  const purse = purseAfterCrunch(state);
+  const { permanentUpgrades } = state.prestige;
+  const paysSomething = PERMANENT_UPGRADE_IDS.some(
+    (id) => !permanentUpgrades.includes(id) && purse.gte(PERMANENT_UPGRADES[id].cost),
+  );
+  return paysSomething && secondsToGoal(state) > NEAR_GOAL_SECONDS;
+}
+
+/**
+ * La era siguiente está cerrada, lo ganado ya paga su llave y no queda ninguna mejora por comprar en
+ * la era de ahora: no tiene sentido esperar al pico.
+ */
+export function paysEraKey(state: GameState): boolean {
+  const next = nextEra(state);
+  if (next === null || !isEraLocked(state, next)) return false;
+  const { unlock } = ERAS[next];
+  if (unlock?.type !== 'permanentOwned') return false;
+  const current = ERA_IDS[ERA_IDS.indexOf(next) - 1];
+  if (UPGRADES_BY_ERA[current].some((id) => !state.upgrades.includes(id))) return false;
+  return purseAfterCrunch(state).gte(PERMANENT_UPGRADES[unlock.upgrade].cost);
 }
 
 /** Regla del pico: actualiza el pico o decide crunchear cuando la tasa cae. */
@@ -139,7 +191,8 @@ function near(a: number, b: number): boolean {
  * `STALL_TOLERANCE`) y sin cambios en el medio (`changed`: compras de prestige, hitos nuevos
  * o compras todavía pendientes): el siguiente va a ser igual, la simulación no progresa.
  *
- * Supuesto: el universo siguiente depende solo de las permanentes, las constantes y los hitos.
+ * Supuesto: el universo siguiente depende solo de las permanentes, las constantes, los hitos y la era
+ * más lejana (memoria cósmica).
  * Si se agrega contenido que dependa del historial de prestige (crunches, ✦ totales), hay que
  * sumarlo a `prestigeChoices` o esta detección va a cortar recorridos que sí progresan.
  */
@@ -184,7 +237,9 @@ export interface CrunchStates {
 export function crunchChanges(c: CrunchStates): { changed: boolean; nextStartsChanged: boolean } {
   const boughtBefore = prestigeChoices(c.ready) !== prestigeChoices(c.before);
   const boughtAfter = prestigeChoices(c.next) !== prestigeChoices(c.crunched);
-  const nextStartsChanged = boughtBefore || boughtAfter;
+  // La memoria cósmica crece con la era más lejana: el universo nuevo no arranca igual.
+  const wentFurther = c.crunched.prestige.furthestEra !== c.before.prestige.furthestEra;
+  const nextStartsChanged = boughtBefore || boughtAfter || wentFurther;
   return { changed: c.changedSinceStart || nextStartsChanged || c.leftToBuy, nextStartsChanged };
 }
 
@@ -199,7 +254,7 @@ function newUniverse(t: number, state: GameState): UniverseReport {
 }
 
 /**
- * Juega con la política codiciosa hasta el planeta, hasta `maxHours` o hasta detectar que se
+ * Juega con la política codiciosa hasta el final, hasta `maxHours` o hasta detectar que se
  * estancó (`stalled`). Puro y determinista.
  */
 export function simulate(options: SimOptions = {}): SimReport {
@@ -240,10 +295,18 @@ export function simulate(options: SimOptions = {}): SimReport {
   const milestoneAt: Partial<Record<MilestoneId, number>> = {};
   const samples: SimSample[] = [];
   let firstCrunchAvailableAt: number | null = null;
-  let planetAt: number | null = null;
+  let finalAt: number | null = null;
+  const noveltyAt: number[] = [];
+  const known = new Set<string>(s.unlocked.eras);
+  const noteNovelties = () => {
+    const fresh = [...s.unlocked.eras, ...s.upgrades, ...s.projects].filter((id) => !known.has(id));
+    if (fresh.length === 0) return;
+    for (const id of fresh) known.add(id);
+    noveltyAt.push(t);
+  };
   let active = 0;
   let sessionActive = 0;
-  let planetActiveSeconds: number | null = null;
+  let finalActiveSeconds: number | null = null;
   let stalledAt: number | null = null;
   // Si el universo actual empezó con compras de prestige, o con hitos nuevos durante él.
   let changedSinceStart = false;
@@ -271,13 +334,14 @@ export function simulate(options: SimOptions = {}): SimReport {
         if (count > 0) purchases.push({ t, universe: universes.length - 1, generator, count });
       }
     }
+    noteNovelties();
     const events = progressEvents(prev, s);
     for (const era of events.eras) current.eraReachedAt[era] ??= t;
     for (const id of events.milestones) milestoneAt[id] ??= t;
     if (events.milestones.length > 0) changedSinceStart = true;
     if (s.projects.includes(FINAL_PROJECT)) {
-      planetAt = t;
-      planetActiveSeconds = active;
+      finalAt = t;
+      finalActiveSeconds = active;
       break;
     }
     if (canBigCrunch(s)) {
@@ -291,7 +355,7 @@ export function simulate(options: SimOptions = {}): SimReport {
       // Singularidades por segundo de este universo. La unidad no importa: `crunchCheck` solo
       // compara la tasa contra su propio pico, como proporción.
       const rate = singularityGainExact(s).toNumber() / s.stats.playTimeSeconds;
-      const decision = crunchCheck(peak, rate);
+      const decision = paysEraKey(s) ? { crunch: true, peak } : crunchCheck(peak, rate);
       peak = decision.peak;
       if (decision.crunch) {
         // Antes del crunch: gastar y elegir constantes (pending se activa en el crunch).
@@ -310,6 +374,7 @@ export function simulate(options: SimOptions = {}): SimReport {
           changedSinceStart,
           leftToBuy: prestigeLeftToBuy(next, profile),
         });
+        noveltyAt.push(t);
         const closed = current;
         s = next;
         current = newUniverse(t, s);
@@ -350,11 +415,12 @@ export function simulate(options: SimOptions = {}): SimReport {
     universes,
     milestoneAt,
     firstCrunchAvailableAt,
-    planetAt,
+    finalAt,
+    noveltyAt,
     crunches: universes.length - 1,
     totalSeconds: t,
     activeSeconds: active,
-    planetActiveSeconds,
+    finalActiveSeconds,
     stalled: stalledAt !== null,
     stalledAt,
     samples,

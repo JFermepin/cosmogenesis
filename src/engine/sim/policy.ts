@@ -21,6 +21,7 @@ import {
   unlockConstant,
 } from '../prestige';
 import type { ActivePhenomenon, GameState } from '../state';
+import { mergeGenerators, moveOrbit, pressureStatus, releasePressure } from '../mechanics';
 import { tick } from '../tick';
 
 /**
@@ -110,6 +111,7 @@ export function playStep(
   // mejora, no su efecto (el efecto real es para el jugador de carne y hueso, que no compra a
   // cada segundo).
   s = autobuyStep(buyEverything(s));
+  s = playMechanics(s);
   const result = tick(s, dtSeconds);
   if (result.discarded) throw new Error('tick discarded');
   // Cada fenómeno visible se caza o no por su cuenta (cazar uno no cambia a los demás).
@@ -118,6 +120,19 @@ export function playStep(
     if (catches(p)) caught = catchPhenomenon(caught, p.n);
   }
   return caught;
+}
+
+/** Con cuántas unidades de `iceLine` el jugador simulado pasa la órbita afuera. */
+const ORBIT_OUTER_FROM = 25;
+
+/**
+ * Cómo usa las mecánicas: fusiona apenas puede, pasa la órbita afuera cuando la línea de hielo ya
+ * pesa, y libera la presión llena.
+ */
+function playMechanics(state: GameState): GameState {
+  const side = state.generators.iceLine.gte(ORBIT_OUTER_FROM) ? 'outer' : 'inner';
+  const s = moveOrbit(mergeGenerators(state), side);
+  return pressureStatus(s)?.fraction === 1 ? releasePressure(s) : s;
 }
 
 /** Constantes a desbloquear: hasta la última con nivel distinto de 0 (se desbloquean en orden). */
@@ -138,13 +153,18 @@ export function prestigeLeftToBuy(state: GameState, profile: ConstantProfile): b
   );
 }
 
+/** Las permanentes que abren una era. */
+const ERA_KEYS = PERMANENT_UPGRADE_IDS.filter(
+  (id) => PERMANENT_UPGRADES[id].effect.type === 'unlocksEra',
+);
+
 interface Purchase {
   cost: Decimal;
   buy: (s: GameState) => GameState;
 }
 
 /**
- * Gasta Singularidades: compra siempre lo más barato entre las permanentes y los desbloqueos
+ * Gasta Singularidades: primero lo que abre una era y después siempre lo más barato entre las permanentes y los desbloqueos
  * de constantes que el perfil necesita; después fija los niveles pendientes del perfil.
  * Supuesto del balance: el jugador compra la opción más barata primero (no optimiza el orden).
  */
@@ -164,6 +184,12 @@ export function spendPrestige(state: GameState, profile: ConstantProfile): GameS
         })),
     ];
     if (options.length === 0) break;
+    // Lo que abre una era va primero: la fila de la era cerrada lo nombra.
+    const key = ERA_KEYS.find((id) => canBuyPermanentUpgrade(s, id));
+    if (key !== undefined) {
+      s = buyPermanentUpgrade(s, key);
+      continue;
+    }
     const cheapest = options.reduce((a, b) => (b.cost.lt(a.cost) ? b : a));
     s = cheapest.buy(s);
   }

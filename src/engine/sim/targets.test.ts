@@ -9,7 +9,9 @@ import {
   BALANCE_PROFILES,
   checkSessionTargets,
   checkTargets,
+  erasFirstReachedAt,
   inRange,
+  longestNoveltyGap,
   summarize,
 } from './targets';
 
@@ -25,13 +27,14 @@ function fakeReport(patch: Partial<SimReport> = {}): SimReport {
         gain: 10,
       },
     ],
-    milestoneAt: {},
+    milestoneAt: { firstWorld: 4 * 3600 },
+    noveltyAt: Array.from({ length: 24 }, (_, i) => i * 1200),
     firstCrunchAvailableAt: 1.5 * 3600,
-    planetAt: 8 * 3600,
+    finalAt: 8 * 3600,
     crunches: 5,
     totalSeconds: 8 * 3600,
     activeSeconds: 8 * 3600,
-    planetActiveSeconds: 8 * 3600,
+    finalActiveSeconds: 8 * 3600,
     stalled: false,
     stalledAt: null,
     samples: [],
@@ -39,10 +42,10 @@ function fakeReport(patch: Partial<SimReport> = {}): SimReport {
   };
 }
 
-/** Un recorrido que se cortó por estancamiento: nunca llega al planeta. */
+/** Un recorrido que se cortó por estancamiento: nunca llega al final. */
 const stalledReport = (hours: number, crunches: number) =>
   fakeReport({
-    planetAt: null,
+    finalAt: null,
     stalled: true,
     stalledAt: hours * 3600,
     totalSeconds: hours * 3600,
@@ -101,34 +104,72 @@ describe('summarize', () => {
       era2Minutes: 12,
       firstCrunchHours: 1.5,
       crunches: 5,
-      planetHours: 8,
-      planetActiveHours: 8,
+      earthHours: 4,
+      finalHours: 8,
+      noveltyGapMinutes: 20,
+      finalActiveHours: 8,
       lastUniverseHours: 8,
       stalledHours: null,
     });
   });
 
-  it('measures the last universe from its start to the planet', () => {
+  it('measures the last universe from its start to the end', () => {
     const universes = [
       { startedAt: 0, eraReachedAt: {}, crunchAvailableAt: null, endedAt: 7 * 3600, gain: 1 },
       { startedAt: 7 * 3600, eraReachedAt: {}, crunchAvailableAt: null, endedAt: null, gain: null },
     ];
     expect(
-      summarize(fakeReport({ universes, planetAt: 7.45 * 3600 })).lastUniverseHours,
+      summarize(fakeReport({ universes, finalAt: 7.45 * 3600 })).lastUniverseHours,
     ).toBeCloseTo(0.45);
-    expect(summarize(fakeReport({ universes, planetAt: null })).lastUniverseHours).toBeNull();
+    expect(summarize(fakeReport({ universes, finalAt: null })).lastUniverseHours).toBeNull();
   });
 
   it('uses null for what was not reached', () => {
-    const s = summarize(fakeReport({ planetAt: null, firstCrunchAvailableAt: null }));
-    expect(s.planetHours).toBeNull();
+    const s = summarize(fakeReport({ finalAt: null, firstCrunchAvailableAt: null }));
+    expect(s.finalHours).toBeNull();
     expect(s.firstCrunchHours).toBeNull();
   });
 
   it('reports when the run stalled', () => {
     const s = summarize(stalledReport(1.4, 3));
     expect(s.stalledHours).toBeCloseTo(1.4);
-    expect(s.planetHours).toBeNull();
+    expect(s.finalHours).toBeNull();
+  });
+});
+
+describe('longestNoveltyGap', () => {
+  it('is the longest stretch between two novelties, and says where it starts', () => {
+    const report = fakeReport({ noveltyAt: [60, 400, 3000, 3600], finalAt: 4000 });
+    expect(longestNoveltyGap(report)).toEqual({ from: 400, seconds: 2600 });
+  });
+
+  it('counts the stretch before the first novelty and the one before the end', () => {
+    expect(longestNoveltyGap(fakeReport({ noveltyAt: [900, 1000], finalAt: 1100 }))).toEqual({
+      from: 0,
+      seconds: 900,
+    });
+    expect(longestNoveltyGap(fakeReport({ noveltyAt: [100], finalAt: 1100 }))).toEqual({
+      from: 100,
+      seconds: 1000,
+    });
+  });
+
+  it('ends where the run was cut when it never reached the end', () => {
+    const report = fakeReport({ noveltyAt: [100], finalAt: null, totalSeconds: 5000 });
+    expect(longestNoveltyGap(report).seconds).toBe(4900);
+  });
+});
+
+describe('erasFirstReachedAt', () => {
+  it('takes the first universe that reached each era', () => {
+    const universe = fakeReport().universes[0];
+    const report = fakeReport({
+      universes: [
+        { ...universe, eraReachedAt: { quantum: 0, stellar: 50 } },
+        { ...universe, eraReachedAt: { quantum: 100, stellar: 130, galactic: 170 } },
+      ],
+    });
+    expect(erasFirstReachedAt(report)).toEqual({ quantum: 0, stellar: 50, galactic: 170 });
   });
 });
 
@@ -139,24 +180,37 @@ describe('checkTargets', () => {
 
   it('lists every target the base profile misses', () => {
     const failures = checkTargets([
-      { name: 'base', report: fakeReport({ crunches: 1, planetAt: 20 * 3600 }) },
+      { name: 'base', report: fakeReport({ crunches: 1, firstCrunchAvailableAt: 3 * 3600 }) },
     ]);
     expect(failures).toHaveLength(2);
   });
 
-  it('flags profiles that never reach the planet or drift too far from the base', () => {
+  it('flags profiles that never reach the end or drift too far from the base', () => {
     const failures = checkTargets([
       { name: 'base', report: fakeReport() },
-      { name: 'gravity+3', report: fakeReport({ planetAt: null }) },
-      { name: 'gravity-3', report: fakeReport({ planetAt: 20 * 3600 }) },
+      { name: 'gravity+3', report: fakeReport({ finalAt: null }) },
+      { name: 'gravity-3', report: fakeReport({ finalAt: 20 * 3600 }) },
     ]);
     expect(failures).toHaveLength(2);
   });
 
-  it('explains a stalled base profile instead of a missing planet time', () => {
+  it('flags the Earth out of time and a long stretch without anything new', () => {
+    const late = fakeReport({
+      milestoneAt: { firstWorld: 7 * 3600 },
+      noveltyAt: [0, 2 * 3600],
+      finalAt: 2.2 * 3600,
+    });
+    const failures = checkTargets([{ name: 'base', report: late }]);
+    expect(failures).toContain('base: the Earth at 7.00 h (target 3.5–6)');
+    expect(failures).toContain(
+      'base: 120 min without anything new from 0.00 h (target at most 30)',
+    );
+  });
+
+  it('explains a stalled base profile instead of a missing end time', () => {
     const failures = checkTargets([{ name: 'base', report: stalledReport(1.4, 3) }]);
-    const planet = failures.find((f) => f.includes('planet'));
-    expect(planet).toBe('base: stalls at 1.40 h after 3 crunches, planet never reached');
+    const end = failures.find((f) => f.includes('end'));
+    expect(end).toBe('base: stalls at 1.40 h after 3 crunches, end never reached');
   });
 
   it('explains a stalled profile other than the base', () => {
@@ -165,16 +219,16 @@ describe('checkTargets', () => {
       { name: 'darkEnergy+3', report: stalledReport(2.5, 4) },
     ]);
     expect(failures).toEqual([
-      'darkEnergy+3: stalls at 2.50 h after 4 crunches, planet never reached',
+      'darkEnergy+3: stalls at 2.50 h after 4 crunches, end never reached',
     ]);
   });
 
   it('says when a profile ran out of time without stalling', () => {
     const failures = checkTargets([
       { name: 'base', report: fakeReport() },
-      { name: 'gravity+3', report: fakeReport({ planetAt: null, totalSeconds: 30 * 3600 }) },
+      { name: 'gravity+3', report: fakeReport({ finalAt: null, totalSeconds: 30 * 3600 }) },
     ]);
-    expect(failures).toEqual(['gravity+3: planet not reached in 30.00 h']);
+    expect(failures).toEqual(['gravity+3: end not reached in 30.00 h']);
   });
 
   it('accepts values exactly on the target edges', () => {
@@ -186,20 +240,20 @@ describe('checkTargets', () => {
     expect(
       checkTargets([
         { name: 'base', report: base },
-        { name: 'gravity-3', report: fakeReport({ planetAt: 0.6 * 8 * 3600 }) },
-        { name: 'gravity+3', report: fakeReport({ planetAt: 1.6 * 8 * 3600 }) },
+        { name: 'gravity-3', report: fakeReport({ finalAt: 0.6 * 8 * 3600 }) },
+        { name: 'gravity+3', report: fakeReport({ finalAt: 1.6 * 8 * 3600 }) },
       ]),
     ).toEqual([]);
   });
 
-  it('says the profile ratios were not checked when the base never reaches the planet', () => {
+  it('says the profile ratios were not checked when the base never reaches the end', () => {
     const failures = checkTargets([
-      { name: 'base', report: stalledReport(1.4, 4) },
+      { name: 'base', report: stalledReport(1.4, 5) },
       { name: 'gravity+3', report: fakeReport() },
     ]);
     expect(failures).toEqual([
-      'base: stalls at 1.40 h after 4 crunches, planet never reached',
-      'profile ratios not checked: the base profile never reached the planet',
+      'base: stalls at 1.40 h after 5 crunches, end never reached',
+      'profile ratios not checked: the base profile never reached the end',
     ]);
   });
 });
@@ -207,7 +261,7 @@ describe('checkTargets', () => {
 describe('checkSessionTargets', () => {
   const at = (name: string, hours: number | null) => ({
     name,
-    report: fakeReport({ planetActiveSeconds: hours === null ? null : hours * 3600 }),
+    report: fakeReport({ finalActiveSeconds: hours === null ? null : hours * 3600 }),
   });
 
   it('passes when every profile is within the ratio of the base active time', () => {
@@ -220,7 +274,7 @@ describe('checkSessionTargets', () => {
     expect(failures[0]).toContain('sessions darkEnergy-3');
   });
 
-  it('flags a profile that never reaches the planet', () => {
+  it('flags a profile that never reaches the end', () => {
     expect(checkSessionTargets([at('base', 8), at('gravity+3', null)])[0]).toContain(
       'sessions gravity+3',
     );

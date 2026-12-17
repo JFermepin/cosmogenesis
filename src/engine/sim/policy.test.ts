@@ -110,6 +110,42 @@ describe('playStep', () => {
   });
 });
 
+describe('playStep and era mechanics', () => {
+  it('merges as soon as there are enough dwarf galaxies', () => {
+    const s = playStep(
+      makeState({
+        era: 'galactic',
+        upgrades: ['galacticCannibalism'],
+        generators: { dwarfGalaxy: 500, galaxyMerger: 1 },
+      }),
+      1,
+    );
+    expect(s.stats.merges).toBeGreaterThan(0);
+  });
+
+  it('moves the orbit outside once the ice line has 25 units, and back inside below that', () => {
+    const at = (iceLine: number, orbit: 'inner' | 'outer') => {
+      const s = makeState({
+        era: 'solar',
+        upgrades: ['jupiterMigration'],
+        generators: { iceLine },
+      });
+      return playStep({ ...s, stats: { ...s.stats, orbit } }, 1).stats.orbit;
+    };
+    expect(at(25, 'inner')).toBe('outer');
+    expect(at(24, 'outer')).toBe('inner');
+  });
+
+  it('releases the pressure only when it is full', () => {
+    const at = (pressureSeconds: number) => {
+      const s = makeState({ era: 'planet', upgrades: ['plateTectonics'] });
+      return playStep({ ...s, stats: { ...s.stats, pressureSeconds } }, 1).stats.pressureSeconds;
+    };
+    expect(at(100)).toBeGreaterThan(100);
+    expect(at(240)).toBeLessThan(10);
+  });
+});
+
 describe('spendPrestige', () => {
   const cheapest = PERMANENT_UPGRADE_IDS.reduce((a, b) =>
     D(PERMANENT_UPGRADES[b].cost).lt(PERMANENT_UPGRADES[a].cost) ? b : a,
@@ -125,6 +161,12 @@ describe('spendPrestige', () => {
   it('buys the protoplanetary disk once it can afford it', () => {
     const s = makeState({ prestige: { singularities: D(1e12) } });
     expect(spendPrestige(s, {}).prestige.permanentUpgrades).toContain('protoplanetaryDisk');
+  });
+
+  it('buys the disk before anything cheaper', () => {
+    const cost = D(PERMANENT_UPGRADES.protoplanetaryDisk.cost);
+    const s = spendPrestige(makeState({ prestige: { singularities: cost } }), {});
+    expect(s.prestige.permanentUpgrades).toEqual(['protoplanetaryDisk']);
   });
 
   it('buys everything it can with plenty of singularities', () => {

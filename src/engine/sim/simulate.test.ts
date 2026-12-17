@@ -1,8 +1,14 @@
-import { PERMANENT_UPGRADES, PHENOMENON } from '../content';
-import { D } from '../decimal';
+import {
+  PERMANENT_UPGRADES,
+  PERMANENT_UPGRADE_IDS,
+  PHENOMENON,
+  PROJECTS,
+  UPGRADES_BY_ERA,
+} from '../content';
+import { D, type DecimalSource } from '../decimal';
 import { buyPermanentUpgrade } from '../prestige';
 import { constantLevels } from '../state';
-import { eraResources, makeState } from '../testing';
+import { eraResources, makeState, type StateOverrides } from '../testing';
 import {
   CRUNCH_RATE_DROP,
   DEFAULT_DT,
@@ -11,32 +17,78 @@ import {
   crunchCheck,
   considersCrunch,
   isStalled,
+  paysEraKey,
+  secondsToGoal,
   simulate,
   type SimReport,
   type UniverseReport,
 } from './simulate';
 
 describe('considersCrunch', () => {
-  const stars = { starsProduced: D(1e6) };
+  // Con 1e10 estrellas el crunch está disponible y paga alguna permanente.
+  const stars = { starsProduced: D(1e10) };
+  /** La era siguiente (Solar) está abierta por el Disco, y lejos: no se produce su recurso. */
+  const farFromSolar = {
+    era: 'galactic',
+    resources: eraResources('galactic'),
+    prestige: { permanentUpgrades: ['protoplanetaryDisk'] as const },
+    ...stars,
+  } as const;
 
-  it('considers crunching once the crunch is available', () => {
-    expect(
-      considersCrunch(makeState({ era: 'planet', resources: eraResources('planet'), ...stars })),
-    ).toBe(true);
-    expect(considersCrunch(makeState({ era: 'planet', resources: eraResources('planet') }))).toBe(
-      false,
-    );
+  it('considers crunching once the crunch is available and the next era is far', () => {
+    expect(considersCrunch(makeState(farFromSolar))).toBe(true);
+    expect(considersCrunch(makeState({ ...farFromSolar, starsProduced: D(0) }))).toBe(false);
   });
 
-  it.skip('keeps playing the universe once the rocky planet is unlocked', () => {
+  it('does not crunch when the gain pays for no new permanent upgrade', () => {
     const s = makeState({
-      era: 'planet',
-      resources: eraResources('planet'),
-      ...stars,
-      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
+      ...farFromSolar,
+      prestige: { permanentUpgrades: [...PERMANENT_UPGRADE_IDS] },
     });
-    expect(s.unlocked.projects).toContain('rockyPlanet');
     expect(considersCrunch(s)).toBe(false);
+  });
+
+  it('does not crunch with the next era already affordable', () => {
+    const near = makeState({ ...farFromSolar, resources: eraResources('solar') });
+    expect(secondsToGoal(near)).toBe(0);
+    expect(considersCrunch(near)).toBe(false);
+  });
+
+  it('never waits for a locked era', () => {
+    const locked = makeState({ ...farFromSolar, resources: eraResources('solar'), prestige: {} });
+    expect(secondsToGoal(locked)).toBe(Infinity);
+  });
+
+  it('measures the way to the final project in the last era', () => {
+    const { resource, amount } = PROJECTS.firstCell.cost;
+    const at = (value: DecimalSource) =>
+      secondsToGoal(makeState({ era: 'livingEarth', resources: { [resource]: value } }));
+    expect(at(amount)).toBe(0);
+    expect(at(0)).toBe(Infinity);
+  });
+});
+
+describe('paysEraKey', () => {
+  const ready = {
+    era: 'galactic' as const,
+    resources: eraResources('galactic'),
+    upgrades: [...UPGRADES_BY_ERA.galactic],
+    starsProduced: D(1e12),
+  } satisfies StateOverrides;
+
+  it('is true when the next era is locked and the gain pays for its key', () => {
+    expect(paysEraKey(makeState(ready))).toBe(true);
+  });
+
+  it('is false with upgrades of the current era left to buy', () => {
+    expect(paysEraKey(makeState({ ...ready, upgrades: [] }))).toBe(false);
+  });
+
+  it('is false when the gain does not pay for the key, or the era is already open', () => {
+    expect(paysEraKey(makeState({ ...ready, starsProduced: D(0) }))).toBe(false);
+    expect(
+      paysEraKey(makeState({ ...ready, prestige: { permanentUpgrades: ['protoplanetaryDisk'] } })),
+    ).toBe(false);
   });
 });
 
@@ -109,6 +161,12 @@ describe('crunchChanges', () => {
     expect(r).toEqual({ changed: true, nextStartsChanged: true });
   });
 
+  it('marks the next universe as changed when the cosmic memory grew', () => {
+    const crunched = { ...before, prestige: { ...before.prestige, furthestEra: 4 } };
+    const r = crunchChanges({ before, ready: before, crunched, next: crunched, ...flags });
+    expect(r).toEqual({ changed: true, nextStartsChanged: true });
+  });
+
   it('reports no change when nothing was bought and nothing is left to buy', () => {
     const r = crunchChanges({ before, ready: before, crunched: before, next: before, ...flags });
     expect(r).toEqual({ changed: false, nextStartsChanged: false });
@@ -127,11 +185,10 @@ describe('crunchChanges', () => {
   });
 });
 
-// En pausa hasta que el simulador conozca las eras nuevas.
-describe.skip('simulate', () => {
+describe('simulate', () => {
   // Corrida corta compartida: alcanza para cruzar varios crunches reales (con el contenido
-  // actual, con G = 2, el planeta llega a ~4,5 h). La corrida completa hasta el
-  // planeta la cubre la guardia de balance. dt = 10 desvía los tiempos ~1% (ver SimOptions.dt), no la estructura que se
+  // actual, con G = 2, el final llega a ~5 h). La corrida completa hasta el
+  // final la cubre la guardia de balance. dt = 10 desvía los tiempos ~1% (ver SimOptions.dt), no la estructura que se
   // verifica acá, y ahorra algo de tiempo. G = 2 ejercita las constantes activas desde el
   // segundo universo.
   const OPTIONS = { dt: 10, maxHours: 4, profile: { gravity: 2 } } as const;
@@ -141,11 +198,11 @@ describe.skip('simulate', () => {
   });
   const closedUniverses = () => report.universes.filter((u) => u.endedAt !== null);
 
-  it('stops at the horizon without reaching the planet or stalling', () => {
+  it('stops at the horizon without reaching the end or stalling', () => {
     expect(report.stalled).toBe(false);
-    // El planeta cae a ~4,5 h: con este horizonte la corrida termina por tiempo.
+    // El final cae a ~5 h: con este horizonte la corrida termina por tiempo.
     expect(report.totalSeconds).toBeLessThanOrEqual(OPTIONS.maxHours * 3600);
-    expect(report.planetAt).toBeNull();
+    expect(report.finalAt).toBeNull();
   });
 
   it('crosses at least two real crunches', () => {
@@ -190,7 +247,7 @@ describe.skip('simulate', () => {
   it('keeps the stall flag and the cut coherent', () => {
     if (report.stalled) {
       expect(report.stalledAt).toBe(report.totalSeconds);
-      expect(report.planetAt).toBeNull();
+      expect(report.finalAt).toBeNull();
       const closed = closedUniverses();
       expect(closed.length).toBeGreaterThanOrEqual(2);
       const [prev, curr] = closed.slice(-2);
@@ -225,6 +282,17 @@ describe.skip('simulate', () => {
     expect(r.stalled).toBe(false);
     expect(r.stalledAt).toBeNull();
     expect(r.samples.map((x) => x.t)).toEqual([0, 60, 100]);
+  });
+
+  it('notes novelties in order: every crunch counts, buying something again does not', () => {
+    const { noveltyAt, universes } = report;
+    for (let i = 1; i < noveltyAt.length; i++) {
+      expect(noveltyAt[i]).toBeGreaterThanOrEqual(noveltyAt[i - 1]);
+    }
+    for (const u of closedUniverses()) expect(noveltyAt).toContain(u.endedAt);
+    // Justo después de un crunch se recompran las primeras mejoras: no son novedad.
+    const second = universes[1];
+    expect(noveltyAt.filter((t) => t > second.startedAt && t < second.startedAt + 120)).toEqual([]);
   });
 
   it('is deterministic across a crunch and reports the full profile', () => {
@@ -269,7 +337,7 @@ describe('simulate with sessions', () => {
   it('without sessions all the time is active', () => {
     const r = simulate({ dt: DEFAULT_DT, maxHours: 0.25 });
     expect(r.activeSeconds).toBe(r.totalSeconds);
-    expect(r.planetActiveSeconds).toBeNull();
+    expect(r.finalActiveSeconds).toBeNull();
   });
 
   it('offline time counts in the total but not as active play', () => {

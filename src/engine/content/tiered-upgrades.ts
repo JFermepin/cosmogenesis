@@ -16,18 +16,18 @@ export const TIERED_UPGRADES: Readonly<Record<TieredUpgradeId, Readonly<TieredUp
       { cost: 10, value: 2 },
       { cost: 25, value: 5 },
       { cost: 60, value: 10 },
-      { cost: 150, value: 25 },
+      { cost: 200, value: 25 },
     ],
   },
   // Costos verificados en balance.test: el nivel 1 con las ✦ del primer crunch; el último, no
-  // antes del tercero (con 100 ✦ se pagaba al segundo por 1 ✦).
+  // antes del tercero (los universos con eras nuevas dan más ✦ por crunch).
   phenomenonFrequency: {
     id: 'phenomenonFrequency',
     effect: 'phenomenonInterval',
     tiers: [
       { cost: 15, value: 0.8 },
       { cost: 45, value: 0.65 },
-      { cost: 120, value: 0.5 },
+      { cost: 170, value: 0.5 },
     ],
   },
 };

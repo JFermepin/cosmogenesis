@@ -18,6 +18,7 @@ import {
   SESSION_PATTERN,
   checkSessionTargets,
   checkTargets,
+  erasFirstReachedAt,
   summarize,
   type BalanceResult,
 } from '../src/engine/sim/targets';
@@ -55,11 +56,25 @@ console.table(
         2,
       ),
       crunches: s.crunches,
-      'planet (h)': fixed(s.planetHours, 2),
+      'Earth (h)': fixed(s.earthHours, 2),
+      'end (h)': fixed(s.finalHours, 2),
+      'novelty gap (min)': fixed(s.noveltyGapMinutes, 0),
       'stalled at (h)': fixed(s.stalledHours, 2),
     };
   }),
 );
+
+if (results[0] !== undefined) {
+  console.log('Eras opened for the first time (h), base profile');
+  console.table(
+    Object.fromEntries(
+      Object.entries(erasFirstReachedAt(results[0].report)).map(([era, at]) => [
+        era,
+        fixed(at / 3600, 2),
+      ]),
+    ),
+  );
+}
 
 /** Tope total (activo + offline) para el perfil de sesiones: 30 h activas. */
 const SESSIONS_MAX_HOURS = 30 * 9;
@@ -73,7 +88,7 @@ const sessionResults: BalanceResult[] = ALL_BALANCE_PROFILES.map(({ name, profil
     sessions: SESSION_PATTERN,
   }),
 }));
-const baseActive = sessionResults.find((r) => r.name === 'base')?.report.planetActiveSeconds;
+const baseActive = sessionResults.find((r) => r.name === 'base')?.report.finalActiveSeconds;
 console.log('Sessions: 1 h active + 8 h offline');
 console.table(
   sessionResults.map(({ name, report }) => {
@@ -81,11 +96,11 @@ console.table(
     return {
       profile: name,
       crunches: s.crunches,
-      'planet, active (h)': fixed(s.planetActiveHours, 2),
-      'planet, total (h)': fixed(s.planetHours, 2),
+      'end, active (h)': fixed(s.finalActiveHours, 2),
+      'end, total (h)': fixed(s.finalHours, 2),
       'vs base': fixed(
-        report.planetActiveSeconds !== null && baseActive
-          ? report.planetActiveSeconds / baseActive
+        report.finalActiveSeconds !== null && baseActive
+          ? report.finalActiveSeconds / baseActive
           : null,
         2,
       ),
@@ -171,14 +186,14 @@ const catchAllVariants = [
       ...options,
     }),
   );
-  return { policy, firstCrunchHours: s.firstCrunchHours, planetHours: s.planetHours };
+  return { policy, firstCrunchHours: s.firstCrunchHours, finalHours: s.finalHours };
 });
 console.log('Phenomenon catching (base profile, informative: the guard is 1 of 2)');
 console.table(
   catchAllVariants.map((v) => ({
     policy: v.policy,
     '1st crunch avail. (h)': fixed(v.firstCrunchHours, 2),
-    'planet (h)': fixed(v.planetHours, 2),
+    'end (h)': fixed(v.finalHours, 2),
   })),
 );
 
