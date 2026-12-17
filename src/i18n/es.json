@@ -17,7 +17,10 @@
     "quantum": { "name": "Era cuántica", "time": "una millonésima de segundo" },
     "nucleosynthesis": { "name": "Nucleosíntesis y recombinación", "time": "3 minutos" },
     "stellar": { "name": "Era estelar", "time": "100 millones de años" },
-    "planet": { "name": "Primer planeta rocoso", "time": "9.000 millones de años" }
+    "galactic": { "name": "Era galáctica", "time": "400 millones de años" },
+    "solar": { "name": "Era solar", "time": "9.230 millones de años" },
+    "planet": { "name": "Era planetaria", "time": "9.260 millones de años" },
+    "livingEarth": { "name": "Tierra viva", "time": "9.400 millones de años" }
   },
   "transition": {
     "recombinationTime": "380.000 años"
@@ -33,7 +36,23 @@
     "star": "Estrellas",
     "carbon": "Carbono",
     "oxygen": "Oxígeno",
-    "heavyElement": "Elementos pesados"
+    "heavyElement": "Elementos pesados",
+    "darkMatter": "Materia oscura",
+    "dwarfGalaxy": "Galaxias enanas",
+    "galaxy": "Galaxias",
+    "rareElement": "Elementos raros",
+    "dust": "Polvo",
+    "planetesimal": "Planetesimales",
+    "ice": "Hielo",
+    "protoplanet": "Protoplanetas",
+    "magma": "Magma",
+    "iron": "Hierro",
+    "rock": "Roca",
+    "vapor": "Vapor",
+    "water": "Agua",
+    "organic": "Moléculas orgánicas",
+    "rna": "ARN",
+    "protocell": "Protocélulas"
   },
   "generator": {
     "fluctuation": {
@@ -79,6 +98,70 @@
     "supernova": {
       "name": "Supernova",
       "description": "El núcleo de carbono y oxígeno de una estrella masiva colapsa y explota, y siembra el espacio de elementos pesados."
+    },
+    "darkHalo": {
+      "name": "Halo oscuro",
+      "description": "La materia oscura no brilla, pero su gravedad junta todo lo demás: es el andamio de las galaxias."
+    },
+    "dwarfGalaxy": {
+      "name": "Galaxia enana",
+      "description": "Las primeras galaxias fueron chicas: puñados de estrellas atrapados en un halo oscuro."
+    },
+    "galaxyMerger": {
+      "name": "Fusión galáctica",
+      "description": "Las galaxias grandes se armaron chocando y fundiéndose con sus vecinas."
+    },
+    "neutronMerger": {
+      "name": "Choque de estrellas de neutrones",
+      "description": "Dos restos de estrellas caen en espiral, chocan y forjan oro, platino y uranio."
+    },
+    "solarNebula": {
+      "name": "Nebulosa solar",
+      "description": "Una nube de gas y polvo se encoge, gira cada vez más rápido y se aplana en un disco."
+    },
+    "accretion": {
+      "name": "Acreción",
+      "description": "Los granos de polvo se pegan entre sí hasta formar cuerpos de kilómetros: los planetesimales."
+    },
+    "iceLine": {
+      "name": "Línea de hielo",
+      "description": "Lejos del Sol el agua se congela. Ese hielo extra hizo crecer a los planetas gigantes."
+    },
+    "planetEmbryo": {
+      "name": "Embrión planetario",
+      "description": "Los cuerpos más grandes atraen a los demás y barren su órbita: son planetas en construcción."
+    },
+    "bombardment": {
+      "name": "Bombardeo",
+      "description": "Cada impacto libera tanto calor que la Tierra joven se cubre de roca fundida."
+    },
+    "ironCore": {
+      "name": "Núcleo de hierro",
+      "description": "El hierro fundido, más pesado, se hunde hasta el centro. Hoy genera el campo magnético."
+    },
+    "crust": {
+      "name": "Corteza",
+      "description": "La superficie se enfría y se vuelve sólida, como una costra sobre el magma."
+    },
+    "volcano": {
+      "name": "Volcanes",
+      "description": "Las erupciones liberan vapor de agua y gases: de ahí sale una parte de la atmósfera."
+    },
+    "rainfall": {
+      "name": "Lluvia",
+      "description": "Al enfriarse la Tierra, el vapor se condensa y llueve hasta llenar los océanos."
+    },
+    "hydrothermalVent": {
+      "name": "Fuente hidrotermal",
+      "description": "En el fondo del mar, agua caliente y minerales forman las primeras moléculas orgánicas."
+    },
+    "rnaWorld": {
+      "name": "Mundo de ARN",
+      "description": "El ARN puede guardar información y también acelerar reacciones: quizás fue anterior al ADN."
+    },
+    "protocell": {
+      "name": "Protocélula",
+      "description": "Una burbuja de grasa encierra las moléculas: aparece un adentro y un afuera."
     }
   },
   "upgrade": {
@@ -140,7 +223,7 @@
     },
     "kilonova": {
       "name": "Kilonova",
-      "description": "Los choques de estrellas de neutrones suman elementos pesados: las supernovas rinden ×{{value}}."
+      "description": "Los choques de estrellas de neutrones producen ×{{value}}."
     },
     "glowingVacuum": {
       "name": "Vacío incandescente",
@@ -225,12 +308,188 @@
     "starburst": {
       "name": "Brote estelar",
       "description": "Atrapar una nube da además ×{{value}} a la era estelar durante {{seconds}} s."
+    },
+    "darkPull": {
+      "name": "Tirón oscuro",
+      "description": "Cada toque genera ×{{value}} de materia oscura."
+    },
+    "hotHalo": {
+      "name": "Halo caliente",
+      "description": "Con el calor al máximo, el toque de la era galáctica rinde hasta ×{{value}}."
+    },
+    "quasars": {
+      "name": "Cuásares",
+      "description": "Se encienden cuásares, los núcleos más brillantes del cosmos: atrapalos para adelantar producción."
+    },
+    "cosmicWeb": {
+      "name": "Red cósmica",
+      "description": "La era galáctica compra sola sus generadores."
+    },
+    "coldDarkMatter": {
+      "name": "Materia oscura fría",
+      "description": "Los halos oscuros producen ×{{value}}."
+    },
+    "tidalTails": {
+      "name": "Colas de marea",
+      "description": "Las galaxias enanas producen ×{{value}}."
+    },
+    "starburstMergers": {
+      "name": "Fusiones con brote",
+      "description": "Las fusiones galácticas producen ×{{value}}."
+    },
+    "galacticCannibalism": {
+      "name": "Canibalismo galáctico",
+      "description": "Podés fusionar tus galaxias enanas: perdés la mitad y cada fusión suma +{{value}} % a la era galáctica hasta el Big Crunch."
+    },
+    "spiralArms": {
+      "name": "Brazos espirales",
+      "description": "Los brazos comprimen el gas y encienden estrellas: la formación estelar produce +{{value}} % por cada fusión galáctica."
+    },
+    "relativisticJet": {
+      "name": "Chorro relativista",
+      "description": "Atrapar un cuásar da además ×{{value}} a la era galáctica durante {{seconds}} s."
+    },
+    "solarWind": {
+      "name": "Viento solar",
+      "description": "Cada toque genera ×{{value}} de polvo."
+    },
+    "solarIgnition": {
+      "name": "Encendido del Sol",
+      "description": "Con el calor al máximo, el toque de la era solar rinde hasta ×{{value}}."
+    },
+    "comets": {
+      "name": "Cometas",
+      "description": "Empiezan a caer cometas hacia el Sol: atrapalos para adelantar producción."
+    },
+    "orbitalOrder": {
+      "name": "Orden orbital",
+      "description": "La era solar compra sola sus generadores."
+    },
+    "nebulaCollapse": {
+      "name": "Colapso de la nebulosa",
+      "description": "La nebulosa solar produce ×{{value}}."
+    },
+    "stickyDust": {
+      "name": "Polvo pegajoso",
+      "description": "La acreción produce ×{{value}}."
+    },
+    "frozenGrains": {
+      "name": "Granos congelados",
+      "description": "La línea de hielo produce ×{{value}}."
+    },
+    "runawayGrowth": {
+      "name": "Crecimiento desbocado",
+      "description": "Los embriones planetarios producen ×{{value}}."
+    },
+    "jupiterMigration": {
+      "name": "Migración de Júpiter",
+      "description": "Podés mover la órbita de Júpiter: según el lado, la acreción o la línea de hielo produce ×{{value}} y la otra baja a ×{{base}}."
+    },
+    "nearbySupernova": {
+      "name": "Supernova vecina",
+      "description": "Una explosión cercana pudo empujar la nube que formó el Sol: la nebulosa solar produce +{{value}} % por cada supernova."
+    },
+    "splitComet": {
+      "name": "Cometa partido",
+      "description": "Atrapar un cometa hace pasar otro, que adelanta {{value}} s de producción."
+    },
+    "meteorRain": {
+      "name": "Lluvia de rocas",
+      "description": "Cada toque genera ×{{value}} de magma."
+    },
+    "magmaOcean": {
+      "name": "Océano de magma",
+      "description": "Con el calor al máximo, el toque de la era planetaria rinde hasta ×{{value}}."
+    },
+    "meteorites": {
+      "name": "Meteoritos",
+      "description": "Caen meteoritos sobre la Tierra joven: atrapalos para adelantar producción."
+    },
+    "livingCrust": {
+      "name": "Corteza viva",
+      "description": "La era planetaria compra sola sus generadores."
+    },
+    "lateAccretion": {
+      "name": "Acreción tardía",
+      "description": "El bombardeo produce ×{{value}}."
+    },
+    "ironCatastrophe": {
+      "name": "Catástrofe del hierro",
+      "description": "El núcleo de hierro produce ×{{value}}."
+    },
+    "graniteRoots": {
+      "name": "Raíces de granito",
+      "description": "La corteza produce ×{{value}}."
+    },
+    "outgassing": {
+      "name": "Desgasificación",
+      "description": "Los volcanes producen ×{{value}}."
+    },
+    "plateTectonics": {
+      "name": "Tectónica de placas",
+      "description": "La presión se acumula bajo la corteza. Liberarla cuando está llena adelanta {{value}} s de producción."
+    },
+    "theia": {
+      "name": "Theia",
+      "description": "Un mundo del tamaño de Marte chocó con la Tierra y de los restos salió la Luna: el núcleo de hierro produce +{{value}} % por cada bombardeo."
+    },
+    "lateBombardment": {
+      "name": "Bombardeo tardío",
+      "description": "Cada meteorito atrapado suma +{{value}} % a la era planetaria en este universo, hasta +{{limit}} %."
+    },
+    "firstRain": {
+      "name": "Primera lluvia",
+      "description": "Cada toque genera ×{{value}} de agua."
+    },
+    "warmSeas": {
+      "name": "Mares tibios",
+      "description": "Con el calor al máximo, el toque de la Tierra viva rinde hasta ×{{value}}."
+    },
+    "storms": {
+      "name": "Tormentas eléctricas",
+      "description": "Se forman tormentas eléctricas sobre el mar: atrapalas para adelantar producción."
+    },
+    "selfSustainingLife": {
+      "name": "Vida que se sostiene",
+      "description": "La Tierra viva compra sola sus generadores."
+    },
+    "waterCycle": {
+      "name": "Ciclo del agua",
+      "description": "La lluvia produce ×{{value}}."
+    },
+    "mineralCatalysis": {
+      "name": "Catálisis mineral",
+      "description": "Las fuentes hidrotermales producen ×{{value}}."
+    },
+    "ribozymes": {
+      "name": "Ribozimas",
+      "description": "El mundo de ARN produce ×{{value}}."
+    },
+    "lipidMembranes": {
+      "name": "Membranas de lípidos",
+      "description": "Las protocélulas producen ×{{value}}."
+    },
+    "cometWater": {
+      "name": "Agua de cometas",
+      "description": "Parte del agua llegó en cuerpos helados: la lluvia produce +{{value}} % por cada línea de hielo."
+    },
+    "selfCopy": {
+      "name": "Autocopia",
+      "description": "El ARN se copia solo: su producción crece de a poco hasta ×{{value}}. Cada tormenta atrapada lo adelanta {{seconds}} s."
+    },
+    "primordialSoup": {
+      "name": "Caldo primordial",
+      "description": "Atrapar una tormenta da además ×{{value}} a la Tierra viva durante {{seconds}} s."
     }
   },
   "project": {
     "rockyPlanet": {
-      "name": "Planeta rocoso",
-      "description": "Reuní elementos pesados en un disco de polvo y formá el primer mundo rocoso."
+      "name": "La Tierra",
+      "description": "Juntá roca hasta completar un mundo: el tercer planeta de un sol común."
+    },
+    "firstCell": {
+      "name": "Primera célula",
+      "description": "Una protocélula crece y se divide, y sus copias también. Empieza la vida."
     }
   },
   "journal": {
@@ -277,6 +536,34 @@
     "firstWorld": {
       "title": "Un mundo rocoso",
       "body": "La Tierra se formó hace unos 4.540 millones de años, a partir del disco de gas y polvo que rodeaba al joven Sol. Granos de polvo chocaron y se pegaron hasta formar planetesimales y, después, planetas."
+    },
+    "galaxyEra": {
+      "title": "Las primeras galaxias",
+      "body": "El telescopio James Webb observó galaxias que ya brillaban unos 300 millones de años después del Big Bang. Crecieron dentro de halos de materia oscura, que en todo el universo suma unas cinco veces la masa de la materia común."
+    },
+    "cosmicGold": {
+      "title": "El origen del oro",
+      "body": "En 2017 se detectaron las ondas gravitacionales de dos estrellas de neutrones al chocar, y la luz de la explosión mostró señales de elementos pesados recién formados. Buena parte del oro de la Tierra pudo nacer en choques así."
+    },
+    "solarEra": {
+      "title": "Nace el Sol",
+      "body": "Hace unos 4.600 millones de años, una nube de gas y polvo colapsó en un rincón de la Vía Láctea. El Sol se quedó con más del 99 % de la masa; con las sobras se formaron los planetas, las lunas, los asteroides y los cometas."
+    },
+    "firstProtoplanet": {
+      "title": "Planetas en construcción",
+      "body": "En pocos millones de años el disco se llenó de cuerpos del tamaño de la Luna o de Marte, que chocaban entre sí. Los telescopios ven hoy discos parecidos alrededor de otras estrellas jóvenes, con surcos que podrían abrir sus planetas."
+    },
+    "moltenWorld": {
+      "title": "Un mundo de lava",
+      "body": "El calor de los impactos y de los elementos radiactivos fundió la Tierra joven. El hierro se hundió hasta el centro y las rocas más livianas quedaron arriba: por eso el planeta tiene núcleo, manto y corteza."
+    },
+    "firstOcean": {
+      "title": "Los primeros océanos",
+      "body": "Unos cristales de circón de Australia, de hasta 4.400 millones de años, sugieren que ya había agua líquida poco después de formarse la Tierra. Parte de esa agua pudo llegar en asteroides ricos en hielo."
+    },
+    "firstLife": {
+      "title": "La primera vida",
+      "body": "Nadie sabe todavía cómo empezó la vida. Los rastros más firmes tienen unos 3.500 millones de años, y todos los seres vivos conocidos, de una bacteria a vos, descienden de un antepasado común."
     }
   },
   "constant": {
@@ -324,7 +611,23 @@
     },
     "protoplanetaryDisk": {
       "name": "Disco protoplanetario",
-      "description": "Alrededor de las estrellas jóvenes gira un disco de gas y polvo donde se forman los planetas. Habilita el planeta rocoso."
+      "description": "Alrededor de las estrellas jóvenes gira un disco de gas y polvo donde se forman los planetas. Permite abrir la Era solar."
+    },
+    "darkScaffolding": {
+      "name": "Andamio oscuro",
+      "description": "Los halos del universo anterior dejan su huella: la Era galáctica produce ×{{value}}."
+    },
+    "solarSeeds": {
+      "name": "Semillas solares",
+      "description": "Cada nube guarda la receta de un sol: la Era solar produce ×{{value}}."
+    },
+    "planetaryMemory": {
+      "name": "Memoria planetaria",
+      "description": "Los mundos vuelven a formarse más rápido: la Era planetaria produce ×{{value}}."
+    },
+    "sparkOfLife": {
+      "name": "Chispa de vida",
+      "description": "La química recuerda el camino a la vida: la Tierra viva produce ×{{value}}."
     }
   },
   "tiered": {
@@ -352,7 +655,7 @@
     "lockedHint": "Probá otras combinaciones de constantes para descubrirlo.",
     "fineTuned": {
       "name": "Universo afinado",
-      "bonus": "Planeta rocoso: cuesta {{value}} % menos",
+      "bonus": "Primera célula: cuesta {{value}} % menos",
       "fact": "Un pequeño cambio en la fuerza nuclear fuerte o en la electromagnética impediría que las estrellas fabriquen carbono u oxígeno en cantidad. Esa coincidencia se llama ajuste fino y inspira el principio antrópico."
     },
     "extreme": {
@@ -419,7 +722,9 @@
       "oneA11y": "Comprar de a uno",
       "tenA11y": "Comprar de a diez",
       "maxA11y": "Comprar el máximo que alcance"
-    }
+    },
+    "memory": "Memoria cósmica ×{{value}}",
+    "memoryHint": "Ya superaste esta era en otro universo: sus generadores producen más."
   },
   "generators": {
     "owned": "x{{value}}",
@@ -437,7 +742,42 @@
   "nextEra": {
     "kicker": "Era siguiente",
     "buy": "Abrir · {{cost}} {{resource}}",
-    "buyA11y": "Abrir {{name}}, {{time}} después del Big Bang, por {{cost}} {{resource}}"
+    "buyA11y": "Abrir {{name}}, {{time}} después del Big Bang, por {{cost}} {{resource}}",
+    "locked": "Necesitás {{upgrade}}. Se consigue con Singularidades, en la pestaña Constantes.",
+    "lockedA11y": "{{name}}, era bloqueada."
+  },
+  "mechanic": {
+    "merge": {
+      "now": "Era galáctica ×{{value}}",
+      "hint": "Perdés la mitad de tus galaxias enanas y la era suma +{{value}} % hasta el Big Crunch.",
+      "action": "Fusionar {{amount}}",
+      "actionA11y": "Fusionar {{amount}} galaxias enanas: la era galáctica suma {{value}} %",
+      "missing": "Tenés {{owned}} de {{needed}} galaxias enanas",
+      "done": "Fusionaste {{amount}} galaxias enanas. La era galáctica produce ×{{value}}."
+    },
+    "orbit": {
+      "inner": "Adentro",
+      "outer": "Afuera",
+      "sideA11y": "{{side}}: {{boosted}} ×{{boost}}, {{reduced}} ×{{penalty}}",
+      "now": "{{boosted}} ×{{boost}} · {{reduced}} ×{{penalty}}",
+      "cooldown": "Podés moverla de nuevo en {{seconds}} s",
+      "ready": "Podés moverla cuando quieras",
+      "done": "Júpiter se movió: {{boosted}} ×{{boost}}, {{reduced}} ×{{penalty}}."
+    },
+    "pressure": {
+      "now": "Presión: {{value}} %",
+      "hint": "Cuanto más llena, mucho más rinde. Se puede liberar desde el {{value}} %.",
+      "action": "Liberar · +{{seconds}} s",
+      "actionA11y": "Liberar la presión: adelanta {{seconds}} segundos de producción",
+      "low": "Falta presión",
+      "done": "Erupción: se adelantaron {{seconds}} segundos de producción."
+    },
+    "selfCopy": {
+      "now": "Mundo de ARN ×{{value}}",
+      "left": "Llega al máximo en {{time}}",
+      "full": "Llegó al máximo",
+      "hint": "Cada tormenta atrapada lo adelanta {{seconds}} s."
+    }
   },
   "upgrades": {
     "bought": "Ya adquirida",
@@ -505,6 +845,16 @@
     "mvpComplete": {
       "title": "¡Primer planeta rocoso!",
       "body": "Llevaste el universo desde el vacío cuántico hasta un mundo donde algún día podría surgir la vida. El universo sigue en marcha.",
+      "action": "Seguir jugando"
+    },
+    "earthFormed": {
+      "title": "¡La Tierra!",
+      "body": "Un mundo de roca gira alrededor de un sol común. Todavía es un infierno de lava, pero ya junta vapor para sus océanos.",
+      "action": "Continuar"
+    },
+    "gameComplete": {
+      "title": "¡La primera célula!",
+      "body": "Llevaste el universo desde el vacío cuántico hasta la vida. El universo sigue en marcha.",
       "action": "Seguir jugando"
     }
   },
@@ -582,7 +932,8 @@
     "confirmChange": "{{name}}: {{from}} → {{to}}",
     "confirmNoChanges": "Las constantes quedan como están.",
     "cancel": "Cancelar",
-    "confirm": "Colapsar"
+    "confirm": "Colapsar",
+    "confirmMemory": "Las eras que ya superaste van a producir ×{{value}}."
   },
   "prologue": {
     "tap": "Tocá",
@@ -624,7 +975,11 @@
       "phenomenon": {
         "quantum": "Fenómeno: burbuja de espuma",
         "nucleosynthesis": "Fenómeno: destello de fusión",
-        "stellar": "Fenómeno: nube que colapsa"
+        "stellar": "Fenómeno: nube que colapsa",
+        "galactic": "Fenómeno: cuásar",
+        "solar": "Fenómeno: cometa",
+        "planet": "Fenómeno: meteorito",
+        "livingEarth": "Fenómeno: tormenta eléctrica"
       },
       "phenomenonSeveral": "Fenómenos: varios a la vez",
       "upgrade": "Mejora: {{name}}"
@@ -686,6 +1041,10 @@
   "phenomenon": {
     "quantum": "Burbuja de espuma cuántica",
     "nucleosynthesis": "Destello de fusión",
-    "stellar": "Nube que colapsa"
+    "stellar": "Nube que colapsa",
+    "galactic": "Cuásar",
+    "solar": "Cometa",
+    "planet": "Meteorito",
+    "livingEarth": "Tormenta eléctrica"
   }
 }

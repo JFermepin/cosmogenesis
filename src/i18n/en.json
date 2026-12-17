@@ -17,7 +17,10 @@
     "quantum": { "name": "Quantum Era", "time": "a millionth of a second" },
     "nucleosynthesis": { "name": "Nucleosynthesis and Recombination", "time": "3 minutes" },
     "stellar": { "name": "Stellar Era", "time": "100 million years" },
-    "planet": { "name": "First Rocky Planet", "time": "9 billion years" }
+    "galactic": { "name": "Galactic Era", "time": "400 million years" },
+    "solar": { "name": "Solar Era", "time": "9.23 billion years" },
+    "planet": { "name": "Planetary Era", "time": "9.26 billion years" },
+    "livingEarth": { "name": "Living Earth", "time": "9.4 billion years" }
   },
   "transition": {
     "recombinationTime": "380,000 years"
@@ -33,7 +36,23 @@
     "star": "Stars",
     "carbon": "Carbon",
     "oxygen": "Oxygen",
-    "heavyElement": "Heavy elements"
+    "heavyElement": "Heavy elements",
+    "darkMatter": "Dark matter",
+    "dwarfGalaxy": "Dwarf galaxies",
+    "galaxy": "Galaxies",
+    "rareElement": "Rare elements",
+    "dust": "Dust",
+    "planetesimal": "Planetesimals",
+    "ice": "Ice",
+    "protoplanet": "Protoplanets",
+    "magma": "Magma",
+    "iron": "Iron",
+    "rock": "Rock",
+    "vapor": "Vapor",
+    "water": "Water",
+    "organic": "Organic molecules",
+    "rna": "RNA",
+    "protocell": "Protocells"
   },
   "generator": {
     "fluctuation": {
@@ -79,6 +98,70 @@
     "supernova": {
       "name": "Supernova",
       "description": "The carbon-oxygen core of a massive star collapses and explodes, seeding space with heavy elements."
+    },
+    "darkHalo": {
+      "name": "Dark halo",
+      "description": "Dark matter does not shine, but its gravity gathers everything else: it is the scaffold of galaxies."
+    },
+    "dwarfGalaxy": {
+      "name": "Dwarf galaxy",
+      "description": "The first galaxies were small: handfuls of stars trapped in a dark halo."
+    },
+    "galaxyMerger": {
+      "name": "Galaxy merger",
+      "description": "Large galaxies were built by colliding and blending with their neighbors."
+    },
+    "neutronMerger": {
+      "name": "Neutron star merger",
+      "description": "Two stellar remnants spiral in, collide and forge gold, platinum and uranium."
+    },
+    "solarNebula": {
+      "name": "Solar nebula",
+      "description": "A cloud of gas and dust shrinks, spins faster and faster and flattens into a disk."
+    },
+    "accretion": {
+      "name": "Accretion",
+      "description": "Dust grains stick together until they form kilometer-wide bodies: planetesimals."
+    },
+    "iceLine": {
+      "name": "Ice line",
+      "description": "Far from the Sun, water freezes. That extra ice let the giant planets grow."
+    },
+    "planetEmbryo": {
+      "name": "Planetary embryo",
+      "description": "The largest bodies pull in the rest and sweep their orbit clean: planets under construction."
+    },
+    "bombardment": {
+      "name": "Bombardment",
+      "description": "Each impact releases so much heat that the young Earth is covered in molten rock."
+    },
+    "ironCore": {
+      "name": "Iron core",
+      "description": "Molten iron, being heavier, sinks to the center. Today it generates the magnetic field."
+    },
+    "crust": {
+      "name": "Crust",
+      "description": "The surface cools and turns solid, like a skin over the magma."
+    },
+    "volcano": {
+      "name": "Volcanoes",
+      "description": "Eruptions release water vapor and gases: part of the atmosphere comes from there."
+    },
+    "rainfall": {
+      "name": "Rainfall",
+      "description": "As the Earth cools, the vapor condenses and rains down until it fills the oceans."
+    },
+    "hydrothermalVent": {
+      "name": "Hydrothermal vent",
+      "description": "On the seafloor, hot water and minerals form the first organic molecules."
+    },
+    "rnaWorld": {
+      "name": "RNA world",
+      "description": "RNA can store information and also speed up reactions: it may have come before DNA."
+    },
+    "protocell": {
+      "name": "Protocell",
+      "description": "A bubble of fat encloses the molecules: now there is an inside and an outside."
     }
   },
   "upgrade": {
@@ -140,7 +223,7 @@
     },
     "kilonova": {
       "name": "Kilonova",
-      "description": "Neutron-star mergers add heavy elements: supernovae yield ×{{value}}."
+      "description": "Neutron star mergers produce ×{{value}}."
     },
     "glowingVacuum": {
       "name": "Glowing vacuum",
@@ -225,12 +308,188 @@
     "starburst": {
       "name": "Starburst",
       "description": "Catching a cloud also gives ×{{value}} to the stellar era for {{seconds}} s."
+    },
+    "darkPull": {
+      "name": "Dark pull",
+      "description": "Each tap generates ×{{value}} dark matter."
+    },
+    "hotHalo": {
+      "name": "Hot halo",
+      "description": "At full heat, taps in the galactic era yield up to ×{{value}}."
+    },
+    "quasars": {
+      "name": "Quasars",
+      "description": "Quasars light up, the brightest cores in the cosmos: catch them to bring production forward."
+    },
+    "cosmicWeb": {
+      "name": "Cosmic web",
+      "description": "The galactic era buys its own generators."
+    },
+    "coldDarkMatter": {
+      "name": "Cold dark matter",
+      "description": "Dark halos produce ×{{value}}."
+    },
+    "tidalTails": {
+      "name": "Tidal tails",
+      "description": "Dwarf galaxies produce ×{{value}}."
+    },
+    "starburstMergers": {
+      "name": "Starburst mergers",
+      "description": "Galaxy mergers produce ×{{value}}."
+    },
+    "galacticCannibalism": {
+      "name": "Galactic cannibalism",
+      "description": "You can merge your dwarf galaxies: you lose half of them and each merger adds +{{value}}% to the galactic era until the Big Crunch."
+    },
+    "spiralArms": {
+      "name": "Spiral arms",
+      "description": "The arms squeeze the gas and light up stars: star formation produces +{{value}}% per galaxy merger."
+    },
+    "relativisticJet": {
+      "name": "Relativistic jet",
+      "description": "Catching a quasar also gives ×{{value}} to the galactic era for {{seconds}} s."
+    },
+    "solarWind": {
+      "name": "Solar wind",
+      "description": "Each tap generates ×{{value}} dust."
+    },
+    "solarIgnition": {
+      "name": "Solar ignition",
+      "description": "At full heat, taps in the solar era yield up to ×{{value}}."
+    },
+    "comets": {
+      "name": "Comets",
+      "description": "Comets begin to fall toward the Sun: catch them to bring production forward."
+    },
+    "orbitalOrder": {
+      "name": "Orbital order",
+      "description": "The solar era buys its own generators."
+    },
+    "nebulaCollapse": {
+      "name": "Nebula collapse",
+      "description": "The solar nebula produces ×{{value}}."
+    },
+    "stickyDust": {
+      "name": "Sticky dust",
+      "description": "Accretion produces ×{{value}}."
+    },
+    "frozenGrains": {
+      "name": "Frozen grains",
+      "description": "The ice line produces ×{{value}}."
+    },
+    "runawayGrowth": {
+      "name": "Runaway growth",
+      "description": "Planetary embryos produce ×{{value}}."
+    },
+    "jupiterMigration": {
+      "name": "Jupiter migration",
+      "description": "You can move Jupiter's orbit: depending on the side, accretion or the ice line produces ×{{value}} and the other drops to ×{{base}}."
+    },
+    "nearbySupernova": {
+      "name": "Nearby supernova",
+      "description": "A nearby explosion may have pushed the cloud that formed the Sun: the solar nebula produces +{{value}}% per supernova."
+    },
+    "splitComet": {
+      "name": "Split comet",
+      "description": "Catching a comet sends another one by, bringing {{value}} s of production forward."
+    },
+    "meteorRain": {
+      "name": "Meteor rain",
+      "description": "Each tap generates ×{{value}} magma."
+    },
+    "magmaOcean": {
+      "name": "Magma ocean",
+      "description": "At full heat, taps in the planetary era yield up to ×{{value}}."
+    },
+    "meteorites": {
+      "name": "Meteorites",
+      "description": "Meteorites rain on the young Earth: catch them to bring production forward."
+    },
+    "livingCrust": {
+      "name": "Living crust",
+      "description": "The planetary era buys its own generators."
+    },
+    "lateAccretion": {
+      "name": "Late accretion",
+      "description": "Bombardment produces ×{{value}}."
+    },
+    "ironCatastrophe": {
+      "name": "Iron catastrophe",
+      "description": "The iron core produces ×{{value}}."
+    },
+    "graniteRoots": {
+      "name": "Granite roots",
+      "description": "The crust produces ×{{value}}."
+    },
+    "outgassing": {
+      "name": "Outgassing",
+      "description": "Volcanoes produce ×{{value}}."
+    },
+    "plateTectonics": {
+      "name": "Plate tectonics",
+      "description": "Pressure builds up under the crust. Releasing it when full brings {{value}} s of production forward."
+    },
+    "theia": {
+      "name": "Theia",
+      "description": "A Mars-sized world hit the Earth and the debris became the Moon: the iron core produces +{{value}}% per bombardment."
+    },
+    "lateBombardment": {
+      "name": "Late bombardment",
+      "description": "Each meteorite caught adds +{{value}}% to the planetary era in this universe, up to +{{limit}}%."
+    },
+    "firstRain": {
+      "name": "First rain",
+      "description": "Each tap generates ×{{value}} water."
+    },
+    "warmSeas": {
+      "name": "Warm seas",
+      "description": "At full heat, taps in the Living Earth yield up to ×{{value}}."
+    },
+    "storms": {
+      "name": "Lightning storms",
+      "description": "Lightning storms form over the sea: catch them to bring production forward."
+    },
+    "selfSustainingLife": {
+      "name": "Self-sustaining life",
+      "description": "The Living Earth buys its own generators."
+    },
+    "waterCycle": {
+      "name": "Water cycle",
+      "description": "Rainfall produces ×{{value}}."
+    },
+    "mineralCatalysis": {
+      "name": "Mineral catalysis",
+      "description": "Hydrothermal vents produce ×{{value}}."
+    },
+    "ribozymes": {
+      "name": "Ribozymes",
+      "description": "The RNA world produces ×{{value}}."
+    },
+    "lipidMembranes": {
+      "name": "Lipid membranes",
+      "description": "Protocells produce ×{{value}}."
+    },
+    "cometWater": {
+      "name": "Comet water",
+      "description": "Part of the water came in icy bodies: rainfall produces +{{value}}% per ice line."
+    },
+    "selfCopy": {
+      "name": "Self-copying",
+      "description": "RNA copies itself: its production slowly grows up to ×{{value}}. Each storm caught speeds it up by {{seconds}} s."
+    },
+    "primordialSoup": {
+      "name": "Primordial soup",
+      "description": "Catching a storm also gives ×{{value}} to the Living Earth for {{seconds}} s."
     }
   },
   "project": {
     "rockyPlanet": {
-      "name": "Rocky planet",
-      "description": "Gather heavy elements into a dust disk and form the first rocky world."
+      "name": "The Earth",
+      "description": "Gather rock until you complete a world: the third planet of an ordinary sun."
+    },
+    "firstCell": {
+      "name": "First cell",
+      "description": "A protocell grows and divides, and so do its copies. Life begins."
     }
   },
   "journal": {
@@ -277,6 +536,34 @@
     "firstWorld": {
       "title": "A rocky world",
       "body": "Earth formed about 4.54 billion years ago from the disk of gas and dust around the young Sun. Dust grains collided and stuck together into planetesimals, and then into planets."
+    },
+    "galaxyEra": {
+      "title": "The first galaxies",
+      "body": "The James Webb telescope has seen galaxies already shining about 300 million years after the Big Bang. They grew inside halos of dark matter, which across the universe adds up to about five times the mass of ordinary matter."
+    },
+    "cosmicGold": {
+      "title": "Where gold comes from",
+      "body": "In 2017, gravitational waves from two colliding neutron stars were detected, and the light of the explosion showed signs of freshly made heavy elements. Much of the gold on Earth may have been born in collisions like that."
+    },
+    "solarEra": {
+      "title": "The Sun is born",
+      "body": "About 4.6 billion years ago, a cloud of gas and dust collapsed in a corner of the Milky Way. The Sun kept more than 99% of the mass; the leftovers formed the planets, moons, asteroids and comets."
+    },
+    "firstProtoplanet": {
+      "title": "Planets under construction",
+      "body": "Within a few million years the disk filled with Moon- to Mars-sized bodies crashing into each other. Telescopes now see similar disks around other young stars, with gaps that may be carved by their planets."
+    },
+    "moltenWorld": {
+      "title": "A world of lava",
+      "body": "Heat from impacts and radioactive elements melted the young Earth. Iron sank to the center and lighter rocks stayed on top: that is why the planet has a core, a mantle and a crust."
+    },
+    "firstOcean": {
+      "title": "The first oceans",
+      "body": "Zircon crystals from Australia, up to 4.4 billion years old, suggest there was liquid water soon after the Earth formed. Part of that water may have arrived in ice-rich asteroids."
+    },
+    "firstLife": {
+      "title": "The first life",
+      "body": "Nobody knows yet how life began. The firmest traces are about 3.5 billion years old, and every known living thing, from a bacterium to you, descends from a common ancestor."
     }
   },
   "constant": {
@@ -324,7 +611,23 @@
     },
     "protoplanetaryDisk": {
       "name": "Protoplanetary disk",
-      "description": "Young stars are surrounded by a disk of gas and dust where planets form. Unlocks the rocky planet."
+      "description": "A disk of gas and dust spins around young stars, where planets form. It lets you open the Solar Era."
+    },
+    "darkScaffolding": {
+      "name": "Dark scaffolding",
+      "description": "The halos of the previous universe leave their mark: the Galactic Era produces ×{{value}}."
+    },
+    "solarSeeds": {
+      "name": "Solar seeds",
+      "description": "Every cloud holds the recipe for a sun: the Solar Era produces ×{{value}}."
+    },
+    "planetaryMemory": {
+      "name": "Planetary memory",
+      "description": "Worlds form again, faster: the Planetary Era produces ×{{value}}."
+    },
+    "sparkOfLife": {
+      "name": "Spark of life",
+      "description": "Chemistry remembers the way to life: the Living Earth produces ×{{value}}."
     }
   },
   "tiered": {
@@ -352,7 +655,7 @@
     "lockedHint": "Try other combinations of constants to discover it.",
     "fineTuned": {
       "name": "Fine-tuned Universe",
-      "bonus": "Rocky planet: costs {{value}}% less",
+      "bonus": "First cell: costs {{value}}% less",
       "fact": "A small change in the strong nuclear force or in the electromagnetic force would keep stars from making much carbon or oxygen. This coincidence is called fine-tuning and inspires the anthropic principle."
     },
     "extreme": {
@@ -419,7 +722,9 @@
       "oneA11y": "Buy one at a time",
       "tenA11y": "Buy ten at a time",
       "maxA11y": "Buy as many as you can afford"
-    }
+    },
+    "memory": "Cosmic memory ×{{value}}",
+    "memoryHint": "You already got past this era in another universe: its generators produce more."
   },
   "generators": {
     "owned": "x{{value}}",
@@ -437,7 +742,42 @@
   "nextEra": {
     "kicker": "Next era",
     "buy": "Open · {{cost}} {{resource}}",
-    "buyA11y": "Open {{name}}, {{time}} after the Big Bang, for {{cost}} {{resource}}"
+    "buyA11y": "Open {{name}}, {{time}} after the Big Bang, for {{cost}} {{resource}}",
+    "locked": "You need {{upgrade}}. Get it with Singularities, in the Constants tab.",
+    "lockedA11y": "{{name}}, locked era."
+  },
+  "mechanic": {
+    "merge": {
+      "now": "Galactic Era ×{{value}}",
+      "hint": "You lose half of your dwarf galaxies and the era gains +{{value}}% until the Big Crunch.",
+      "action": "Merge {{amount}}",
+      "actionA11y": "Merge {{amount}} dwarf galaxies: the galactic era gains {{value}}%",
+      "missing": "You have {{owned}} of {{needed}} dwarf galaxies",
+      "done": "You merged {{amount}} dwarf galaxies. The galactic era produces ×{{value}}."
+    },
+    "orbit": {
+      "inner": "Inner",
+      "outer": "Outer",
+      "sideA11y": "{{side}}: {{boosted}} ×{{boost}}, {{reduced}} ×{{penalty}}",
+      "now": "{{boosted}} ×{{boost}} · {{reduced}} ×{{penalty}}",
+      "cooldown": "You can move it again in {{seconds}} s",
+      "ready": "You can move it whenever you want",
+      "done": "Jupiter moved: {{boosted}} ×{{boost}}, {{reduced}} ×{{penalty}}."
+    },
+    "pressure": {
+      "now": "Pressure: {{value}}%",
+      "hint": "The fuller it is, the more it pays by far. You can release it from {{value}}%.",
+      "action": "Release · +{{seconds}} s",
+      "actionA11y": "Release the pressure: brings {{seconds}} seconds of production forward",
+      "low": "Not enough pressure",
+      "done": "Eruption: {{seconds}} seconds of production brought forward."
+    },
+    "selfCopy": {
+      "now": "RNA world ×{{value}}",
+      "left": "Reaches its maximum in {{time}}",
+      "full": "At its maximum",
+      "hint": "Each storm caught speeds it up by {{seconds}} s."
+    }
   },
   "upgrades": {
     "bought": "Already bought",
@@ -505,6 +845,16 @@
     "mvpComplete": {
       "title": "First rocky planet!",
       "body": "You took the universe from the quantum vacuum to a world where life might one day arise. The universe keeps going.",
+      "action": "Keep playing"
+    },
+    "earthFormed": {
+      "title": "The Earth!",
+      "body": "A world of rock circles an ordinary sun. It is still a hell of lava, but it is already gathering vapor for its oceans.",
+      "action": "Continue"
+    },
+    "gameComplete": {
+      "title": "The first cell!",
+      "body": "You took the universe from the quantum vacuum to life. The universe keeps going.",
       "action": "Keep playing"
     }
   },
@@ -582,7 +932,8 @@
     "confirmChange": "{{name}}: {{from}} → {{to}}",
     "confirmNoChanges": "The constants stay as they are.",
     "cancel": "Cancel",
-    "confirm": "Collapse"
+    "confirm": "Collapse",
+    "confirmMemory": "The eras you already got past will produce ×{{value}}."
   },
   "prologue": {
     "tap": "Tap",
@@ -624,7 +975,11 @@
       "phenomenon": {
         "quantum": "Phenomenon: foam bubble",
         "nucleosynthesis": "Phenomenon: fusion flash",
-        "stellar": "Phenomenon: collapsing cloud"
+        "stellar": "Phenomenon: collapsing cloud",
+        "galactic": "Phenomenon: quasar",
+        "solar": "Phenomenon: comet",
+        "planet": "Phenomenon: meteorite",
+        "livingEarth": "Phenomenon: lightning storm"
       },
       "phenomenonSeveral": "Phenomena: several at once",
       "upgrade": "Upgrade: {{name}}"
@@ -686,6 +1041,10 @@
   "phenomenon": {
     "quantum": "Quantum foam bubble",
     "nucleosynthesis": "Fusion flash",
-    "stellar": "Collapsing cloud"
+    "stellar": "Collapsing cloud",
+    "galactic": "Quasar",
+    "solar": "Comet",
+    "planet": "Meteorite",
+    "livingEarth": "Lightning storm"
   }
 }
