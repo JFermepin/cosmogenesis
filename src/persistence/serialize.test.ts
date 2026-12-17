@@ -567,3 +567,38 @@ describe('furthestEra', () => {
     }
   });
 });
+
+describe('mechanics of the new eras', () => {
+  const played = withStats(makeState({ era: 'livingEarth' }), {
+    playTimeSeconds: 1000,
+    merges: 3,
+    orbit: 'outer',
+    orbitMovedAt: 950,
+    pressureSeconds: 120,
+    copySeconds: 300.5,
+  });
+
+  it('round-trip', () => {
+    expect(decodeSave(rawSave(played))!.state.stats).toEqual(played.stats);
+  });
+
+  it('missing, invalid or out of range, each one goes back to its default on its own', () => {
+    const initial = createInitialState().stats;
+    const bad = {
+      merges: [undefined, null, -1, 1.5, '3'],
+      orbit: [undefined, null, 'middle', 2],
+      orbitMovedAt: [undefined, 'x', -5, 1001],
+      pressureSeconds: [undefined, null, -1, '9', 1e9],
+      copySeconds: [undefined, null, -1, '9', 1e9],
+    };
+    for (const key of Object.keys(bad) as (keyof typeof bad)[]) {
+      for (const value of bad[key]) {
+        const raw = rawSave(played);
+        raw.state.stats[key] = value;
+        const loaded = decodeSave(raw);
+        expect(loaded).not.toBeNull();
+        expect(loaded!.state.stats).toEqual({ ...played.stats, [key]: initial[key] });
+      }
+    }
+  });
+});

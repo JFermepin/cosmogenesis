@@ -8,6 +8,7 @@ export {
   tieredLevels,
   type ActivePhenomenon,
   type GameState,
+  type OrbitSide,
   type PendingEcho,
   type PrestigeState,
 } from './state';
@@ -79,6 +80,19 @@ export {
   phenomenonReward,
   restartPhenomena,
 } from './phenomena';
+export {
+  mergeGenerators,
+  mergeStatus,
+  moveOrbit,
+  orbitStatus,
+  pressureStatus,
+  releasePressure,
+  selfCopyStatus,
+  type MergeStatus,
+  type OrbitStatus,
+  type PressureStatus,
+  type SelfCopyStatus,
+} from './mechanics';
 export { AUTOBUY_ORDER, autobuyEras, autobuyStep, hasAutobuy, setAutobuy } from './autobuy';
 export {
   buyEra,

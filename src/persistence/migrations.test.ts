@@ -80,6 +80,17 @@ function stripIdentityFields(envelope: Record<string, any>): void {
     expect(stats[key]).toEqual(NO_ERA);
     delete stats[key];
   }
+  const { merges, orbit, orbitMovedAt, pressureSeconds, copySeconds } = stats;
+  expect({ merges, orbit, orbitMovedAt, pressureSeconds, copySeconds }).toEqual({
+    merges: 0,
+    orbit: 'inner',
+    orbitMovedAt: null,
+    pressureSeconds: 0,
+    copySeconds: 0,
+  });
+  for (const key of ['merges', 'orbit', 'orbitMovedAt', 'pressureSeconds', 'copySeconds']) {
+    delete stats[key];
+  }
   expect(envelope.state.prestige.furthestEra).toBe(0);
   delete envelope.state.prestige.furthestEra;
   for (const p of stats.phenomena ?? []) {

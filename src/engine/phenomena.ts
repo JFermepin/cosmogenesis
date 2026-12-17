@@ -208,11 +208,11 @@ export function phenomenonReward(phenomenon: Pick<ActivePhenomenon, 'echo'>): nu
 
 /**
  * Lo que dejan las mejoras compradas al cazar `caught` (ya fuera de los visibles): su eco, una
- * traza y el brote de su era. Manda la era del fenómeno, no la de frente.
+ * traza, el brote de su era y el adelanto de la autocopia. Manda la era del fenómeno, no la de frente.
  */
 function afterCatch(state: GameState, caught: ActivePhenomenon): GameState['stats'] {
   const { era } = caught;
-  let { echoes, phenomenonTraces, surgeEndsAt } = state.stats;
+  let { echoes, phenomenonTraces, surgeEndsAt, copySeconds } = state.stats;
   const now = state.stats.playTimeSeconds;
   for (const id of state.upgrades) {
     const effect = UPGRADES[id].effect;
@@ -226,15 +226,17 @@ function afterCatch(state: GameState, caught: ActivePhenomenon): GameState['stat
       phenomenonTraces = { ...phenomenonTraces, [era]: traces };
     } else if (effect.type === 'phenomenonSurge' && effect.era === era) {
       surgeEndsAt = { ...surgeEndsAt, [era]: now + effect.seconds };
+    } else if (effect.type === 'selfCopy' && effect.era === era) {
+      copySeconds = Math.min(effect.fullSeconds, copySeconds + effect.catchSeconds);
     }
   }
-  return { ...state.stats, echoes, phenomenonTraces, surgeEndsAt };
+  return { ...state.stats, echoes, phenomenonTraces, surgeEndsAt, copySeconds };
 }
 
 /**
  * Atrapa el fenómeno visible número `n`: paga `phenomenonReward` segundos de la producción de
  * todo el universo (a la tasa de antes de cazarlo), lo cuenta en `prestige.phenomenaCaught` y
- * aplica las mejoras de fenómenos de su era (eco, traza, brote). No toca a los demás ni cuándo llega
+ * aplica las mejoras de fenómenos de su era (eco, traza, brote, autocopia). No toca a los demás ni cuándo llega
  * el próximo. Misma referencia si ese no está, ya venció o su era no está abierta.
  */
 export function catchPhenomenon(state: GameState, n: number): GameState {

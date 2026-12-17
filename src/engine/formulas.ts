@@ -176,6 +176,32 @@ export function surgeSecondsLeft(state: GameState, era: EraId): number {
   return Math.max(0, state.stats.surgeEndsAt[era] - state.stats.playTimeSeconds);
 }
 
+/** Lo que multiplican a su era `merges` fusiones: los bonos se suman. */
+export function mergeMultiplier(
+  effect: Extract<UpgradeEffect, { type: 'merge' }>,
+  merges: number,
+): number {
+  return 1 + effect.bonus * merges;
+}
+
+/** Lo que multiplica la autocopia después de crecer `copySeconds`: de 1 al techo, en línea recta. */
+export function selfCopyMultiplier(
+  effect: Extract<UpgradeEffect, { type: 'selfCopy' }>,
+  copySeconds: number,
+): number {
+  return 1 + (effect.max - 1) * Math.min(1, copySeconds / effect.fullSeconds);
+}
+
+/** El lado elegido de la órbita gana y el otro pierde; los demás generadores no cambian. */
+function orbitFactor(
+  state: GameState,
+  effect: Extract<UpgradeEffect, { type: 'orbit' }>,
+  id: GeneratorId,
+): number {
+  if (id !== effect.inner && id !== effect.outer) return 1;
+  return id === effect[state.stats.orbit] ? effect.boost : effect.penalty;
+}
+
 /** Lo que aporta una mejora comprada a la producción del generador `id`, de la era `era`. */
 function upgradeFactor(
   state: GameState,
@@ -194,6 +220,12 @@ function upgradeFactor(
       return effect.era === era ? traceMultiplier(state, effect) : 1;
     case 'phenomenonSurge':
       return effect.era === era && surgeSecondsLeft(state, era) > 0 ? effect.factor : 1;
+    case 'merge':
+      return effect.era === era ? mergeMultiplier(effect, state.stats.merges) : 1;
+    case 'orbit':
+      return orbitFactor(state, effect, id);
+    case 'selfCopy':
+      return effect.generator === id ? selfCopyMultiplier(effect, state.stats.copySeconds) : 1;
     default:
       return 1;
   }

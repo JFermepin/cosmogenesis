@@ -73,6 +73,9 @@ export interface ActivePhenomenon {
   echo: boolean;
 }
 
+/** De qué lado está la órbita de Júpiter (mecánica `orbit`). */
+export type OrbitSide = 'inner' | 'outer';
+
 /** Un eco que todavía no brotó: su cuadrante queda reservado hasta `at` (tiempo de juego). */
 export interface PendingEcho {
   era: EraId;
@@ -121,6 +124,15 @@ export interface GameState {
     phenomenonTraces: Readonly<Record<EraId, number>>;
     /** Cuándo termina el brote de cada era (tiempo de juego); 0 si no hubo. */
     surgeEndsAt: Readonly<Record<EraId, number>>;
+    /** Fusiones hechas (mecánica `merge`). */
+    merges: number;
+    orbit: OrbitSide;
+    /** Cuándo se movió la órbita por última vez (tiempo de juego); null si nunca. */
+    orbitMovedAt: number | null;
+    /** Cuánto se llenó la presión, en segundos. Se detiene con el juego cerrado. */
+    pressureSeconds: number;
+    /** Cuánto creció la autocopia, en segundos. Se detiene con el juego cerrado. */
+    copySeconds: number;
   };
   prestige: PrestigeState;
   /** false hasta detonar el Big Bang (prólogo); el Big Crunch lo vuelve a false. */
@@ -192,6 +204,11 @@ export function createInitialState(): GameState {
       echoes: [],
       phenomenonTraces: eraCounts(),
       surgeEndsAt: eraCounts(),
+      merges: 0,
+      orbit: 'inner',
+      orbitMovedAt: null,
+      pressureSeconds: 0,
+      copySeconds: 0,
     },
     prestige: createInitialPrestige(),
     bigBangDone: false,

@@ -1,4 +1,11 @@
-import { ERAS, ERA_IDS, PHENOMENON, PHENOMENON_ECHO, PHENOMENON_SLOTS } from './content';
+import {
+  ERAS,
+  ERA_IDS,
+  MECHANIC_CLOCK_LIMITS,
+  PHENOMENON,
+  PHENOMENON_ECHO,
+  PHENOMENON_SLOTS,
+} from './content';
 import { D } from './decimal';
 import { createInitialState, type GameState } from './state';
 import { makeState } from './testing';
@@ -50,6 +57,24 @@ describe('isStateValid', () => {
     const last = ERAS[ERA_IDS[ERA_IDS.length - 1]].order;
     for (const bad of [-1, 1.5, NaN, last + 1]) expect(isStateValid(withFurthest(bad))).toBe(false);
     expect(isStateValid(withFurthest(last))).toBe(true);
+  });
+
+  it('rejects the data of a mechanic out of its range', () => {
+    const base = createInitialState();
+    const withStats = (patch: Partial<GameState['stats']>) =>
+      isStateValid({ ...base, stats: { ...base.stats, playTimeSeconds: 100, ...patch } });
+    const { pressureSeconds, copySeconds } = MECHANIC_CLOCK_LIMITS;
+    expect(withStats({ merges: 2, orbit: 'outer', orbitMovedAt: 100 })).toBe(true);
+    expect(withStats({ pressureSeconds, copySeconds })).toBe(true);
+    for (const merges of [-1, 0.5, NaN]) expect(withStats({ merges })).toBe(false);
+    expect(withStats({ orbit: 'middle' as never })).toBe(false);
+    for (const orbitMovedAt of [-1, NaN, 101]) expect(withStats({ orbitMovedAt })).toBe(false);
+    for (const bad of [-1, NaN]) {
+      expect(withStats({ pressureSeconds: bad })).toBe(false);
+      expect(withStats({ copySeconds: bad })).toBe(false);
+    }
+    expect(withStats({ pressureSeconds: pressureSeconds + 1 })).toBe(false);
+    expect(withStats({ copySeconds: copySeconds + 1 })).toBe(false);
   });
 
   it('rejects an invalid lifetime', () => {

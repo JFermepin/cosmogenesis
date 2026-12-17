@@ -5,6 +5,7 @@ export { ERAS } from './eras';
 export { RESOURCES } from './resources';
 export { GENERATORS } from './generators';
 export { UPGRADES } from './upgrades';
+export { MECHANIC_CLOCK_LIMITS } from './mechanics';
 export { PROJECTS } from './projects';
 export {
   COSMIC_MEMORY_FACTOR,

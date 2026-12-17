@@ -43,7 +43,7 @@ function emptySummary(state: GameState, absentSeconds: number): OfflineSummary {
  * Acredita una ausencia. Un solo tick es exacto: sin el jugador no se compra nada, así que
  * las tasas de producción no cambian durante la ausencia. El tiempo de juego avanza los
  * segundos reales; la producción, los efectivos (reales × eficiencia). Un brote en curso termina
- * al irse: no corre offline.
+ * al irse: no corre offline. La presión y la autocopia quedan en pausa, con el valor que tenían.
  */
 export function simulateOffline(state: GameState, seconds: number): OfflineResult {
   const absent = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
@@ -61,7 +61,7 @@ export function simulateOffline(state: GameState, seconds: number): OfflineResul
     ...state,
     stats: { ...state.stats, surgeEndsAt: eraCounts() },
   };
-  const result = tick(before, efficiency.mul(credited).toNumber());
+  const result = tick(before, efficiency.mul(credited).toNumber(), true);
   if (result.discarded) {
     return { state, summary: emptySummary(state, absent), discarded: true };
   }

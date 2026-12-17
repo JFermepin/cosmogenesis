@@ -17,7 +17,10 @@ import {
   buyUpgrade,
   igniteBigBang,
   isStateValid,
+  mergeGenerators,
+  moveOrbit,
   nextEra,
+  releasePressure,
   setPendingConstant,
   tap,
   tick,
@@ -41,6 +44,13 @@ function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+const MECHANIC_ACTIONS: readonly ((state: GameState) => GameState)[] = [
+  mergeGenerators,
+  (s) => moveOrbit(s, 'inner'),
+  (s) => moveOrbit(s, 'outer'),
+  releasePressure,
+];
 
 interface Step {
   state: GameState;
@@ -85,6 +95,10 @@ function randomStep(
   if (roll < 0.7) {
     const id = nextEra(state);
     return { state: id === null ? state : buyEra(state, id), discarded: false };
+  }
+  if (roll < 0.71) {
+    const act = MECHANIC_ACTIONS[Math.floor(random() * MECHANIC_ACTIONS.length)];
+    return { state: act(state), discarded: false };
   }
   if (!prestigeActions) return tick(state, random() * maxDt);
   if (roll < 0.72)
@@ -221,5 +235,16 @@ describe('engine invariants', () => {
       prestige: { singularities: D('1e300'), totalSingularities: D('1e300') },
     });
     run(start, seed, 500, 1e9);
+  });
+
+  it.each([1, 2, 3])('every mechanic at work with seed %i keeps the state valid', (seed) => {
+    const start = makeState({
+      era: 'livingEarth',
+      generators: Object.fromEntries(GENERATOR_IDS.map((id) => [id, 60])),
+      upgrades: ['galacticCannibalism', 'jupiterMigration', 'plateTectonics', 'selfCopy'],
+    });
+    const { stats } = run(start, seed, 1500, 30, false);
+    expect(stats.merges).toBeGreaterThan(0);
+    expect(stats.orbitMovedAt).not.toBeNull();
   });
 });

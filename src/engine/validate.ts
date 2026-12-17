@@ -4,6 +4,7 @@ import {
   CONSTANT_LEVELS,
   ERAS,
   ERA_IDS,
+  MECHANIC_CLOCK_LIMITS,
   PERMANENT_UPGRADE_IDS,
   PHENOMENA_SEEN_LIMIT,
   PHENOMENON,
@@ -116,6 +117,21 @@ function phenomenaValid(state: GameState): boolean {
   );
 }
 
+/** Mecánicas de las eras nuevas: fusiones enteras, un lado conocido y relojes dentro de su tope. */
+function mechanicsValid(state: GameState): boolean {
+  const { merges, orbit, orbitMovedAt, pressureSeconds, copySeconds, playTimeSeconds } =
+    state.stats;
+  const within = (value: number, max: number) => value >= 0 && value <= max;
+  return (
+    Number.isInteger(merges) &&
+    merges >= 0 &&
+    (orbit === 'inner' || orbit === 'outer') &&
+    (orbitMovedAt === null || within(orbitMovedAt, playTimeSeconds)) &&
+    within(pressureSeconds, MECHANIC_CLOCK_LIMITS.pressureSeconds) &&
+    within(copySeconds, MECHANIC_CLOCK_LIMITS.copySeconds)
+  );
+}
+
 /**
  * Invariantes: ningún número del juego es NaN, infinito o negativo; niveles enteros en rango;
  * ids de prestige conocidos y sin repetir; no hay más Singularidades que las ganadas.
@@ -124,6 +140,7 @@ export function isStateValid(state: GameState): boolean {
   const { prestige } = state;
   return (
     phenomenaValid(state) &&
+    mechanicsValid(state) &&
     typeof state.bigBangDone === 'boolean' &&
     (state.stats.lastBurstAt === null ||
       (Number.isFinite(state.stats.lastBurstAt) &&

@@ -6,6 +6,7 @@ import {
   ERAS,
   ERA_IDS,
   GENERATOR_IDS,
+  MECHANIC_CLOCK_LIMITS,
   MILESTONES,
   MILESTONE_IDS,
   PERMANENT_UPGRADE_IDS,
@@ -73,6 +74,11 @@ export interface SerializedState {
     echoes: { era: string; at: number; slot: number }[];
     phenomenonTraces: Record<string, number>;
     surgeEndsAt: Record<string, number>;
+    merges: number;
+    orbit: string;
+    orbitMovedAt: number | null;
+    pressureSeconds: number;
+    copySeconds: number;
   };
   prestige: {
     singularities: string;
@@ -134,6 +140,11 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         echoes: state.stats.echoes.map((e) => ({ ...e })),
         phenomenonTraces: { ...state.stats.phenomenonTraces },
         surgeEndsAt: { ...state.stats.surgeEndsAt },
+        merges: state.stats.merges,
+        orbit: state.stats.orbit,
+        orbitMovedAt: state.stats.orbitMovedAt,
+        pressureSeconds: state.stats.pressureSeconds,
+        copySeconds: state.stats.copySeconds,
       },
       prestige: {
         singularities: str(prestige.singularities),
@@ -330,6 +341,25 @@ function surgesFrom(raw: unknown, playTimeSeconds: number): Record<EraId, number
   return ends;
 }
 
+/**
+ * Las mecánicas de las eras nuevas: cada dato inválido o fuera de rango vuelve a su valor inicial sin
+ * tocar los demás (son de este universo, no progreso entre universos).
+ */
+function mechanicsFrom(raw: Record<string, unknown>, playTimeSeconds: number) {
+  const movedAt = timeOrNull(raw.orbitMovedAt);
+  const clock = (value: unknown, limit: number) => {
+    const at = timeOrNull(value) ?? 0;
+    return at <= limit ? at : 0;
+  };
+  return {
+    merges: countOrZero(raw.merges),
+    orbit: raw.orbit === 'outer' ? ('outer' as const) : ('inner' as const),
+    orbitMovedAt: movedAt !== null && movedAt <= playTimeSeconds ? movedAt : null,
+    pressureSeconds: clock(raw.pressureSeconds, MECHANIC_CLOCK_LIMITS.pressureSeconds),
+    copySeconds: clock(raw.copySeconds, MECHANIC_CLOCK_LIMITS.copySeconds),
+  };
+}
+
 /** Un tiempo opcional: si no es un número finito ≥ 0, null (se reprograma solo). */
 function timeOrNull(raw: unknown): number | null {
   return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : null;
@@ -449,6 +479,7 @@ function decodeState(raw: unknown): GameState {
       echoes: echoesFrom(stats.echoes, playTimeSeconds, phenomena),
       phenomenonTraces: tracesFrom(stats.phenomenonTraces),
       surgeEndsAt: surgesFrom(stats.surgeEndsAt, playTimeSeconds),
+      ...mechanicsFrom(stats, playTimeSeconds),
     },
     prestige: decodePrestige(raw.prestige),
   };
