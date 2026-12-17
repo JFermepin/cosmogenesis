@@ -1,0 +1,273 @@
+diff --git a/src/engine/actions.ts b/src/engine/actions.ts
+index 4ffb073..d22a86d 100644
+--- a/src/engine/actions.ts
++++ b/src/engine/actions.ts
+@@ -13,6 +13,7 @@ import {
+   type UpgradeId,
+ } from './content';
+ import { canAfford, spend } from './afford';
++import { isConditionMet } from './conditions';
+ import { updateProgress } from './progress';
+ import { bulkCost, hasUpgradeEffect, maxAffordable, projectCost, tapGains } from './formulas';
+ import type { Decimal } from './decimal';
+@@ -154,9 +155,15 @@ export function nextEra(state: GameState): EraId | null {
+   return null;
+ }
+ 
++/** Si la era pide algo además de su costo (`EraDef.unlock`) y todavía no se cumple. */
++export function isEraLocked(state: GameState, id: EraId): boolean {
++  const { unlock } = ERAS[id];
++  return unlock !== undefined && !isConditionMet(state, unlock);
++}
++
+ export function canBuyEra(state: GameState, id: EraId): boolean {
+   const cost = ERAS[id].cost;
+-  if (cost === null || nextEra(state) !== id) return false;
++  if (cost === null || nextEra(state) !== id || isEraLocked(state, id)) return false;
+   return canAfford(state.resources[cost.resource], cost.amount);
+ }
+ 
+diff --git a/src/engine/content/balance.ts b/src/engine/content/balance.ts
+index 3610e16..16da937 100644
+--- a/src/engine/content/balance.ts
++++ b/src/engine/content/balance.ts
+@@ -17,6 +17,12 @@ export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> =
+   livingEarth: 4,
+ };
+ 
++/**
++ * Memoria cósmica: lo que multiplica la producción de las eras anteriores a la más lejana que se
++ * abrió en un universo ya cerrado. Rehacer lo conocido lleva minutos, no una hora.
++ */
++export const COSMIC_MEMORY_FACTOR = 5;
++
+ /**
+  * Fenómenos al azar: cada uno llega por su cuenta. `intervalSeconds` es la espera media (la
+  * mejora de frecuencia la multiplica); la espera real es exponencial, acotada a
+diff --git a/src/engine/content/index.ts b/src/engine/content/index.ts
+index 68eb193..77fd586 100644
+--- a/src/engine/content/index.ts
++++ b/src/engine/content/index.ts
+@@ -7,6 +7,7 @@ export { GENERATORS } from './generators';
+ export { UPGRADES } from './upgrades';
+ export { PROJECTS } from './projects';
+ export {
++  COSMIC_MEMORY_FACTOR,
+   GENERATOR_THRESHOLDS,
+   PHENOMENA_SEEN_LIMIT,
+   PHENOMENON,
+diff --git a/src/engine/formulas.ts b/src/engine/formulas.ts
+index bfc07aa..10cde7c 100644
+--- a/src/engine/formulas.ts
++++ b/src/engine/formulas.ts
+@@ -4,6 +4,8 @@ import { D, snapDecimal, type Decimal, type DecimalSource } from './decimal';
+ import {
+   ARCHETYPES,
+   CONSTANTS,
++  COSMIC_MEMORY_FACTOR,
++  ERAS,
+   ERA_IDS,
+   CONSTANT_IDS,
+   GENERATORS,
+@@ -197,6 +199,11 @@ function upgradeFactor(
+   }
+ }
+ 
++/** Memoria cósmica de la era: lo que multiplica su producción (1 si todavía no se superó). */
++export function cosmicMemory(state: GameState, era: EraId): number {
++  return ERAS[era].order < state.prestige.furthestEra ? COSMIC_MEMORY_FACTOR : 1;
++}
++
+ export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal {
+   const era = GENERATORS[id].era;
+   const fromUpgrades = state.upgrades.reduce(
+@@ -207,7 +214,8 @@ export function generatorMultiplier(state: GameState, id: GeneratorId): Decimal
+     .mul(permanentGeneratorMultiplier(state, id))
+     .mul(constantFactor(state, id, 'generatorRate'))
+     .mul(thresholdMultiplier(state, id))
+-    .mul(archetypeGeneratorFactor(state, id));
++    .mul(archetypeGeneratorFactor(state, id))
++    .mul(cosmicMemory(state, era));
+ }
+ 
+ export function productionPerSecond(state: GameState, id: GeneratorId): Decimal {
+diff --git a/src/engine/index.ts b/src/engine/index.ts
+index cfe5a6b..12c4f74 100644
+--- a/src/engine/index.ts
++++ b/src/engine/index.ts
+@@ -23,6 +23,7 @@ export {
+   constantEffects,
+   bulkCost,
+   constantFactor,
++  cosmicMemory,
+   eraTapMultiplier,
+   generatorCost,
+   generatorGrowth,
+@@ -92,6 +93,7 @@ export {
+   canBuyUpgrade,
+   canRedHotBurst,
+   igniteBigBang,
++  isEraLocked,
+   nextEra,
+   prologueTaps,
+   redHotBurst,
+diff --git a/src/engine/prestige.ts b/src/engine/prestige.ts
+index 77cccb1..612d038 100644
+--- a/src/engine/prestige.ts
++++ b/src/engine/prestige.ts
+@@ -4,6 +4,7 @@ import {
+   CONSTANTS,
+   CONSTANT_IDS,
+   CONSTANT_LEVELS,
++  ERAS,
+   PERMANENT_UPGRADES,
+   TIERED_UPGRADES,
+   SINGULARITY_GAIN,
+@@ -16,13 +17,24 @@ import { permanentFactor } from './formulas';
+ import { updateProgress } from './progress';
+ import { createInitialState, type GameState, type PrestigeState } from './state';
+ 
++/** Producto de los `singularityFactor` de las eras abiertas en este universo. */
++function eraSingularityFactor(state: GameState): number {
++  return state.unlocked.eras.reduce((acc, id) => acc * (ERAS[id].singularityFactor ?? 1), 1);
++}
++
++/** Orden de la era más lejana abierta, contando los universos ya cerrados. */
++function furthestEra(state: GameState): number {
++  return Math.max(state.prestige.furthestEra, ...state.unlocked.eras.map((id) => ERAS[id].order));
++}
++
+ /** k · producido^p · multiplicadores, sin redondear (el simulador mide tasas con esto). */
+ export function singularityGainExact(state: GameState): Decimal {
+   const { k, p } = SINGULARITY_GAIN;
+   return state.stats.starsProduced
+     .pow(p)
+     .mul(k)
+-    .mul(permanentFactor(state, 'singularityMultiplier'));
++    .mul(permanentFactor(state, 'singularityMultiplier'))
++    .mul(eraSingularityFactor(state));
+ }
+ 
+ /** Singularidades que daría un Big Crunch ahora (entero). */
+@@ -54,6 +66,7 @@ export function bigCrunch(state: GameState): GameState {
+     singularities: prestige.singularities.add(gain),
+     totalSingularities: prestige.totalSingularities.add(gain),
+     crunches: prestige.crunches + 1,
++    furthestEra: furthestEra(state),
+     constants: { active: { ...prestige.constants.pending }, pending: prestige.constants.pending },
+     // La foto del arquetipo: se evalúa con las constantes desbloqueadas ahora, al empezar.
+     activeArchetype: archetypeFor(prestige.constants.pending, prestige.unlockedConstants),
+@@ -127,7 +140,7 @@ export function canBuyPermanentUpgrade(state: GameState, id: PermanentUpgradeId)
+ export function buyPermanentUpgrade(state: GameState, id: PermanentUpgradeId): GameState {
+   if (!canBuyPermanentUpgrade(state, id)) return state;
+   const { singularities, permanentUpgrades } = state.prestige;
+-  // Como las demás acciones: lo que la permanente desbloquea (p. ej. el planeta) aparece ya.
++  // Como las demás acciones: lo que la permanente desbloquea (p. ej. la Era solar) vale ya.
+   return updateProgress(
+     withPrestige(state, {
+       singularities: spend(singularities, PERMANENT_UPGRADES[id].cost),
+diff --git a/src/engine/state.ts b/src/engine/state.ts
+index 4ba0966..29d7609 100644
+--- a/src/engine/state.ts
++++ b/src/engine/state.ts
+@@ -26,6 +26,11 @@ export interface PrestigeState {
+   totalSingularities: Decimal;
+   /** Cantidad de Big Crunches (number: contador, no valor del juego). */
+   crunches: number;
++  /**
++   * Orden de la era más lejana abierta en un universo ya cerrado (0: ninguno). Se graba en el Big
++   * Crunch y no baja: de acá sale la memoria cósmica.
++   */
++  furthestEra: number;
+   /**
+    * Segundos jugados en total, entre universos: tiempo activo más el offline acreditado.
+    * number: metadato, no valor del juego.
+@@ -156,6 +161,7 @@ export function createInitialPrestige(): PrestigeState {
+     singularities: D(0),
+     totalSingularities: D(0),
+     crunches: 0,
++    furthestEra: 0,
+     lifetimeSeconds: 0,
+     constants: { active: constantLevels(), pending: constantLevels() },
+     unlockedConstants: [],
+diff --git a/src/engine/validate.ts b/src/engine/validate.ts
+index dbfd33e..8adf2f7 100644
+--- a/src/engine/validate.ts
++++ b/src/engine/validate.ts
+@@ -2,6 +2,7 @@ import {
+   ARCHETYPE_IDS,
+   CONSTANT_IDS,
+   CONSTANT_LEVELS,
++  ERAS,
+   ERA_IDS,
+   PERMANENT_UPGRADE_IDS,
+   PHENOMENA_SEEN_LIMIT,
+@@ -15,6 +16,9 @@ import {
+ import { isValidDecimal, type Decimal } from './decimal';
+ import type { ActivePhenomenon, GameState, PendingEcho } from './state';
+ 
++/** El orden de la última era del contenido. */
++const LAST_ERA_ORDER = ERAS[ERA_IDS[ERA_IDS.length - 1]].order;
++
+ function allValidAndNonNegative(values: Decimal[]): boolean {
+   return values.every((v) => isValidDecimal(v) && v.gte(0));
+ }
+@@ -138,6 +142,9 @@ export function isStateValid(state: GameState): boolean {
+     prestige.lifetimeSeconds >= 0 &&
+     Number.isInteger(prestige.crunches) &&
+     prestige.crunches >= 0 &&
++    Number.isInteger(prestige.furthestEra) &&
++    prestige.furthestEra >= 0 &&
++    prestige.furthestEra <= LAST_ERA_ORDER &&
+     levelsValid(prestige.constants.active) &&
+     levelsValid(prestige.constants.pending) &&
+     knownUniqueIds(prestige.unlockedConstants, CONSTANT_IDS) &&
+diff --git a/src/persistence/serialize.ts b/src/persistence/serialize.ts
+index 8e4f304..50409ae 100644
+--- a/src/persistence/serialize.ts
++++ b/src/persistence/serialize.ts
+@@ -3,6 +3,7 @@ import {
+   CONSTANT_IDS,
+   CONSTANT_LEVELS,
+   D,
++  ERAS,
+   ERA_IDS,
+   GENERATOR_IDS,
+   MILESTONES,
+@@ -77,6 +78,7 @@ export interface SerializedState {
+     singularities: string;
+     totalSingularities: string;
+     crunches: number;
++    furthestEra: number;
+     lifetimeSeconds: number;
+     constants: { active: Levels; pending: Levels };
+     unlockedConstants: string[];
+@@ -137,6 +139,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
+         singularities: str(prestige.singularities),
+         totalSingularities: str(prestige.totalSingularities),
+         crunches: prestige.crunches,
++        furthestEra: prestige.furthestEra,
+         lifetimeSeconds: prestige.lifetimeSeconds,
+         constants: {
+           active: { ...prestige.constants.active },
+@@ -337,6 +340,12 @@ function countOrZero(raw: unknown): number {
+   return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? raw : 0;
+ }
+ 
++/** La era más lejana de otros universos: un orden que no existe vuelve a 0 (sin memoria cósmica). */
++function furthest(raw: unknown): number {
++  const order = countOrZero(raw);
++  return order <= ERAS[ERA_IDS[ERA_IDS.length - 1]].order ? order : 0;
++}
++
+ function levels(raw: unknown): Levels {
+   const source = isRecord(raw) ? raw : {};
+   return Object.fromEntries(
+@@ -382,6 +391,7 @@ function decodePrestige(raw: unknown): GameState['prestige'] {
+     singularities,
+     totalSingularities: total.lt(singularities) ? singularities : total,
+     crunches: crunches as number,
++    furthestEra: furthest(raw.furthestEra),
+     lifetimeSeconds: seconds(raw.lifetimeSeconds),
+     constants: { active: constantsActive, pending: lock(levels(constants.pending)) },
+     unlockedConstants,

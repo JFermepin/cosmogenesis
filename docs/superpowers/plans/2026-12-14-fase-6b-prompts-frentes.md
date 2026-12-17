@@ -130,13 +130,77 @@ maquetas), después spec y `superpowers:writing-plans`. Al terminar, dame el pro
 
 ---
 
+## Chat 4b — Frente 5, parte 1: ejecución (Sonnet)
+
+```
+Cosmogenesis, Fase 6b, frente 5 (eras nuevas), parte 1: ejecución. Sesión en Sonnet (`/model sonnet`).
+Rama `fase-6b`; no tocar `main`. Leé `CLAUDE.md` y el plan
+`docs/superpowers/plans/2026-12-17-frente-5-parte-1-eras-jugables.md`. Está aprobado: ejecutalo con
+`superpowers:subagent-driven-development`, sin rediseñar ni cambiar números.
+
+Lo particular de este plan: el código ya está escrito y probado, en 13 parches de git en
+`docs/superpowers/plans/2026-12-17-frente-5-parte-1-parches/`. Se aplican con `git apply --index`, en orden,
+sin editarlos. No los leas enteros en la sesión principal: pasales las rutas a los subagentes. Todo va en
+secuencia en `fase-6b`, sin worktrees.
+
+- Implementador: un solo `sonnet` para las tareas 1–7, reanudado con SendMessage. Un commit por tarea.
+- Cumplimiento: lo comprobás vos con `git apply --check -R` (el comando está en el plan), sin agente.
+- Calidad: R2 y R4 con `opus`; R1, R3 y R5 con `sonnet`, de solo lectura. Pedirles errores del plan, no solo
+  desvíos. Los arreglos van después de la tarea 7, salvo un error que invalide lo que sigue.
+- Si un parche no aplica o un resultado no coincide con el esperado: parar y avisarme. Para bugs,
+  `superpowers:systematic-debugging` con `opus`.
+
+Lecciones de subagentes para sus prompts:
+- `git apply --index` ya deja listo lo que va en el commit. En los arreglos, `git add` con rutas explícitas,
+  nunca `-A` ni `.`. `.claude/settings.json` tiene un cambio mío: no commitearlo.
+- No correr prettier sobre los parches. En los arreglos, solo sobre los archivos tocados; si cambia otros por
+  fines de línea (CRLF), restaurarlos con `git checkout -- <archivo>`. Nunca editar JSON con `sed`.
+- Los tests toman los números de `@/engine`. RNTL es asíncrono (`await render(...)`). No hay ESLint.
+- La suite completa tarda unos 3 minutos: `timeout` de 600000 ms.
+- Reportes cortos, sin diffs. Verificá siempre con `git status`, `git log` y `git show --stat`: más de una vez
+  un reporte no coincidió con el repo.
+- Si se corta por límite de uso, reanudá al mismo agente con SendMessage.
+
+Avisame cuando tenga que probar en el celular, con la lista de la tarea 8: los gráficos de las eras nuevas son
+provisorios, lo que me importa ahí es el ritmo. Después de mi prueba, dame el prompt del chat 4c (parte 2) con
+los ajustes que te haya pedido. El frente 5 se cierra recién con la parte 2: ahí acordate de recordarme las dos
+cosas anotadas en "Pulido final" (mecánicas propias para Nucleosíntesis y Estelar, y el repaso gráfico más denso
+y más 3D). Hablame en español.
+```
+
+## Chat 4c — Frente 5, parte 2: plan de los gráficos (Opus)
+
+```
+Cosmogenesis, Fase 6b, frente 5 (eras nuevas), parte 2: plan. Rama `fase-6b`, con la parte 1 ya integrada y
+probada en el celular. Leé `CLAUDE.md` y el spec aprobado
+`docs/superpowers/specs/2026-12-16-frente-5-eras-nuevas-design.md` (secciones 4, 5, 9 y 10). No hace falta
+rediseñar: las maquetas elegidas están en `docs/superpowers/specs/prototipos/2026-12-16-frente-5-*.html`.
+
+Tarea: `superpowers:writing-plans` para las escenas, las mejoras visibles, los fenómenos, las transiciones, las
+vistas previas de Ajustes y los sonidos de las cuatro eras nuevas. Primero la arquitectura de dos programas SkSL
+con la Galáctica completa, con una parada para que yo mida la fluidez en el celular; después las otras tres.
+Entregá el plan como parches de git verificados tarea por tarea, igual que en la parte 1.
+
+Provisorio que dejó la parte 1 y hay que reemplazar: `SCENE_IDS` (las cuatro eras usan la escena 3), las paletas
+de las eras nuevas, `SOUND_ERA` en `src/audio/sound-policy.ts`, los fenómenos nuevos dibujados como nube y las
+transiciones a Galáctica, Solar y Tierra viva, que hoy son una disolución.
+
+Ajustes que pedí después de probar la parte 1: (completar).
+
+Al terminar, dame el prompt del chat de ejecución (Sonnet). Ese chat, al cerrar el frente, me tiene que recordar
+las dos cosas anotadas en "Pulido final". Hablame en español.
+```
+
+---
+
 ## Chat 5 — Frente 3: rebalanceo (Opus)
 
 ```
 Cosmogenesis, Fase 6b, frente 3 (ritmo y rebalanceo del juego completo). Rama `fase-6b`, con los frentes
 1, 2 y 5 integrados. Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
 
-Objetivos decididos: ~15–20 h activas al final (la primera vida), ~4–7 días reales con 1 h por día;
+Objetivos decididos en el frente 5 (reemplazan a las 15–20 h del rumbo): final a 5–8 h activas, La Tierra a
+3,5–6 h, 5–8 Big Crunch y nunca más de 30 min sin algo nuevo;
 primera era en ~4–5 min y cada era siguiente ~1,5–2× más larga; primera mejora en < 1 min; el toque pierde
 peso dentro de cada era; prestige que acelera cada universo. Revisar también si la autocompra debe correr
 offline y si el offline queda corto.
@@ -149,6 +213,9 @@ Pendientes que dejó el frente 1 (medidos antes de los frentes 2 y 5; volver a m
 - Los universos siguientes duraban 34–39 min contra ~206 del primero.
 - Los fenómenos estelares tardan 33,5 min desde que se abre la era.
 - "Pulse": recuperar el ritmo tras fluctuation ×50 pide 6 compras (máximo 5).
+
+- Con el frente 5, parte 1: final a 6,12 h, 7 crunches, mayor tramo sin novedad 26 min. Pulso nuevo:
+  dwarfGalaxy ×25 pide 14 compras.
 
 Tarea: correr `npm run balance` y comparar contra la línea base del rumbo; `superpowers:brainstorming`
 sobre qué ajustar (usar la skill `dataviz` para los gráficos del reporte), spec y `superpowers:writing-plans`.

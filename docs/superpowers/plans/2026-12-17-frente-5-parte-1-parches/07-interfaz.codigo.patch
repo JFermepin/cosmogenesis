@@ -1,0 +1,562 @@
+diff --git a/src/audio/feedback.ts b/src/audio/feedback.ts
+index 0af429f..875cafd 100644
+--- a/src/audio/feedback.ts
++++ b/src/audio/feedback.ts
+@@ -35,6 +35,8 @@ export interface Feedback {
+   /** Cambia a la era nueva y toca su fanfarria. */
+   newEra(era: EraId): void;
+   milestone(id: MilestoneId): void;
++  /** Una mecánica de era (fusionar, liberar la presión): suena como un hito. */
++  mechanic(): void;
+   threshold(threshold: Threshold): void;
+   bigCrunch(): void;
+   /** Corta el barrido del crunch al saltearlo, sin tocar otros efectos. */
+@@ -136,6 +138,7 @@ export function createFeedback({
+     },
+     // `stardust` es el hito de la supernova.
+     milestone: (id) => emit({ type: 'milestone', supernova: id === 'stardust' }),
++    mechanic: () => emit({ type: 'milestone', supernova: false }),
+     threshold: (threshold) => emit({ type: 'threshold', threshold }),
+     bigCrunch: () => emit({ type: 'crunch' }),
+     stopCrunch: () => safely(() => player.stopEffect('crunch')),
+diff --git a/src/screens/constants/crunch-confirm.tsx b/src/screens/constants/crunch-confirm.tsx
+index 24d9096..342f898 100644
+--- a/src/screens/constants/crunch-confirm.tsx
++++ b/src/screens/constants/crunch-confirm.tsx
+@@ -1,7 +1,7 @@
+ import { router } from 'expo-router';
+ import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+ import { useTranslation } from 'react-i18next';
+-import { CONSTANT_IDS, singularityGain } from '@/engine';
++import { CONSTANT_IDS, COSMIC_MEMORY_FACTOR, D, singularityGain } from '@/engine';
+ import { PixelButton } from '@/components/pixel-button';
+ import { useFormat } from '@/hooks/use-format';
+ import { useGameStore } from '@/store/game-store';
+@@ -38,6 +38,9 @@ export function CrunchConfirm({ onClose }: { onClose: () => void }) {
+             </Text>
+             <Text style={[type.body, styles.body]}>{t('crunch.confirmGain', { value: gain })}</Text>
+             <Text style={[type.body, styles.body]}>{t('crunch.confirmKeeps')}</Text>
++            <Text style={[type.body, styles.body]}>
++              {t('crunch.confirmMemory', { value: format(D(COSMIC_MEMORY_FACTOR)) })}
++            </Text>
+             {changes.length === 0 ? (
+               <Text style={[type.body, styles.body]}>{t('crunch.confirmNoChanges')}</Text>
+             ) : (
+diff --git a/src/screens/universe/index.tsx b/src/screens/universe/index.tsx
+index d748e2f..d163b0c 100644
+--- a/src/screens/universe/index.tsx
++++ b/src/screens/universe/index.tsx
+@@ -7,6 +7,8 @@ import { spacing } from '@/theme';
+ import { AutobuyToggle } from './autobuy-toggle';
+ import { BuyAmountSelector } from './buy-amount-selector';
+ import { GeneratorRow } from './generator-row';
++import { MechanicCards } from './mechanic-cards';
++import { MemoryTag } from './memory-tag';
+ import { NextEraRow } from './next-era-row';
+ import { ProjectRow } from './project-row';
+ 
+@@ -24,9 +26,11 @@ export function UniverseScreen() {
+   return (
+     <View style={styles.container}>
+       <ScrollView contentContainerStyle={styles.content}>
++        <MemoryTag />
+         {/* El interruptor va primero: no se mueve cuando el selector aparece o se oculta. */}
+         <AutobuyToggle />
+         <BuyAmountSelector />
++        <MechanicCards />
+         {generators.map((id, i) => (
+           <GeneratorRow key={id} id={id} index={i} />
+         ))}
+diff --git a/src/screens/universe/mechanic-cards.tsx b/src/screens/universe/mechanic-cards.tsx
+new file mode 100644
+index 0000000..663fe0c
+--- /dev/null
++++ b/src/screens/universe/mechanic-cards.tsx
+@@ -0,0 +1,340 @@
++import { useState, type ReactNode } from 'react';
++import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
++import { useTranslation } from 'react-i18next';
++import { useShallow } from 'zustand/react/shallow';
++import {
++  D,
++  ERAS,
++  UPGRADES,
++  UPGRADE_IDS,
++  mergeStatus,
++  orbitStatus,
++  pressureStatus,
++  selfCopyStatus,
++  type OrbitSide,
++  type UpgradeEffect,
++  type UpgradeId,
++} from '@/engine';
++import { feedback } from '@/audio';
++import { Card } from '@/components/card';
++import { PixelButton } from '@/components/pixel-button';
++import { useFormat } from '@/hooks/use-format';
++import { useGameStore } from '@/store/game-store';
++import { colors, radius, spacing, type } from '@/theme';
++
++type Mechanic = 'merge' | 'orbit' | 'pressure' | 'selfCopy';
++type EffectOf<T extends Mechanic> = Extract<UpgradeEffect, { type: T }>;
++interface CardProps<T extends Mechanic> {
++  id: UpgradeId;
++  effect: EffectOf<T>;
++  index: number;
++}
++
++/** Las mejoras que traen una mecánica, la era más nueva primero. */
++const MECHANIC_UPGRADES = UPGRADE_IDS.filter((id) =>
++  ['merge', 'orbit', 'pressure', 'selfCopy'].includes(UPGRADES[id].effect.type),
++).sort((a, b) => ERAS[UPGRADES[b].era].order - ERAS[UPGRADES[a].era].order);
++
++/**
++ * Una tarjeta por mecánica comprada, arriba de los generadores y en cualquier era: son acciones de
++ * todo el universo. Sus contadores no se anuncian; el resultado de cada acción, una vez.
++ */
++export function MechanicCards() {
++  const owned = useGameStore(
++    useShallow((s) => MECHANIC_UPGRADES.filter((id) => s.game.upgrades.includes(id))),
++  );
++  return owned.map((id, index) => {
++    const { effect } = UPGRADES[id];
++    switch (effect.type) {
++      case 'merge':
++        return <MergeCard key={id} id={id} effect={effect} index={index} />;
++      case 'orbit':
++        return <OrbitCard key={id} id={id} effect={effect} index={index} />;
++      case 'pressure':
++        return <PressureCard key={id} id={id} effect={effect} index={index} />;
++      case 'selfCopy':
++        return <SelfCopyCard key={id} id={id} effect={effect} index={index} />;
++      default:
++        return null;
++    }
++  });
++}
++
++/** Corre una acción del store y avisa si cambió algo. */
++function acted(action: () => void): boolean {
++  const before = useGameStore.getState().game;
++  action();
++  return useGameStore.getState().game !== before;
++}
++
++function useKicks() {
++  const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
++  const kick = (ok: boolean) =>
++    setKicks((k) => (ok ? { ...k, ok: k.ok + 1 } : { ...k, nope: k.nope + 1 }));
++  return [kicks, kick] as const;
++}
++
++function Shell({
++  id,
++  index,
++  squash,
++  children,
++}: {
++  id: UpgradeId;
++  index: number;
++  squash?: number;
++  children: ReactNode;
++}) {
++  const { t } = useTranslation();
++  return (
++    <Card index={index} squash={squash} borderColor={colors.amount}>
++      <Text style={type.heading}>{t(`upgrade.${id}.name`)}</Text>
++      {children}
++    </Card>
++  );
++}
++
++/** Barra de avance de 0 a 1. El número ya está escrito al lado: no se anuncia. */
++function Meter({ fraction }: { fraction: number }) {
++  return (
++    <View
++      style={styles.track}
++      accessibilityElementsHidden
++      importantForAccessibility="no-hide-descendants"
++    >
++      <View style={[styles.fill, { width: `${fraction * 100}%` }]} />
++    </View>
++  );
++}
++
++function MergeCard({ id, effect, index }: CardProps<'merge'>) {
++  const { t } = useTranslation();
++  const format = useFormat();
++  const [kicks, kick] = useKicks();
++  const v = useGameStore(
++    useShallow((s) => {
++      const m = mergeStatus(s.game);
++      return (
++        m && {
++          ready: m.ready,
++          owned: format(m.owned),
++          needed: format(D(m.needed)),
++          amount: format(m.sacrificed),
++          now: format(D(m.multiplier)),
++        }
++      );
++    }),
++  );
++  if (v === null) return null;
++  const bonus = format(D(effect.bonus).mul(100));
++  const missing = t('mechanic.merge.missing', { owned: v.owned, needed: v.needed });
++
++  const onPress = () => {
++    // Se mira el estado actual al tocar, no el del render.
++    const before = mergeStatus(useGameStore.getState().game);
++    const ok = before !== null && acted(useGameStore.getState().mergeGenerators);
++    kick(ok);
++    if (!ok) return feedback.buyFailed();
++    feedback.mechanic();
++    AccessibilityInfo.announceForAccessibility(
++      t('mechanic.merge.done', {
++        amount: format(before.sacrificed),
++        value: format(D(before.nextMultiplier)),
++      }),
++    );
++  };
++
++  return (
++    <Shell id={id} index={index} squash={kicks.ok}>
++      <Text style={type.amount}>{t('mechanic.merge.now', { value: v.now })}</Text>
++      <Text style={type.muted}>{t('mechanic.merge.hint', { value: bonus })}</Text>
++      <PixelButton
++        ready={v.ready}
++        onPress={onPress}
++        flash={kicks.ok}
++        nope={kicks.nope}
++        label={v.ready ? t('mechanic.merge.action', { amount: v.amount }) : missing}
++        accessibilityLabel={
++          v.ready ? t('mechanic.merge.actionA11y', { amount: v.amount, value: bonus }) : missing
++        }
++      />
++    </Shell>
++  );
++}
++
++function OrbitCard({ id, effect, index }: CardProps<'orbit'>) {
++  const { t } = useTranslation();
++  const format = useFormat();
++  const [kicks, kick] = useKicks();
++  const v = useGameStore(
++    useShallow((s) => {
++      const o = orbitStatus(s.game);
++      return o && { side: o.side, seconds: Math.ceil(o.secondsLeft) };
++    }),
++  );
++  if (v === null) return null;
++  const texts = (side: OrbitSide) => ({
++    boosted: t(`generator.${side === 'inner' ? effect.inner : effect.outer}.name`),
++    reduced: t(`generator.${side === 'inner' ? effect.outer : effect.inner}.name`),
++    boost: format(D(effect.boost)),
++    penalty: format(D(effect.penalty)),
++  });
++
++  const onMove = (to: OrbitSide) => {
++    if (orbitStatus(useGameStore.getState().game)?.side === to) return;
++    const ok = acted(() => useGameStore.getState().moveOrbit(to));
++    kick(ok);
++    if (!ok) return feedback.buyFailed();
++    feedback.buy();
++    AccessibilityInfo.announceForAccessibility(t('mechanic.orbit.done', texts(to)));
++  };
++
++  return (
++    <Shell id={id} index={index} squash={kicks.ok}>
++      <Text style={type.amount}>{t('mechanic.orbit.now', texts(v.side))}</Text>
++      <View style={styles.sides} accessibilityRole="radiogroup">
++        {(['inner', 'outer'] as const).map((side) => {
++          const checked = v.side === side;
++          const name = t(`mechanic.orbit.${side}`);
++          return (
++            <Pressable
++              key={side}
++              accessibilityRole="radio"
++              accessibilityState={{ checked, disabled: !checked && v.seconds > 0 }}
++              accessibilityLabel={t('mechanic.orbit.sideA11y', { side: name, ...texts(side) })}
++              onPress={() => onMove(side)}
++              style={({ pressed }) => [
++                styles.side,
++                checked && styles.sideOn,
++                pressed && styles.pressed,
++              ]}
++            >
++              <Text style={[type.button, !checked && styles.sideOff]}>{name}</Text>
++            </Pressable>
++          );
++        })}
++      </View>
++      <Text style={type.muted}>
++        {v.seconds > 0
++          ? t('mechanic.orbit.cooldown', { seconds: v.seconds })
++          : t('mechanic.orbit.ready')}
++      </Text>
++    </Shell>
++  );
++}
++
++function PressureCard({ id, effect, index }: CardProps<'pressure'>) {
++  const { t } = useTranslation();
++  const format = useFormat();
++  const [kicks, kick] = useKicks();
++  const v = useGameStore(
++    useShallow((s) => {
++      const p = pressureStatus(s.game);
++      // En enteros: la tarjeta se redibuja cuando cambia lo que se lee, no en cada tick.
++      return (
++        p && {
++          ready: p.ready,
++          percent: Math.floor(p.fraction * 100),
++          seconds: Math.floor(p.rewardSeconds),
++        }
++      );
++    }),
++  );
++  if (v === null) return null;
++
++  const onPress = () => {
++    const before = pressureStatus(useGameStore.getState().game);
++    const ok = before !== null && acted(useGameStore.getState().releasePressure);
++    kick(ok);
++    if (!ok) return feedback.buyFailed();
++    feedback.mechanic();
++    AccessibilityInfo.announceForAccessibility(
++      t('mechanic.pressure.done', { seconds: Math.floor(before.rewardSeconds) }),
++    );
++  };
++
++  return (
++    <Shell id={id} index={index} squash={kicks.ok}>
++      <Text style={type.amount}>{t('mechanic.pressure.now', { value: v.percent })}</Text>
++      <Meter fraction={v.percent / 100} />
++      <Text style={type.muted}>
++        {t('mechanic.pressure.hint', { value: format(D(effect.minFraction).mul(100)) })}
++      </Text>
++      <PixelButton
++        ready={v.ready}
++        onPress={onPress}
++        flash={kicks.ok}
++        nope={kicks.nope}
++        label={
++          v.ready
++            ? t('mechanic.pressure.action', { seconds: v.seconds })
++            : t('mechanic.pressure.low')
++        }
++        accessibilityLabel={
++          v.ready
++            ? t('mechanic.pressure.actionA11y', { seconds: v.seconds })
++            : t('mechanic.pressure.low')
++        }
++      />
++    </Shell>
++  );
++}
++
++/** `6:10` */
++const clock = (seconds: number) =>
++  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
++
++function SelfCopyCard({ id, effect, index }: CardProps<'selfCopy'>) {
++  const { t } = useTranslation();
++  const format = useFormat();
++  const v = useGameStore(
++    useShallow((s) => {
++      const c = selfCopyStatus(s.game);
++      return c && { now: format(D(c.multiplier)), left: Math.ceil(c.secondsLeft) };
++    }),
++  );
++  if (v === null) return null;
++  return (
++    <Shell id={id} index={index}>
++      <Text style={type.amount}>{t('mechanic.selfCopy.now', { value: v.now })}</Text>
++      <Meter fraction={1 - v.left / effect.fullSeconds} />
++      <Text style={type.body}>
++        {v.left > 0
++          ? t('mechanic.selfCopy.left', { time: clock(v.left) })
++          : t('mechanic.selfCopy.full')}
++      </Text>
++      {v.left > 0 && (
++        <Text style={type.muted}>
++          {t('mechanic.selfCopy.hint', { seconds: format(D(effect.catchSeconds)) })}
++        </Text>
++      )}
++    </Shell>
++  );
++}
++
++const styles = StyleSheet.create({
++  track: {
++    height: 14,
++    marginVertical: spacing.sm,
++    borderRadius: radius.sm,
++    borderWidth: 2,
++    borderColor: colors.border,
++    backgroundColor: colors.surfaceAlt,
++    overflow: 'hidden',
++  },
++  fill: { height: '100%', backgroundColor: colors.amount },
++  sides: { flexDirection: 'row', gap: spacing.sm, marginVertical: spacing.sm },
++  side: {
++    flex: 1,
++    minHeight: 48,
++    alignItems: 'center',
++    justifyContent: 'center',
++    borderWidth: 2,
++    borderColor: colors.border,
++    borderRadius: radius.sm,
++    backgroundColor: colors.surfaceAlt,
++  },
++  sideOn: { backgroundColor: colors.accent, borderColor: colors.accentShadow },
++  sideOff: { color: colors.textMuted },
++  pressed: { opacity: 0.8 },
++});
+diff --git a/src/screens/universe/memory-tag.tsx b/src/screens/universe/memory-tag.tsx
+new file mode 100644
+index 0000000..e471fab
+--- /dev/null
++++ b/src/screens/universe/memory-tag.tsx
+@@ -0,0 +1,29 @@
++import { StyleSheet, Text } from 'react-native';
++import { useTranslation } from 'react-i18next';
++import { D, cosmicMemory } from '@/engine';
++import { useFormat } from '@/hooks/use-format';
++import { useSelectedEra } from '@/hooks/use-selected-era';
++import { useGameStore } from '@/store/game-store';
++import { colors, spacing, type } from '@/theme';
++
++/** "Memoria cósmica ×5": la era que se mira ya se superó en otro universo y produce más. */
++export function MemoryTag() {
++  const { t } = useTranslation();
++  const format = useFormat();
++  const era = useSelectedEra();
++  const factor = useGameStore((s) => cosmicMemory(s.game, era));
++  if (factor === 1) return null;
++  const text = t('universe.memory', { value: format(D(factor)) });
++  return (
++    <Text
++      style={[type.body, styles.tag]}
++      accessibilityLabel={`${text}. ${t('universe.memoryHint')}`}
++    >
++      {text}
++    </Text>
++  );
++}
++
++const styles = StyleSheet.create({
++  tag: { color: colors.amount, marginBottom: spacing.sm },
++});
+diff --git a/src/screens/universe/next-era-row.tsx b/src/screens/universe/next-era-row.tsx
+index ce8e077..82883ae 100644
+--- a/src/screens/universe/next-era-row.tsx
++++ b/src/screens/universe/next-era-row.tsx
+@@ -1,9 +1,10 @@
+ import { useState } from 'react';
+ import { StyleSheet, Text, View } from 'react-native';
+ import { useTranslation } from 'react-i18next';
+-import { D, ERAS, canBuyEra, nextEra } from '@/engine';
++import { D, ERAS, canBuyEra, isEraLocked, nextEra } from '@/engine';
+ import { feedback } from '@/audio';
+ import { Card } from '@/components/card';
++import { LOCK_ICON } from '@/components/lock-icon';
+ import { PixelButton } from '@/components/pixel-button';
+ import { PixelIcon } from '@/components/pixel-icon';
+ import { useFormat } from '@/hooks/use-format';
+@@ -30,7 +31,8 @@ const NEXT_ERA_ICON = [
+ /**
+  * La card de la era siguiente, al final de la lista de la última era desbloqueada: dice cuándo
+  * ocurrió en el universo real, cuánto cuesta abrirla y la compra. No se muestra sin era por
+- * abrir ni mirando una era anterior.
++ * abrir ni mirando una era anterior. Si además pide una mejora permanente que falta, en vez del
++ * botón hay un candado y dónde conseguirla.
+  */
+ export function NextEraRow({ index }: { index: number }) {
+   const { t } = useTranslation();
+@@ -39,6 +41,7 @@ export function NextEraRow({ index }: { index: number }) {
+   const newest = useGameStore((s) => newestEra(s.game));
+   const next = useGameStore((s) => nextEra(s.game));
+   const affordable = useGameStore((s) => next !== null && canBuyEra(s.game, next));
++  const locked = useGameStore((s) => next !== null && isEraLocked(s.game, next));
+   const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
+   const cost = next === null ? null : ERAS[next].cost;
+   if (next === null || cost === null || selected !== newest) return null;
+@@ -48,6 +51,26 @@ export function NextEraRow({ index }: { index: number }) {
+   const amount = format(D(cost.amount), 'ceil');
+   const resource = t(`resource.${cost.resource}`);
+ 
++  const { unlock } = ERAS[next];
++  if (locked && unlock?.type === 'permanentOwned') {
++    const need = t('nextEra.locked', { upgrade: t(`permanent.${unlock.upgrade}.name`) });
++    return (
++      <Card index={index} borderColor={colors.accent}>
++        <View accessible accessibilityLabel={`${t('nextEra.lockedA11y', { name })} ${need}`}>
++          <View style={styles.header}>
++            <PixelIcon grid={LOCK_ICON} color={colors.accent} size={18} />
++            <Text style={[type.muted, styles.kicker]} numberOfLines={1}>
++              {t('nextEra.kicker')}
++            </Text>
++          </View>
++          <Text style={type.heading}>{name}</Text>
++          <Text style={type.muted}>{time}</Text>
++          <Text style={[type.body, styles.need]}>{need}</Text>
++        </View>
++      </Card>
++    );
++  }
++
+   const onBuy = () => {
+     const bought = canBuyEra(useGameStore.getState().game, next);
+     if (bought) {
+@@ -84,4 +107,5 @@ export function NextEraRow({ index }: { index: number }) {
+ const styles = StyleSheet.create({
+   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
+   kicker: { color: colors.accent },
++  need: { marginTop: spacing.sm },
+ });
+diff --git a/src/store/game-store.ts b/src/store/game-store.ts
+index e2887e8..cc012ac 100644
+--- a/src/store/game-store.ts
++++ b/src/store/game-store.ts
+@@ -12,8 +12,11 @@ import {
+   catchPhenomenon,
+   createInitialState,
+   igniteBigBang as igniteBigBangState,
++  mergeGenerators,
++  moveOrbit,
+   progressEvents,
+   redHotBurst,
++  releasePressure,
+   setAutobuy,
+   setPendingConstant,
+   simulateOffline,
+@@ -25,6 +28,7 @@ import {
+   type EraId,
+   type GameState,
+   type GeneratorId,
++  type OrbitSide,
+   type PermanentUpgradeId,
+   type ProjectId,
+   type TieredUpgradeId,
+@@ -58,6 +62,10 @@ interface GameStore {
+   catchPhenomenon: (n: number) => void;
+   /** Prende o apaga la autocompra de una era. */
+   setAutobuy: (era: EraId, on: boolean) => void;
++  /** Las mecánicas de las eras nuevas; no hacen nada si no están disponibles. */
++  mergeGenerators: () => void;
++  moveOrbit: (to: OrbitSide) => void;
++  releasePressure: () => void;
+   buyUpgrade: (id: UpgradeId) => void;
+   buyProject: (id: ProjectId) => void;
+   bigCrunch: () => void;
+@@ -114,6 +122,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
+     buyGeneratorMany: (id, count) => apply((game) => buyGeneratorMany(game, id, count)),
+     catchPhenomenon: (n) => apply((game) => catchPhenomenon(game, n)),
+     setAutobuy: (era, on) => apply((game) => setAutobuy(game, era, on)),
++    mergeGenerators: () => apply(mergeGenerators),
++    moveOrbit: (to) => apply((game) => moveOrbit(game, to)),
++    releasePressure: () => apply(releasePressure),
+     buyUpgrade: (id) => apply((game) => buyUpgrade(game, id)),
+     buyProject: (id) => apply((game) => buyProject(game, id)),
+     buyEra: (id) => apply((game) => buyEra(game, id)),

@@ -1,0 +1,361 @@
+diff --git a/src/persistence/__fixtures__/save-v4.json b/src/persistence/__fixtures__/save-v4.json
+new file mode 100644
+index 0000000..05475b8
+--- /dev/null
++++ b/src/persistence/__fixtures__/save-v4.json
+@@ -0,0 +1,220 @@
++{
++  "saveVersion": 4,
++  "sequence": 12,
++  "savedAt": 1766000000000,
++  "state": {
++    "bigBangDone": true,
++    "resources": {
++      "energy": "1000000000000",
++      "quark": "0",
++      "hadron": "0",
++      "hydrogen": "0",
++      "helium": "0",
++      "atom": "0",
++      "gas": "0",
++      "star": "0",
++      "carbon": "0",
++      "oxygen": "0",
++      "heavyElement": "0",
++      "darkMatter": "5400",
++      "dwarfGalaxy": "0",
++      "galaxy": "0",
++      "rareElement": "0",
++      "dust": "0",
++      "planetesimal": "0",
++      "ice": "0",
++      "protoplanet": "0",
++      "magma": "0",
++      "iron": "0",
++      "rock": "0",
++      "vapor": "0",
++      "water": "0",
++      "organic": "0",
++      "rna": "320",
++      "protocell": "0"
++    },
++    "generators": {
++      "fluctuation": "60",
++      "quarkField": "0",
++      "confinement": "0",
++      "protonCapture": "0",
++      "heliumSynthesis": "0",
++      "recombination": "0",
++      "gasCloud": "40",
++      "stellarCollapse": "0",
++      "tripleAlpha": "0",
++      "oxygenFusion": "0",
++      "supernova": "0",
++      "darkHalo": "20",
++      "dwarfGalaxy": "120",
++      "galaxyMerger": "6",
++      "neutronMerger": "0",
++      "solarNebula": "0",
++      "accretion": "0",
++      "iceLine": "30",
++      "planetEmbryo": "0",
++      "bombardment": "0",
++      "ironCore": "0",
++      "crust": "0",
++      "volcano": "14",
++      "rainfall": "0",
++      "hydrothermalVent": "0",
++      "rnaWorld": "0",
++      "protocell": "0"
++    },
++    "upgrades": [
++      "strongerFluctuations",
++      "redHot",
++      "rProcess",
++      "kilonova",
++      "galacticCannibalism",
++      "jupiterMigration",
++      "plateTectonics",
++      "selfCopy"
++    ],
++    "projects": ["rockyPlanet"],
++    "milestones": [
++      "quantumVacuum",
++      "firstThreeMinutes",
++      "darkAges",
++      "firstWorld",
++      "galaxyEra",
++      "solarEra",
++      "moltenWorld"
++    ],
++    "unlocked": {
++      "eras": [
++        "quantum",
++        "nucleosynthesis",
++        "stellar",
++        "galactic",
++        "solar",
++        "planet",
++        "livingEarth"
++      ],
++      "generators": [
++        "fluctuation",
++        "protonCapture",
++        "gasCloud",
++        "quarkField",
++        "stellarCollapse",
++        "darkHalo",
++        "dwarfGalaxy",
++        "solarNebula",
++        "bombardment",
++        "rainfall",
++        "protocell"
++      ],
++      "upgrades": [
++        "strongerFluctuations",
++        "jeansInstability",
++        "vacuumResonance",
++        "redHot",
++        "deuteriumSpark",
++        "stellarWind",
++        "cosmicInflation",
++        "materialization",
++        "rProcess",
++        "darkPull",
++        "quasars",
++        "coldDarkMatter",
++        "tidalTails",
++        "starburstMergers",
++        "galacticCannibalism",
++        "solarWind",
++        "orbitalOrder",
++        "frozenGrains",
++        "jupiterMigration",
++        "meteorRain",
++        "outgassing",
++        "firstRain"
++      ],
++      "projects": ["rockyPlanet", "firstCell"]
++    },
++    "stats": {
++      "playTimeSeconds": 3600,
++      "starsProduced": "50",
++      "lastBurstAt": 3500,
++      "phenomena": [
++        {
++          "era": "stellar",
++          "appearedAt": 3590,
++          "n": 6,
++          "slot": 2,
++          "echo": false
++        },
++        {
++          "era": "stellar",
++          "appearedAt": 3595,
++          "n": 7,
++          "slot": 0,
++          "echo": false
++        }
++      ],
++      "nextPhenomenonAt": 3640,
++      "phenomenaSeen": 7,
++      "echoes": [],
++      "phenomenonTraces": {
++        "quantum": 0,
++        "nucleosynthesis": 0,
++        "stellar": 0,
++        "galactic": 0,
++        "solar": 0,
++        "planet": 0,
++        "livingEarth": 0
++      },
++      "surgeEndsAt": {
++        "quantum": 0,
++        "nucleosynthesis": 0,
++        "stellar": 0,
++        "galactic": 0,
++        "solar": 0,
++        "planet": 0,
++        "livingEarth": 0
++      },
++      "merges": 4,
++      "orbit": "outer",
++      "orbitMovedAt": 3400,
++      "pressureSeconds": 95,
++      "copySeconds": 130
++    },
++    "prestige": {
++      "singularities": "4",
++      "totalSingularities": "20",
++      "crunches": 6,
++      "furthestEra": 5,
++      "lifetimeSeconds": 3600,
++      "constants": {
++        "active": {
++          "gravity": 2,
++          "fineStructure": 2,
++          "darkEnergy": 0
++        },
++        "pending": {
++          "gravity": 2,
++          "fineStructure": 2,
++          "darkEnergy": 0
++        }
++      },
++      "unlockedConstants": ["gravity", "fineStructure"],
++      "permanentUpgrades": ["quantumFoam", "protoplanetaryDisk"],
++      "discoveredArchetypes": ["fiery"],
++      "activeArchetype": "fiery",
++      "tieredLevels": {
++        "stellarForge": 2,
++        "phenomenonFrequency": 1
++      },
++      "phenomenaCaught": {
++        "quantum": 12,
++        "nucleosynthesis": 5,
++        "stellar": 2,
++        "galactic": 0,
++        "solar": 0,
++        "planet": 0,
++        "livingEarth": 0
++      },
++      "autobuyOff": ["quantum"]
++    }
++  },
++  "pendingEvents": []
++}
+diff --git a/src/persistence/migrations.test.ts b/src/persistence/migrations.test.ts
+index 4b09cc9..a1c20de 100644
+--- a/src/persistence/migrations.test.ts
++++ b/src/persistence/migrations.test.ts
+@@ -1,10 +1,11 @@
+ import fixtureV1 from './__fixtures__/save-v1.json';
+ import fixtureV2 from './__fixtures__/save-v2.json';
+ import fixtureV3 from './__fixtures__/save-v3.json';
++import fixtureV4 from './__fixtures__/save-v4.json';
+ import { CURRENT_SAVE_VERSION, migrate } from './migrations';
+ import { isLegacyProgress, shouldAutoComplete } from '@/tutorial/progress';
+ import { decodeSave, encodeSave, type LoadedSave } from './serialize';
+-import { ERA_IDS } from '@/engine';
++import { ERAS, ERA_IDS, isEraLocked } from '@/engine';
+ 
+ /** Un contador por era, todos en cero. */
+ const NO_ERA = Object.fromEntries(ERA_IDS.map((id) => [id, 0]));
+@@ -91,7 +92,8 @@ function stripIdentityFields(envelope: Record<string, any>): void {
+   for (const key of ['merges', 'orbit', 'orbitMovedAt', 'pressureSeconds', 'copySeconds']) {
+     delete stats[key];
+   }
+-  expect(envelope.state.prestige.furthestEra).toBe(0);
++  // La v4 le da la estelar (orden 3) a quien ya hizo algún Big Crunch; los tres fixtures lo hicieron.
++  expect(envelope.state.prestige.furthestEra).toBe(3);
+   delete envelope.state.prestige.furthestEra;
+   for (const p of stats.phenomena ?? []) {
+     expect(p.echo).toBe(false);
+@@ -174,7 +176,7 @@ describe('save v1 fixture', () => {
+     expect(loaded.state.unlocked.eras).toContain('nucleosynthesis');
+   });
+ 
+-  it('migrates v1 to v3 with the Big Bang done and the red-hot burst kept', () => {
++  it('migrates v1 to the current version with the Big Bang done and the red-hot burst kept', () => {
+     const { loaded } = roundTrip(fixtureV1);
+     expect(loaded.state.bigBangDone).toBe(true);
+     expect(loaded.state.upgrades).toContain('redHot');
+@@ -204,7 +206,7 @@ describe('save v2 fixture', () => {
+     expect(loaded.state.stats.lastBurstAt).not.toBeNull();
+   });
+ 
+-  it('migrates v2 to v3 keeping the red-hot burst', () => {
++  it('migrates v2 to the current version keeping the red-hot burst', () => {
+     const { loaded } = roundTrip(fixtureV2);
+     expect(loaded.state.upgrades).toEqual(['strongerFluctuations', 'redHot']);
+     expect(loaded.state.unlocked.upgrades).toContain('redHot');
+@@ -273,11 +275,89 @@ describe('save v3 fixture', () => {
+     const { reEncoded } = roundTrip(fixtureV3);
+     dropUnlocked(reEncoded, fixture);
+     dropNewIds(reEncoded, fixture);
++    expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
++    reEncoded.saveVersion = 3;
+     stripIdentityFields(reEncoded);
+     expect(reEncoded).toEqual(fixture);
+   });
+ });
+ 
++describe('v3 to v4 migration', () => {
++  /** Un guardado v3 que abrió la vieja era Planeta, con lo que se pida encima. */
++  function inOldPlanet(patch: { projects?: string[]; permanent?: string[]; crunches?: number }) {
++    const raw = JSON.parse(JSON.stringify(fixtureV3));
++    const { state } = raw;
++    state.unlocked.eras = ['quantum', 'nucleosynthesis', 'stellar', 'planet'];
++    state.upgrades = [...state.upgrades, 'rProcess', 'kilonova'];
++    state.projects = patch.projects ?? [];
++    state.unlocked.projects = patch.projects ?? [];
++    if (patch.projects) state.milestones = [...state.milestones, 'firstWorld'];
++    state.prestige.permanentUpgrades = patch.permanent ?? [];
++    state.prestige.crunches = patch.crunches ?? 3;
++    return raw;
++  }
++  const load = (raw: unknown) => decodeSave(migrate(raw))!.state;
++
++  it('turns the old planet era into the galactic one and keeps its upgrades', () => {
++    const s = load(inOldPlanet({}));
++    expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis', 'stellar', 'galactic']);
++    expect(s.upgrades).toEqual(expect.arrayContaining(['rProcess', 'kilonova']));
++    expect(s.unlocked.generators).toContain('darkHalo');
++  });
++
++  it('takes the rocky planet back but keeps its achievement', () => {
++    const s = load(inOldPlanet({ projects: ['rockyPlanet'], permanent: ['protoplanetaryDisk'] }));
++    expect(s.projects).toEqual([]);
++    expect(s.unlocked.projects).toEqual([]);
++    expect(s.milestones).toContain('firstWorld');
++  });
++
++  it('keeps the solar era locked without the disk and ready with it', () => {
++    expect(isEraLocked(load(inOldPlanet({})), 'solar')).toBe(true);
++    const withDisk = load(inOldPlanet({ permanent: ['protoplanetaryDisk'] }));
++    expect(isEraLocked(withDisk, 'solar')).toBe(false);
++    expect(withDisk.unlocked.eras).not.toContain('solar');
++  });
++
++  it('gives the cosmic memory of the stellar era only after some Big Crunch', () => {
++    expect(load(inOldPlanet({ crunches: 1 })).prestige.furthestEra).toBe(ERAS.stellar.order);
++    expect(load(inOldPlanet({ crunches: 0 })).prestige.furthestEra).toBe(0);
++  });
++
++  it('still shows the story of the Earth when it was pending', () => {
++    const raw = inOldPlanet({ projects: ['rockyPlanet'], permanent: ['protoplanetaryDisk'] });
++    const loaded = decodeSave(migrate({ ...raw, pendingEvents: ['firstWorld'] }))!;
++    expect(loaded.pendingEvents).toEqual(['firstWorld']);
++  });
++
++  it('leaves a broken state for decodeSave to reject', () => {
++    expect(migrate({ saveVersion: 3, state: 'x' })).toEqual({ saveVersion: 4, state: 'x' });
++    expect(decodeSave(migrate({ ...fixtureV3, state: null }))).toBeNull();
++  });
++});
++
++describe('save v4 fixture', () => {
++  it('loads the new eras, their mechanics and the cosmic memory', () => {
++    const { loaded } = roundTrip(fixtureV4);
++    const { stats, prestige, unlocked } = loaded.state;
++    expect(unlocked.eras).toEqual([...ERA_IDS]);
++    expect(stats.merges).toBe(4);
++    expect(stats.orbit).toBe('outer');
++    expect(stats.orbitMovedAt).toBe(3400);
++    expect(stats.pressureSeconds).toBe(95);
++    expect(stats.copySeconds).toBe(130);
++    expect(prestige.furthestEra).toBe(ERAS.solar.order);
++  });
++
++  it('re-encodes to the same JSON', () => {
++    const fixture = JSON.parse(JSON.stringify(fixtureV4));
++    const { reEncoded } = roundTrip(fixtureV4);
++    dropUnlocked(reEncoded, fixture);
++    dropNewIds(reEncoded, fixture);
++    expect(reEncoded).toEqual(fixture);
++  });
++});
++
+ describe('v2 save in the middle of the tutorial', () => {
+   /** Big Bang hecho, nada comprado: la migración le da `redHot` gratis. */
+   function midTutorial() {

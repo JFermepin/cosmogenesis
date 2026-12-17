@@ -1,0 +1,383 @@
+diff --git a/src/audio/feedback.test.ts b/src/audio/feedback.test.ts
+index 5d6ba6d..a722dbc 100644
+--- a/src/audio/feedback.test.ts
++++ b/src/audio/feedback.test.ts
+@@ -99,6 +99,12 @@ describe('feedback effects', () => {
+     expect(effects).toEqual(['buy-stellar', 'era-planet', 'tap-planet-6']);
+   });
+ 
++  it('an era mechanic sounds like a milestone of its era', () => {
++    const { feedback, effects } = setup();
++    feedback.mechanic();
++    expect(effects).toEqual(['milestone-quantum']);
++  });
++
+   it('plays the supernova for the stardust milestone', () => {
+     const { feedback, effects } = setup();
+     feedback.setEra('planet');
+diff --git a/src/screens/constants/crunch-confirm.test.tsx b/src/screens/constants/crunch-confirm.test.tsx
+new file mode 100644
+index 0000000..8bb2d69
+--- /dev/null
++++ b/src/screens/constants/crunch-confirm.test.tsx
+@@ -0,0 +1,31 @@
++import { fireEvent, render, screen } from '@testing-library/react-native';
++import { router } from 'expo-router';
++import { eraResources, makeState } from '@/engine/testing';
++import { D } from '@/engine';
++import { setLanguage } from '@/i18n';
++import es from '@/i18n/es.json';
++import { resetGameStore, useGameStore } from '@/store/game-store';
++import { CrunchConfirm } from './crunch-confirm';
++
++jest.mock('expo-router', () => ({ router: { navigate: jest.fn() } }));
++
++beforeAll(() => setLanguage('es'));
++
++describe('CrunchConfirm', () => {
++  it('explains the cosmic memory and collapses', async () => {
++    resetGameStore(
++      makeState({
++        era: 'galactic',
++        resources: eraResources('galactic'),
++        starsProduced: D(1e10),
++      }),
++    );
++    const onClose = jest.fn();
++    await render(<CrunchConfirm onClose={onClose} />);
++    expect(screen.getByText(es.crunch.confirmMemory.replace('{{value}}', '5'))).toBeTruthy();
++    await fireEvent.press(screen.getByRole('button', { name: es.crunch.confirm }));
++    expect(onClose).toHaveBeenCalledTimes(1);
++    expect(router.navigate).toHaveBeenCalledWith('/');
++    expect(useGameStore.getState().game.prestige.furthestEra).toBe(4);
++  });
++});
+diff --git a/src/screens/universe/mechanic-cards.test.tsx b/src/screens/universe/mechanic-cards.test.tsx
+new file mode 100644
+index 0000000..50f9a99
+--- /dev/null
++++ b/src/screens/universe/mechanic-cards.test.tsx
+@@ -0,0 +1,204 @@
++import { AccessibilityInfo } from 'react-native';
++import { act, fireEvent, render, screen } from '@testing-library/react-native';
++import { UPGRADES, type GameState, type UpgradeId } from '@/engine';
++import { makeState, type StateOverrides } from '@/engine/testing';
++import { feedback } from '@/audio';
++import { setLanguage } from '@/i18n';
++import es from '@/i18n/es.json';
++import { resetGameStore, useGameStore } from '@/store/game-store';
++import { MechanicCards } from './mechanic-cards';
++
++jest.mock('@/audio', () => ({
++  feedback: { buy: jest.fn(), buyFailed: jest.fn(), mechanic: jest.fn() },
++}));
++
++jest.setTimeout(30_000);
++
++beforeAll(() => setLanguage('es'));
++
++const game = () => useGameStore.getState().game;
++const title = (id: UpgradeId) => es.upgrade[id].name;
++
++function load(overrides: StateOverrides, stats: Partial<GameState['stats']> = {}): void {
++  const s = makeState(overrides);
++  resetGameStore({ ...s, stats: { ...s.stats, ...stats } });
++}
++
++describe('MechanicCards', () => {
++  let announce: jest.SpyInstance;
++  beforeEach(() => {
++    jest.clearAllMocks();
++    announce = jest
++      .spyOn(AccessibilityInfo, 'announceForAccessibility')
++      .mockImplementation(() => {});
++  });
++  afterEach(() => announce.mockRestore());
++
++  it('shows nothing without the upgrades', async () => {
++    load({ era: 'livingEarth' });
++    await render(<MechanicCards />);
++    expect(screen.toJSON()).toBeNull();
++  });
++
++  it('shows every bought mechanic, the newest era first', async () => {
++    const bought: UpgradeId[] = [
++      'galacticCannibalism',
++      'jupiterMigration',
++      'plateTectonics',
++      'selfCopy',
++    ];
++    load({ era: 'livingEarth', upgrades: bought });
++    await render(<MechanicCards />);
++    const tree = JSON.stringify(screen.toJSON());
++    const at = bought.map((id) => tree.indexOf(`"${title(id)}"`));
++    expect(at.every((i) => i >= 0)).toBe(true);
++    expect(at).toEqual([...at].sort((a, b) => b - a));
++  });
++
++  it('goes away with the Big Crunch', async () => {
++    load({
++      era: 'galactic',
++      upgrades: ['galacticCannibalism'],
++      generators: { dwarfGalaxy: 40 },
++      starsProduced: 1e10,
++    });
++    await render(<MechanicCards />);
++    expect(screen.getByRole('button')).toBeTruthy();
++    await act(async () => useGameStore.getState().bigCrunch());
++    expect(screen.toJSON()).toBeNull();
++    expect(game().stats.merges).toBe(0);
++  });
++
++  describe('merge', () => {
++    const upgrades: UpgradeId[] = ['galacticCannibalism'];
++
++    it('says what is missing and does not merge', async () => {
++      load({ era: 'galactic', upgrades, generators: { dwarfGalaxy: 14 } });
++      await render(<MechanicCards />);
++      const button = screen.getByRole('button', { name: 'Tenés 14 de 20 galaxias enanas' });
++      expect(button.props.accessibilityState).toEqual({ disabled: true });
++      await fireEvent.press(button);
++      expect(game().stats.merges).toBe(0);
++      expect(feedback.buyFailed).toHaveBeenCalledTimes(1);
++      expect(announce).not.toHaveBeenCalled();
++    });
++
++    it('merges half of the units, sounds like a milestone and announces it once', async () => {
++      load({ era: 'galactic', upgrades, generators: { dwarfGalaxy: 29 } });
++      await render(<MechanicCards />);
++      expect(screen.getByText('Era galáctica ×1')).toBeTruthy();
++      const name = 'Fusionar 14 galaxias enanas: la era galáctica suma 50 %';
++      await fireEvent.press(screen.getByRole('button', { name }));
++      expect(game().stats.merges).toBe(1);
++      expect(game().generators.dwarfGalaxy.toNumber()).toBe(15);
++      expect(feedback.mechanic).toHaveBeenCalledTimes(1);
++      expect(announce.mock.calls).toEqual([
++        ['Fusionaste 14 galaxias enanas. La era galáctica produce ×1,5.'],
++      ]);
++      expect(screen.getByText('Era galáctica ×1,5')).toBeTruthy();
++    });
++  });
++
++  describe('orbit', () => {
++    const upgrades: UpgradeId[] = ['jupiterMigration'];
++    const side = (text: string) => screen.getByRole('radio', { name: new RegExp(`^${text}: `) });
++
++    it('marks the current side and says what each one does', async () => {
++      load({ era: 'solar', upgrades });
++      await render(<MechanicCards />);
++      expect(side(es.mechanic.orbit.inner).props.accessibilityState).toEqual({
++        checked: true,
++        disabled: false,
++      });
++      const { accretion, iceLine } = es.generator;
++      expect(side(es.mechanic.orbit.outer).props.accessibilityLabel).toBe(
++        `${es.mechanic.orbit.outer}: ${iceLine.name} ×2, ${accretion.name} ×0,75`,
++      );
++    });
++
++    it('moves it, then waits for the cooldown', async () => {
++      load({ era: 'solar', upgrades });
++      await render(<MechanicCards />);
++      await fireEvent.press(side(es.mechanic.orbit.outer));
++      expect(game().stats.orbit).toBe('outer');
++      expect(feedback.buy).toHaveBeenCalledTimes(1);
++      expect(announce).toHaveBeenCalledTimes(1);
++      expect(screen.getByText('Podés moverla de nuevo en 60 s')).toBeTruthy();
++      expect(side(es.mechanic.orbit.inner).props.accessibilityState).toEqual({
++        checked: false,
++        disabled: true,
++      });
++      await fireEvent.press(side(es.mechanic.orbit.inner));
++      expect(game().stats.orbit).toBe('outer');
++      expect(feedback.buyFailed).toHaveBeenCalledTimes(1);
++      expect(announce).toHaveBeenCalledTimes(1);
++    });
++
++    it('does nothing when pressing the side it is already on', async () => {
++      load({ era: 'solar', upgrades });
++      await render(<MechanicCards />);
++      await fireEvent.press(side(es.mechanic.orbit.inner));
++      expect(feedback.buy).not.toHaveBeenCalled();
++      expect(feedback.buyFailed).not.toHaveBeenCalled();
++    });
++  });
++
++  describe('pressure', () => {
++    const upgrades: UpgradeId[] = ['plateTectonics'];
++
++    it('cannot be released below the minimum', async () => {
++      load({ era: 'planet', upgrades }, { pressureSeconds: 59 });
++      await render(<MechanicCards />);
++      expect(screen.getByText('Presión: 24 %')).toBeTruthy();
++      await fireEvent.press(screen.getByRole('button', { name: es.mechanic.pressure.low }));
++      expect(game().stats.pressureSeconds).toBe(59);
++      expect(feedback.buyFailed).toHaveBeenCalledTimes(1);
++    });
++
++    it('releases it and announces what it gave', async () => {
++      load({ era: 'planet', upgrades }, { pressureSeconds: 120 });
++      await render(<MechanicCards />);
++      expect(screen.getByText('Liberar · +15 s')).toBeTruthy();
++      await fireEvent.press(screen.getByRole('button'));
++      expect(game().stats.pressureSeconds).toBe(0);
++      expect(feedback.mechanic).toHaveBeenCalledTimes(1);
++      expect(announce.mock.calls).toEqual([
++        ['Erupción: se adelantaron 15 segundos de producción.'],
++      ]);
++    });
++  });
++
++  it('pays the pressure once on a double tap', async () => {
++    load({ era: 'planet', upgrades: ['plateTectonics'] }, { pressureSeconds: 240 });
++    await render(<MechanicCards />);
++    const press = screen.getByRole('button').props.onClick as () => void;
++    // Los dos toques caen antes de que la tarjeta se vuelva a dibujar.
++    await act(async () => {
++      press();
++      press();
++    });
++    expect(feedback.mechanic).toHaveBeenCalledTimes(1);
++    expect(feedback.buyFailed).toHaveBeenCalledTimes(1);
++    expect(announce).toHaveBeenCalledTimes(1);
++  });
++
++  describe('self copy', () => {
++    const upgrades: UpgradeId[] = ['selfCopy'];
++    const { effect } = UPGRADES.selfCopy;
++    const full = effect.type === 'selfCopy' ? effect.fullSeconds : 0;
++
++    it('says how much it multiplies and how long until its maximum', async () => {
++      load({ era: 'livingEarth', upgrades }, { copySeconds: full - 370 });
++      await render(<MechanicCards />);
++      expect(screen.getByText('Llega al máximo en 6:10')).toBeTruthy();
++      expect(screen.queryByRole('button')).toBeNull();
++    });
++
++    it('says when it is at its maximum', async () => {
++      load({ era: 'livingEarth', upgrades }, { copySeconds: full });
++      await render(<MechanicCards />);
++      expect(screen.getByText('Mundo de ARN ×3')).toBeTruthy();
++      expect(screen.getByText(es.mechanic.selfCopy.full)).toBeTruthy();
++    });
++  });
++});
+diff --git a/src/screens/universe/memory-tag.test.tsx b/src/screens/universe/memory-tag.test.tsx
+new file mode 100644
+index 0000000..38ecb4f
+--- /dev/null
++++ b/src/screens/universe/memory-tag.test.tsx
+@@ -0,0 +1,32 @@
++import { render, screen } from '@testing-library/react-native';
++import { makeState } from '@/engine/testing';
++import { setLanguage } from '@/i18n';
++import es from '@/i18n/es.json';
++import { resetGameStore } from '@/store/game-store';
++import { resetUiStore, useUiStore } from '@/store/ui-store';
++import { MemoryTag } from './memory-tag';
++
++beforeAll(() => setLanguage('es'));
++beforeEach(() => resetUiStore());
++
++const text = es.universe.memory.replace('{{value}}', '5');
++
++describe('MemoryTag', () => {
++  it('is not there in the first universe', async () => {
++    resetGameStore(makeState({ era: 'quantum' }));
++    await render(<MemoryTag />);
++    expect(screen.toJSON()).toBeNull();
++  });
++
++  it('shows in the eras already got past, not in the furthest one', async () => {
++    resetGameStore(makeState({ era: 'galactic', prestige: { furthestEra: 4 } }));
++    useUiStore.getState().selectEra('stellar');
++    const view = await render(<MemoryTag />);
++    expect(screen.getByText(text)).toBeTruthy();
++    expect(screen.getByLabelText(`${text}. ${es.universe.memoryHint}`)).toBeTruthy();
++    await view.unmount();
++    useUiStore.getState().selectEra('galactic');
++    await render(<MemoryTag />);
++    expect(screen.toJSON()).toBeNull();
++  });
++});
+diff --git a/src/screens/universe/next-era-row.test.tsx b/src/screens/universe/next-era-row.test.tsx
+index ccfa5d0..29a4bfe 100644
+--- a/src/screens/universe/next-era-row.test.tsx
++++ b/src/screens/universe/next-era-row.test.tsx
+@@ -1,6 +1,6 @@
+ import { fireEvent, render, screen } from '@testing-library/react-native';
+ import { D, ERAS } from '@/engine';
+-import { makeState } from '@/engine/testing';
++import { eraResources, makeState } from '@/engine/testing';
+ import { setLanguage } from '@/i18n';
+ import es from '@/i18n/es.json';
+ import { resetGameStore, useGameStore } from '@/store/game-store';
+@@ -36,6 +36,29 @@ describe('NextEraRow', () => {
+     ).toBeTruthy();
+   });
+ 
++  it('shows a padlock and what it needs, without a button, while the era is locked', async () => {
++    resetGameStore(makeState({ era: 'galactic', resources: eraResources('solar') }));
++    await render(<NextEraRow index={0} />);
++    const locked = es.nextEra.locked.replace('{{upgrade}}', es.permanent.protoplanetaryDisk.name);
++    const name = es.nextEra.lockedA11y.replace('{{name}}', es.era.solar.name);
++    expect(screen.getByText(locked)).toBeTruthy();
++    expect(screen.getByLabelText(`${name} ${locked}`)).toBeTruthy();
++    expect(screen.queryByRole('button')).toBeNull();
++  });
++
++  it('opens the solar era once the disk is owned', async () => {
++    resetGameStore(
++      makeState({
++        era: 'galactic',
++        resources: eraResources('solar'),
++        prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
++      }),
++    );
++    await render(<NextEraRow index={0} />);
++    await fireEvent.press(screen.getByRole('button'));
++    expect(useGameStore.getState().game.unlocked.eras).toContain('solar');
++  });
++
+   it('is hidden when there is no era left to open', async () => {
+     resetGameStore(makeState({ era: 'livingEarth' }));
+     await render(<NextEraRow index={0} />);
+diff --git a/src/store/game-store.test.ts b/src/store/game-store.test.ts
+index 9bc5aca..2c8a142 100644
+--- a/src/store/game-store.test.ts
++++ b/src/store/game-store.test.ts
+@@ -164,6 +164,34 @@ describe('prestige', () => {
+   });
+ });
+ 
++describe('era mechanics', () => {
++  it('merges, moves the orbit and releases the pressure through the engine', () => {
++    const s = makeState({
++      era: 'planet',
++      upgrades: ['galacticCannibalism', 'jupiterMigration', 'plateTectonics'],
++      generators: { dwarfGalaxy: 20 },
++    });
++    resetGameStore({ ...s, stats: { ...s.stats, pressureSeconds: 240 } });
++    const store = useGameStore.getState();
++    store.mergeGenerators();
++    store.moveOrbit('outer');
++    store.releasePressure();
++    const { stats } = useGameStore.getState().game;
++    expect(stats.merges).toBe(1);
++    expect(stats.orbit).toBe('outer');
++    expect(stats.pressureSeconds).toBe(0);
++  });
++
++  it('keeps the same state when an action is not available', () => {
++    resetGameStore(makeState({ era: 'planet' }));
++    const before = useGameStore.getState().game;
++    useGameStore.getState().mergeGenerators();
++    useGameStore.getState().moveOrbit('outer');
++    useGameStore.getState().releasePressure();
++    expect(useGameStore.getState().game).toBe(before);
++  });
++});
++
+ describe('notices', () => {
+   it('a milestone reached by an action queues one notice', () => {
+     resetGameStore(makeState({ resources: { energy: 40 } }));

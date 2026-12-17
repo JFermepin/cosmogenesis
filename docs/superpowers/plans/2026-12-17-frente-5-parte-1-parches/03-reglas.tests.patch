@@ -1,0 +1,249 @@
+diff --git a/src/engine/actions.test.ts b/src/engine/actions.test.ts
+index 77c1e27..706c882 100644
+--- a/src/engine/actions.test.ts
++++ b/src/engine/actions.test.ts
+@@ -1,6 +1,7 @@
+ import { D, type Decimal } from './decimal';
+ import {
+   ERAS,
++  ERA_IDS,
+   GENERATORS,
+   PROJECTS,
+   PROLOGUE_TAPS,
+@@ -34,6 +35,7 @@ import {
+   canBuyUpgrade,
+   canRedHotBurst,
+   igniteBigBang,
++  isEraLocked,
+   nextEra,
+   prologueTaps,
+   redHotBurst,
+@@ -338,6 +340,26 @@ describe('buyEra', () => {
+     expect(next.resources[cost.resource].eq(D(cost.amount).mul(2))).toBe(true);
+   });
+ 
++  it('a locked era cannot be bought, however rich, until its permanent upgrade is owned', () => {
++    const rich = makeState({ era: 'galactic', resources: { rareElement: 1e12 } });
++    expect(nextEra(rich)).toBe('solar');
++    expect(isEraLocked(rich, 'solar')).toBe(true);
++    expect(canBuyEra(rich, 'solar')).toBe(false);
++    expect(buyEra(rich, 'solar')).toBe(rich);
++    const withDisk = makeState({
++      era: 'galactic',
++      resources: { rareElement: 1e12 },
++      prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
++    });
++    expect(isEraLocked(withDisk, 'solar')).toBe(false);
++    expect(buyEra(withDisk, 'solar').unlocked.eras).toContain('solar');
++  });
++
++  it('only the solar era has a lock', () => {
++    const s = makeState();
++    expect(ERA_IDS.filter((id) => isEraLocked(s, id))).toEqual(['solar']);
++  });
++
+   it('cannot buy an era it cannot afford, out of order, twice or the first one', () => {
+     const poor = makeState();
+     expect(buyEra(poor, 'nucleosynthesis')).toBe(poor);
+diff --git a/src/engine/cosmic-memory.test.ts b/src/engine/cosmic-memory.test.ts
+new file mode 100644
+index 0000000..15590ac
+--- /dev/null
++++ b/src/engine/cosmic-memory.test.ts
+@@ -0,0 +1,56 @@
++import {
++  COSMIC_MEMORY_FACTOR,
++  ERAS,
++  ERA_IDS,
++  GENERATORS_BY_ERA,
++  type EraId,
++  type GeneratorId,
++} from './content';
++import { igniteBigBang } from './actions';
++import { D } from './decimal';
++import { cosmicMemory, generatorMultiplier, productionPerSecond } from './formulas';
++import { bigCrunch } from './prestige';
++import { makeState } from './testing';
++
++const firstOf = (era: EraId): GeneratorId => GENERATORS_BY_ERA[era][0];
++const withFurthest = (era: EraId, furthestEra: number) =>
++  makeState({ era, generators: { [firstOf(era)]: 1 }, prestige: { furthestEra } });
++
++describe('cosmic memory', () => {
++  it('does nothing in the first universe', () => {
++    for (const era of ERA_IDS) {
++      const s = withFurthest(era, 0);
++      expect(cosmicMemory(s, era)).toBe(1);
++      expect(generatorMultiplier(s, firstOf(era)).eq(1)).toBe(true);
++    }
++  });
++
++  it('multiplies the eras before the furthest one, and leaves that one and the next alone', () => {
++    const furthest = ERAS.galactic.order;
++    for (const era of ERA_IDS) {
++      const passed = ERAS[era].order < furthest;
++      const expected = passed ? COSMIC_MEMORY_FACTOR : 1;
++      expect(cosmicMemory(withFurthest('livingEarth', furthest), era)).toBe(expected);
++    }
++  });
++
++  it('applies to what the generators produce', () => {
++    const id = firstOf('quantum');
++    const rate = (furthestEra: number) =>
++      productionPerSecond(withFurthest('quantum', furthestEra), id);
++    expect(rate(ERAS.stellar.order).eq(rate(0).mul(COSMIC_MEMORY_FACTOR))).toBe(true);
++  });
++
++  it('a Big Crunch records the furthest era open, and a shorter universe does not lower it', () => {
++    const far = bigCrunch(makeState({ era: 'solar', starsProduced: 1e6 }));
++    expect(far.prestige.furthestEra).toBe(ERAS.solar.order);
++    const again = { ...igniteBigBang(far), stats: { ...far.stats, starsProduced: D(1e6) } };
++    const short = bigCrunch(again);
++    expect(short).not.toBe(again);
++    expect(short.prestige.furthestEra).toBe(ERAS.solar.order);
++  });
++
++  it('does not change in the middle of a universe, however far it gets', () => {
++    expect(makeState({ era: 'livingEarth' }).prestige.furthestEra).toBe(0);
++  });
++});
+diff --git a/src/engine/prestige.test.ts b/src/engine/prestige.test.ts
+index 5b07053..4b24d65 100644
+--- a/src/engine/prestige.test.ts
++++ b/src/engine/prestige.test.ts
+@@ -3,12 +3,14 @@ import {
+   CONSTANTS,
+   CONSTANT_IDS,
+   CONSTANT_LEVELS,
++  ERAS,
+   ERA_IDS,
+   PERMANENT_UPGRADES,
+   SINGULARITY_GAIN,
+   TIERED_UPGRADES,
++  type EraId,
+ } from './content';
+-import { buyEra, igniteBigBang } from './actions';
++import { buyEra, canBuyEra, igniteBigBang } from './actions';
+ import { generatorMultiplier } from './formulas';
+ import { progressEvents } from './progress';
+ import {
+@@ -22,6 +24,7 @@ import {
+   constantUnlockStatus,
+   setPendingConstant,
+   singularityGain,
++  singularityGainExact,
+   unlockConstant,
+ } from './prestige';
+ import { constantLevels, createInitialState, type PrestigeState } from './state';
+@@ -335,6 +338,38 @@ describe('buyPermanentUpgrade', () => {
+   });
+ });
+ 
++describe('singularities of the new eras', () => {
++  const gainAt = (era: EraId) => singularityGainExact(makeState({ era, starsProduced: 1e6 }));
++
++  it('the first three eras do not change the gain', () => {
++    expect(gainAt('nucleosynthesis').eq(gainAt('stellar'))).toBe(true);
++  });
++
++  it('each new era open multiplies it by its factor, and they accumulate', () => {
++    const base = gainAt('stellar');
++    let expected = D(1);
++    for (const era of ['galactic', 'solar', 'planet', 'livingEarth'] as const) {
++      expected = expected.mul(ERAS[era].singularityFactor!);
++      expect(gainAt(era).div(base).toNumber()).toBeCloseTo(expected.toNumber(), 9);
++    }
++    expect(expected.toNumber()).toBeCloseTo(5.0625, 9);
++  });
++});
++
++describe('buying the protoplanetary disk', () => {
++  it('opens the way to the solar era right away', () => {
++    const s = makeState({
++      era: 'galactic',
++      resources: { rareElement: ERAS.solar.cost!.amount },
++      prestige: { singularities: D(PERMANENT_UPGRADES.protoplanetaryDisk.cost) },
++    });
++    expect(canBuyEra(s, 'solar')).toBe(false);
++    const next = buyPermanentUpgrade(s, 'protoplanetaryDisk');
++    expect(next.prestige.permanentUpgrades).toEqual(['protoplanetaryDisk']);
++    expect(canBuyEra(next, 'solar')).toBe(true);
++  });
++});
++
+ describe('tiered upgrades (stellar forge)', () => {
+   it('starts at level 0', () => {
+     expect(makeState().prestige.tieredLevels.stellarForge).toBe(0);
+diff --git a/src/engine/validate.test.ts b/src/engine/validate.test.ts
+index 8939b8a..b55ac75 100644
+--- a/src/engine/validate.test.ts
++++ b/src/engine/validate.test.ts
+@@ -1,4 +1,4 @@
+-import { PHENOMENON, PHENOMENON_ECHO, PHENOMENON_SLOTS } from './content';
++import { ERAS, ERA_IDS, PHENOMENON, PHENOMENON_ECHO, PHENOMENON_SLOTS } from './content';
+ import { D } from './decimal';
+ import { createInitialState, type GameState } from './state';
+ import { makeState } from './testing';
+@@ -41,6 +41,17 @@ describe('isStateValid', () => {
+     expect(isStateValid({ ...base, stats: { ...base.stats, playTimeSeconds: -1 } })).toBe(false);
+   });
+ 
++  it('rejects a furthest era that does not exist', () => {
++    const base = createInitialState();
++    const withFurthest = (furthestEra: number) => ({
++      ...base,
++      prestige: { ...base.prestige, furthestEra },
++    });
++    const last = ERAS[ERA_IDS[ERA_IDS.length - 1]].order;
++    for (const bad of [-1, 1.5, NaN, last + 1]) expect(isStateValid(withFurthest(bad))).toBe(false);
++    expect(isStateValid(withFurthest(last))).toBe(true);
++  });
++
+   it('rejects an invalid lifetime', () => {
+     const base = createInitialState();
+     const withLifetime = (lifetimeSeconds: number) => ({
+diff --git a/src/persistence/migrations.test.ts b/src/persistence/migrations.test.ts
+index 923c039..b75e26c 100644
+--- a/src/persistence/migrations.test.ts
++++ b/src/persistence/migrations.test.ts
+@@ -69,7 +69,7 @@ function stripV2Fields(envelope: Record<string, any>): void {
+ }
+ 
+ /**
+- * Campos del frente 2 (la versión sigue en 3): un guardado anterior no los trae y se completan con
++ * Campos de los frentes 2 y 5: un guardado anterior no los trae y se completan con
+  * su valor por defecto.
+  */
+ function stripIdentityFields(envelope: Record<string, any>): void {
+@@ -80,6 +80,8 @@ function stripIdentityFields(envelope: Record<string, any>): void {
+     expect(stats[key]).toEqual(NO_ERA);
+     delete stats[key];
+   }
++  expect(envelope.state.prestige.furthestEra).toBe(0);
++  delete envelope.state.prestige.furthestEra;
+   for (const p of stats.phenomena ?? []) {
+     expect(p.echo).toBe(false);
+     delete p.echo;
+diff --git a/src/persistence/serialize.test.ts b/src/persistence/serialize.test.ts
+index 5d48d6f..3383161 100644
+--- a/src/persistence/serialize.test.ts
++++ b/src/persistence/serialize.test.ts
+@@ -552,3 +552,18 @@ describe('frente 1 fields', () => {
+     expect(loaded!.state.prestige.autobuyOff).toEqual(['quantum']);
+   });
+ });
++
++describe('furthestEra', () => {
++  it('round-trips, and loads as 0 when missing or out of range', () => {
++    const state = makeState({ prestige: { furthestEra: 4, crunches: 1 } });
++    expect(decodeSave(rawSave(state))!.state.prestige.furthestEra).toBe(4);
++    for (const bad of [undefined, null, -1, 2.5, '4', 99]) {
++      const envelope = rawSave(state);
++      envelope.state.prestige.furthestEra = bad;
++      const loaded = decodeSave(envelope);
++      expect(loaded).not.toBeNull();
++      expect(loaded!.state.prestige.furthestEra).toBe(0);
++      expect(loaded!.state.prestige.crunches).toBe(1);
++    }
++  });
++});

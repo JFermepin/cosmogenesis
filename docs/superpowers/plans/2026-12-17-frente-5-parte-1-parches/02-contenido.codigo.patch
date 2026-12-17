@@ -1,0 +1,2049 @@
+diff --git a/scripts/balance-report.ts b/scripts/balance-report.ts
+index 3c89b58..5d9b7b7 100644
+--- a/scripts/balance-report.ts
++++ b/scripts/balance-report.ts
+@@ -8,7 +8,10 @@ const ERA_NAMES: Record<EraId, string> = {
+   quantum: 'Cuántica',
+   nucleosynthesis: 'Nucleosíntesis',
+   stellar: 'Estelar',
+-  planet: 'Planeta',
++  galactic: 'Galáctica',
++  solar: 'Solar',
++  planet: 'Planetaria',
++  livingEarth: 'Tierra viva',
+ };
+ 
+ function esc(text: string): string {
+diff --git a/scripts/sound-synth.ts b/scripts/sound-synth.ts
+index 4c8de53..4dc1cdb 100644
+--- a/scripts/sound-synth.ts
++++ b/scripts/sound-synth.ts
+@@ -4,10 +4,10 @@ import {
+   EFFECT_VOLUME,
+   MUSIC_VOLUME,
+   TAP_SEMITONES_PER_STEP,
++  type SoundEra,
+   type SoundId,
+   type Threshold,
+ } from '../src/audio/sound-policy';
+-import type { EraId } from '../src/engine/content/ids';
+ import { CRUNCH_PULSES, crunchPulseArrivalMs, phaseStart } from '../src/visuals/sequence/timeline';
+ 
+ /**
+@@ -41,7 +41,7 @@ interface Energy {
+ }
+ 
+ /** Energía sonora por era (`SE` en el prototipo): baja a medida que el universo se enfría. */
+-const SE: Readonly<Record<EraId, Energy>> = {
++const SE: Readonly<Record<SoundEra, Energy>> = {
+   quantum: {
+     wave: 'square',
+     octave: 2,
+@@ -85,7 +85,7 @@ const SE: Readonly<Record<EraId, Energy>> = {
+ };
+ 
+ export const MUSIC: Readonly<
+-  Record<EraId, { bpm: number; div: number; chords: readonly (readonly number[])[] }>
++  Record<SoundEra, { bpm: number; div: number; chords: readonly (readonly number[])[] }>
+ > = {
+   quantum: {
+     bpm: 150,
+@@ -260,14 +260,14 @@ const arpeggio = (
+   delay = 0,
+ ) => freqs.map((f, i) => tone(wave, f, f, dur, vol, delay + i * step));
+ 
+-function tap(era: EraId, step: number): Voice[] {
++function tap(era: SoundEra, step: number): Voice[] {
+   const s = SE[era];
+   const f = 440 * s.octave * Math.pow(SEMITONE, step * TAP_SEMITONES_PER_STEP);
+   const glide = era === 'quantum' || era === 'nucleosynthesis' ? 1 : 1.02;
+   return [tone(s.wave, f, f * glide, s.len, s.vol)];
+ }
+ 
+-function buy(era: EraId, random: Random): Voice[] {
++function buy(era: SoundEra, random: Random): Voice[] {
+   const s = SE[era];
+   const freqs = [0, 4, 7, 12, 16, 19].map((n) => 330 * s.octave * Math.pow(SEMITONE, n));
+   return [
+@@ -277,13 +277,13 @@ function buy(era: EraId, random: Random): Voice[] {
+   ];
+ }
+ 
+-function land(era: EraId): Voice[] {
++function land(era: SoundEra): Voice[] {
+   const s = SE[era];
+   const f = (1046 * s.octave) / 2;
+   return [tone(s.wave, f, f, 0.08, s.vol * 0.8)];
+ }
+ 
+-function newEra(era: EraId): Voice[] {
++function newEra(era: SoundEra): Voice[] {
+   const s = SE[era];
+   const freqs = [523, 659, 784, 1046, 784, 1046, 1318].map((f) => (f * s.octave) / 2);
+   return [
+@@ -292,7 +292,7 @@ function newEra(era: EraId): Voice[] {
+   ];
+ }
+ 
+-function milestone(era: EraId, random: Random, supernova: boolean): Voice[] {
++function milestone(era: SoundEra, random: Random, supernova: boolean): Voice[] {
+   const s = SE[era];
+   const freqs = [659, 784, 988, 1318, 988, 1318, 1568, 2093].map((f) => (f * s.octave) / 2);
+   return [
+@@ -305,7 +305,7 @@ function milestone(era: EraId, random: Random, supernova: boolean): Voice[] {
+ }
+ 
+ /** No está en el prototipo: una escalera pentatónica que crece con el umbral. */
+-function threshold(era: EraId, value: Threshold, random: Random): Voice[] {
++function threshold(era: SoundEra, value: Threshold, random: Random): Voice[] {
+   const s = SE[era];
+   const notes = { 10: 4, 25: 6, 50: 8, 100: 10 }[value];
+   const freqs = [0, 2, 4, 7, 9, 12, 14, 16, 19, 24]
+@@ -401,7 +401,7 @@ const ignite = (random: Random) => [
+ const midi = (note: number) => 440 * Math.pow(2, (note - 69) / 12);
+ 
+ /** Un compás por acorde: arpegio en cada paso y bajo cada dos tiempos. */
+-export function musicLoop(era: EraId): { voices: Voice[]; length: number; stepSamples: number } {
++export function musicLoop(era: SoundEra): { voices: Voice[]; length: number; stepSamples: number } {
+   const { bpm, div, chords } = MUSIC[era];
+   const s = SE[era];
+   const calm = era === 'stellar' || era === 'planet';
+@@ -431,7 +431,7 @@ function effectVoices(id: SoundId): Voice[] {
+   if (id === 'big-bang') return bigBang(random);
+   if (id === 'fusion-hit') return fusionHit(random);
+   if (id === 'ignite') return ignite(random);
+-  const [kind, era, extra] = id.split('-') as [string, EraId, string?];
++  const [kind, era, extra] = id.split('-') as [string, SoundEra, string?];
+   switch (kind) {
+     case 'tap':
+       return tap(era, Number(extra));
+@@ -467,7 +467,7 @@ function limit(value: number): number {
+ 
+ export function renderSound(id: SoundId): Float64Array {
+   if (id.startsWith('music-')) {
+-    const { voices, length } = musicLoop(id.slice('music-'.length) as EraId);
++    const { voices, length } = musicLoop(id.slice('music-'.length) as SoundEra);
+     return mix(voices, length, { wrap: true }).map((v) => limit(v * MUSIC_GAIN));
+   }
+   const voices = effectVoices(id);
+diff --git a/src/audio/sound-policy.ts b/src/audio/sound-policy.ts
+index 735b4fa..98b6978 100644
+--- a/src/audio/sound-policy.ts
++++ b/src/audio/sound-policy.ts
+@@ -1,4 +1,4 @@
+-import { ERA_IDS, type EraId } from '@/engine/content/ids';
++import type { EraId } from '@/engine/content/ids';
+ 
+ /**
+  * Qué suena y qué vibra según el evento, la era y los ajustes. Puro: lo usan la facade y
+@@ -17,6 +17,21 @@ export const DEFAULT_SOUND_SETTINGS: Readonly<SoundSettings> = {
+   haptics: true,
+ };
+ 
++/** Eras con sonidos propios en `assets/sounds`. */
++export const SOUND_ERAS = ['quantum', 'nucleosynthesis', 'stellar', 'planet'] as const;
++export type SoundEra = (typeof SOUND_ERAS)[number];
++
++/** Los sonidos que usa cada era. Provisorio: las nuevas toman prestados los de una vecina. */
++const SOUND_ERA: Readonly<Record<EraId, SoundEra>> = {
++  quantum: 'quantum',
++  nucleosynthesis: 'nucleosynthesis',
++  stellar: 'stellar',
++  galactic: 'stellar',
++  solar: 'planet',
++  planet: 'planet',
++  livingEarth: 'planet',
++};
++
+ export const EFFECT_VOLUME = 0.6;
+ export const MUSIC_VOLUME = 0.25;
+ 
+@@ -49,12 +64,12 @@ export type SoundEvent =
+   | { type: 'ignite' };
+ 
+ export type SfxId =
+-  | `tap-${EraId}-${number}`
+-  | `buy-${EraId}`
+-  | `land-${EraId}`
+-  | `era-${EraId}`
+-  | `milestone-${EraId}`
+-  | `threshold-${EraId}-${Threshold}`
++  | `tap-${SoundEra}-${number}`
++  | `buy-${SoundEra}`
++  | `land-${SoundEra}`
++  | `era-${SoundEra}`
++  | `milestone-${SoundEra}`
++  | `threshold-${SoundEra}-${Threshold}`
+   | 'nope'
+   | 'hot'
+   | 'supernova'
+@@ -63,7 +78,7 @@ export type SfxId =
+   | 'big-bang'
+   | 'fusion-hit'
+   | 'ignite';
+-export type MusicId = `music-${EraId}`;
++export type MusicId = `music-${SoundEra}`;
+ export type SoundId = SfxId | MusicId;
+ 
+ export type HapticKind = 'light' | 'medium' | 'heavy' | 'reject';
+@@ -77,8 +92,9 @@ export function tapAllowed(lastAt: number | null, now: number): boolean {
+   return lastAt === null || now < lastAt || now - lastAt >= TAP_MIN_INTERVAL_MS;
+ }
+ 
+-export function soundFor(event: SoundEvent, era: EraId, settings: SoundSettings): SfxId | null {
++export function soundFor(event: SoundEvent, of: EraId, settings: SoundSettings): SfxId | null {
+   if (!settings.sfx) return null;
++  const era = SOUND_ERA[of];
+   switch (event.type) {
+     case 'tap':
+       return `tap-${era}-${tapStep(event.heat)}`;
+@@ -110,7 +126,7 @@ export function soundFor(event: SoundEvent, era: EraId, settings: SoundSettings)
+ }
+ 
+ export function musicFor(era: EraId, settings: SoundSettings): MusicId | null {
+-  return settings.music ? `music-${era}` : null;
++  return settings.music ? `music-${SOUND_ERA[era]}` : null;
+ }
+ 
+ const HAPTICS: Readonly<Record<SoundEvent['type'], HapticKind>> = {
+@@ -141,14 +157,15 @@ export function hapticFor(event: SoundEvent, settings: SoundSettings): HapticKin
+ }
+ 
+ /** Los efectos de una era que suenan seguido: conviene tenerlos cargados de antemano. */
+-export function frequentSounds(era: EraId): SfxId[] {
++export function frequentSounds(of: EraId): SfxId[] {
++  const era = SOUND_ERA[of];
+   const taps = Array.from({ length: TAP_PITCH_STEPS }, (_, step): SfxId => `tap-${era}-${step}`);
+   // Incluye los golpes de las secuencias: un impacto tardío rompe el momento.
+   return [...taps, `buy-${era}`, `land-${era}`, 'nope', 'prologue-tap', 'big-bang', 'fusion-hit'];
+ }
+ 
+ export const ALL_SOUND_IDS: readonly SoundId[] = [
+-  ...ERA_IDS.flatMap((era): SoundId[] => [
++  ...SOUND_ERAS.flatMap((era): SoundId[] => [
+     ...Array.from({ length: TAP_PITCH_STEPS }, (_, step): SoundId => `tap-${era}-${step}`),
+     `buy-${era}`,
+     `land-${era}`,
+diff --git a/src/engine/content/archetypes.ts b/src/engine/content/archetypes.ts
+index c805679..f4b6891 100644
+--- a/src/engine/content/archetypes.ts
++++ b/src/engine/content/archetypes.ts
+@@ -12,7 +12,7 @@ export const ARCHETYPES: Readonly<Record<ArchetypeId, Readonly<ArchetypeDef>>> =
+   fineTuned: {
+     id: 'fineTuned',
+     condition: { levels: { gravity: NEAR_ZERO, fineStructure: NEAR_ZERO, darkEnergy: NEAR_ZERO } },
+-    effect: { type: 'projectCost', project: 'rockyPlanet', factor: 0.5 },
++    effect: { type: 'projectCost', project: 'firstCell', factor: 0.5 },
+   },
+   extreme: {
+     id: 'extreme',
+diff --git a/src/engine/content/balance.ts b/src/engine/content/balance.ts
+index 2abb136..3610e16 100644
+--- a/src/engine/content/balance.ts
++++ b/src/engine/content/balance.ts
+@@ -11,6 +11,10 @@ export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> =
+   quantum: 1,
+   nucleosynthesis: 4,
+   stellar: 4,
++  galactic: 4,
++  solar: 4,
++  planet: 4,
++  livingEarth: 4,
+ };
+ 
+ /**
+diff --git a/src/engine/content/cosmic-time.ts b/src/engine/content/cosmic-time.ts
+index c0800ec..913dad2 100644
+--- a/src/engine/content/cosmic-time.ts
++++ b/src/engine/content/cosmic-time.ts
+@@ -5,13 +5,16 @@ const YEAR = 365.25 * 24 * 3600;
+ /**
+  * Segundos desde el Big Bang en que empieza cada era (tiempo cósmico real, no tiempo jugado).
+  * Coinciden con el rótulo `era.<id>.time` que ve el jugador (una millonésima de segundo, 3 minutos,
+- * 100 millones de años, 9.000 millones de años).
++ * 100 millones de años, 400 millones, 9.230 millones, 9.260 millones, 9.400 millones).
+  */
+ export const ERA_COSMIC_START_SECONDS: Readonly<Record<EraId, number>> = {
+   quantum: 1e-6,
+   nucleosynthesis: 180,
+   stellar: 100e6 * YEAR,
+-  planet: 9e9 * YEAR,
++  galactic: 400e6 * YEAR,
++  solar: 9.23e9 * YEAR,
++  planet: 9.26e9 * YEAR,
++  livingEarth: 9.4e9 * YEAR,
+ };
+ 
+ /** Edad del universo hoy: tope del último tramo. */
+diff --git a/src/engine/content/eras.ts b/src/engine/content/eras.ts
+index 250e64f..11d81c7 100644
+--- a/src/engine/content/eras.ts
++++ b/src/engine/content/eras.ts
+@@ -14,5 +14,29 @@ export const ERAS: Readonly<Record<EraId, Readonly<EraDef>>> = {
+     cost: { resource: 'hadron', amount: 2500 },
+   },
+   stellar: { id: 'stellar', order: 3, cost: { resource: 'atom', amount: 250000 } },
+-  planet: { id: 'planet', order: 4, cost: { resource: 'heavyElement', amount: 1 } },
++  galactic: {
++    id: 'galactic',
++    order: 4,
++    cost: { resource: 'heavyElement', amount: 8000 },
++    singularityFactor: 1.5,
++  },
++  solar: {
++    id: 'solar',
++    order: 5,
++    cost: { resource: 'rareElement', amount: 100000 },
++    unlock: { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' },
++    singularityFactor: 1.5,
++  },
++  planet: {
++    id: 'planet',
++    order: 6,
++    cost: { resource: 'protoplanet', amount: 250000 },
++    singularityFactor: 1.5,
++  },
++  livingEarth: {
++    id: 'livingEarth',
++    order: 7,
++    cost: { resource: 'vapor', amount: 500000 },
++    singularityFactor: 1.5,
++  },
+ };
+diff --git a/src/engine/content/generators.ts b/src/engine/content/generators.ts
+index 1b7a6d0..7bf32ff 100644
+--- a/src/engine/content/generators.ts
++++ b/src/engine/content/generators.ts
+@@ -79,4 +79,116 @@ export const GENERATORS: Readonly<Record<GeneratorId, Readonly<GeneratorDef>>> =
+     produces: { resource: 'heavyElement', perSecond: 0.05 },
+     unlock: { type: 'resourceAtLeast', resource: 'oxygen', amount: 60 },
+   },
++  darkHalo: {
++    id: 'darkHalo',
++    era: 'galactic',
++    cost: { resource: 'heavyElement', base: 500, growth: 1.15 },
++    produces: { resource: 'darkMatter', perSecond: 1 },
++    unlock: { type: 'always' },
++  },
++  dwarfGalaxy: {
++    id: 'dwarfGalaxy',
++    era: 'galactic',
++    cost: { resource: 'darkMatter', base: 600, growth: 1.17 },
++    produces: { resource: 'dwarfGalaxy', perSecond: 0.5 },
++    unlock: { type: 'resourceAtLeast', resource: 'darkMatter', amount: 240 },
++  },
++  galaxyMerger: {
++    id: 'galaxyMerger',
++    era: 'galactic',
++    cost: { resource: 'dwarfGalaxy', base: 300, growth: 1.2 },
++    produces: { resource: 'galaxy', perSecond: 0.3 },
++    unlock: { type: 'resourceAtLeast', resource: 'dwarfGalaxy', amount: 120 },
++  },
++  neutronMerger: {
++    id: 'neutronMerger',
++    era: 'galactic',
++    cost: { resource: 'galaxy', base: 150, growth: 1.22 },
++    produces: { resource: 'rareElement', perSecond: 0.1 },
++    unlock: { type: 'resourceAtLeast', resource: 'galaxy', amount: 60 },
++  },
++  solarNebula: {
++    id: 'solarNebula',
++    era: 'solar',
++    cost: { resource: 'rareElement', base: 2000, growth: 1.15 },
++    produces: { resource: 'dust', perSecond: 1 },
++    unlock: { type: 'always' },
++  },
++  accretion: {
++    id: 'accretion',
++    era: 'solar',
++    cost: { resource: 'dust', base: 600, growth: 1.17 },
++    produces: { resource: 'planetesimal', perSecond: 0.5 },
++    unlock: { type: 'resourceAtLeast', resource: 'dust', amount: 240 },
++  },
++  iceLine: {
++    id: 'iceLine',
++    era: 'solar',
++    cost: { resource: 'planetesimal', base: 300, growth: 1.2 },
++    produces: { resource: 'ice', perSecond: 0.3 },
++    unlock: { type: 'resourceAtLeast', resource: 'planetesimal', amount: 120 },
++  },
++  planetEmbryo: {
++    id: 'planetEmbryo',
++    era: 'solar',
++    cost: { resource: 'ice', base: 150, growth: 1.22 },
++    produces: { resource: 'protoplanet', perSecond: 0.1 },
++    unlock: { type: 'resourceAtLeast', resource: 'ice', amount: 60 },
++  },
++  bombardment: {
++    id: 'bombardment',
++    era: 'planet',
++    cost: { resource: 'protoplanet', base: 3000, growth: 1.15 },
++    produces: { resource: 'magma', perSecond: 1 },
++    unlock: { type: 'always' },
++  },
++  ironCore: {
++    id: 'ironCore',
++    era: 'planet',
++    cost: { resource: 'magma', base: 600, growth: 1.17 },
++    produces: { resource: 'iron', perSecond: 0.5 },
++    unlock: { type: 'resourceAtLeast', resource: 'magma', amount: 240 },
++  },
++  crust: {
++    id: 'crust',
++    era: 'planet',
++    cost: { resource: 'iron', base: 300, growth: 1.2 },
++    produces: { resource: 'rock', perSecond: 0.3 },
++    unlock: { type: 'resourceAtLeast', resource: 'iron', amount: 120 },
++  },
++  volcano: {
++    id: 'volcano',
++    era: 'planet',
++    cost: { resource: 'rock', base: 150, growth: 1.22 },
++    produces: { resource: 'vapor', perSecond: 0.1 },
++    unlock: { type: 'resourceAtLeast', resource: 'rock', amount: 60 },
++  },
++  rainfall: {
++    id: 'rainfall',
++    era: 'livingEarth',
++    cost: { resource: 'vapor', base: 5000, growth: 1.15 },
++    produces: { resource: 'water', perSecond: 1 },
++    unlock: { type: 'always' },
++  },
++  hydrothermalVent: {
++    id: 'hydrothermalVent',
++    era: 'livingEarth',
++    cost: { resource: 'water', base: 600, growth: 1.17 },
++    produces: { resource: 'organic', perSecond: 0.5 },
++    unlock: { type: 'resourceAtLeast', resource: 'water', amount: 240 },
++  },
++  rnaWorld: {
++    id: 'rnaWorld',
++    era: 'livingEarth',
++    cost: { resource: 'organic', base: 300, growth: 1.2 },
++    produces: { resource: 'rna', perSecond: 0.3 },
++    unlock: { type: 'resourceAtLeast', resource: 'organic', amount: 120 },
++  },
++  protocell: {
++    id: 'protocell',
++    era: 'livingEarth',
++    cost: { resource: 'rna', base: 150, growth: 1.22 },
++    produces: { resource: 'protocell', perSecond: 0.1 },
++    unlock: { type: 'resourceAtLeast', resource: 'rna', amount: 60 },
++  },
+ };
+diff --git a/src/engine/content/ids.ts b/src/engine/content/ids.ts
+index 0a805f4..933e6d1 100644
+--- a/src/engine/content/ids.ts
++++ b/src/engine/content/ids.ts
+@@ -1,4 +1,12 @@
+-export const ERA_IDS = ['quantum', 'nucleosynthesis', 'stellar', 'planet'] as const;
++export const ERA_IDS = [
++  'quantum',
++  'nucleosynthesis',
++  'stellar',
++  'galactic',
++  'solar',
++  'planet',
++  'livingEarth',
++] as const;
+ export type EraId = (typeof ERA_IDS)[number];
+ 
+ export const RESOURCE_IDS = [
+@@ -13,6 +21,22 @@ export const RESOURCE_IDS = [
+   'carbon',
+   'oxygen',
+   'heavyElement',
++  'darkMatter',
++  'dwarfGalaxy',
++  'galaxy',
++  'rareElement',
++  'dust',
++  'planetesimal',
++  'ice',
++  'protoplanet',
++  'magma',
++  'iron',
++  'rock',
++  'vapor',
++  'water',
++  'organic',
++  'rna',
++  'protocell',
+ ] as const;
+ export type ResourceId = (typeof RESOURCE_IDS)[number];
+ 
+@@ -28,6 +52,22 @@ export const GENERATOR_IDS = [
+   'tripleAlpha',
+   'oxygenFusion',
+   'supernova',
++  'darkHalo',
++  'dwarfGalaxy',
++  'galaxyMerger',
++  'neutronMerger',
++  'solarNebula',
++  'accretion',
++  'iceLine',
++  'planetEmbryo',
++  'bombardment',
++  'ironCore',
++  'crust',
++  'volcano',
++  'rainfall',
++  'hydrothermalVent',
++  'rnaWorld',
++  'protocell',
+ ] as const;
+ export type GeneratorId = (typeof GENERATOR_IDS)[number];
+ 
+@@ -67,14 +107,57 @@ export const UPGRADE_IDS = [
+   'reionization',
+   'starburst',
+   'rProcess',
++  'darkPull',
++  'hotHalo',
++  'quasars',
++  'cosmicWeb',
++  'coldDarkMatter',
++  'tidalTails',
++  'starburstMergers',
+   'kilonova',
++  'galacticCannibalism',
++  'spiralArms',
++  'relativisticJet',
++  'solarWind',
++  'solarIgnition',
++  'comets',
++  'orbitalOrder',
++  'nebulaCollapse',
++  'stickyDust',
++  'frozenGrains',
++  'runawayGrowth',
++  'jupiterMigration',
++  'nearbySupernova',
++  'splitComet',
++  'meteorRain',
++  'magmaOcean',
++  'meteorites',
++  'livingCrust',
++  'lateAccretion',
++  'ironCatastrophe',
++  'graniteRoots',
++  'outgassing',
++  'plateTectonics',
++  'theia',
++  'lateBombardment',
++  'firstRain',
++  'warmSeas',
++  'storms',
++  'selfSustainingLife',
++  'waterCycle',
++  'mineralCatalysis',
++  'ribozymes',
++  'lipidMembranes',
++  'cometWater',
++  'selfCopy',
++  'primordialSoup',
+ ] as const;
+ export type UpgradeId = (typeof UPGRADE_IDS)[number];
+ 
+-export const PROJECT_IDS = ['rockyPlanet'] as const;
++export const PROJECT_IDS = ['rockyPlanet', 'firstCell'] as const;
+ 
+ /** Momentos especiales que la UI muestra con un modal en lugar de un aviso simple. */
+-export const MILESTONE_EVENTS = ['recombination', 'mvpComplete'] as const;
++export const MILESTONE_EVENTS = ['recombination', 'earthFormed', 'gameComplete'] as const;
+ export type MilestoneEvent = (typeof MILESTONE_EVENTS)[number];
+ export type ProjectId = (typeof PROJECT_IDS)[number];
+ 
+@@ -89,7 +172,14 @@ export const MILESTONE_IDS = [
+   'firstLight',
+   'hoyleState',
+   'stardust',
++  'galaxyEra',
++  'cosmicGold',
++  'solarEra',
++  'firstProtoplanet',
++  'moltenWorld',
+   'firstWorld',
++  'firstOcean',
++  'firstLife',
+ ] as const;
+ export type MilestoneId = (typeof MILESTONE_IDS)[number];
+ 
+@@ -106,6 +196,10 @@ export const PERMANENT_UPGRADE_IDS = [
+   'eternalInflation',
+   'singularityResonance',
+   'protoplanetaryDisk',
++  'darkScaffolding',
++  'solarSeeds',
++  'planetaryMemory',
++  'sparkOfLife',
+ ] as const;
+ export type PermanentUpgradeId = (typeof PERMANENT_UPGRADE_IDS)[number];
+ 
+diff --git a/src/engine/content/milestones.ts b/src/engine/content/milestones.ts
+index e45ab3c..9a4c8f8 100644
+--- a/src/engine/content/milestones.ts
++++ b/src/engine/content/milestones.ts
+@@ -53,10 +53,46 @@ export const MILESTONES: Readonly<Record<MilestoneId, Readonly<MilestoneDef>>> =
+     era: 'stellar',
+     condition: { type: 'resourceAtLeast', resource: 'heavyElement', amount: 1 },
+   },
++  galaxyEra: {
++    id: 'galaxyEra',
++    era: 'galactic',
++    condition: { type: 'eraUnlocked', era: 'galactic' },
++  },
++  cosmicGold: {
++    id: 'cosmicGold',
++    era: 'galactic',
++    condition: { type: 'resourceAtLeast', resource: 'rareElement', amount: 1 },
++  },
++  solarEra: {
++    id: 'solarEra',
++    era: 'solar',
++    condition: { type: 'eraUnlocked', era: 'solar' },
++  },
++  firstProtoplanet: {
++    id: 'firstProtoplanet',
++    era: 'solar',
++    condition: { type: 'resourceAtLeast', resource: 'protoplanet', amount: 1 },
++  },
++  moltenWorld: {
++    id: 'moltenWorld',
++    era: 'planet',
++    condition: { type: 'eraUnlocked', era: 'planet' },
++  },
+   firstWorld: {
+     id: 'firstWorld',
+     era: 'planet',
+     condition: { type: 'projectOwned', project: 'rockyPlanet' },
+-    event: 'mvpComplete',
++    event: 'earthFormed',
++  },
++  firstOcean: {
++    id: 'firstOcean',
++    era: 'livingEarth',
++    condition: { type: 'resourceAtLeast', resource: 'water', amount: 1 },
++  },
++  firstLife: {
++    id: 'firstLife',
++    era: 'livingEarth',
++    condition: { type: 'projectOwned', project: 'firstCell' },
++    event: 'gameComplete',
+   },
+ };
+diff --git a/src/engine/content/permanent-upgrades.ts b/src/engine/content/permanent-upgrades.ts
+index 5aabc01..1f1af67 100644
+--- a/src/engine/content/permanent-upgrades.ts
++++ b/src/engine/content/permanent-upgrades.ts
+@@ -5,9 +5,9 @@ import type { PermanentUpgradeDef } from './types';
+  * Costos ajustados con el simulador de balance (`npm run balance`). Su política compra siempre la más
+  * barata que alcance, así que el orden de los costos es el orden de compra del jugador simulado.
+  * Con el perfil base cada Big Crunch compra algo:
+- * 1º espuma cuántica, inflación eterna y mar de bariones; 2º cunas estelares; 3º resonancia;
+- * 4º herencia cósmica; 5º ecos primordiales y el disco protoplanetario. El disco es lo más
+- * caro: con él el perfil base necesita varios crunches antes del planeta (ver el reporte).
++ * 1º el disco protoplanetario (el simulador lo compra primero: abre la Era solar); después, las
++ * tres primeras eras y los globales; y en los últimos crunches, las ×3 de las eras nuevas, que hacen
++ * que un Big Crunch tardío siempre pague algo (ver el reporte).
+  * El mar de bariones acorta mucho el universo pero baja un poco la ganancia (con la regla del
+  * pico del simulador se crunchea antes); las cunas y la resonancia la suben.
+  */
+@@ -49,10 +49,30 @@ export const PERMANENT_UPGRADES: Readonly<
+     cost: 25,
+     effect: { type: 'singularityMultiplier', factor: 1.5 },
+   },
+-  /** Sin el disco no hay planeta: un solo universo no alcanza para terminar el MVP. */
++  /** Sin el disco no se abre la Era solar: un solo universo no alcanza para terminar el juego. */
+   protoplanetaryDisk: {
+     id: 'protoplanetaryDisk',
+     cost: 60,
+-    effect: { type: 'unlocksProject', project: 'rockyPlanet' },
++    effect: { type: 'unlocksEra', era: 'solar' },
++  },
++  darkScaffolding: {
++    id: 'darkScaffolding',
++    cost: 110,
++    effect: { type: 'eraMultiplier', era: 'galactic', factor: 3 },
++  },
++  solarSeeds: {
++    id: 'solarSeeds',
++    cost: 450,
++    effect: { type: 'eraMultiplier', era: 'solar', factor: 3 },
++  },
++  planetaryMemory: {
++    id: 'planetaryMemory',
++    cost: 900,
++    effect: { type: 'eraMultiplier', era: 'planet', factor: 3 },
++  },
++  sparkOfLife: {
++    id: 'sparkOfLife',
++    cost: 1500,
++    effect: { type: 'eraMultiplier', era: 'livingEarth', factor: 3 },
+   },
+ };
+diff --git a/src/engine/content/projects.ts b/src/engine/content/projects.ts
+index f864ce0..e373721 100644
+--- a/src/engine/content/projects.ts
++++ b/src/engine/content/projects.ts
+@@ -2,17 +2,18 @@ import type { ProjectId } from './ids';
+ import type { ProjectDef } from './types';
+ 
+ export const PROJECTS: Readonly<Record<ProjectId, Readonly<ProjectDef>>> = {
+-  /**
+-   * Fin del MVP: se desbloquea con el disco protoplanetario (mejora permanente), así que hace
+-   * falta al menos un Big Crunch. Costo, según el simulador de balance (regla del pico): un
+-   * universo con todas las permanentes junta ~1e5 elementos pesados antes de crunchear en el
+-   * perfil base y ~5,5e4 con G−3 (el peor perfil); 3e4 deja margen para todos con la política
+-   * y la regla del pico del simulador (un jugador real puede crunchear antes o después).
+-   */
++  /** La Tierra: cierra la mitad del juego. Se ve al juntar la primera roca. */
+   rockyPlanet: {
+     id: 'rockyPlanet',
+     era: 'planet',
+-    cost: { resource: 'heavyElement', amount: 3e4 },
+-    unlock: { type: 'permanentOwned', upgrade: 'protoplanetaryDisk' },
++    cost: { resource: 'rock', amount: 30000 },
++    unlock: { type: 'resourceAtLeast', resource: 'rock', amount: 1 },
++  },
++  /** Final del juego: se completa cerca de las 6 h con el perfil base del simulador. */
++  firstCell: {
++    id: 'firstCell',
++    era: 'livingEarth',
++    cost: { resource: 'protocell', amount: 600000 },
++    unlock: { type: 'resourceAtLeast', resource: 'protocell', amount: 1 },
+   },
+ };
+diff --git a/src/engine/content/resources.ts b/src/engine/content/resources.ts
+index 37095fe..078fe20 100644
+--- a/src/engine/content/resources.ts
++++ b/src/engine/content/resources.ts
+@@ -13,4 +13,20 @@ export const RESOURCES: Readonly<Record<ResourceId, Readonly<ResourceDef>>> = {
+   carbon: { id: 'carbon', era: 'stellar' },
+   oxygen: { id: 'oxygen', era: 'stellar' },
+   heavyElement: { id: 'heavyElement', era: 'stellar' },
++  darkMatter: { id: 'darkMatter', era: 'galactic' },
++  dwarfGalaxy: { id: 'dwarfGalaxy', era: 'galactic' },
++  galaxy: { id: 'galaxy', era: 'galactic' },
++  rareElement: { id: 'rareElement', era: 'galactic' },
++  dust: { id: 'dust', era: 'solar' },
++  planetesimal: { id: 'planetesimal', era: 'solar' },
++  ice: { id: 'ice', era: 'solar' },
++  protoplanet: { id: 'protoplanet', era: 'solar' },
++  magma: { id: 'magma', era: 'planet' },
++  iron: { id: 'iron', era: 'planet' },
++  rock: { id: 'rock', era: 'planet' },
++  vapor: { id: 'vapor', era: 'planet' },
++  water: { id: 'water', era: 'livingEarth' },
++  organic: { id: 'organic', era: 'livingEarth' },
++  rna: { id: 'rna', era: 'livingEarth' },
++  protocell: { id: 'protocell', era: 'livingEarth' },
+ };
+diff --git a/src/engine/content/types.ts b/src/engine/content/types.ts
+index 019a991..f5344bb 100644
+--- a/src/engine/content/types.ts
++++ b/src/engine/content/types.ts
+@@ -38,6 +38,10 @@ export interface EraDef {
+    * Big Bang.
+    */
+   cost: { resource: ResourceId; amount: DecimalSource } | null;
++  /** Además del costo: sin cumplirla no se puede comprar. */
++  unlock?: Condition;
++  /** Con la era abierta, multiplica la ganancia de Singularidades (los de varias eras se acumulan). */
++  singularityFactor?: number;
+ }
+ 
+ export interface ResourceDef {
+@@ -80,7 +84,49 @@ export type UpgradeEffect =
+   /** Cada fenómeno de la era cazado desde la compra suma `perCatch` a su producción, con tope. */
+   | { type: 'phenomenonTrace'; era: EraId; perCatch: number; maxCatches: number }
+   /** Cazar un fenómeno de la era multiplica su producción por `factor` durante `seconds`. */
+-  | { type: 'phenomenonSurge'; era: EraId; factor: number; seconds: number };
++  | { type: 'phenomenonSurge'; era: EraId; factor: number; seconds: number }
++  /**
++   * Mecánica de la era: sacrificar la mitad de las unidades de `generator` suma `bonus` a la
++   * producción de la era hasta el Big Crunch. La primera pide `first` unidades; cada siguiente,
++   * `step` más.
++   */
++  | {
++      type: 'merge';
++      generator: GeneratorId;
++      era: EraId;
++      first: number;
++      step: number;
++      bonus: number;
++    }
++  /**
++   * Mecánica de la era: un lado a la vez. El generador del lado elegido produce ×`boost` y el otro
++   * ×`penalty`; para volver a cambiar hay que esperar `cooldownSeconds` de juego.
++   */
++  | {
++      type: 'orbit';
++      inner: GeneratorId;
++      outer: GeneratorId;
++      boost: number;
++      penalty: number;
++      cooldownSeconds: number;
++    }
++  /**
++   * Mecánica de la era: la presión se llena sola en `fullSeconds`. Liberarla (desde `minFraction`)
++   * paga `rewardSeconds` × p² segundos de producción y la vacía.
++   */
++  | { type: 'pressure'; fullSeconds: number; rewardSeconds: number; minFraction: number }
++  /**
++   * Mecánica de la era: la producción de `generator` crece sola, en línea recta, de ×1 a ×`max` en
++   * `fullSeconds`. Cada fenómeno de `era` cazado adelanta `catchSeconds`.
++   */
++  | {
++      type: 'selfCopy';
++      generator: GeneratorId;
++      era: EraId;
++      max: number;
++      fullSeconds: number;
++      catchSeconds: number;
++    };
+ 
+ export interface UpgradeDef {
+   id: UpgradeId;
+@@ -133,7 +179,9 @@ export type PermanentEffect =
+    * Solo habilita contenido: el proyecto tiene `unlock: permanentOwned` de esta permanente
+    * (lo verifica content.test.ts). Las fórmulas lo ignoran.
+    */
+-  | { type: 'unlocksProject'; project: ProjectId };
++  | { type: 'unlocksProject'; project: ProjectId }
++  /** Ídem con una era: su `unlock` es `permanentOwned` de esta permanente. */
++  | { type: 'unlocksEra'; era: EraId };
+ 
+ /** Compra única en Singularidades; sobrevive al Big Crunch. */
+ export interface PermanentUpgradeDef {
+diff --git a/src/engine/content/upgrades.ts b/src/engine/content/upgrades.ts
+index 7ccb257..49bf936 100644
+--- a/src/engine/content/upgrades.ts
++++ b/src/engine/content/upgrades.ts
+@@ -268,16 +268,343 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
+   },
+   rProcess: {
+     id: 'rProcess',
+-    era: 'planet',
++    era: 'galactic',
+     cost: { resource: 'heavyElement', amount: 60 },
+     effect: { type: 'generatorMultiplier', generator: 'supernova', factor: 2 },
+     unlock: { type: 'always' },
+   },
++  darkPull: {
++    id: 'darkPull',
++    era: 'galactic',
++    cost: { resource: 'darkMatter', amount: 400 },
++    effect: { type: 'eraTapMultiplier', era: 'galactic', factor: 3 },
++    unlock: { type: 'always' },
++  },
++  hotHalo: {
++    id: 'hotHalo',
++    era: 'galactic',
++    cost: { resource: 'darkMatter', amount: 2000 },
++    effect: { type: 'eraHeatCap', era: 'galactic', factor: 3 },
++    unlock: { type: 'upgradeOwned', upgrade: 'darkPull' },
++  },
++  quasars: {
++    id: 'quasars',
++    era: 'galactic',
++    cost: { resource: 'dwarfGalaxy', amount: 5000 },
++    effect: { type: 'phenomena', era: 'galactic' },
++    unlock: { type: 'generatorAtLeast', generator: 'dwarfGalaxy', count: 10 },
++  },
++  cosmicWeb: {
++    id: 'cosmicWeb',
++    era: 'galactic',
++    cost: { resource: 'galaxy', amount: 20000 },
++    effect: { type: 'autobuy', era: 'galactic' },
++    unlock: { type: 'generatorAtLeast', generator: 'galaxyMerger', count: 20 },
++  },
++  coldDarkMatter: {
++    id: 'coldDarkMatter',
++    era: 'galactic',
++    cost: { resource: 'darkMatter', amount: 3000 },
++    effect: { type: 'generatorMultiplier', generator: 'darkHalo', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'darkHalo', count: 5 },
++  },
++  tidalTails: {
++    id: 'tidalTails',
++    era: 'galactic',
++    cost: { resource: 'dwarfGalaxy', amount: 2000 },
++    effect: { type: 'generatorMultiplier', generator: 'dwarfGalaxy', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'dwarfGalaxy', count: 5 },
++  },
++  starburstMergers: {
++    id: 'starburstMergers',
++    era: 'galactic',
++    cost: { resource: 'galaxy', amount: 1000 },
++    effect: { type: 'generatorMultiplier', generator: 'galaxyMerger', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'galaxyMerger', count: 5 },
++  },
+   kilonova: {
+     id: 'kilonova',
++    era: 'galactic',
++    cost: { resource: 'rareElement', amount: 100 },
++    effect: { type: 'generatorMultiplier', generator: 'neutronMerger', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'neutronMerger', count: 5 },
++  },
++  galacticCannibalism: {
++    id: 'galacticCannibalism',
++    era: 'galactic',
++    cost: { resource: 'dwarfGalaxy', amount: 8000 },
++    effect: {
++      type: 'merge',
++      generator: 'dwarfGalaxy',
++      era: 'galactic',
++      first: 20,
++      step: 10,
++      bonus: 0.5,
++    },
++    unlock: { type: 'generatorAtLeast', generator: 'dwarfGalaxy', count: 15 },
++  },
++  spiralArms: {
++    id: 'spiralArms',
++    era: 'galactic',
++    cost: { resource: 'galaxy', amount: 6000 },
++    effect: {
++      type: 'generatorSynergy',
++      source: 'galaxyMerger',
++      target: 'stellarCollapse',
++      perUnit: 0.02,
++    },
++    unlock: { type: 'generatorAtLeast', generator: 'galaxyMerger', count: 10 },
++  },
++  relativisticJet: {
++    id: 'relativisticJet',
++    era: 'galactic',
++    cost: { resource: 'galaxy', amount: 15000 },
++    effect: { type: 'phenomenonSurge', era: 'galactic', factor: 2, seconds: 20 },
++    unlock: { type: 'upgradeOwned', upgrade: 'quasars' },
++  },
++  solarWind: {
++    id: 'solarWind',
++    era: 'solar',
++    cost: { resource: 'dust', amount: 400 },
++    effect: { type: 'eraTapMultiplier', era: 'solar', factor: 3 },
++    unlock: { type: 'always' },
++  },
++  solarIgnition: {
++    id: 'solarIgnition',
++    era: 'solar',
++    cost: { resource: 'dust', amount: 4000 },
++    effect: { type: 'eraHeatCap', era: 'solar', factor: 3 },
++    unlock: { type: 'upgradeOwned', upgrade: 'solarWind' },
++  },
++  comets: {
++    id: 'comets',
++    era: 'solar',
++    cost: { resource: 'planetesimal', amount: 8000 },
++    effect: { type: 'phenomena', era: 'solar' },
++    unlock: { type: 'generatorAtLeast', generator: 'accretion', count: 10 },
++  },
++  orbitalOrder: {
++    id: 'orbitalOrder',
++    era: 'solar',
++    cost: { resource: 'ice', amount: 60000 },
++    effect: { type: 'autobuy', era: 'solar' },
++    unlock: { type: 'generatorAtLeast', generator: 'iceLine', count: 20 },
++  },
++  nebulaCollapse: {
++    id: 'nebulaCollapse',
++    era: 'solar',
++    cost: { resource: 'dust', amount: 15000 },
++    effect: { type: 'generatorMultiplier', generator: 'solarNebula', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'solarNebula', count: 8 },
++  },
++  stickyDust: {
++    id: 'stickyDust',
++    era: 'solar',
++    cost: { resource: 'planetesimal', amount: 12000 },
++    effect: { type: 'generatorMultiplier', generator: 'accretion', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'accretion', count: 8 },
++  },
++  frozenGrains: {
++    id: 'frozenGrains',
++    era: 'solar',
++    cost: { resource: 'ice', amount: 8000 },
++    effect: { type: 'generatorMultiplier', generator: 'iceLine', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'iceLine', count: 8 },
++  },
++  runawayGrowth: {
++    id: 'runawayGrowth',
++    era: 'solar',
++    cost: { resource: 'protoplanet', amount: 1500 },
++    effect: { type: 'generatorMultiplier', generator: 'planetEmbryo', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'planetEmbryo', count: 8 },
++  },
++  jupiterMigration: {
++    id: 'jupiterMigration',
++    era: 'solar',
++    cost: { resource: 'planetesimal', amount: 10000 },
++    effect: {
++      type: 'orbit',
++      inner: 'accretion',
++      outer: 'iceLine',
++      boost: 2,
++      penalty: 0.75,
++      cooldownSeconds: 60,
++    },
++    unlock: { type: 'generatorAtLeast', generator: 'iceLine', count: 5 },
++  },
++  nearbySupernova: {
++    id: 'nearbySupernova',
++    era: 'solar',
++    cost: { resource: 'planetesimal', amount: 40000 },
++    effect: { type: 'generatorSynergy', source: 'supernova', target: 'solarNebula', perUnit: 0.02 },
++    unlock: { type: 'generatorAtLeast', generator: 'solarNebula', count: 15 },
++  },
++  splitComet: {
++    id: 'splitComet',
++    era: 'solar',
++    cost: { resource: 'ice', amount: 30000 },
++    effect: { type: 'phenomenonEcho', era: 'solar' },
++    unlock: { type: 'upgradeOwned', upgrade: 'comets' },
++  },
++  meteorRain: {
++    id: 'meteorRain',
++    era: 'planet',
++    cost: { resource: 'magma', amount: 400 },
++    effect: { type: 'eraTapMultiplier', era: 'planet', factor: 3 },
++    unlock: { type: 'always' },
++  },
++  magmaOcean: {
++    id: 'magmaOcean',
++    era: 'planet',
++    cost: { resource: 'magma', amount: 4000 },
++    effect: { type: 'eraHeatCap', era: 'planet', factor: 3 },
++    unlock: { type: 'upgradeOwned', upgrade: 'meteorRain' },
++  },
++  meteorites: {
++    id: 'meteorites',
+     era: 'planet',
+-    cost: { resource: 'heavyElement', amount: 600 },
+-    effect: { type: 'generatorMultiplier', generator: 'supernova', factor: 3 },
+-    unlock: { type: 'resourceAtLeast', resource: 'heavyElement', amount: 300 },
++    cost: { resource: 'iron', amount: 8000 },
++    effect: { type: 'phenomena', era: 'planet' },
++    unlock: { type: 'generatorAtLeast', generator: 'ironCore', count: 10 },
++  },
++  livingCrust: {
++    id: 'livingCrust',
++    era: 'planet',
++    cost: { resource: 'rock', amount: 150000 },
++    effect: { type: 'autobuy', era: 'planet' },
++    unlock: { type: 'generatorAtLeast', generator: 'crust', count: 15 },
++  },
++  lateAccretion: {
++    id: 'lateAccretion',
++    era: 'planet',
++    cost: { resource: 'magma', amount: 6000 },
++    effect: { type: 'generatorMultiplier', generator: 'bombardment', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'bombardment', count: 5 },
++  },
++  ironCatastrophe: {
++    id: 'ironCatastrophe',
++    era: 'planet',
++    cost: { resource: 'iron', amount: 4000 },
++    effect: { type: 'generatorMultiplier', generator: 'ironCore', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'ironCore', count: 5 },
++  },
++  graniteRoots: {
++    id: 'graniteRoots',
++    era: 'planet',
++    cost: { resource: 'rock', amount: 3000 },
++    effect: { type: 'generatorMultiplier', generator: 'crust', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'crust', count: 5 },
++  },
++  outgassing: {
++    id: 'outgassing',
++    era: 'planet',
++    cost: { resource: 'vapor', amount: 1000 },
++    effect: { type: 'generatorMultiplier', generator: 'volcano', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'volcano', count: 5 },
++  },
++  plateTectonics: {
++    id: 'plateTectonics',
++    era: 'planet',
++    cost: { resource: 'iron', amount: 15000 },
++    effect: { type: 'pressure', fullSeconds: 240, rewardSeconds: 60, minFraction: 0.25 },
++    unlock: { type: 'generatorAtLeast', generator: 'ironCore', count: 10 },
++  },
++  theia: {
++    id: 'theia',
++    era: 'planet',
++    cost: { resource: 'iron', amount: 100000 },
++    effect: { type: 'generatorSynergy', source: 'bombardment', target: 'ironCore', perUnit: 0.01 },
++    unlock: { type: 'generatorAtLeast', generator: 'bombardment', count: 15 },
++  },
++  lateBombardment: {
++    id: 'lateBombardment',
++    era: 'planet',
++    cost: { resource: 'rock', amount: 60000 },
++    effect: { type: 'phenomenonTrace', era: 'planet', perCatch: 0.01, maxCatches: 25 },
++    unlock: { type: 'upgradeOwned', upgrade: 'meteorites' },
++  },
++  firstRain: {
++    id: 'firstRain',
++    era: 'livingEarth',
++    cost: { resource: 'water', amount: 400 },
++    effect: { type: 'eraTapMultiplier', era: 'livingEarth', factor: 3 },
++    unlock: { type: 'always' },
++  },
++  warmSeas: {
++    id: 'warmSeas',
++    era: 'livingEarth',
++    cost: { resource: 'water', amount: 4000 },
++    effect: { type: 'eraHeatCap', era: 'livingEarth', factor: 3 },
++    unlock: { type: 'upgradeOwned', upgrade: 'firstRain' },
++  },
++  storms: {
++    id: 'storms',
++    era: 'livingEarth',
++    cost: { resource: 'organic', amount: 8000 },
++    effect: { type: 'phenomena', era: 'livingEarth' },
++    unlock: { type: 'generatorAtLeast', generator: 'hydrothermalVent', count: 10 },
++  },
++  selfSustainingLife: {
++    id: 'selfSustainingLife',
++    era: 'livingEarth',
++    cost: { resource: 'rna', amount: 500000 },
++    effect: { type: 'autobuy', era: 'livingEarth' },
++    unlock: { type: 'generatorAtLeast', generator: 'rnaWorld', count: 15 },
++  },
++  waterCycle: {
++    id: 'waterCycle',
++    era: 'livingEarth',
++    cost: { resource: 'water', amount: 6000 },
++    effect: { type: 'generatorMultiplier', generator: 'rainfall', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'rainfall', count: 5 },
++  },
++  mineralCatalysis: {
++    id: 'mineralCatalysis',
++    era: 'livingEarth',
++    cost: { resource: 'organic', amount: 3000 },
++    effect: { type: 'generatorMultiplier', generator: 'hydrothermalVent', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'hydrothermalVent', count: 5 },
++  },
++  ribozymes: {
++    id: 'ribozymes',
++    era: 'livingEarth',
++    cost: { resource: 'rna', amount: 30000 },
++    effect: { type: 'generatorMultiplier', generator: 'rnaWorld', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'rnaWorld', count: 5 },
++  },
++  lipidMembranes: {
++    id: 'lipidMembranes',
++    era: 'livingEarth',
++    cost: { resource: 'protocell', amount: 1000 },
++    effect: { type: 'generatorMultiplier', generator: 'protocell', factor: 2 },
++    unlock: { type: 'generatorAtLeast', generator: 'protocell', count: 5 },
++  },
++  cometWater: {
++    id: 'cometWater',
++    era: 'livingEarth',
++    cost: { resource: 'water', amount: 60000 },
++    effect: { type: 'generatorSynergy', source: 'iceLine', target: 'rainfall', perUnit: 0.02 },
++    unlock: { type: 'generatorAtLeast', generator: 'rainfall', count: 10 },
++  },
++  selfCopy: {
++    id: 'selfCopy',
++    era: 'livingEarth',
++    cost: { resource: 'rna', amount: 60000 },
++    effect: {
++      type: 'selfCopy',
++      generator: 'rnaWorld',
++      max: 3,
++      fullSeconds: 600,
++      catchSeconds: 60,
++      era: 'livingEarth',
++    },
++    unlock: { type: 'generatorAtLeast', generator: 'rnaWorld', count: 5 },
++  },
++  primordialSoup: {
++    id: 'primordialSoup',
++    era: 'livingEarth',
++    cost: { resource: 'organic', amount: 250000 },
++    effect: { type: 'phenomenonSurge', era: 'livingEarth', factor: 2, seconds: 20 },
++    unlock: { type: 'upgradeOwned', upgrade: 'storms' },
+   },
+ };
+diff --git a/src/i18n/en.json b/src/i18n/en.json
+index 35a1c68..297fd41 100644
+--- a/src/i18n/en.json
++++ b/src/i18n/en.json
+@@ -698,7 +698,6 @@
+   "universe": {
+     "tap": "Disturb the vacuum",
+     "tapHint": "+{{value}} {{resource}}",
+-    "rockyPlanetHint": "The rocky planet requires {{name}} (permanent upgrade).",
+     "catchPhenomenon": "Catch phenomenon: {{name}}, {{place}}",
+     "phenomenonPlace": {
+       "0": "top left",
+@@ -842,11 +841,6 @@
+       "body": "Electrons joined the nuclei and light travels freely for the first time. You'll find the full story in the Journal tab.",
+       "action": "Continue"
+     },
+-    "mvpComplete": {
+-      "title": "First rocky planet!",
+-      "body": "You took the universe from the quantum vacuum to a world where life might one day arise. The universe keeps going.",
+-      "action": "Keep playing"
+-    },
+     "earthFormed": {
+       "title": "The Earth!",
+       "body": "A world of rock circles an ordinary sun. It is still a hell of lava, but it is already gathering vapor for its oceans.",
+diff --git a/src/i18n/es.json b/src/i18n/es.json
+index 0a1ad7b..9bc3622 100644
+--- a/src/i18n/es.json
++++ b/src/i18n/es.json
+@@ -698,7 +698,6 @@
+   "universe": {
+     "tap": "Perturbar el vacío",
+     "tapHint": "+{{value}} de {{resource}}",
+-    "rockyPlanetHint": "El planeta rocoso requiere {{name}} (mejora permanente).",
+     "catchPhenomenon": "Atrapar fenómeno: {{name}}, {{place}}",
+     "phenomenonPlace": {
+       "0": "arriba a la izquierda",
+@@ -842,11 +841,6 @@
+       "body": "Los electrones se unieron a los núcleos y la luz viaja libre por primera vez. Encontrás la historia completa en la pestaña Diario.",
+       "action": "Continuar"
+     },
+-    "mvpComplete": {
+-      "title": "¡Primer planeta rocoso!",
+-      "body": "Llevaste el universo desde el vacío cuántico hasta un mundo donde algún día podría surgir la vida. El universo sigue en marcha.",
+-      "action": "Seguir jugando"
+-    },
+     "earthFormed": {
+       "title": "¡La Tierra!",
+       "body": "Un mundo de roca gira alrededor de un sol común. Todavía es un infierno de lava, pero ya junta vapor para sus océanos.",
+diff --git a/src/screens/effect-text.ts b/src/screens/effect-text.ts
+index 7a0b98b..a5753f1 100644
+--- a/src/screens/effect-text.ts
++++ b/src/screens/effect-text.ts
+@@ -13,11 +13,11 @@ import {
+  */
+ export type EffectText = {
+   value: string;
+-  /** `generatorCostGrowth`: el crecimiento sin la mejora. */
++  /** `generatorCostGrowth`: el crecimiento sin la mejora. `orbit`: el factor del otro lado. */
+   base?: string;
+   /** `phenomenonTrace`: el porcentaje máximo. */
+   limit?: string;
+-  /** `phenomenonSurge`: cuánto dura. */
++  /** `phenomenonSurge`: cuánto dura. `selfCopy`: cuánto adelanta un fenómeno. */
+   seconds?: string;
+ };
+ 
+@@ -26,9 +26,12 @@ export type EffectText = {
+  * (así recalibrar un factor no deja textos viejos):
+  * - `startingGenerators`: la cantidad con la que arranca cada universo.
+  * - `singularityMultiplier`: el porcentaje que suma (factor 1,5 → 50).
+- * - `unlocksProject`, `phenomena`, `autobuy`, `redHotBurst`: nada (su descripción no tiene número).
++ * - `unlocksProject`, `unlocksEra`, `phenomena`, `autobuy`, `redHotBurst`: nada (su descripción no tiene número).
+  * - `generatorSynergy` y `phenomenonTrace`: el porcentaje por unidad o por fenómeno.
+  * - `generatorCostGrowth`: el crecimiento nuevo. `phenomenonEcho`: los segundos que paga el eco.
++ * - `merge`: el porcentaje que suma cada fusión. `orbit`: lo que gana el lado elegido y, en `base`, a lo
++ *   que baja el otro. `pressure`: los segundos que paga llena. `selfCopy`: el techo y, en `seconds`, lo
++ *   que adelanta cada fenómeno.
+  * - el resto: el factor mismo (se muestra como ×factor).
+  */
+ export function effectText(
+@@ -37,6 +40,7 @@ export function effectText(
+ ): EffectText {
+   switch (effect.type) {
+     case 'unlocksProject':
++    case 'unlocksEra':
+     case 'phenomena':
+     case 'autobuy':
+     case 'redHotBurst':
+@@ -61,6 +65,14 @@ export function effectText(
+       };
+     case 'phenomenonSurge':
+       return { value: format(D(effect.factor)), seconds: format(D(effect.seconds)) };
++    case 'merge':
++      return { value: format(D(effect.bonus).mul(100)) };
++    case 'orbit':
++      return { value: format(D(effect.boost)), base: format(D(effect.penalty)) };
++    case 'pressure':
++      return { value: format(D(effect.rewardSeconds)) };
++    case 'selfCopy':
++      return { value: format(D(effect.max)), seconds: format(D(effect.catchSeconds)) };
+     default:
+       return { value: format(D(effect.factor)) };
+   }
+diff --git a/src/screens/universe/cosmos-zone.tsx b/src/screens/universe/cosmos-zone.tsx
+index 0bceae6..eda61a2 100644
+--- a/src/screens/universe/cosmos-zone.tsx
++++ b/src/screens/universe/cosmos-zone.tsx
+@@ -9,19 +9,14 @@ import {
+ import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+ import { usePathname } from 'expo-router';
+ import { useTranslation } from 'react-i18next';
+-import { D } from '@/engine';
++import { D, type EraId } from '@/engine';
+ import { useFormat } from '@/hooks/use-format';
+ import { useGameStore } from '@/store/game-store';
+ import { markInteraction, useUiStore } from '@/store/ui-store';
+ import { useIdentityPreview } from '@/visuals/identity-preview-store';
+ import { cosmosZoneWindow, subscribeCosmosZone } from '@/visuals/layout-registry';
+ import { catchablePhenomena } from '@/visuals/phenomenon-catch';
+-import {
+-  PHENOMENON_HIT_DP,
+-  phenomenonSeed,
+-  phenomenonSpot,
+-  type PhenomenonEra,
+-} from '@/visuals/phenomenon-spot';
++import { PHENOMENON_HIT_DP, phenomenonSeed, phenomenonSpot } from '@/visuals/phenomenon-spot';
+ import { currentTapGain } from '@/visuals/tap-gain';
+ import { catchPhenomenonById, tapCosmos } from '@/visuals/tap';
+ import { SurgeBadge } from './surge-badge';
+@@ -64,7 +59,7 @@ export function CosmosZone() {
+         : phenomenaKey.split(';').map((item) => {
+             const [era, id, slot, reward] = item.split(':');
+             return {
+-              era: era as PhenomenonEra,
++              era: era as EraId,
+               id: Number(id),
+               slot: Number(slot),
+               reward: Number(reward),
+diff --git a/src/screens/universe/index.tsx b/src/screens/universe/index.tsx
+index 31f10ba..d748e2f 100644
+--- a/src/screens/universe/index.tsx
++++ b/src/screens/universe/index.tsx
+@@ -1,10 +1,9 @@
+-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+-import { useTranslation } from 'react-i18next';
++import { ScrollView, StyleSheet, View } from 'react-native';
+ import { useShallow } from 'zustand/react/shallow';
+ import { GENERATORS_BY_ERA, PROJECTS_BY_ERA } from '@/engine';
+ import { useSelectedEra } from '@/hooks/use-selected-era';
+ import { useGameStore } from '@/store/game-store';
+-import { spacing, type } from '@/theme';
++import { spacing } from '@/theme';
+ import { AutobuyToggle } from './autobuy-toggle';
+ import { BuyAmountSelector } from './buy-amount-selector';
+ import { GeneratorRow } from './generator-row';
+@@ -12,7 +11,6 @@ import { NextEraRow } from './next-era-row';
+ import { ProjectRow } from './project-row';
+ 
+ export function UniverseScreen() {
+-  const { t } = useTranslation();
+   const era = useSelectedEra();
+   const generators = useGameStore(
+     useShallow((s) =>
+@@ -22,13 +20,6 @@ export function UniverseScreen() {
+   const projects = useGameStore(
+     useShallow((s) => PROJECTS_BY_ERA[era].filter((id) => s.game.unlocked.projects.includes(id))),
+   );
+-  // Sin el Disco protoplanetario la era planetaria no muestra ningún proyecto: decir por qué.
+-  const planetLocked = useGameStore(
+-    (s) =>
+-      era === 'planet' &&
+-      !s.game.unlocked.projects.includes('rockyPlanet') &&
+-      !s.game.projects.includes('rockyPlanet'),
+-  );
+ 
+   return (
+     <View style={styles.container}>
+@@ -43,11 +34,6 @@ export function UniverseScreen() {
+           <ProjectRow key={id} id={id} index={generators.length + i} />
+         ))}
+         <NextEraRow index={generators.length + projects.length} />
+-        {planetLocked && (
+-          <Text style={[type.muted, styles.hint]}>
+-            {t('universe.rockyPlanetHint', { name: t('permanent.protoplanetaryDisk.name') })}
+-          </Text>
+-        )}
+       </ScrollView>
+     </View>
+   );
+@@ -56,5 +42,4 @@ export function UniverseScreen() {
+ const styles = StyleSheet.create({
+   container: { flex: 1 },
+   content: { padding: spacing.md },
+-  hint: { marginTop: spacing.md, textAlign: 'center' },
+ });
+diff --git a/src/visuals/actors.ts b/src/visuals/actors.ts
+index f77705e..03a9111 100644
+--- a/src/visuals/actors.ts
++++ b/src/visuals/actors.ts
+@@ -35,7 +35,10 @@ const KIND_BY_ERA: Readonly<Record<EraId, UnitActorKind>> = {
+   quantum: 'spark',
+   nucleosynthesis: 'atom',
+   stellar: 'star',
++  galactic: 'star',
++  solar: 'dust',
+   planet: 'dust',
++  livingEarth: 'dust',
+ };
+ 
+ /** Número pseudoaleatorio 0..1 fijo para un texto (FNV-1a con mezcla final). */
+diff --git a/src/visuals/cosmos-stage.ts b/src/visuals/cosmos-stage.ts
+index 7119bc3..86ff130 100644
+--- a/src/visuals/cosmos-stage.ts
++++ b/src/visuals/cosmos-stage.ts
+@@ -1,12 +1,13 @@
+ import { D, ERAS, ERA_IDS, GENERATORS_BY_ERA, type EraId, type GameState } from '@/engine';
+ 
++/** `planet`: la escena provisoria que comparten las cuatro últimas eras. */
+ export type Stage = 'plasma' | 'transparent' | 'nebula' | 'stellar' | 'planet';
+ 
+ export interface CosmosStage {
+   /** Era más nueva desbloqueada: decide la paleta. */
+   era: EraId;
+   stage: Stage;
+-  /** 0..1 en pasos de 0,05: unidades compradas de la era actual, sobre 100 (1 en planeta). */
++  /** 0..1 en pasos de 0,05: unidades compradas de la era actual, sobre 100. */
+   intensity: number;
+   planetFormed: boolean;
+ }
+@@ -25,7 +26,7 @@ export function newestEra(state: GameState): EraId {
+  */
+ function stageOf(state: GameState): Stage {
+   const { unlocked, milestones, generators, stats } = state;
+-  if (unlocked.eras.includes('planet')) return 'planet';
++  if (unlocked.eras.includes('galactic')) return 'planet';
+   if (unlocked.eras.includes('stellar')) {
+     // starsProduced y no el saldo: gastar las estrellas no apaga el cielo.
+     return milestones.includes('firstLight') && stats.starsProduced.gte(1) ? 'stellar' : 'nebula';
+@@ -38,8 +39,6 @@ function stageOf(state: GameState): Stage {
+ }
+ 
+ function intensityOf(state: GameState, era: EraId): number {
+-  // Una era sin generadores (planeta) no tiene qué contar: va a pleno.
+-  if (GENERATORS_BY_ERA[era].length === 0) return 1;
+   const units = GENERATORS_BY_ERA[era].reduce((sum, id) => sum.add(state.generators[id]), D(0));
+   // 100 unidades = 20 pasos de 5; dividir enteros evita valores como 0.35000000000000003.
+   return Math.floor(units.min(100).toNumber() / 5) / 20;
+diff --git a/src/visuals/cosmos/layers/galactic.ts b/src/visuals/cosmos/layers/galactic.ts
+new file mode 100644
+index 0000000..471ece5
+--- /dev/null
++++ b/src/visuals/cosmos/layers/galactic.ts
+@@ -0,0 +1,92 @@
++/**
++ * Capas de la era galáctica. `goldDust` dora el polvo del disco: granos dorados que viajan junto
++ * a los reales, y el shader hace brillar el anillo. `kilonovaFlashes` es un destello lejano cada
++ * ~5 s: el shader pulsa el fondo (ver `uniforms.ts`) y acá va la cruz y el anillo de puntos, en el
++ * mismo sitio y momento (los dos salen de `kilonovaFlash`).
++ */
++import type { Actor } from '../../actors';
++import { SCENE_LAYERS } from '../../scene-layers';
++import { addCross, addPoint } from '../points';
++import { hash01 } from '../sequences/cooling';
++import { WHITE, layerFade, layerTime, nthOfKind, shown, type LayerTarget } from './common';
++
++const TWO_PI = Math.PI * 2;
++/** Cada destello dura esto, se repite cada `KILONOVA_PERIOD` y el segundo va a media vuelta del primero. */
++export const KILONOVA_PERIOD = 5;
++export const KILONOVA_SECONDS = 1.2;
++
++/**
++ * Estado del destello `i` en el tiempo `t`: escribe en `out` (x, y en celdas, avance 0..1, fuerza
++ * 0..1); la fuerza es 0 si no está activo. El lugar es fijo para cada vuelta: sale de un hash.
++ */
++export function kilonovaFlash(r: LayerTarget, i: number, t: number, out: number[]): void {
++  'worklet';
++  const k = t + i * (KILONOVA_PERIOD / 2);
++  const cycle = Math.floor(k / KILONOVA_PERIOD);
++  const age = k - cycle * KILONOVA_PERIOD;
++  out[0] = r.zx + r.zw * (0.1 + 0.8 * hash01(cycle * 2 + i, 71));
++  out[1] = r.zy + r.zh * (0.1 + 0.8 * hash01(cycle * 2 + i, 72));
++  if (age >= KILONOVA_SECONDS) {
++    out[2] = 1;
++    out[3] = 0;
++    return;
++  }
++  const u = age / KILONOVA_SECONDS;
++  out[2] = u;
++  out[3] = (1 - u) * (1 - u);
++}
++
++/** Granos dorados que viajan junto al polvo real, un poco más afuera. */
++function drawGold(r: LayerTarget, actors: Actor[], t: number, cap: number, fade: number): void {
++  'worklet';
++  const n = shown(cap, fade);
++  for (let i = 0; i < n; i++) {
++    const at = nthOfKind(actors, 'dust', i);
++    // Igual que el polvo de `drawActors`, con otro radio y un poco adelantado.
++    const base = at >= 0 ? actors[at].x : hash01(i, 81);
++    const speed = at >= 0 ? actors[at].speed : hash01(i, 82) * 2 - 1;
++    const phase = at >= 0 ? actors[at].phase * TWO_PI : hash01(i, 83) * TWO_PI;
++    const rr = (0.45 + base * 0.6) * 1.06;
++    const w = 0.3 + Math.abs(speed) * 0.4;
++    const a = phase + w * t + 0.15;
++    addPoint(r, 7, r.cx + Math.cos(a) * 24 * rr, r.cy + Math.sin(a) * 6.5 * rr, false);
++  }
++}
++
++/** La cruz y el anillo del destello lejano (el fondo ya pulsa por el shader). */
++function drawKilonovae(r: LayerTarget, t: number, cap: number, fade: number): void {
++  'worklet';
++  const n = shown(cap, fade);
++  const out = r.scratch;
++  for (let i = 0; i < n; i++) {
++    kilonovaFlash(r, i, t, out);
++    if (out[3] <= 0) continue;
++    const u = out[2];
++    addCross(r, u < 0.3 ? WHITE : 7, out[0], out[1], Math.round(4 * (1 - u)) + 1);
++    const radius = 2 + u * 10;
++    for (let k = 0; k < 8; k++) {
++      const a = (k / 8) * TWO_PI + u;
++      addPoint(r, 7, out[0] + Math.cos(a) * radius, out[1] + Math.sin(a) * radius, false);
++    }
++  }
++}
++
++/** Dibuja las capas de puntos de la era galáctica que haya entre `layers`. */
++export function drawGalacticLayers(
++  r: LayerTarget,
++  layers: readonly string[],
++  actors: Actor[],
++  t: number,
++  keep: number,
++  rm: boolean,
++): void {
++  'worklet';
++  const tt = layerTime(t, rm);
++  for (let i = 0; i < layers.length; i++) {
++    const def = SCENE_LAYERS[layers[i] as keyof typeof SCENE_LAYERS];
++    if (def === undefined || def.era !== 'galactic') continue;
++    const fade = layerFade(r, layers[i], rm) * keep;
++    if (def.kind === 'goldDust') drawGold(r, actors, t, def.cap, fade);
++    else if (def.kind === 'kilonovaFlashes') drawKilonovae(r, tt, def.cap, fade);
++  }
++}
+diff --git a/src/visuals/cosmos/layers/index.ts b/src/visuals/cosmos/layers/index.ts
+index 07a723c..bae05b2 100644
+--- a/src/visuals/cosmos/layers/index.ts
++++ b/src/visuals/cosmos/layers/index.ts
+@@ -2,8 +2,8 @@
+ import type { Actor } from '../../actors';
+ import type { EraId } from '@/engine';
+ import type { LayerTarget } from './common';
++import { drawGalacticLayers } from './galactic';
+ import { drawNucleosynthesisLayers } from './nucleosynthesis';
+-import { drawPlanetLayers } from './planet';
+ import { drawQuantumLayers } from './quantum';
+ import { drawStellarLayers } from './stellar';
+ 
+@@ -44,8 +44,8 @@ export function drawSceneLayers(
+     case 'stellar':
+       drawStellarLayers(r, layers, actors, t, keep, zoom, rm);
+       break;
+-    case 'planet':
+-      drawPlanetLayers(r, layers, actors, t, keep, rm);
++    case 'galactic':
++      drawGalacticLayers(r, layers, actors, t, keep, rm);
+       break;
+   }
+ }
+diff --git a/src/visuals/cosmos/layers/planet.ts b/src/visuals/cosmos/layers/planet.ts
+deleted file mode 100644
+index 1f4b3c0..0000000
+--- a/src/visuals/cosmos/layers/planet.ts
++++ /dev/null
+@@ -1,92 +0,0 @@
+-/**
+- * Capas de la era del planeta. `goldDust` dora el polvo del disco: granos dorados que viajan junto
+- * a los reales, y el shader hace brillar el anillo. `kilonovaFlashes` es un destello lejano cada
+- * ~5 s: el shader pulsa el fondo (ver `uniforms.ts`) y acá va la cruz y el anillo de puntos, en el
+- * mismo sitio y momento (los dos salen de `kilonovaFlash`).
+- */
+-import type { Actor } from '../../actors';
+-import { SCENE_LAYERS } from '../../scene-layers';
+-import { addCross, addPoint } from '../points';
+-import { hash01 } from '../sequences/cooling';
+-import { WHITE, layerFade, layerTime, nthOfKind, shown, type LayerTarget } from './common';
+-
+-const TWO_PI = Math.PI * 2;
+-/** Cada destello dura esto, se repite cada `KILONOVA_PERIOD` y el segundo va a media vuelta del primero. */
+-export const KILONOVA_PERIOD = 5;
+-export const KILONOVA_SECONDS = 1.2;
+-
+-/**
+- * Estado del destello `i` en el tiempo `t`: escribe en `out` (x, y en celdas, avance 0..1, fuerza
+- * 0..1); la fuerza es 0 si no está activo. El lugar es fijo para cada vuelta: sale de un hash.
+- */
+-export function kilonovaFlash(r: LayerTarget, i: number, t: number, out: number[]): void {
+-  'worklet';
+-  const k = t + i * (KILONOVA_PERIOD / 2);
+-  const cycle = Math.floor(k / KILONOVA_PERIOD);
+-  const age = k - cycle * KILONOVA_PERIOD;
+-  out[0] = r.zx + r.zw * (0.1 + 0.8 * hash01(cycle * 2 + i, 71));
+-  out[1] = r.zy + r.zh * (0.1 + 0.8 * hash01(cycle * 2 + i, 72));
+-  if (age >= KILONOVA_SECONDS) {
+-    out[2] = 1;
+-    out[3] = 0;
+-    return;
+-  }
+-  const u = age / KILONOVA_SECONDS;
+-  out[2] = u;
+-  out[3] = (1 - u) * (1 - u);
+-}
+-
+-/** Granos dorados que viajan junto al polvo real, un poco más afuera. */
+-function drawGold(r: LayerTarget, actors: Actor[], t: number, cap: number, fade: number): void {
+-  'worklet';
+-  const n = shown(cap, fade);
+-  for (let i = 0; i < n; i++) {
+-    const at = nthOfKind(actors, 'dust', i);
+-    // Igual que el polvo de `drawActors`, con otro radio y un poco adelantado.
+-    const base = at >= 0 ? actors[at].x : hash01(i, 81);
+-    const speed = at >= 0 ? actors[at].speed : hash01(i, 82) * 2 - 1;
+-    const phase = at >= 0 ? actors[at].phase * TWO_PI : hash01(i, 83) * TWO_PI;
+-    const rr = (0.45 + base * 0.6) * 1.06;
+-    const w = 0.3 + Math.abs(speed) * 0.4;
+-    const a = phase + w * t + 0.15;
+-    addPoint(r, 7, r.cx + Math.cos(a) * 24 * rr, r.cy + Math.sin(a) * 6.5 * rr, false);
+-  }
+-}
+-
+-/** La cruz y el anillo del destello lejano (el fondo ya pulsa por el shader). */
+-function drawKilonovae(r: LayerTarget, t: number, cap: number, fade: number): void {
+-  'worklet';
+-  const n = shown(cap, fade);
+-  const out = r.scratch;
+-  for (let i = 0; i < n; i++) {
+-    kilonovaFlash(r, i, t, out);
+-    if (out[3] <= 0) continue;
+-    const u = out[2];
+-    addCross(r, u < 0.3 ? WHITE : 7, out[0], out[1], Math.round(4 * (1 - u)) + 1);
+-    const radius = 2 + u * 10;
+-    for (let k = 0; k < 8; k++) {
+-      const a = (k / 8) * TWO_PI + u;
+-      addPoint(r, 7, out[0] + Math.cos(a) * radius, out[1] + Math.sin(a) * radius, false);
+-    }
+-  }
+-}
+-
+-/** Dibuja las capas de puntos de la era del planeta que haya entre `layers`. */
+-export function drawPlanetLayers(
+-  r: LayerTarget,
+-  layers: readonly string[],
+-  actors: Actor[],
+-  t: number,
+-  keep: number,
+-  rm: boolean,
+-): void {
+-  'worklet';
+-  const tt = layerTime(t, rm);
+-  for (let i = 0; i < layers.length; i++) {
+-    const def = SCENE_LAYERS[layers[i] as keyof typeof SCENE_LAYERS];
+-    if (def === undefined || def.era !== 'planet') continue;
+-    const fade = layerFade(r, layers[i], rm) * keep;
+-    if (def.kind === 'goldDust') drawGold(r, actors, t, def.cap, fade);
+-    else if (def.kind === 'kilonovaFlashes') drawKilonovae(r, tt, def.cap, fade);
+-  }
+-}
+diff --git a/src/visuals/cosmos/layers/uniforms.ts b/src/visuals/cosmos/layers/uniforms.ts
+index 0a7afa4..a5e459a 100644
+--- a/src/visuals/cosmos/layers/uniforms.ts
++++ b/src/visuals/cosmos/layers/uniforms.ts
+@@ -7,7 +7,7 @@ import { SCENE_LAYERS } from '../../scene-layers';
+ import { LAYER_TIME_PERIOD, LAYER_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
+ import type { SceneInput } from '../types';
+ import { ECHO_SECONDS, ECHO_SLOTS, layerFade, layerTime, shown, type LayerTarget } from './common';
+-import { kilonovaFlash } from './planet';
++import { kilonovaFlash } from './galactic';
+ 
+ /** Fuerza máxima del eco de un toque (se apaga con el avance). */
+ const ECHO_STRENGTH = 0.5;
+diff --git a/src/visuals/cosmos/renderer.ts b/src/visuals/cosmos/renderer.ts
+index c9e01d3..e57bda2 100644
+--- a/src/visuals/cosmos/renderer.ts
++++ b/src/visuals/cosmos/renderer.ts
+@@ -149,7 +149,7 @@ import {
+   startPhenomenonBurst,
+   type PhenomenonTrack,
+ } from './layers/phenomenon';
+-import { PHENOMENON_KIND, isPhenomenonEra } from '../phenomenon-spot';
++import { PHENOMENON_KIND } from '../phenomenon-spot';
+ import {
+   BANG_UNIFORM_AT,
+   COSMOS_SKSL,
+@@ -1068,7 +1068,7 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
+       if (rm) return;
+       const x = event.x / r.cell;
+       const y = event.y / r.cell;
+-      const kind = isPhenomenonEra(event.era) ? PHENOMENON_KIND[event.era] : 0;
++      const kind = PHENOMENON_KIND[event.era];
+       // Al cuadrante del fenómeno cazado, aunque ya no esté en la escena.
+       const track = r.phens[event.slot];
+       if (track !== undefined) startPhenomenonBurst(track, r.clock.time, x, y, kind);
+@@ -1341,7 +1341,7 @@ function drawCore(r: CosmosRenderer, era: EraId, t: number, rm: boolean): void {
+   }
+   addCross(r, 7, r.cx, r.cy, 2 + Math.round(punch * 3));
+   addPoint(r, WHITE, r.cx, r.cy, false);
+-  if (era === 'planet') {
++  if (era !== 'stellar') {
+     for (let j = 0; j < 40; j++) {
+       const a = (j / 40) * Math.PI * 2 + t * 0.1;
+       addPoint(r, 3, r.cx + Math.cos(a) * 22, r.cy + Math.sin(a) * 6, false);
+@@ -1447,7 +1447,7 @@ function drawActors(
+ 
+ function drawPlanet(r: CosmosRenderer, scene: SceneInput, t: number): void {
+   'worklet';
+-  if (scene.era !== 'planet' || !scene.planetFormed) return;
++  if ((scene.era !== 'planet' && scene.era !== 'livingEarth') || !scene.planetFormed) return;
+   const grow = Math.min(1, (t - r.clock.planetBorn) / PLANET_GROW_SECONDS);
+   const a = t * 0.35;
+   const X = r.cx + Math.cos(a) * 17;
+diff --git a/src/visuals/cosmos/scene-shader.ts b/src/visuals/cosmos/scene-shader.ts
+index 5c11f47..9cbc8fc 100644
+--- a/src/visuals/cosmos/scene-shader.ts
++++ b/src/visuals/cosmos/scene-shader.ts
+@@ -1,11 +1,17 @@
+ import { PHENOMENON_SLOTS, type EraId } from '@/engine';
+ 
+-/** Escena de cada era en el shader. */
++/**
++ * Escena de cada era en el shader. Provisorio: las cuatro últimas comparten la 3 (cada una con su
++ * paleta) hasta tener sus escenas propias (parte 2 del frente 5).
++ */
+ export const SCENE_IDS: Readonly<Record<EraId, number>> = {
+   quantum: 0,
+   nucleosynthesis: 1,
+   stellar: 2,
++  galactic: 3,
++  solar: 3,
+   planet: 3,
++  livingEarth: 3,
+ };
+ 
+ /** Aristas, luces de estrellas y floats de la telaraña de `darkAges` (ver `webEdges`, `webLit`, `webA`). */
+diff --git a/src/visuals/cosmos/types.ts b/src/visuals/cosmos/types.ts
+index f18b7e0..afa490a 100644
+--- a/src/visuals/cosmos/types.ts
++++ b/src/visuals/cosmos/types.ts
+@@ -1,6 +1,5 @@
+ import type { EraId, UpgradeId } from '@/engine';
+ import type { Stage } from '../cosmos-stage';
+-import type { PhenomenonEra } from '../phenomenon-spot';
+ 
+ export interface Rect {
+   x: number;
+@@ -11,7 +10,7 @@ export interface Rect {
+ 
+ /** Un fenómeno visible, como lo dibuja la escena. */
+ export interface ScenePhenomenon {
+-  era: PhenomenonEra;
++  era: EraId;
+   /** Cuadrante de la zona que ocupa (0..PHENOMENON_SLOTS - 1): un seguimiento y un carril propios. */
+   slot: number;
+   /** Lugar en la zona del cosmos, 0..1. */
+diff --git a/src/visuals/identity-preview.ts b/src/visuals/identity-preview.ts
+index b161ab9..9a8c3dd 100644
+--- a/src/visuals/identity-preview.ts
++++ b/src/visuals/identity-preview.ts
+@@ -12,13 +12,9 @@ import {
+ import type { Actor } from './actors';
+ import type { ScenePhenomenon, SceneSurge } from './cosmos/types';
+ import { useIdentityPreview, type PreviewScene } from './identity-preview-store';
+-import {
+-  PHENOMENON_PREVIEW_SECONDS,
+-  isPhenomenonEra,
+-  phenomenonSpot,
+-  type PhenomenonEra,
+-} from './phenomenon-spot';
++import { PHENOMENON_PREVIEW_SECONDS, phenomenonSpot } from './phenomenon-spot';
+ import { sceneActorsFor } from './scene-input';
++import { SCENE_LAYERS } from './scene-layers';
+ import type { Point, VisualEvent } from './visual-events';
+ 
+ const IDENTITY_EFFECTS: readonly UpgradeEffect['type'][] = [
+@@ -30,8 +26,9 @@ const IDENTITY_EFFECTS: readonly UpgradeEffect['type'][] = [
+ ];
+ 
+ /** Las mejoras con identidad, en el orden del contenido: un botón cada una en Ajustes. */
+-export const IDENTITY_UPGRADE_IDS: readonly UpgradeId[] = UPGRADE_IDS.filter((id) =>
+-  IDENTITY_EFFECTS.includes(UPGRADES[id].effect.type),
++export const IDENTITY_UPGRADE_IDS: readonly UpgradeId[] = UPGRADE_IDS.filter(
++  // Las de las eras nuevas todavía no tienen capa (parte 2 del frente 5): no hay nada que mostrar.
++  (id) => IDENTITY_EFFECTS.includes(UPGRADES[id].effect.type) && SCENE_LAYERS[id] !== undefined,
+ );
+ 
+ /** Cuándo nace la capa, aparece el fenómeno, se caza y termina la vista previa (ms). */
+@@ -53,7 +50,10 @@ const STAGES: Readonly<Record<EraId, PreviewScene['stage']>> = {
+   quantum: 'plasma',
+   nucleosynthesis: 'plasma',
+   stellar: 'stellar',
++  galactic: 'planet',
++  solar: 'planet',
+   planet: 'planet',
++  livingEarth: 'planet',
+ };
+ 
+ export interface IdentityPreviewDeps {
+@@ -77,7 +77,7 @@ let lastId = -1_000_000;
+ /** Identifica cada brote de muestra (el renderer los distingue por `endsAt`); negativo: no es real. */
+ let lastSurge = 0;
+ 
+-function phenomenonAt(era: PhenomenonEra, slot: number): ScenePhenomenon {
++function phenomenonAt(era: EraId, slot: number): ScenePhenomenon {
+   const id = --lastId;
+   const spot = phenomenonSpot(id, slot);
+   const seconds = PHENOMENON_PREVIEW_SECONDS;
+@@ -117,7 +117,7 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
+       era,
+       stage: STAGES[era],
+       intensity: 0.5,
+-      planetFormed: era === 'planet',
++      planetFormed: era === 'planet' || era === 'livingEarth',
+       layers: [upgrade],
+       phenomena: [],
+       traces: effect.type === 'phenomenonTrace' ? PREVIEW_TRACES : 0,
+@@ -133,7 +133,7 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
+     effect.type === 'phenomenonEcho' ||
+     effect.type === 'phenomenonTrace' ||
+     effect.type === 'phenomenonSurge';
+-  if (!reacts || !isPhenomenonEra(era)) {
++  if (!reacts) {
+     at(PREVIEW_STILL_END_MS, finish);
+     return;
+   }
+diff --git a/src/visuals/live-effects.ts b/src/visuals/live-effects.ts
+index 0ffb5ea..254f341 100644
+--- a/src/visuals/live-effects.ts
++++ b/src/visuals/live-effects.ts
+@@ -75,7 +75,10 @@ export interface LiveStep {
+   flash: FlashKind | null;
+ }
+ 
+-/** La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. */
++/**
++ * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Galáctica, Solar y Tierra
++ * viva usan la disolución de siempre hasta tener la suya (parte 2 del frente 5).
++ */
+ export function eraTransition(era: EraId): SequenceKind | null {
+   switch (era) {
+     case 'nucleosynthesis':
+@@ -183,7 +186,7 @@ export function diskSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+     sound: { kind: 'fusionHit', level: i === DISK_MERGE_MS.length - 1 ? 2 : 1 },
+     skippable: true,
+   }));
+-  return { kind: 'disk', era, labels: ['stellar', era], cues: [...fusions, title] };
++  return { kind: 'disk', era, labels: ['solar', era], cues: [...fusions, title] };
+ }
+ 
+ /**
+@@ -216,7 +219,7 @@ const titleMs = (cue: TitleCue): number =>
+   TITLE_MS[cue.key === 'fx.newEra' ? 'era' : cue.key === 'fx.milestone' ? 'milestone' : 'bigBang'];
+ 
+ /** Hitos que se animan pero cuyo modal de logro se sigue encolando. */
+-const KEEP_MODAL: readonly MilestoneId[] = ['firstWorld'];
++const KEEP_MODAL: readonly MilestoneId[] = ['firstWorld', 'firstLife'];
+ 
+ /**
+  * Un título a la vez: el siguiente espera a que termine el anterior. El título se separa en su
+@@ -325,7 +328,7 @@ export function liveEffects(
+   );
+   for (const id of milestones) steps.push(milestoneStep(id, holdMs));
+   for (const era of events.eras) {
+-    // Las eras sin secuencia (`quantum`, que abre el Big Bang) usan la disolución de siempre.
++    // Las eras sin secuencia propia usan la disolución de siempre.
+     const transition = eraTransition(era);
+     if (transition !== null) {
+       const spec =
+diff --git a/src/visuals/palettes.ts b/src/visuals/palettes.ts
+index 18e8479..52067d9 100644
+--- a/src/visuals/palettes.ts
++++ b/src/visuals/palettes.ts
+@@ -16,12 +16,37 @@ export const PALETTES: Readonly<Record<EraId, Palette>> = {
+     '#fff2d0',
+   ],
+   stellar: ['#0c0618', '#1e0d3a', '#3a1660', '#6a2280', '#b0408a', '#ff7ab0', '#3fe0d0', '#ffd23f'],
++  // Provisorias hasta las escenas propias (parte 2 del frente 5).
++  galactic: [
++    '#05070f',
++    '#0c1626',
++    '#17303f',
++    '#4a3a2a',
++    '#a5783a',
++    '#f3cf7a',
++    '#e87aa8',
++    '#ffe9b0',
++  ],
++  solar: ['#0b0705', '#21140c', '#432a17', '#7a5228', '#c08a3e', '#ffd98a', '#9ae4ff', '#fff1c4'],
+   planet: ['#0a0604', '#1e0c0a', '#3a1610', '#64241a', '#a8402c', '#e5734f', '#3fe0d0', '#ffd23f'],
++  livingEarth: [
++    '#040b14',
++    '#0a1f33',
++    '#123c52',
++    '#3f4a3a',
++    '#7a6a48',
++    '#bfe3dc',
++    '#52e08a',
++    '#d9a6ff',
++  ],
+ };
+ 
+ export const BACKGROUND_SPEED: Readonly<Record<EraId, number>> = {
+   quantum: 1.25,
+   nucleosynthesis: 0.7,
+   stellar: 0.35,
++  galactic: 0.3,
++  solar: 0.26,
+   planet: 0.22,
++  livingEarth: 0.18,
+ };
+diff --git a/src/visuals/phenomenon-preview.ts b/src/visuals/phenomenon-preview.ts
+index 531921c..f92d989 100644
+--- a/src/visuals/phenomenon-preview.ts
++++ b/src/visuals/phenomenon-preview.ts
+@@ -1,12 +1,7 @@
+ import { create } from 'zustand';
+-import { PHENOMENON_SLOTS } from '@/engine';
++import { PHENOMENON_SLOTS, type EraId } from '@/engine';
+ import type { ScenePhenomenon } from './cosmos/types';
+-import {
+-  PHENOMENON_ERAS,
+-  PHENOMENON_PREVIEW_SECONDS,
+-  phenomenonSpot,
+-  type PhenomenonEra,
+-} from './phenomenon-spot';
++import { PHENOMENON_PREVIEW_SECONDS, phenomenonSpot } from './phenomenon-spot';
+ import type { Point, VisualEvent } from './visual-events';
+ 
+ /**
+@@ -18,7 +13,10 @@ export const usePreviewPhenomenon = create<{ phenomena: readonly ScenePhenomenon
+ }));
+ 
+ /** Lo que pide Ajustes: un fenómeno de una era, o los tres tipos a la vez ("varios"). */
+-export type PhenomenonPreviewRequest = PhenomenonEra | 'several';
++export type PhenomenonPreviewRequest = EraId | 'several';
++
++/** Lo que muestra "varios": un fenómeno de cada tipo visual. */
++const SEVERAL: readonly EraId[] = ['quantum', 'nucleosynthesis', 'stellar'];
+ 
+ /** Cuándo estalla la vista previa (antes de que se apague sola). */
+ export const PREVIEW_CATCH_MS = 3000;
+@@ -63,7 +61,7 @@ export function startPhenomenonPreview(request: PhenomenonPreviewRequest, deps:
+   const free = Array.from({ length: PHENOMENON_SLOTS }, (_, slot) => slot).filter(
+     (slot) => !occupied.includes(slot),
+   );
+-  const eras = (request === 'several' ? PHENOMENON_ERAS : [request]).slice(0, free.length);
++  const eras = (request === 'several' ? SEVERAL : [request]).slice(0, free.length);
+   const items = eras.map((era, i) => {
+     const slot = free[i];
+     const id = --lastId;
+diff --git a/src/visuals/phenomenon-spot.ts b/src/visuals/phenomenon-spot.ts
+index 8fcfd8c..f35ec9e 100644
+--- a/src/visuals/phenomenon-spot.ts
++++ b/src/visuals/phenomenon-spot.ts
+@@ -1,22 +1,23 @@
+-import type { EraId } from '@/engine';
++import { ERA_IDS, type EraId } from '@/engine';
+ import type { Point } from './visual-events';
+ 
+-/** Eras con fenómenos: las que tienen generadores. La era planeta no tiene. */
+-export const PHENOMENON_ERAS = ['quantum', 'nucleosynthesis', 'stellar'] as const;
+-export type PhenomenonEra = (typeof PHENOMENON_ERAS)[number];
++/** Todas las eras tienen sus fenómenos: los botones de la vista previa salen de acá. */
++export const PHENOMENON_ERAS: readonly EraId[] = ERA_IDS;
+ 
+-/** Tipo visual de cada fenómeno en el shader (`phenB.y`). Objeto plano: se lee en un worklet. */
+-export const PHENOMENON_KIND: Readonly<Record<PhenomenonEra, number>> = {
++/**
++ * Tipo visual de cada fenómeno en el shader (`phenB.y`). Objeto plano: se lee en un worklet.
++ * Provisorio: los de las cuatro últimas eras se ven como la nube estelar (parte 2 del frente 5).
++ */
++export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
+   quantum: 0,
+   nucleosynthesis: 1,
+   stellar: 2,
++  galactic: 2,
++  solar: 2,
++  planet: 2,
++  livingEarth: 2,
+ };
+ 
+-export function isPhenomenonEra(era: EraId): era is PhenomenonEra {
+-  'worklet';
+-  return era === 'quantum' || era === 'nucleosynthesis' || era === 'stellar';
+-}
+-
+ /**
+  * Orden de las eras en la escena. Objeto plano: se lee en un worklet. Un test lo compara contra
+  * el engine (`phenomenaEra`) para todas las eras.
+@@ -25,14 +26,16 @@ const SCENE_RANK: Readonly<Record<EraId, number>> = {
+   quantum: 0,
+   nucleosynthesis: 1,
+   stellar: 2,
+-  planet: 3,
++  galactic: 3,
++  solar: 4,
++  planet: 5,
++  livingEarth: 6,
+ };
+ 
+ /**
+  * Si un fenómeno de `era` se dibuja (y se caza) en la escena de `sceneEra`: cuando su era es
+  * igual o anterior a la de la escena. Al abrir una era nueva siguen los fenómenos de la anterior
+- * (el engine los mantiene hasta comprar los de la nueva; la planeta, sin los suyos, conserva los
+- * de la estelar). Es LA regla de "lo que se ve es lo que se caza": la usan el renderer (dibujo) y
++ * (el engine los mantiene hasta comprar los de la nueva). Es LA regla de "lo que se ve es lo que se caza": la usan el renderer (dibujo) y
+  * `scenePhenomena` (toque y botones accesibles).
+  */
+ export function phenomenonOnScene(era: EraId, sceneEra: EraId): boolean {
+diff --git a/src/visuals/scene-input.ts b/src/visuals/scene-input.ts
+index 85e2c8b..2feb9b8 100644
+--- a/src/visuals/scene-input.ts
++++ b/src/visuals/scene-input.ts
+@@ -12,13 +12,7 @@ import {
+ import { actorsFor, specialsFor, type Actor } from './actors';
+ import { cosmosStage } from './cosmos-stage';
+ import type { SceneInput, ScenePhenomenon, SceneSurge } from './cosmos/types';
+-import {
+-  isPhenomenonEra,
+-  phenomenonOnScene,
+-  phenomenonSeed,
+-  phenomenonSpot,
+-  type PhenomenonEra,
+-} from './phenomenon-spot';
++import { phenomenonOnScene, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
+ import { sceneLayers } from './scene-layers';
+ 
+ export interface SceneFlags {
+@@ -28,22 +22,17 @@ export interface SceneFlags {
+   shake: boolean;
+ }
+ 
+-/** Un fenómeno de la partida cuya era tiene visual (los que se dibujan y se cazan). */
+-type DrawablePhenomenon = ActivePhenomenon & { era: PhenomenonEra };
+-
+ /** Los fenómenos de la partida que se dibujan en la escena de `sceneEra` (nunca en el prólogo). */
+ export function sceneActivePhenomena(
+   state: GameState,
+   sceneEra: EraId = cosmosStage(state).era,
+-): readonly DrawablePhenomenon[] {
++): readonly ActivePhenomenon[] {
+   if (!state.bigBangDone) return [];
+-  return state.stats.phenomena.filter(
+-    (p): p is DrawablePhenomenon => isPhenomenonEra(p.era) && phenomenonOnScene(p.era, sceneEra),
+-  );
++  return state.stats.phenomena.filter((p) => phenomenonOnScene(p.era, sceneEra));
+ }
+ 
+ /** Un fenómeno de la partida como lo dibuja la escena: su era, su lugar, su id y cuánto lleva. */
+-function sceneOf(state: GameState, p: DrawablePhenomenon): ScenePhenomenon {
++function sceneOf(state: GameState, p: ActivePhenomenon): ScenePhenomenon {
+   const id = phenomenonSeed(state.prestige.crunches, p.n);
+   const spot = phenomenonSpot(id, p.slot);
+   // Siempre finito y dentro de su vida: un reloj raro no rompe la escena.
+diff --git a/src/visuals/scene-layers.ts b/src/visuals/scene-layers.ts
+index 3453d7b..64a588c 100644
+--- a/src/visuals/scene-layers.ts
++++ b/src/visuals/scene-layers.ts
+@@ -108,8 +108,8 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
+   shockWaves: { kind: 'remnants', era: 'stellar', cap: 3 },
+   reionization: { kind: 'litGas', era: 'stellar', cap: 9 },
+   starburst: { kind: 'starClusters', era: 'stellar', cap: 25 },
+-  rProcess: { kind: 'goldDust', era: 'planet', cap: 24 },
+-  kilonova: { kind: 'kilonovaFlashes', era: 'planet', cap: 2 },
++  rProcess: { kind: 'goldDust', era: 'galactic', cap: 24 },
++  kilonova: { kind: 'kilonovaFlashes', era: 'galactic', cap: 2 },
+ };
+ 
+ /** Las mejoras que tienen capa, en el orden de `UPGRADE_IDS`. */
