@@ -282,16 +282,19 @@ export function fillIdentityUniforms(
       case 'stretchedPlasma':
       case 'furnaceCurrents':
       case 'litGas':
+      case 'satellites':
         slot = 0;
         break;
       case 'setMatter':
       case 'antimatterIslands':
       case 'remnants':
+      case 'spiralArms':
         slot = 1;
         break;
       case 'vacuumPores':
       case 'embers':
       case 'starClusters':
+      case 'jet':
         slot = 2;
         break;
     }
@@ -309,8 +312,10 @@ export function fillIdentityUniforms(
     else if (def.kind === 'embers') {
       const n = Math.min(track.traces, def.cap, IDENTITY_LIGHTS);
       for (let e = 0; e < n; e++) writeEmber(u, lightsAt + e * 3, r, e, rm);
-    } else if (def.kind === 'starClusters') u[at + 6] = surgeStrength(track, time, rm);
-    else if (def.kind === 'vacuumPores') {
+    } else if (def.kind === 'starClusters' || def.kind === 'jet') {
+      // El brote: los cúmulos se encienden y el chorro se alarga.
+      u[at + 6] = surgeStrength(track, time, rm);
+    } else if (def.kind === 'vacuumPores') {
       const age = time - track.waveAt;
       if (!rm && age > 0 && age < PORE_WAVE_SECONDS) {
         u[at + 4] = age;

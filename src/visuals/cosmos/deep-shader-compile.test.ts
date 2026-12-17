@@ -9,6 +9,9 @@ import { PALETTES } from '../palettes';
 import { DEEP_SKSL, DEEP_TURN } from './deep-shader';
 import {
   BOOST_P_AT,
+  DEEP_B_AT,
+  IDENTITY_UNIFORM_AT,
+  MECH_A_AT,
   CLEAR_OLD_SCENE,
   FEAT_A_AT,
   LAYER_UNIFORM_AT,
@@ -299,5 +302,101 @@ describe('the galactic scene', () => {
     expect(differ(at(30), at(31))).toBeGreaterThan(20);
     // Al dar la vuelta no hay salto: a lo sumo unos píxeles por el redondeo de sin con ángulos grandes.
     expect(differ(at(0), at(LAYER_TIME_PERIOD))).toBeLessThan(10);
+  });
+
+  /** Con las mejoras con identidad (x satélites, y brazos, z chorro) y el brote. */
+  const own = (u: number[], x: number, y: number, z: number, surge = 0) => {
+    u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.galactic;
+    u[IDENTITY_UNIFORM_AT] = x;
+    u[IDENTITY_UNIFORM_AT + 1] = y;
+    u[IDENTITY_UNIFORM_AT + 2] = z;
+    u[IDENTITY_UNIFORM_AT + 6] = surge;
+  };
+  /** Píxeles con el rosa de las cunas de los brazos. */
+  const pink = (px: number[]) => {
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
+      if ((r === 255 && g === 168 && b === 199) || (r === 209 && g === 71 && b === 133)) n++;
+    }
+    return n;
+  };
+  const lit = (px: number[]) => {
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 300) n++;
+    return n;
+  };
+
+  it('galacticCannibalism adds three satellites with their trails', () => {
+    expect(
+      differ(
+        at(30),
+        at(30, (u) => own(u, 1, 0, 0)),
+      ),
+    ).toBeGreaterThan(30);
+  });
+
+  it('a merge makes a satellite fall and lights the core when it arrives', () => {
+    const before = at(30, (u) => own(u, 1, 0, 0));
+    const hit = at(30, (u) => {
+      own(u, 1, 0, 0);
+      u[DEEP_B_AT + 1] = 3.9;
+      u[MECH_A_AT] = 1;
+    });
+    expect(bright(hit)).toBeGreaterThan(bright(before));
+  });
+
+  it('spiralArms draws pink knots on the arms, never on a phenomenon', () => {
+    expect(pink(at(30))).toBe(0);
+    expect(pink(at(30, (u) => own(u, 0, 1, 0)))).toBeGreaterThan(5);
+  });
+
+  it('the jet grows longer during the surge', () => {
+    const calm = at(30, (u) => own(u, 0, 0, 1));
+    const surge = at(30, (u) => own(u, 0, 0, 1, 1));
+    expect(differ(at(30), calm)).toBeGreaterThan(10);
+    expect(lit(surge)).toBeGreaterThan(lit(calm));
+  });
+
+  it('the identity of another scene does not touch the galaxy', () => {
+    const other = at(30, (u) => {
+      own(u, 1, 1, 1);
+      u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar;
+    });
+    expect(other).toEqual(at(30, (u) => (u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar)));
+  });
+
+  it('the gravitational lens bends the light for a moment', () => {
+    expect(
+      differ(
+        at(30),
+        at(30, (u) => (u[DEEP_B_AT] = 1.4)),
+      ),
+    ).toBeGreaterThan(100);
+  });
+
+  it('draws the quasar: a dark hole under a bright disk and arc', () => {
+    const quasar = at(30, (u) => {
+      const a = PHEN_UNIFORM_AT;
+      const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
+      u[a] = 20;
+      u[a + 1] = 20;
+      u[a + 2] = 1;
+      u[b] = SCENE_IDS.galactic;
+      u[b + 1] = 3;
+      u[b + 2] = 6;
+      u[b + 3] = 2;
+    });
+    expect(differ(at(30), quasar)).toBeGreaterThan(60);
+    // El agujero (sobre el disco, que lo cruza por el medio) es el negro de la paleta.
+    const dark = paletteOf('galactic')
+      .slice(0, 3)
+      .map((c) => Math.round(c * 255));
+    const i = (17 * W + 20) * 4;
+    expect(quasar.slice(i, i + 3).map((c, k) => Math.abs(c - dark[k]) <= 1)).toEqual([
+      true,
+      true,
+      true,
+    ]);
   });
 });

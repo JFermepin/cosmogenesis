@@ -16,7 +16,9 @@ import {
 describe('phenomenon-spot', () => {
   it('every era has phenomena with a visual kind the shader draws', () => {
     expect(PHENOMENON_ERAS).toEqual(ERA_IDS);
-    for (const era of ERA_IDS) expect([0, 1, 2]).toContain(PHENOMENON_KIND[era]);
+    for (const era of ERA_IDS) expect([0, 1, 2, 3]).toContain(PHENOMENON_KIND[era]);
+    // La galáctica tiene el suyo: el cuásar.
+    expect(PHENOMENON_KIND.galactic).toBe(3);
     expect(new Set(ERA_IDS.slice(0, 3).map((era) => PHENOMENON_KIND[era])).size).toBe(3);
   });
 

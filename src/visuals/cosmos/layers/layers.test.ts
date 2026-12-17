@@ -8,7 +8,7 @@ import { LAYERED_UPGRADE_IDS, SCENE_LAYERS } from '../../scene-layers';
 import { sceneActorsFor } from '../../scene-input';
 import { createBatches } from '../points';
 import { LAYER_TIME_PERIOD, LAYER_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
-import type { SceneInput } from '../types';
+import { NO_MECHANICS, type SceneInput } from '../types';
 import {
   SCRATCH_SIZE,
   createEchoes,
@@ -173,6 +173,7 @@ function sceneFor(era: EraId, layers: readonly UpgradeId[] = layersOf(era)): Sce
     planetFormed: false,
     layers,
     features: [],
+    mechanics: NO_MECHANICS,
     phenomena: [],
     traces: 0,
     surge: null,

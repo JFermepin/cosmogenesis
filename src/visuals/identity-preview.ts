@@ -23,11 +23,16 @@ const IDENTITY_EFFECTS: readonly UpgradeEffect['type'][] = [
   'phenomenonEcho',
   'phenomenonTrace',
   'phenomenonSurge',
+  // Las mecánicas de las eras nuevas.
+  'merge',
+  'orbit',
+  'pressure',
+  'selfCopy',
 ];
 
 /** Las mejoras con identidad, en el orden del contenido: un botón cada una en Ajustes. */
 export const IDENTITY_UPGRADE_IDS: readonly UpgradeId[] = UPGRADE_IDS.filter(
-  // Las de las eras nuevas todavía no tienen capa (parte 2 del frente 5): no hay nada que mostrar.
+  // Una de una era nueva aparece cuando su escena le da capa (parte 2 del frente 5).
   (id) => IDENTITY_EFFECTS.includes(UPGRADES[id].effect.type) && SCENE_LAYERS[id] !== undefined,
 );
 

@@ -310,3 +310,25 @@ describe('clusters', () => {
     expect(centers).toEqual(CLUSTER_HOMES.map((c) => [...c]));
   });
 });
+
+describe('galactic identity uniforms', () => {
+  it('puts satellites, spiral arms and the jet in the three identity slots', () => {
+    const r = target();
+    const u = fill(r, {
+      ...scene('galacticCannibalism'),
+      layers: ['galacticCannibalism', 'spiralArms', 'relativisticJet'],
+    });
+    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
+  });
+
+  it('the jet grows with the surge of a caught quasar', () => {
+    const r = target(100);
+    const surge = { endsAt: 120, left: 20, total: 20 };
+    fill(r, scene('relativisticJet', { surge }));
+    // El brote sube de a poco desde que empieza.
+    r.clock.time = 102;
+    const u = fill(r, scene('relativisticJet', { surge: { ...surge, left: 18 } }));
+    expect(u[6]).toBeGreaterThan(0);
+    expect(fill(target(100), scene('relativisticJet'))[6]).toBe(0);
+  });
+});

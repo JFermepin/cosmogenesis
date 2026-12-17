@@ -32,6 +32,9 @@ export function featureLevel(count: number): number {
   return 1;
 }
 
+/** El generador cuya primera unidad del universo enciende la lente gravitatoria (Galáctica). */
+export const LENS_GENERATOR: GeneratorId = 'darkHalo';
+
 /** Lo que esconde una compra hasta que llega el proyectil: el rasgo no crece antes. */
 export function featureId(generator: GeneratorId): string {
   'worklet';

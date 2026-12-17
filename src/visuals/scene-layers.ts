@@ -39,6 +39,9 @@ export type LayerKind =
   // Galáctica
   | 'goldDust'
   | 'kilonovaFlashes'
+  | 'satellites'
+  | 'spiralArms'
+  | 'jet'
   // Eras nuevas: los ×2 refuerzan el rasgo de su generador (ver `slot`).
   | 'boost';
 
@@ -67,6 +70,9 @@ export const LAYER_KINDS: readonly LayerKind[] = [
   'starClusters',
   'goldDust',
   'kilonovaFlashes',
+  'satellites',
+  'spiralArms',
+  'jet',
   'boost',
 ];
 
@@ -121,6 +127,9 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
   tidalTails: { kind: 'boost', era: 'galactic', cap: 1, slot: 1 },
   starburstMergers: { kind: 'boost', era: 'galactic', cap: 1, slot: 2 },
   kilonova: { kind: 'kilonovaFlashes', era: 'galactic', cap: 2, slot: 3 },
+  galacticCannibalism: { kind: 'satellites', era: 'galactic', cap: 1 },
+  spiralArms: { kind: 'spiralArms', era: 'galactic', cap: 1 },
+  relativisticJet: { kind: 'jet', era: 'galactic', cap: 1 },
   nebulaCollapse: { kind: 'boost', era: 'solar', cap: 1, slot: 0 },
   stickyDust: { kind: 'boost', era: 'solar', cap: 1, slot: 1 },
   frozenGrains: { kind: 'boost', era: 'solar', cap: 1, slot: 2 },

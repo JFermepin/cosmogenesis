@@ -270,3 +270,38 @@ describe('buyGenerator in bulk', () => {
     expect(nope.feedback.buyFailed).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the gravitational lens', () => {
+  /** Una partida en la galáctica con elementos pesados de sobra. */
+  function galactic(darkHalo: number): GameState {
+    const s = makeState({ bigBangDone: true, resources: { heavyElement: 1e12 } });
+    return {
+      ...s,
+      unlocked: {
+        ...s.unlocked,
+        eras: ['quantum', 'nucleosynthesis', 'stellar', 'galactic'],
+        generators: [...s.unlocked.generators, 'darkHalo'],
+      },
+      generators: { ...s.generators, darkHalo: D(darkHalo) },
+    };
+  }
+
+  it('lights up with the first dark halo of the universe', () => {
+    resetGameStore(galactic(0));
+    const d = deps();
+    expect(createPurchaseFx(d).buyGenerator('darkHalo', { x: 0, y: 0 })).toBe(true);
+    expect(d.emit).toHaveBeenCalledWith({ type: 'lens' });
+  });
+
+  it('not with the next ones, nor without motion', () => {
+    resetGameStore(galactic(1));
+    const d = deps();
+    createPurchaseFx(d).buyGenerator('darkHalo', { x: 0, y: 0 });
+    expect(d.emit).not.toHaveBeenCalledWith({ type: 'lens' });
+    resetGameStore(galactic(0));
+    const still = deps();
+    still.reduceMotion.mockReturnValue(true);
+    createPurchaseFx(still).buyGenerator('darkHalo', { x: 0, y: 0 });
+    expect(still.emit).not.toHaveBeenCalledWith({ type: 'lens' });
+  });
+});

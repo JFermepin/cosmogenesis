@@ -37,7 +37,8 @@ describe('identity preview', () => {
   });
 
   it('there is one per upgrade with identity, and all of them have a layer', () => {
-    expect(IDENTITY_UPGRADE_IDS).toHaveLength(9);
+    // Las nueve de las eras viejas y las tres de la galáctica.
+    expect(IDENTITY_UPGRADE_IDS).toHaveLength(12);
     for (const id of IDENTITY_UPGRADE_IDS) expect(SCENE_LAYERS[id]?.era).toBe(UPGRADES[id].era);
   });
 

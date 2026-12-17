@@ -112,9 +112,24 @@ const float PHEN_SCALE_FUSION = 1.5;
 const float PHEN_SCALE_CLOUD = 1.6;
 const float PHEN_BREATH_BASE = 0.8;
 const float PHEN_BREATH_AMP = 0.2;
+// Cuásar (galáctica): el disco y el arco en unidades de la maqueta (el radio del fenómeno son 10), su
+// brillo y cuánto de la sombra del agujero apaga el fondo.
+const float PHEN_SCALE_QUASAR = 1.4;
+const float PHEN_QUASAR_UNITS = 10.0;
+const float PHEN_GAIN_QUASAR = 1.1;
+const float PHEN_QUASAR_HOLE = 1.0;
+// Cuásar en unidades de la maqueta, girado como el de la maqueta (-0,25 rad).
+float2 quasarAt(float2 d, float r) {
+  return float2(0.9689 * d.x - 0.2474 * d.y, 0.9689 * d.y + 0.2474 * d.x) * (PHEN_QUASAR_UNITS / r);
+}
+// La sombra del agujero del cuásar, 0..1.
+float quasarHole(float2 q) {
+  return smoothstep(4.9, 3.9, length(q)) * step(1.6, abs(q.y));
+}
 // Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
 float phenRadius(float4 b) {
-  float scale = b.y < 0.5 ? 1.0 : (b.y < 1.5 ? PHEN_SCALE_FUSION : PHEN_SCALE_CLOUD);
+  float scale = b.y < 0.5 ? 1.0 : (b.y < 1.5 ? PHEN_SCALE_FUSION
+    : (b.y < 2.5 ? PHEN_SCALE_CLOUD : PHEN_SCALE_QUASAR));
   return max(b.z, 1.0) * scale;
 }
 float phenLight(float2 p, float4 a, float4 b) {
@@ -154,13 +169,22 @@ float phenLight(float2 p, float4 a, float4 b) {
       float rays = max(0.0, 1.0 - q.x / reach) * exp(-q.y * q.y / 4.0)
         + max(0.0, 1.0 - q.y / reach) * exp(-q.x * q.x / 4.0);
       g += PHEN_GAIN_RAYS * flash * rays + PHEN_GAIN_HALO * flash * exp(-dist * dist / (r * r * 0.12));
-    } else {
+    } else if (b.y < 2.5) {
       // Nube: dos brazos de gas en espiral, con huecos oscuros, que giran y caen hacia un núcleo chico.
       float ang = atan(d.y, d.x + 0.0001);
       float turn = ang * 2.0 + 4.2 * log(dist / r + 0.12) + t * PHEN_CLOUD_RATE;
       float arms = smoothstep(0.1, 0.85, 0.5 + 0.5 * cos(turn));
       float body = 1.0 - smoothstep(r * 0.45, r * 1.1, dist);
       g = PHEN_GAIN_SWIRL * arms * body + PHEN_GAIN_CORE * exp(-dist * dist / (r * r * 0.02));
+    } else {
+      // Cuásar: un disco fino inclinado y un arco de luz por encima de la sombra del agujero.
+      float2 q = quasarAt(d, r);
+      float qr = length(q);
+      float k = PHEN_GAIN_QUASAR * (0.85 + 0.15 * sin(t * 5.0));
+      float disk = exp(-q.y * q.y / 1.69) * exp(-pow(q.x / 10.0, 4.0));
+      float arc = exp(-(qr - 5.6) * (qr - 5.6)) * (q.y < 0.0 ? 1.0 : 0.45);
+      float open = 1.0 - quasarHole(q);
+      g = k * max(disk, 0.9 * arc) * open + 0.16 * k * exp(-qr / 7.0) * open;
     }
   }
   float glowV = a.z * g;
@@ -186,7 +210,10 @@ float phenShade(float2 p, float4 a, float4 b) {
   float dist = length(p - a.xy);
   float depth = b.y < 0.5 ? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER;
   float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);
-  return 1.0 - depth * a.z * edge;
+  float shade = 1.0 - depth * a.z * edge;
+  // El agujero del cuásar es negro.
+  if (b.y > 2.5) shade *= 1.0 - PHEN_QUASAR_HOLE * a.z * quasarHole(quasarAt(p - a.xy, r));
+  return shade;
 }
 
 // 0 sobre un fenómeno, 1 lejos: las mejoras nunca lo tiñen.

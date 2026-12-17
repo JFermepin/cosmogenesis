@@ -2,6 +2,8 @@
 jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
 
 import {
+  DEEP_B_AT,
+  MECH_A_AT,
   BOOST_A_AT,
   BOOST_B_AT,
   BOOST_P_AT,
@@ -16,6 +18,8 @@ import { createEchoes } from './common';
 import {
   FEATURE_EASE_SECONDS,
   FEATURE_PULSE_SECONDS,
+  LENS_SECONDS,
+  MERGE_SECONDS,
   createDeepTrack,
   fillDeepUniforms,
   type DeepTarget,
@@ -40,6 +44,7 @@ function target(): DeepTarget {
     hidden: [],
     born: [],
     deepTrack: createDeepTrack(),
+    lensAt: -1e9,
   } as unknown as DeepTarget;
 }
 
@@ -130,5 +135,60 @@ describe('the deep block', () => {
     const d = fill(r, galactic([50, 0, 0, 0], ['coldDarkMatter']), true);
     expect(feat(d)[0]).toBeCloseTo(0.8);
     expect(pulse(d)).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('the deep block mechanics', () => {
+  const merged = (merges: number): SceneInput => ({
+    ...galactic([0, 0, 0, 0]),
+    mechanics: { merges, orbitOuter: false, pressure: 0, copy: 0 },
+  });
+
+  it('a loaded game with merges made does not replay a merge', () => {
+    const r = target();
+    expect(fill(r, merged(5))[DEEP_B_AT + 1]).toBe(0);
+  });
+
+  it('a new merge makes the next satellite fall for a while', () => {
+    const r = target();
+    fill(r, merged(1));
+    r.clock.time += 0.5;
+    fill(r, merged(2));
+    r.clock.time += 1;
+    const d = fill(r, merged(2));
+    expect(d[DEEP_B_AT + 1]).toBeCloseTo(1);
+    // El que cae va rotando entre los tres satélites.
+    expect(d[MECH_A_AT]).toBe(1);
+    expect(fill(r, merged(3))[MECH_A_AT]).toBe(2);
+    expect(fill(r, merged(4))[MECH_A_AT]).toBe(0);
+    r.clock.time += MERGE_SECONDS;
+    expect(fill(r, merged(4))[DEEP_B_AT + 1]).toBe(0);
+  });
+
+  it('a new universe (fewer merges) replays nothing', () => {
+    const r = target();
+    fill(r, merged(3));
+    r.clock.time += 1;
+    fill(r, merged(0));
+    r.clock.time += 1;
+    expect(fill(r, merged(0))[DEEP_B_AT + 1]).toBe(0);
+  });
+
+  it('shows the gravitational lens for a few seconds after its event', () => {
+    const r = target();
+    r.lensAt = r.clock.time - 1;
+    expect(fill(r, galactic([1, 0, 0, 0]))[DEEP_B_AT]).toBeCloseTo(1);
+    r.lensAt = r.clock.time - LENS_SECONDS;
+    expect(fill(r, galactic([1, 0, 0, 0]))[DEEP_B_AT]).toBe(0);
+  });
+
+  it('with reduced motion neither the merge fall nor the lens play', () => {
+    const r = target();
+    fill(r, merged(1), true);
+    r.lensAt = r.clock.time - 0.5;
+    r.clock.time += 0.2;
+    const d = fill(r, merged(2), true);
+    expect(d[DEEP_B_AT]).toBe(0);
+    expect(d[DEEP_B_AT + 1]).toBe(0);
   });
 });

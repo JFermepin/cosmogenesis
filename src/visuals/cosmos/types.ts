@@ -47,6 +47,20 @@ export interface SceneSurge {
 }
 
 /** Lo que el canvas necesita de la partida y de la app. Se reemplaza entero cuando cambia. */
+/**
+ * Las mecánicas de las eras nuevas, como las ve la escena: fusiones hechas (Canibalismo), lado de la
+ * órbita de Júpiter, presión juntada (0..1, Tectónica) y crecimiento de la autocopia (0..1). Todo en 0
+ * sin la mejora.
+ */
+export interface SceneMechanics {
+  merges: number;
+  orbitOuter: boolean;
+  pressure: number;
+  copy: number;
+}
+
+export const NO_MECHANICS: SceneMechanics = { merges: 0, orbitOuter: false, pressure: 0, copy: 0 };
+
 export interface SceneInput {
   era: EraId;
   stage: Stage;
@@ -59,6 +73,7 @@ export interface SceneInput {
    * donde el rasgo ya está completo). Vacío en las eras viejas.
    */
   features: readonly number[];
+  mechanics: SceneMechanics;
   /** Los fenómenos visibles que se dibujan, uno por cuadrante (ver `scenePhenomena`). */
   phenomena: readonly ScenePhenomenon[];
   /** Trazas de fenómenos cazados de la era de la escena (Litio primordial): una brasa cada una. */
@@ -81,6 +96,7 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
   planetFormed: false,
   layers: [],
   features: [],
+  mechanics: NO_MECHANICS,
   phenomena: [],
   traces: 0,
   surge: null,

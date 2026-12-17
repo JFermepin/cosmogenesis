@@ -12,7 +12,7 @@ export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
   quantum: 0,
   nucleosynthesis: 1,
   stellar: 2,
-  galactic: 2,
+  galactic: 3,
   solar: 2,
   planet: 2,
   livingEarth: 2,
