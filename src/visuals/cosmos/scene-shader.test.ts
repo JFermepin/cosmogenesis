@@ -322,7 +322,7 @@ describe('cosmos shader phenomenon', () => {
 
   it('skips far pixels before any work, beyond the widest burst ring (4 rb) and the live shapes', () => {
     // Lo vivo llega a 2 r (la cola del cometa, a 4,5 r); el estallido, a 4 rb de donde se lo cazó.
-    expect(code).toMatch(/float reach = b\.y > 3\.5 && b\.y < 4\.5 \? r \* 4\.5 : r \* 2\.0;/);
+    expect(code).toMatch(/float reach = b\.y > 3\.5 && b\.y < 5\.5 \? r \* 4\.5 : r \* 2\.0;/);
     expect(code).toMatch(
       /if \(min\(dist - reach, burstDist - rb \* 4\.0\) > 12\.0\) \{\s+return 0\.0;/,
     );

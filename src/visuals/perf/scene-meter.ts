@@ -34,7 +34,7 @@ export function meterScene(era: MeterEra): PreviewScene {
   const phenomena = [];
   for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
     const id = -2_000_000 - slot;
-    const spot = phenomenonSpot(id, slot);
+    const spot = phenomenonSpot(id, slot, era);
     phenomena.push({
       era: era as EraId,
       slot,

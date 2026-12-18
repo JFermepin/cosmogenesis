@@ -3,6 +3,7 @@ import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
 import { gainedResources } from './burst';
 import type { ScenePhenomenon } from './cosmos/types';
+import { cosmosStage } from './cosmos-stage';
 import { useIdentityPreview } from './identity-preview-store';
 import { PHENOMENON_HIT_DP, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
 import { scenePhenomena } from './scene-input';
@@ -41,7 +42,7 @@ function echoSpot(before: GameState, after: GameState): Point | null {
   // aparece otro fenómeno, cambia el punto pero no el cuadrante.
   const place = after.stats.echoes.length - 1;
   const seed = phenomenonSeed(after.prestige.crunches, after.stats.phenomenaSeen + place + 1);
-  return phenomenonSpot(seed, slot);
+  return phenomenonSpot(seed, slot, cosmosStage(after).era);
 }
 
 /**

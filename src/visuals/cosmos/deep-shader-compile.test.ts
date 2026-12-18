@@ -557,3 +557,270 @@ describe('the solar scene', () => {
     expect(outward).toBeGreaterThan(inward);
   });
 });
+
+describe('the comet spot', () => {
+  it('a comet that already moved leaves no dark hole where it started', () => {
+    const W = 60;
+    const draw1 = (lit: boolean) => {
+      const u = uniforms('solar', W, 1);
+      u[DEEP_A_AT + 1] = 30;
+      u[LAYER_UNIFORM_AT + 4] = -9;
+      if (lit) {
+        const a = PHEN_UNIFORM_AT;
+        const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
+        u[a] = 12;
+        u[a + 1] = 12;
+        u[a + 2] = 1;
+        u[b] = SCENE_IDS.solar;
+        u[b + 1] = 4;
+        u[b + 2] = 4;
+        u[b + 3] = 10;
+      }
+      return draw(deep!, u, W);
+    };
+    const plain = draw1(false);
+    const moved = draw1(true);
+    // Alrededor del lugar de origen (el cometa ya bajó hacia el Sol) el fondo queda como estaba.
+    let darker = 0;
+    for (let y = 9; y <= 15; y++) {
+      for (let x = 9; x <= 15; x++) {
+        const i = (y * W + x) * 4;
+        if (moved[i] + moved[i + 1] + moved[i + 2] < plain[i] + plain[i + 1] + plain[i + 2] - 30)
+          darker++;
+      }
+    }
+    expect(darker).toBeLessThan(4);
+  });
+});
+
+describe('the planet scene', () => {
+  const W = 60;
+  const at = (time: number, set: (u: number[]) => void = () => {}) => {
+    const u = uniforms('planet', W, 1);
+    u[DEEP_A_AT + 1] = time;
+    u[LAYER_UNIFORM_AT + 4] = -9;
+    set(u);
+    return draw(deep!, u, W);
+  };
+  const differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
+  const count = (px: number[], rgb: number[]) => {
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (rgb.every((c, k) => Math.abs(px[i + k] - c) <= 1)) n++;
+    }
+    return n;
+  };
+  const level = (k: number) =>
+    paletteOf('planet')
+      .slice(k * 3, k * 3 + 3)
+      .map((c) => Math.round(c * 255));
+  const tinted = (px: number[]) => {
+    const pal = [0, 1, 2, 3, 4, 5].map(level);
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (!pal.some((p) => p.every((c, k) => Math.abs(px[i + k] - c) <= 1))) n++;
+    }
+    return n;
+  };
+  /** Brillo (suma de canales) del píxel (x, y). */
+  const lum = (px: number[], x: number, y: number) => {
+    const i = (y * W + x) * 4;
+    return px[i] + px[i + 1] + px[i + 2];
+  };
+  /** Con las mejoras con identidad (x tectónica, y Theia, z cráteres). */
+  const own = (u: number[], x: number, y: number, z: number) => {
+    u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.planet;
+    u[IDENTITY_UNIFORM_AT] = x;
+    u[IDENTITY_UNIFORM_AT + 1] = y;
+    u[IDENTITY_UNIFORM_AT + 2] = z;
+  };
+  /** n cráteres en sus lugares fijos (ninguno cazado en esta sesión). */
+  const craters = (u: number[], n: number) => {
+    u[IDENTITY_UNIFORM_AT + 7] = n;
+    for (let k = 0; k < 25; k++) u[IDENTITY_UNIFORM_AT + 12 + 3 * k + 2] = -1;
+  };
+
+  it('is complete with nothing bought: a round lava globe in the middle, stars around', () => {
+    const px = at(30);
+    // El globo: el centro brilla más que las esquinas y llena buena parte de la escena.
+    let lit = 0;
+    for (let y = 0; y < W; y++) {
+      for (let x = 0; x < W; x++) {
+        if (Math.hypot(x + 0.5 - W / 2, y + 0.5 - W / 2) < W * 0.3 && lum(px, x, y) > 120) lit++;
+      }
+    }
+    expect(lit).toBeGreaterThan(W * W * 0.05);
+    expect(lum(px, 1, 1)).toBeLessThan(100);
+    expect(count(px, level(4)) + count(px, level(5))).toBeGreaterThan(10);
+    expect(tinted(px)).toBe(0);
+  });
+
+  it('turns: the lava moves', () => {
+    expect(differ(at(30), at(40))).toBeGreaterThan(200);
+  });
+
+  it('each generator grows its own feature', () => {
+    const none = at(30);
+    for (const k of [0, 1, 2, 3]) {
+      expect(
+        differ(
+          none,
+          at(30, (u) => (u[FEAT_A_AT + k] = 1)),
+        ),
+      ).toBeGreaterThan(15);
+    }
+  });
+
+  it('the cracks of plate tectonics glow brighter with the pressure and burst when released', () => {
+    const calm = at(30, (u) => own(u, 1, 0, 0));
+    const full = at(30, (u) => {
+      own(u, 1, 0, 0);
+      u[MECH_A_AT + 2] = 1;
+    });
+    const burst = at(30, (u) => {
+      own(u, 1, 0, 0);
+      u[DEEP_B_AT + 2] = 0.6;
+    });
+    expect(differ(at(30), calm)).toBeGreaterThan(60);
+    const sum = (px: number[]) => px.reduce((s, v, i) => (i % 4 === 3 ? s : s + v), 0);
+    expect(sum(full)).toBeGreaterThan(sum(calm));
+    // Al liberarla salen chorros por fuera del globo.
+    let outside = 0;
+    for (let y = 0; y < W; y++) {
+      for (let x = 0; x < W; x++) {
+        const d = Math.hypot(x + 0.5 - W / 2, y + 0.5 - W / 2);
+        if (d > W * 0.4 && lum(burst, x, y) > lum(calm, x, y) + 60) outside++;
+      }
+    }
+    expect(outside).toBeGreaterThan(3);
+  });
+
+  it('the Moon of Theia goes in front of the globe and behind it', () => {
+    // Con el reloj, la Luna da la vuelta: en algún momento tapa al globo (grises sobre el disco) y en
+    // otro el globo la tapa (no se ve ningún gris).
+    const grey = (px: number[]) => {
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
+        if (Math.abs(r - g) < 25 && Math.abs(g - b) < 30 && r > 60) n++;
+      }
+      return n;
+    };
+    const turn = LAYER_TIME_PERIOD / 67;
+    let front = 0;
+    let hidden = 0;
+    for (let k = 0; k < 16; k++) {
+      const n = grey(at(5 + (turn * k) / 16, (u) => own(u, 0, 1, 0)));
+      if (n > 6) front++;
+      if (n === 0) hidden++;
+    }
+    expect(front).toBeGreaterThan(0);
+    expect(hidden).toBeGreaterThan(0);
+  });
+
+  it('the craters of the late bombardment grow with the meteorites caught', () => {
+    const few = at(30, (u) => {
+      own(u, 0, 0, 1);
+      craters(u, 3);
+    });
+    const many = at(30, (u) => {
+      own(u, 0, 0, 1);
+      craters(u, 25);
+    });
+    expect(differ(at(30), few)).toBeGreaterThan(5);
+    expect(differ(few, many)).toBeGreaterThan(differ(at(30), few));
+  });
+
+  it('a crater caught in this session is born where the meteorite fell', () => {
+    const fallAt = (x: number) =>
+      at(30, (u) => {
+        own(u, 0, 0, 1);
+        craters(u, 1);
+        u[IDENTITY_UNIFORM_AT + 12] = x;
+        u[IDENTITY_UNIFORM_AT + 13] = 26;
+        u[IDENTITY_UNIFORM_AT + 14] = 29.5;
+      });
+    const left = fallAt(20);
+    const right = fallAt(40);
+    const changedNear = (px: number[], x0: number) => {
+      const base = at(30, (u) => own(u, 0, 0, 1));
+      let n = 0;
+      for (let y = 20; y <= 32; y++) {
+        for (let x = x0 - 6; x <= x0 + 6; x++) if (lum(px, x, y) !== lum(base, x, y)) n++;
+      }
+      return n;
+    };
+    expect(changedNear(left, 20)).toBeGreaterThan(changedNear(left, 40));
+    expect(changedNear(right, 40)).toBeGreaterThan(changedNear(right, 20));
+  });
+
+  it('the identity of another scene does not touch the planet', () => {
+    const other = at(30, (u) => {
+      own(u, 1, 1, 1);
+      craters(u, 10);
+      u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar;
+    });
+    expect(other).toEqual(at(30, (u) => (u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar)));
+  });
+
+  it('the Earth pulses when it is formed and keeps a thin blue rim', () => {
+    const born = at(30, (u) => (u[DEEP_B_AT + 3] = 0.2));
+    const later = at(30, (u) => (u[DEEP_B_AT + 3] = 60));
+    expect(tinted(later)).toBeGreaterThan(20);
+    expect(tinted(later)).toBeLessThan((W * W) / 6);
+    const sum = (px: number[]) => px.reduce((s, v, i) => (i % 4 === 3 ? s : s + v), 0);
+    expect(sum(born)).toBeGreaterThan(sum(later));
+  });
+
+  it('starts as a small hot ember that grows into the globe', () => {
+    const ember = at(30, (u) => (u[DEEP_A_AT + 3] = 0));
+    // Lo brillante está en el centro (afuera solo quedan estrellas sueltas).
+    let inside = 0;
+    let outside = 0;
+    for (let y = 0; y < W; y++) {
+      for (let x = 0; x < W; x++) {
+        if (lum(ember, x, y) <= 200) continue;
+        if (Math.hypot(x + 0.5 - W / 2, y + 0.5 - W / 2) < W * 0.12) inside++;
+        else outside++;
+      }
+    }
+    expect(inside).toBeGreaterThan(3);
+    expect(outside).toBeLessThan(inside);
+    expect(differ(ember, at(30))).toBeGreaterThan(300);
+  });
+
+  /** Un meteorito en (x, y) con `age` segundos de vida. */
+  const meteor = (x: number, y: number, age: number) => (u: number[]) => {
+    const a = PHEN_UNIFORM_AT;
+    const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
+    u[a] = x;
+    u[a + 1] = y;
+    u[a + 2] = 1;
+    u[b] = SCENE_IDS.planet;
+    u[b + 1] = 5;
+    u[b + 2] = 4;
+    u[b + 3] = age;
+  };
+
+  it('draws the meteorite in green, falling towards the planet', () => {
+    const green = (px: number[]) => {
+      let sx = 0;
+      let sy = 0;
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i + 1] > px[i] + 30 && px[i + 1] > px[i + 2] + 20) {
+          sx += (i / 4) % W;
+          sy += Math.floor(i / 4 / W);
+          n++;
+        }
+      }
+      return { x: sx / n, y: sy / n, n };
+    };
+    const a = green(at(30, meteor(10, 10, 0)));
+    const b = green(at(30, meteor(10, 10, 10)));
+    expect(a.n).toBeGreaterThan(5);
+    expect(Math.hypot(b.x - W / 2, b.y - W / 2)).toBeLessThan(
+      Math.hypot(a.x - W / 2, a.y - W / 2) - 3,
+    );
+  });
+});

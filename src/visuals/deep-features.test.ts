@@ -26,8 +26,12 @@ describe('features of the new eras', () => {
     expect(featureId('darkHalo')).toBe('feature:darkHalo');
   });
 
-  it('gives every galactic generator a spot inside the cosmos zone', () => {
-    for (const id of GENERATORS_BY_ERA.galactic) {
+  it('gives every generator of the eras with a scene a spot inside the cosmos zone', () => {
+    for (const id of [
+      ...GENERATORS_BY_ERA.galactic,
+      ...GENERATORS_BY_ERA.solar,
+      ...GENERATORS_BY_ERA.planet,
+    ]) {
       const spot = FEATURE_SPOTS[id]!;
       expect(spot.x).toBeGreaterThan(0.05);
       expect(spot.x).toBeLessThan(0.95);

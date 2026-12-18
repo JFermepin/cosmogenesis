@@ -21,6 +21,8 @@ import {
   LENS_SECONDS,
   MERGE_SECONDS,
   ORBIT_TRAVEL_SECONDS,
+  PRESSURE_EASE_SECONDS,
+  RELEASE_SECONDS,
   createDeepTrack,
   fillDeepUniforms,
   type DeepTarget,
@@ -37,7 +39,7 @@ function target(): DeepTarget {
     cx: 45,
     cy: 70,
     cell: 4,
-    clock: { time: 10, spin: 0 },
+    clock: { time: 10, spin: 0, planetBorn: -Infinity },
     layerAt: {},
     scratch: new Array<number>(SCRATCH_SIZE).fill(0),
     echo: createEchoes(),
@@ -213,6 +215,57 @@ describe('the deep block mechanics', () => {
     fill(r, orbiting(false), true);
     r.clock.time += 0.1;
     expect(fill(r, orbiting(true), true)[MECH_A_AT + 1]).toBe(1);
+  });
+
+  const pressing = (pressure: number, planetFormed = false): SceneInput => ({
+    ...INITIAL_SCENE_INPUT,
+    era: 'planet',
+    features: [0, 0, 0, 0],
+    planetFormed,
+    mechanics: { merges: 0, orbitOuter: false, pressure, copy: 0 },
+  });
+
+  it('the cracks start at the pressure of the game and follow it slowly', () => {
+    const r = target();
+    expect(fill(r, pressing(0.5))[MECH_A_AT + 2]).toBe(0.5);
+    r.clock.time += PRESSURE_EASE_SECONDS / 8;
+    const d = fill(r, pressing(0.75))[MECH_A_AT + 2];
+    expect(d).toBeGreaterThan(0.5);
+    expect(d).toBeLessThan(0.75);
+    r.clock.time += PRESSURE_EASE_SECONDS;
+    expect(fill(r, pressing(0.75))[MECH_A_AT + 2]).toBe(0.75);
+  });
+
+  it('releasing the pressure bursts the cracks for a while, once', () => {
+    const r = target();
+    fill(r, pressing(0.9));
+    r.clock.time += 0.1;
+    const d = fill(r, pressing(0));
+    expect(d[DEEP_B_AT + 2]).toBeGreaterThan(0);
+    r.clock.time += RELEASE_SECONDS / 2;
+    expect(fill(r, pressing(0))[DEEP_B_AT + 2]).toBeGreaterThan(RELEASE_SECONDS / 3);
+    r.clock.time += RELEASE_SECONDS;
+    expect(fill(r, pressing(0))[DEEP_B_AT + 2]).toBe(0);
+  });
+
+  it('a loaded game, a new era or reduced motion do not burst the cracks', () => {
+    expect(fill(target(), pressing(0))[DEEP_B_AT + 2]).toBe(0);
+    const r = target();
+    fill(r, pressing(0.9), true);
+    r.clock.time += 0.1;
+    expect(fill(r, pressing(0), true)[DEEP_B_AT + 2]).toBe(0);
+  });
+
+  it('the Earth pulses when it is formed and keeps its rim afterwards', () => {
+    const r = target();
+    expect(fill(r, pressing(0))[DEEP_B_AT + 3]).toBe(0);
+    r.clock.planetBorn = r.clock.time;
+    r.clock.time += 0.3;
+    expect(fill(r, pressing(0, true))[DEEP_B_AT + 3]).toBeCloseTo(0.3);
+    // Una partida cargada con La Tierra: el borde, sin pulso.
+    expect(fill(target(), pressing(0, true))[DEEP_B_AT + 3]).toBeGreaterThan(30);
+    // Con movimiento reducido, sin pulso.
+    expect(fill(r, pressing(0, true), true)[DEEP_B_AT + 3]).toBeGreaterThan(30);
   });
 
   it('with reduced motion neither the merge fall nor the lens play', () => {

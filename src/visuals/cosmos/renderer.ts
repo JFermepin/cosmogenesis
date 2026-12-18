@@ -111,6 +111,7 @@ import {
   diskActorKeep,
   diskActorScale,
   diskBackdrop,
+  diskEntry,
   diskFusionAt,
   diskPhaseScale,
   drawDisk,
@@ -190,7 +191,6 @@ const BG_DEEP = 1;
 import {
   FOG_WINDOW_SECONDS,
   HITSTOP_SECONDS,
-  PLANET_GROW_SECONDS,
   createClock,
   startDissolve,
   stepClock,
@@ -436,16 +436,13 @@ export interface CosmosRenderer {
   /** Posiciones (x, y) del universo viejo de las que nacen los puntos de `cooling`. */
   seeds: number[];
   seedCount: number;
-  /** Por semilla: índice de su estrella en `sky` (para `disk`), o -1 si viene de un actor. */
+  /** Por semilla: índice de su estrella del cielo, o -1 si viene de un actor. */
   seedSky: number[];
   /** La transición ya llegó al pico del destello: su disolución está en curso (o terminó). */
   transitionWarmed: boolean;
   /** Telaraña de `darkAges`: posición (x, y) de cada nudo y orden en que se enciende. */
   web: number[];
   webRank: number[];
-  /** Cielo de `disk`: (x, y, fase, grande) de cada estrella en celdas, tal como estaba al empezar. */
-  sky: number[];
-  skyCount: number;
   /** Capas por mejora: cuándo nació cada una (id -> `clock.time`; sin entrada = completa), ecos de toques y memoria de trabajo. */
   layerAt: Record<string, number>;
   echo: number[];
@@ -592,8 +589,6 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     transitionWarmed: false,
     web: new Array<number>(DARK_AGES_NODES * 2).fill(0),
     webRank: new Array<number>(DARK_AGES_NODES).fill(0),
-    sky: new Array<number>(STAR_COUNT * 4).fill(0),
-    skyCount: 0,
     layerAt: {},
     echo: createEchoes(),
     layerWaiting: false,
@@ -852,18 +847,6 @@ function captureSeeds(r: CosmosRenderer, actors: Actor[]): void {
   r.seedCount = n;
 }
 
-/** Guarda dónde estaba cada estrella del cielo: `disk` las acerca desde ahí y las devuelve al final. */
-function captureSky(r: CosmosRenderer): void {
-  'worklet';
-  for (let i = 0; i < r.stars.length; i++) {
-    r.sky[i * 4] = r.stars[i].x * r.wCells;
-    r.sky[i * 4 + 1] = r.stars[i].y * r.hCells;
-    r.sky[i * 4 + 2] = r.stars[i].p;
-    r.sky[i * 4 + 3] = r.stars[i].big ? 1 : 0;
-  }
-  r.skyCount = r.stars.length;
-}
-
 /** Arma la telaraña de `darkAges` sobre las estrellas reales del cielo (los nudos se pegan a las cercanas). */
 function buildWeb(r: CosmosRenderer): void {
   'worklet';
@@ -902,7 +885,6 @@ function beginTransition(
     buildWeb(r);
   } else if (kind !== 'galaxy' && kind !== 'dawn') {
     captureSeeds(r, r.frozen !== null ? r.frozen.actors : r.lastActors);
-    if (kind === 'disk') captureSky(r);
   }
 }
 
@@ -1182,7 +1164,9 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       if (event.echo !== undefined) {
         startPoreWave(r.identity, r.clock.time, x, y, event.echo.x / r.cell, event.echo.y / r.cell);
       }
-      if (event.era === 'nucleosynthesis') noteFusionCatch(r.identity, r.clock.time, x, y);
+      if (event.era === 'nucleosynthesis' || event.era === 'planet') {
+        noteFusionCatch(r.identity, r.clock.time, x, y);
+      }
       burst(r.pool, x, y, 30, 22, BURST_COLORS, 0.8);
       r.clock.punch = Math.max(r.clock.punch, 0.5);
       kick(r, input, 0.25);
@@ -1482,6 +1466,8 @@ function renderBackground(
   if (galaxyMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = galaxyEntry(galaxyMs);
   // `dawn`: la cámara entra en la galaxia y después sube desde adentro del disco solar.
   if (dawnMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = dawnEntry(dawnMs);
+  // `disk`: el globo de lava nace del tamaño de la brasa y crece (solo en su escena, no en la solar).
+  if (diskMs >= 0 && scene.era === 'planet') r.deepUniforms[DEEP_A_AT + 3] = diskEntry(diskMs);
   r.underDim = galaxyMs >= GALAXY_UNFOLD_AT ? 1 : -1;
   paintBackground(r, u);
 }
@@ -1687,23 +1673,6 @@ function drawActors(
   }
 }
 
-function drawPlanet(r: CosmosRenderer, scene: SceneInput, t: number): void {
-  'worklet';
-  if ((scene.era !== 'planet' && scene.era !== 'livingEarth') || !scene.planetFormed) return;
-  const grow = Math.min(1, (t - r.clock.planetBorn) / PLANET_GROW_SECONDS);
-  const a = t * 0.35;
-  const X = r.cx + Math.cos(a) * 17;
-  const Y = r.cy + Math.sin(a) * 4.6;
-  const radius = 1 + grow * 3.5;
-  for (let yy = -4; yy <= 4; yy++) {
-    for (let xx = -4; xx <= 4; xx++) {
-      if (xx * xx + yy * yy > radius * radius) continue;
-      const shade = xx + yy < -2 ? 5 : xx + yy < 2 ? 4 : 3;
-      addPoint(r, shade, X + xx, Y + yy, false);
-    }
-  }
-}
-
 function drawRings(r: CosmosRenderer, dt: number): void {
   'worklet';
   for (let i = r.rings.length - 1; i >= 0; i--) {
@@ -1769,7 +1738,7 @@ function drawParticles(r: CosmosRenderer, t: number): void {
 }
 
 /** Despacha el dibujo de la secuencia activa. Las tareas 3.2 a 3.4 llenan sus casos. */
-function drawSequence(r: CosmosRenderer, input: SceneInput, starsAlpha: number): void {
+function drawSequence(r: CosmosRenderer, input: SceneInput): void {
   'worklet';
   const seq = r.seq;
   if (seq === null) return;
@@ -1801,7 +1770,7 @@ function drawSequence(r: CosmosRenderer, input: SceneInput, starsAlpha: number):
       break;
     case 'disk':
       if (seq.done || input.reduceMotion) break;
-      drawDisk(r, seq.t * 1000, r.clock.time, starsAlpha);
+      drawDisk(r, seq.t * 1000);
       break;
   }
 }
@@ -2131,15 +2100,13 @@ export function renderCosmos(
       drawSceneLayers(r, scene.era, scene.layers, cast, t, keep, zoom, rm);
       drawParticles(r, t);
     }
-    drawPlanet(r, scene, t);
     // Entre el corte y el último golpe no hay núcleo viejo: los núcleos que chocan son el centro.
     const coreOut =
       (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_WARM_MS) ||
       (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS);
-    // En `disk` el núcleo (cruz y, al final, el anillo de polvo) lo dibuja la secuencia.
     if (!coreOut && diskMs < 0 && !deepScene) drawCore(r, scene.era, t, rm);
   }
-  drawSequence(r, input, starAlpha(scene.stage, r.clock.fog));
+  drawSequence(r, input);
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) {
     // La vista previa del crunch que llegó al final antes que el director: igual vuelve del negro.
     if (r.seq.kind === 'crunch' && r.clock.crunch < 0 && (r.seq.fired & FIRED_CRUNCH_LEFT) === 0) {

@@ -34,6 +34,14 @@ export const MERGE_SECONDS = 9;
 export const SATELLITES = 3;
 /** Segundos que tarda Júpiter en pasar de una órbita a la otra. */
 export const ORBIT_TRAVEL_SECONDS = 2;
+/** Segundos que tardan las grietas en pasar de presión 0 a llena (siguen a la de la partida). */
+export const PRESSURE_EASE_SECONDS = 1;
+/** Segundos que se ve el estallido de las grietas al liberar la presión. */
+export const RELEASE_SECONDS = 3;
+/** Cuánto tiene que bajar la presión de golpe para que sea una liberación. */
+const RELEASE_DROP = 0.1;
+/** Edad que se escribe para La Tierra ya hecha sin pulso (una carga, movimiento reducido). */
+const FORMED_LONG_AGO = 99;
 
 export interface DeepTrack {
   era: EraId | null;
@@ -51,6 +59,11 @@ export interface DeepTrack {
   /** Dónde se ve Júpiter (0 adentro, 1 afuera; -1 = todavía ninguna lectura) y dónde estaba en la era anterior. */
   orbit: number;
   prevOrbit: number;
+  /** La presión que se ve (-1 = todavía ninguna lectura), la de la partida, la de la era anterior y cuándo se liberó. */
+  pressure: number;
+  pressureIn: number;
+  prevPressure: number;
+  releaseAt: number;
 }
 
 export function createDeepTrack(): DeepTrack {
@@ -67,11 +80,17 @@ export function createDeepTrack(): DeepTrack {
     mergeAt: -1e9,
     orbit: -1,
     prevOrbit: 0,
+    pressure: -1,
+    pressureIn: 0,
+    prevPressure: 0,
+    releaseAt: -1e9,
   };
 }
 
 /** Lo que necesita del renderer: las capas, el reloj, lo escondido hasta que llega y lo que llegó. */
 export interface DeepTarget extends LayerTarget {
+  /** El reloj de la escena, con el momento en que se formó La Tierra (-Infinity: en esta sesión no). */
+  clock: LayerTarget['clock'] & { planetBorn: number };
   hidden: { id: string; until: number }[];
   born: { id: string; at: number }[];
   deepTrack: DeepTrack;
@@ -120,6 +139,8 @@ export function fillDeepUniforms(
     k.lastTime = t;
     k.prevOrbit = Math.max(k.orbit, 0);
     k.orbit = -1;
+    k.prevPressure = Math.max(k.pressure, 0);
+    k.pressure = -1;
   }
   // Fusionar: el satélite de turno cae sobre el núcleo. Una carga o un cambio de era no la dispara.
   const merges = scene.mechanics.merges;
@@ -142,6 +163,30 @@ export function fillDeepUniforms(
   }
   d[MECH_A_AT + 1] = k.orbit;
   d[MECH_B_AT + 1] = k.prevOrbit;
+  // Las grietas siguen la presión; si baja de golpe, se liberó (una carga o un cambio de era, no).
+  const pressureTo = scene.mechanics.pressure;
+  if (k.pressure < 0 || rm) k.pressure = pressureTo;
+  else {
+    if (pressureTo < k.pressureIn - RELEASE_DROP) k.releaseAt = t;
+    const step = dt / PRESSURE_EASE_SECONDS;
+    k.pressure =
+      Math.abs(pressureTo - k.pressure) <= step
+        ? pressureTo
+        : k.pressure + Math.sign(pressureTo - k.pressure) * step;
+  }
+  k.pressureIn = pressureTo;
+  d[MECH_A_AT + 2] = k.pressure;
+  d[MECH_B_AT + 2] = k.prevPressure;
+  const releaseAge = t - k.releaseAt;
+  if (!rm && releaseAge >= 0 && releaseAge < RELEASE_SECONDS) {
+    d[DEEP_B_AT + 2] = Math.max(releaseAge, 0.001);
+  }
+  // La Tierra: segundos desde que se formó (el pulso), o una edad larga si ya estaba (solo el borde).
+  if (scene.planetFormed) {
+    const formedAge = t - r.clock.planetBorn;
+    d[DEEP_B_AT + 3] =
+      rm || !(formedAge < FORMED_LONG_AGO) ? FORMED_LONG_AGO : Math.max(formedAge, 0.001);
+  }
   for (let i = 0; i < DEEP_SLOTS; i++) {
     // Una compra en vuelo no hace crecer el rasgo hasta que el proyectil llega.
     if (i < gens.length && !isHiddenId(r, featureId(gens[i]))) {

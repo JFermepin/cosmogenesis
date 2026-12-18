@@ -16,7 +16,7 @@ import { markInteraction, useUiStore } from '@/store/ui-store';
 import { useIdentityPreview } from '@/visuals/identity-preview-store';
 import { cosmosZoneWindow, subscribeCosmosZone } from '@/visuals/layout-registry';
 import { catchablePhenomena } from '@/visuals/phenomenon-catch';
-import { PHENOMENON_HIT_DP, phenomenonSeed, phenomenonSpot } from '@/visuals/phenomenon-spot';
+import { PHENOMENON_HIT_DP, phenomenonSeed } from '@/visuals/phenomenon-spot';
 import { currentTapGain } from '@/visuals/tap-gain';
 import { catchPhenomenonById, tapCosmos } from '@/visuals/tap';
 import { SurgeBadge } from './surge-badge';
@@ -42,14 +42,14 @@ export function CosmosZone() {
       setOrigin((current) => (current.x === x && current.y === y ? current : { x, y }));
     });
   };
-  // Un solo selector de valor simple (un string "era:id:cuadrante:segundos" por fenómeno, separados
+  // Un solo selector de valor simple (un string "era:id:cuadrante:segundos:x:y" por fenómeno, separados
   // por ";"): los que dibuja la escena y se pueden cazar (la misma lista que el toque). Cambia al aparecer o
   // irse alguno, no con el paso del tiempo.
   const sequence = useUiStore((s) => s.sequence);
   const previewing = useIdentityPreview((s) => s.scene !== null);
   const phenomenaKey = useGameStore((s) =>
     catchablePhenomena(s.game, sequence, previewing)
-      .map((p) => `${p.era}:${p.id}:${p.slot}:${p.reward ?? 0}`)
+      .map((p) => `${p.era}:${p.id}:${p.slot}:${p.reward ?? 0}:${p.x}:${p.y}`)
       .join(';'),
   );
   const phenomena = useMemo(
@@ -57,12 +57,14 @@ export function CosmosZone() {
       phenomenaKey === ''
         ? []
         : phenomenaKey.split(';').map((item) => {
-            const [era, id, slot, reward] = item.split(':');
+            const [era, id, slot, reward, x, y] = item.split(':');
             return {
               era: era as EraId,
               id: Number(id),
               slot: Number(slot),
               reward: Number(reward),
+              x: Number(x),
+              y: Number(y),
             };
           }),
     [phenomenaKey],
@@ -105,7 +107,8 @@ export function CosmosZone() {
     zone === null
       ? null
       : phenomena.map((p) => {
-          const spot = phenomenonSpot(p.id, p.slot);
+          // El lugar con el que lo dibuja la escena (depende de su era).
+          const spot = { x: p.x, y: p.y };
           return (
             <Pressable
               key={p.id}
