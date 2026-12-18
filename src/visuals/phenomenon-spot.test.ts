@@ -150,7 +150,7 @@ describe('phenomenon-spot', () => {
           ...phenomenonSpot(phenomenonSeed(seed % 7, seed), slot, 'livingEarth'),
         }));
         for (const spot of spots) {
-          expect(spot.y).toBeGreaterThan(0.42);
+          expect(spot.y).toBeGreaterThan(0.54);
           expect(spot.y).toBeLessThan(0.8);
           expect(spot.x < 0.5).toBe(spot.slot % 2 === 0);
           expect(spot.y < 0.6).toBe(spot.slot < 2);
@@ -162,6 +162,26 @@ describe('phenomenon-spot', () => {
             const dx = (spots[a].x - spots[b].x) * ZONE.width;
             const dy = (spots[a].y - spots[b].y) * ZONE.height;
             expect(Math.hypot(dx, dy)).toBeGreaterThan(PHENOMENON_BODY_RADIUS_DP);
+          }
+        }
+      }
+    });
+
+    it('on the living Earth the whole storm cloud stays over the planet in tall and wide zones', () => {
+      // El horizonte del shader (en fracción de la zona) sube con el ancho/alto; la nube de la tormenta
+      // se extiende unos 50 dp sobre su centro. Con el peor caso (factor 1) todo tiene que seguir abajo.
+      const CLOUD_REACH_DP = 50;
+      for (const zone of [
+        { width: 360, height: 500 },
+        { width: 360, height: 560 },
+        { width: 360, height: 720 },
+        { width: 411, height: 890 },
+      ]) {
+        const horizon = 0.5 - 0.153 * (zone.width / zone.height);
+        for (let seed = 0; seed < 600; seed++) {
+          for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
+            const spot = phenomenonSpot(phenomenonSeed(seed % 7, seed), slot, 'livingEarth');
+            expect(spot.y * zone.height - CLOUD_REACH_DP).toBeGreaterThan(horizon * zone.height);
           }
         }
       }

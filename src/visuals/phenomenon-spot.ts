@@ -123,11 +123,12 @@ export const PLANET_SPOT_ASPECT = 360 / 560;
 const PLANET_SPOT_JITTER = 0.25;
 /**
  * Tierra viva: los cuadrantes caen sobre el planeta, que llena la parte de abajo (su horizonte queda
- * cerca de 0,35 del alto): filas más bajas y más juntas, siempre debajo del horizonte.
+ * cerca de 0,35 del alto): filas más bajas, siempre debajo del horizonte con la nube entera (unos
+ * 50 dp sobre el centro), también en pantallas altas.
  */
 const EARTH_ROWS: readonly (readonly [number, number])[] = [
-  [0.44, 0.54],
-  [0.66, 0.78],
+  [0.54, 0.6],
+  [0.68, 0.8],
 ];
 
 /**
