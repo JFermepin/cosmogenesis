@@ -51,6 +51,19 @@ describe('Settings dev previews of the upgrades with identity', () => {
     }
     expect(router.back).toHaveBeenCalledTimes(IDENTITY_UPGRADE_IDS.length);
   });
+
+  it('the gravitational lens has its own button', async () => {
+    await render(<SettingsScreen />);
+    await fireEvent.press(screen.getByText(es.settings.devPreview.lens));
+    expect(useUiStore.getState().identityPreview).toBe('lens');
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('the galaxy transition has its own button', async () => {
+    await render(<SettingsScreen />);
+    await fireEvent.press(screen.getByText(es.settings.devPreview.galaxy));
+    expect(useUiStore.getState().devPreview).toBe('galaxy');
+  });
 });
 
 describe('Settings graphics quality', () => {

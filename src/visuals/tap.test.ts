@@ -3,6 +3,7 @@ import { feedback } from '@/audio';
 import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { useFxStore } from './fx/fx-store';
+import { NO_MECHANICS } from './cosmos/types';
 import { useIdentityPreview } from './identity-preview-store';
 import { emitVisual } from './visual-bus';
 import { tapCosmos } from './tap';
@@ -48,6 +49,8 @@ describe('tapCosmos during a preview of an upgrade', () => {
         traces: 0,
         surge: null,
         prologue: false,
+        features: [],
+        mechanics: NO_MECHANICS,
       },
     });
     tapCosmos(10, 10);

@@ -1,10 +1,14 @@
 import { DEV_PREVIEWS, previewSpec } from './dev-previews';
 
 describe('dev previews', () => {
-  it('lists the Big Bang, cooling, the dark ages, the disk and the Big Crunch', () => {
+  it('lists the Big Bang, cooling, the dark ages, the galaxy, the disk and the Big Crunch', () => {
     expect(DEV_PREVIEWS.map((p) => p.kind)).toEqual(
-      expect.arrayContaining(['detonation', 'cooling', 'darkAges', 'disk', 'crunch']),
+      expect.arrayContaining(['detonation', 'cooling', 'darkAges', 'galaxy', 'disk', 'crunch']),
     );
+  });
+
+  it('the galaxy preview announces the galactic era', () => {
+    expect(previewSpec('galaxy', false)?.era).toBe('galactic');
   });
 
   it('every era transition builds a spec of its own kind', () => {

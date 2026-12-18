@@ -86,6 +86,13 @@ export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
     { name: 'clump', ms: 1500 },
     { name: 'ember', ms: 1300 },
   ],
+  // "La gran galaxia": la cámara se aleja y las estrellas se juntan (pull) en un punto de luz (point),
+  // que resulta ser el núcleo: el disco se despliega girando a su alrededor (unfold).
+  galaxy: [
+    { name: 'pull', ms: 1400 },
+    { name: 'point', ms: 600 },
+    { name: 'unfold', ms: 2400 },
+  ],
   // "El universo se contrae": la tensión crece (pull), todo cae en espiral a un punto de luz (fall) y
   // el silencio negro antes del prólogo (silence). Es el Big Bang al revés.
   crunch: [

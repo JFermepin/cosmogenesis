@@ -3,7 +3,8 @@
  * sus pulsos y el estado de la escena de la que viene una disolución. Todo son worklets.
  */
 import { GENERATORS_BY_ERA, type EraId } from '@/engine';
-import { featureId, featureLevel } from '../../deep-features';
+import { LENS_SECONDS, featureId, featureLevel } from '../../deep-features';
+export { LENS_SECONDS };
 import { SCENE_LAYERS } from '../../scene-layers';
 import {
   DEEP_B_AT,
@@ -28,8 +29,6 @@ export const FEATURE_PULSE_SECONDS = 0.8;
 export const DEEP_SLOTS = 4;
 /** Segundos que dura lo que se ve de una fusión (cae el satélite, se enciende el núcleo, reaparece). */
 export const MERGE_SECONDS = 9;
-/** Segundos de la lente gravitatoria del primer halo oscuro. */
-export const LENS_SECONDS = 3.2;
 /** Satélites que orbitan la galaxia (siempre tres: el que cae reaparece). */
 export const SATELLITES = 3;
 

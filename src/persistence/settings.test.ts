@@ -76,8 +76,8 @@ describe('settings', () => {
 describe('seenAnimations', () => {
   it('guarda las animaciones vistas y descarta ids desconocidos o un valor que no es lista', () => {
     const storage = createMemoryStorage();
-    saveSettings(storage, { ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'cooling'] });
-    expect(loadSettings(storage).seenAnimations).toEqual(['reveal', 'cooling']);
+    saveSettings(storage, { ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'cooling', 'galaxy'] });
+    expect(loadSettings(storage).seenAnimations).toEqual(['reveal', 'cooling', 'galaxy']);
     storage.set(
       SETTINGS_KEY,
       JSON.stringify({ ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'nope', 3] }),

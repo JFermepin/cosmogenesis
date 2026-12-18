@@ -10,7 +10,8 @@ import {
   type UpgradeId,
 } from '@/engine';
 import type { Actor } from './actors';
-import type { ScenePhenomenon, SceneSurge } from './cosmos/types';
+import { LENS_SECONDS } from './deep-features';
+import { NO_MECHANICS, type ScenePhenomenon, type SceneSurge } from './cosmos/types';
 import { useIdentityPreview, type PreviewScene } from './identity-preview-store';
 import { PHENOMENON_PREVIEW_SECONDS, phenomenonSpot } from './phenomenon-spot';
 import { sceneActorsFor } from './scene-input';
@@ -48,8 +49,16 @@ const PREVIEW_ECHO_MS = 3000;
 const PREVIEW_SURGE_SECONDS = 8;
 /** Brasas que ya están juntas al empezar: se ven los grupos y la nueva que viaja. */
 const PREVIEW_TRACES = 12;
-/** Unidades de cada generador de la era en los actores de muestra. */
+/** Unidades de cada generador de la era en los actores de muestra (y en los rasgos de las eras nuevas). */
 const PREVIEW_UNITS = 40;
+/** La lente: cuándo se curva la luz y cuándo vuelve la escena real (ms). */
+export const PREVIEW_LENS_AT_MS = 900;
+export const PREVIEW_LENS_END_MS = PREVIEW_LENS_AT_MS + LENS_SECONDS * 1000 + 800;
+
+/** Los rasgos de muestra de una era: unas cuantas unidades de cada generador. */
+function previewFeatures(era: EraId): number[] {
+  return GENERATORS_BY_ERA[era].map(() => PREVIEW_UNITS);
+}
 
 const STAGES: Readonly<Record<EraId, PreviewScene['stage']>> = {
   quantum: 'plasma',
@@ -102,6 +111,36 @@ export function stopIdentityPreview(): void {
 }
 
 /**
+ * La lente gravitatoria del primer halo oscuro: la galaxia de muestra, la luz curvada unos segundos
+ * y de vuelta a la escena real. No toca la partida.
+ */
+export function startLensPreview(deps: IdentityPreviewDeps): void {
+  stopIdentityPreview();
+  const at = (ms: number, run: () => void) => timers.push(setTimeout(run, ms));
+  deps.emit({ type: 'dissolve' });
+  useIdentityPreview.setState({
+    scene: {
+      era: 'galactic',
+      stage: STAGES.galactic,
+      intensity: 0.5,
+      planetFormed: false,
+      layers: [],
+      phenomena: [],
+      traces: 0,
+      surge: null,
+      prologue: false,
+      features: previewFeatures('galactic'),
+      mechanics: NO_MECHANICS,
+    },
+  });
+  at(PREVIEW_LENS_AT_MS, () => deps.emit({ type: 'lens' }));
+  at(PREVIEW_LENS_END_MS, () => {
+    deps.emit({ type: 'dissolve' });
+    stopIdentityPreview();
+  });
+}
+
+/**
  * Muestra la escena de la era de la mejora con su capa naciendo y vuelve sola a la real. Si la mejora
  * reacciona a los fenómenos, aparece uno y se caza: se ve la oleada y el eco, la brasa que viaja o el
  * brote. No toca la partida y nada de lo que muestra se puede cazar.
@@ -128,6 +167,8 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
       traces: effect.type === 'phenomenonTrace' ? PREVIEW_TRACES : 0,
       surge: null,
       prologue: false,
+      features: previewFeatures(era),
+      mechanics: NO_MECHANICS,
     },
   });
   at(PREVIEW_BORN_MS, () => {
@@ -138,6 +179,12 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
     effect.type === 'phenomenonEcho' ||
     effect.type === 'phenomenonTrace' ||
     effect.type === 'phenomenonSurge';
+  if (effect.type === 'merge') {
+    // Fusionar: un satélite cae sobre el núcleo, como al tocar la mecánica.
+    at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, merges: 1 } }));
+    at(PREVIEW_REACTION_END_MS, finish);
+    return;
+  }
   if (!reacts) {
     at(PREVIEW_STILL_END_MS, finish);
     return;

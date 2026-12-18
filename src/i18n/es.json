@@ -978,7 +978,9 @@
         "livingEarth": "Fenómeno: tormenta eléctrica"
       },
       "phenomenonSeveral": "Fenómenos: varios a la vez",
-      "upgrade": "Mejora: {{name}}"
+      "upgrade": "Mejora: {{name}}",
+      "galaxy": "La gran galaxia",
+      "lens": "Lente gravitatoria"
     },
     "devIntro": {
       "prologue": "Intro: prólogo (en un universo nuevo)",

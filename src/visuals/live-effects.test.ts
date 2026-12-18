@@ -6,6 +6,7 @@ import {
   darkAgesSpec,
   diskSpec,
   eraTransition,
+  galaxySpec,
   liveEffects,
 } from './live-effects';
 import { CRUNCH_PULSES, DISK_MERGE_MS, phaseStart, totalMs } from './sequence/timeline';
@@ -182,10 +183,53 @@ describe('liveEffects', () => {
     expect(eraTransition('nucleosynthesis')).toBe('cooling');
     expect(eraTransition('stellar')).toBe('darkAges');
     expect(eraTransition('planet')).toBe('disk');
-    // Provisorio: las otras eras nuevas abren con la disolución de siempre.
-    for (const era of ['galactic', 'solar', 'livingEarth'] as const) {
+    expect(eraTransition('galactic')).toBe('galaxy');
+    // Provisorio: Solar y Tierra viva abren con la disolución de siempre.
+    for (const era of ['solar', 'livingEarth'] as const) {
       expect(eraTransition(era)).toBeNull();
     }
+  });
+
+  describe('the great galaxy into the galactic era', () => {
+    const buy = (reduce: boolean) =>
+      liveEffects(
+        {
+          prev: base,
+          next: base,
+          events: { eras: ['galactic'], milestones: [] },
+          crunch: false,
+        },
+        reduce,
+      );
+
+    it('starts one galaxy sequence with the labels rolling from the stellar era', () => {
+      const { steps, handled } = buy(false);
+      expect(steps).toHaveLength(1);
+      const [s] = steps;
+      expect(s.title).toBeNull();
+      expect(s.sound).toBeNull();
+      expect(s.visuals).toEqual([]);
+      expect(s.sequence?.kind).toBe('galaxy');
+      expect(s.sequence?.era).toBe('galactic');
+      expect(s.sequence?.labels).toEqual(['stellar', 'galactic']);
+      expect(handled.eras).toEqual(['galactic']);
+    });
+
+    it('titles the era when the point of light unfolds into the galaxy', () => {
+      const cues = galaxySpec('galactic', false).cues;
+      expect(cues).toHaveLength(1);
+      expect(cues[0].atMs).toBe(phaseStart('galaxy', 'unfold'));
+      expect(cues[0].title).toEqual({ key: 'fx.newEra', era: 'galactic', subtitleEra: 'galactic' });
+      expect(cues[0].sound).toEqual({ kind: 'newEra', era: 'galactic' });
+      expect(cues[0].rollLabel).toBe(true);
+    });
+
+    it('with reduce motion it is a 500 ms fade titled at the end', () => {
+      const spec = buy(true).steps[0].sequence!;
+      expect(spec.cues).toHaveLength(1);
+      expect(spec.cues[0].atMs).toBe(500);
+      expect(spec.labels).toEqual(['galactic']);
+    });
   });
 
   describe('cooling into nucleosynthesis', () => {

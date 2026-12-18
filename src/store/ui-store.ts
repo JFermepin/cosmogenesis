@@ -7,6 +7,8 @@ import type { IntroProfile } from '@/screens/logo/intro-model';
 
 /** Cuántas unidades compra cada botón de generador. */
 export type BuyAmount = 1 | 10 | 'max';
+/** Lo que Ajustes puede pedir como vista previa de la escena: una mejora con identidad o la lente. */
+export type IdentityPreviewRequest = UpgradeId | 'lens';
 export const BUY_AMOUNTS: readonly BuyAmount[] = [1, 10, 'max'];
 
 /** Multiplicadores de tiempo del modo desarrollo (solo se ofrecen con __DEV__). */
@@ -49,8 +51,8 @@ interface UiStore {
   devPreview: SequenceKind | null;
   /** Vista previa de un fenómeno pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
   phenomenonPreview: PhenomenonPreviewRequest | null;
-  /** Vista previa de una mejora con identidad pedida desde Ajustes (solo desarrollo). */
-  identityPreview: UpgradeId | null;
+  /** Vista previa de una mejora con identidad (o de la lente gravitatoria) pedida desde Ajustes (solo desarrollo). */
+  identityPreview: IdentityPreviewRequest | null;
   /** Vista previa del logo del estudio pedida desde Ajustes (solo desarrollo); no toca la puerta del arranque. */
   logoPreview: IntroProfile | null;
   selectEra: (era: EraId) => void;
@@ -68,9 +70,9 @@ interface UiStore {
   requestPhenomenonPreview: (request: PhenomenonPreviewRequest) => void;
   /** Devuelve el fenómeno pedido y lo borra: se consume una sola vez. */
   takePhenomenonPreview: () => PhenomenonPreviewRequest | null;
-  requestIdentityPreview: (upgrade: UpgradeId) => void;
+  requestIdentityPreview: (request: IdentityPreviewRequest) => void;
   /** Devuelve la mejora pedida y la borra: se consume una sola vez. */
-  takeIdentityPreview: () => UpgradeId | null;
+  takeIdentityPreview: () => IdentityPreviewRequest | null;
   setLogoPreview: (profile: IntroProfile | null) => void;
 }
 

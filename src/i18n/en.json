@@ -978,7 +978,9 @@
         "livingEarth": "Phenomenon: lightning storm"
       },
       "phenomenonSeveral": "Phenomena: several at once",
-      "upgrade": "Upgrade: {{name}}"
+      "upgrade": "Upgrade: {{name}}",
+      "galaxy": "The great galaxy",
+      "lens": "Gravitational lens"
     },
     "devIntro": {
       "prologue": "Intro: prologue (in a new universe)",
