@@ -1,5 +1,10 @@
 import {
   GENERATORS_BY_ERA,
+  MECHANIC_CLOCK_LIMITS,
+  mergeStatus,
+  orbitStatus,
+  pressureStatus,
+  selfCopyStatus,
   PHENOMENON,
   UPGRADES,
   phenomenonReward,
@@ -11,7 +16,13 @@ import {
 } from '@/engine';
 import { actorsFor, specialsFor, type Actor } from './actors';
 import { cosmosStage } from './cosmos-stage';
-import type { SceneInput, ScenePhenomenon, SceneSurge } from './cosmos/types';
+import {
+  NO_MECHANICS,
+  type SceneInput,
+  type SceneMechanics,
+  type ScenePhenomenon,
+  type SceneSurge,
+} from './cosmos/types';
 import { phenomenonOnScene, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
 import { isDeepEra } from './deep-features';
 import { sceneLayers } from './scene-layers';
@@ -99,12 +110,33 @@ function sceneFeatures(state: GameState, era: EraId): readonly number[] {
   );
 }
 
+/** Paso de las fracciones de presión y autocopia: más fino no se nota y rehace la escena en cada tick. */
+const MECHANIC_STEP = 0.02;
+const stepped = (x: number) =>
+  Math.round(Math.min(1, Math.max(0, x)) / MECHANIC_STEP) * MECHANIC_STEP;
+
+/** Las mecánicas de la partida como las ve la escena (en 0 las que no se compraron). */
+function sceneMechanics(state: GameState): SceneMechanics {
+  const merge = mergeStatus(state);
+  const orbit = orbitStatus(state);
+  const pressure = pressureStatus(state);
+  const copy = selfCopyStatus(state);
+  if (merge === null && orbit === null && pressure === null && copy === null) return NO_MECHANICS;
+  return {
+    merges: merge === null ? 0 : state.stats.merges,
+    orbitOuter: orbit?.side === 'outer',
+    pressure: pressure === null ? 0 : stepped(pressure.fraction),
+    copy: copy === null ? 0 : stepped(state.stats.copySeconds / MECHANIC_CLOCK_LIMITS.copySeconds),
+  };
+}
+
 export function sceneInputFrom(state: GameState, flags: SceneFlags): SceneInput {
   const stage = cosmosStage(state);
   return {
     ...stage,
     layers: sceneLayers(state, stage.era),
     features: sceneFeatures(state, stage.era),
+    mechanics: sceneMechanics(state),
     phenomena: scenePhenomena(state, stage.era),
     traces: sceneTraces(state, stage.era),
     surge: sceneSurge(state, stage.era),
@@ -124,6 +156,15 @@ function sameLayers(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
 }
 
+function sameMechanics(a: SceneMechanics, b: SceneMechanics): boolean {
+  return (
+    a.merges === b.merges &&
+    a.orbitOuter === b.orbitOuter &&
+    a.pressure === b.pressure &&
+    a.copy === b.copy
+  );
+}
+
 function sameFeatures(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((n, i) => n === b[i]);
 }
@@ -136,6 +177,7 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
     a.planetFormed === b.planetFormed &&
     sameLayers(a.layers, b.layers) &&
     sameFeatures(a.features, b.features) &&
+    sameMechanics(a.mechanics, b.mechanics) &&
     a.prologue === b.prologue &&
     a.dimmed === b.dimmed &&
     a.reduceMotion === b.reduceMotion &&

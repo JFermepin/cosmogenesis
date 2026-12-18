@@ -6,6 +6,8 @@ import { GENERATORS_BY_ERA, type EraId } from '@/engine';
 import { featureId, featureLevel } from '../../deep-features';
 import { SCENE_LAYERS } from '../../scene-layers';
 import {
+  DEEP_B_AT,
+  MECH_A_AT,
   BOOST_A_AT,
   BOOST_B_AT,
   BOOST_P_AT,
@@ -24,6 +26,12 @@ export const FEATURE_EASE_SECONDS = 1.5;
 /** Segundos del pulso de luz del rasgo cuando llega el proyectil de una compra. */
 export const FEATURE_PULSE_SECONDS = 0.8;
 export const DEEP_SLOTS = 4;
+/** Segundos que dura lo que se ve de una fusión (cae el satélite, se enciende el núcleo, reaparece). */
+export const MERGE_SECONDS = 9;
+/** Segundos de la lente gravitatoria del primer halo oscuro. */
+export const LENS_SECONDS = 3.2;
+/** Satélites que orbitan la galaxia (siempre tres: el que cae reaparece). */
+export const SATELLITES = 3;
 
 export interface DeepTrack {
   era: EraId | null;
@@ -35,6 +43,9 @@ export interface DeepTrack {
   prevBoost: number[];
   boost: number[];
   lastTime: number;
+  /** Fusiones vistas (-1 = todavía ninguna lectura) y cuándo empezó la última. */
+  merges: number;
+  mergeAt: number;
 }
 
 export function createDeepTrack(): DeepTrack {
@@ -47,6 +58,8 @@ export function createDeepTrack(): DeepTrack {
     prevBoost: [0, 0, 0, 0],
     boost: [0, 0, 0, 0],
     lastTime: 0,
+    merges: -1,
+    mergeAt: -1e9,
   };
 }
 
@@ -55,6 +68,8 @@ export interface DeepTarget extends LayerTarget {
   hidden: { id: string; until: number }[];
   born: { id: string; at: number }[];
   deepTrack: DeepTrack;
+  /** `clock.time` del último evento `lens`; muy atrás = no hay. */
+  lensAt: number;
 }
 
 function isHiddenId(r: DeepTarget, id: string): boolean {
@@ -97,6 +112,15 @@ export function fillDeepUniforms(
     k.era = scene.era;
     k.lastTime = t;
   }
+  // Fusionar: el satélite de turno cae sobre el núcleo. Una carga o un cambio de era no la dispara.
+  const merges = scene.mechanics.merges;
+  if (k.merges >= 0 && merges > k.merges) k.mergeAt = t;
+  k.merges = merges;
+  const mergeAge = t - k.mergeAt;
+  if (!rm && mergeAge > 0 && mergeAge < MERGE_SECONDS) d[DEEP_B_AT + 1] = mergeAge;
+  d[MECH_A_AT] = merges > 0 ? (merges - 1) % SATELLITES : 0;
+  const lensAge = t - r.lensAt;
+  if (!rm && lensAge > 0 && lensAge < LENS_SECONDS) d[DEEP_B_AT] = lensAge;
   const dt = Math.max(0, t - k.lastTime);
   k.lastTime = t;
   for (let i = 0; i < DEEP_SLOTS; i++) {

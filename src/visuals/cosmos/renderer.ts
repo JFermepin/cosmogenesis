@@ -331,6 +331,8 @@ export interface CosmosRenderer {
   clearColor: SkColor;
   /** Rasgos de los generadores y ×2 de las eras nuevas (ver `layers/deep`). */
   deepTrack: DeepTrack;
+  /** `clock.time` de la última lente gravitatoria (evento `lens`). */
+  lensAt: number;
   /** Paleta guardada mientras se dibuja la escena vieja de una disolución entre programas. */
   paletteSave: number[];
   recorder: SkPictureRecorder;
@@ -503,6 +505,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     clearColor: Skia.Color('transparent'),
     paletteSave: new Array<number>(18).fill(0),
     deepTrack: createDeepTrack(),
+    lensAt: -1e9,
     recorder: Skia.PictureRecorder(),
     shaderPaint: Skia.Paint(),
     pointPaint,
@@ -1027,6 +1030,9 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
       return;
     case 'planet':
       r.clock.planetBorn = r.clock.time;
+      return;
+    case 'lens':
+      r.lensAt = r.clock.time;
       return;
     case 'supernova': {
       const cast = r.frozen ? r.frozen.actors : r.lastActors;

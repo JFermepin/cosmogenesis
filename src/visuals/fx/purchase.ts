@@ -17,6 +17,7 @@ import type { Feedback } from '@/audio/feedback';
 import { useGameStore } from '@/store/game-store';
 import { newestEra } from '../cosmos-stage';
 import type { Threshold } from '../celebrations';
+import { LENS_GENERATOR } from '../deep-features';
 import { planPurchase } from '../purchase-plan';
 import type { Point, VisualEvent } from '../visual-events';
 
@@ -80,6 +81,8 @@ export function createPurchaseFx(deps: PurchaseDeps) {
       }
       const animate = !deps.reduceMotion();
       if (animate && plan.hide.length > 0) deps.emit({ type: 'launch', hide: plan.hide });
+      // El primer halo oscuro del universo curva la luz de la galaxia unos segundos.
+      if (animate && id === LENS_GENERATOR && before.eq(0)) deps.emit({ type: 'lens' });
       store().buyGeneratorMany(id, n);
       deps.feedback.buy();
       if (costText) deps.spend(GENERATORS[id].cost.resource, costText);

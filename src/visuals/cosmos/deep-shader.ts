@@ -75,12 +75,56 @@ float deepStars(float2 c, float dens) {
 // Tinte de la escena (cunas rosas de los brazos): lo lee main.
 float tint = 0.0;
 
+// Una fusión (Canibalismo): fu son los segundos desde que empezó (-1 si no hay) y eaten el satélite que
+// cae. Cuánto cayó el satélite f hace ago segundos (0 en órbita, 1 ya en el núcleo).
+float eatX(float f, float ago, float fu, float eaten) {
+  return abs(f - eaten) < 0.5 && fu >= 0.0 ? clamp((fu - ago) / 3.5, 0.0, 1.0) : 0.0;
+}
+// El satélite que cayó desaparece en el núcleo y reaparece, de a poco, en su órbita.
+float satBack(float f, float fu, float eaten) {
+  if (abs(f - eaten) > 0.5 || fu < 0.0) return 1.0;
+  return fu < 3.6 ? 1.0 - smoothstep(3.45, 3.6, fu) : smoothstep(6.0, 8.5, fu);
+}
+// El golpe de luz del núcleo cuando llega el satélite.
+float hitv(float fu) {
+  return fu >= 0.0 ? smoothstep(3.4, 3.7, fu) * (1.0 - smoothstep(3.7, 5.5, fu)) : 0.0;
+}
+// Posición 3D del satélite f hace ago segundos: órbitas inclinadas distintas, que caen en espiral.
+float3 sat3(float f, float ago, float fu, float eaten) {
+  float x = eatX(f, ago, fu, eaten);
+  float a = tw(31.0) - ago * 0.16232 + f * 2.2 + 2.6 * x * x * x;
+  float R = (43.0 + f * 5.0) * (1.0 - x * x);
+  float inc = 0.45 + f * 0.42;
+  float3 P = R * float3(cos(a), sin(a) * sin(inc), sin(a) * cos(inc));
+  float2 xz = rotm(P.xz, f * 2.1);
+  return float3(xz.x, P.y, xz.y);
+}
+// Proyección de la cámara: (x, y) en la pantalla de la maqueta y la profundidad.
+float3 projg(float3 P, float3 ro, float3 fw, float3 uu) {
+  float3 e = P - ro;
+  float z = dot(e, fw);
+  return float3(e.x * 142.0 / z, -dot(e, uu) * 142.0 / z, z);
+}
+
 // La gran galaxia (escena 3): un disco de tres capas de altura visto por una cámara, con franja de
 // polvo, núcleo que tapa y es tapado, y estrellas a dos profundidades. q0: el punto en unidades de la
 // maqueta desde el centro de la escena; px: el píxel deep. feat, boost, bp: rasgos, ×2 y sus pulsos
 // (halo y tamaño del disco, galaxias enanas, núcleo, destellos de kilonova).
-float galactic(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E) {
+float galactic(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
+    float sur) {
   float sway = deepA.z;
+  // Identidad: satélites (Canibalismo), brazos y chorro; sur es el brote del chorro.
+  float sats = ident.x;
+  float arms = ident.y;
+  float jet = ident.z;
+  float fu = sats > 0.0 && deepB.y > 0.0 ? deepB.y : -1.0;
+  float eaten = mechA.x;
+  // La lente gravitatoria del primer halo oscuro: la luz de atrás se curva alrededor de un centro
+  // invisible unos segundos.
+  float lens = deepB.x > 0.0 ? smoothstep(0.0, 0.6, deepB.x) * (1.0 - smoothstep(2.2, 3.1, deepB.x)) : 0.0;
+  float2 lc = q0 - float2(0.0, 2.0);
+  float lr = length(lc);
+  if (lens > 0.0) q0 = mix(q0, float2(0.0, 2.0) + lc * (1.0 - 729.0 / max(lr * lr, 60.0)), lens);
   float dist = mix(6.0, 142.0, E);
   float el = mix(0.06, 0.40, E) + 0.035 * sin(tw(42.0)) * E * sway;
   float roll = 0.42 + 0.02 * sin(tw(32.0)) * sway;
@@ -97,7 +141,6 @@ float galactic(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float
   float dk = 0.0;
   // darkHalo: el disco crece; su ×2, un poco más.
   float size = 0.88 + 0.14 * feat.x + 0.05 * boost.x;
-  float arms = 0.0;
   for (int i = 0; i < 3; ++i) {
     float lay = 1.0 - float(i);
     float T = (lay * 1.7 - ro.y) / rd.y;
@@ -134,6 +177,11 @@ float galactic(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float
             dk += layerB.w * 0.16 * smoothstep(0.6, 0.95, cs) * smoothstep(10.0, 18.0, r) * edge
               * smoothstep(0.45, 0.8, fine) * fade;
           }
+          // Fusionar: la onda del golpe recorre el plano del disco.
+          if (fu > 3.5) {
+            float wx = (r - (fu - 3.5) * 34.0) / 3.2;
+            dk += 0.75 * exp(-wx * wx) * (1.0 - smoothstep(4.5, 5.5, fu)) * (0.5 + 0.8 * fine);
+          }
           // neutronMerger: destellos de kilonova sobre el plano del disco (uno, dos o tres según el
           // rasgo), que suben en medio segundo y se apagan en uno y medio, sin parpadeo.
           for (int k = 0; k < 3; ++k) {
@@ -164,7 +212,21 @@ float galactic(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float
   float core = exp(-b * b / coreSize) + 0.35 * exp(-b / 9.0);
   float front = step(zP, dist);
   float coreGain = 0.92 * (0.85 + 0.2 * feat.z + 0.1 * boost.z + 0.5 * bp.z);
-  v += dk * (1.0 - 0.55 * core * (1.0 - front)) + coreGain * core * mix(1.0, tr * 0.9 + 0.1, front);
+  float hit = hitv(fu);
+  v += dk * (1.0 - 0.55 * core * (1.0 - front))
+    + coreGain * core * mix(1.0, tr * 0.9 + 0.1, front) * (1.0 + 0.9 * hit);
+  v += hit * 0.5 * exp(-b / 16.0);
+  // Chorro relativista: sale por el eje del disco hacia los dos lados (la mitad de abajo pasa detrás
+  // del disco) y se alarga durante el brote.
+  if (jet > 0.0) {
+    float y = abs(s0.y);
+    float w = 0.75 + y * 0.028;
+    float L = 30.0 + 30.0 * sur;
+    float behind = s0.y > 0.0 ? 1.0 - 0.8 * min(1.0, op * 1.5) : 1.0;
+    v += jet * behind * exp(-s0.x * s0.x / (w * w)) * smoothstep(3.0, 8.0, y) * smoothstep(L + 6.0, L - 12.0, y)
+      * (0.34 + 0.5 * sur + 0.16 * sin(y * 0.5 - tw(764.0)));
+    v += sur * 0.14 * exp(-b / 22.0);
+  }
   // darkHalo: un halo ancho y tenue alrededor de todo.
   v += (0.06 * feat.x + 0.05 * boost.x + 0.3 * bp.x) * exp(-b / 40.0);
   // Estrellas en dos profundidades: las de adelante se corren más con el vaivén.
@@ -174,6 +236,38 @@ float galactic(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float
     + deepStars(px + 400.0 + floor(sh), dp * dp / 52.0) * 1.3;
   float clear = (1.0 - min(1.0, op * 1.5));
   v += bg * clear * step(0.12, 1.0 - core);
+  // Canibalismo: tres galaxias satélite en órbitas inclinadas, más chicas cuanto más lejos, con su
+  // estela; pasan por delante y por detrás del disco.
+  if (sats > 0.0) {
+    for (int i = 0; i < 3; ++i) {
+      float f = float(i);
+      float3 g = projg(sat3(f, 0.0, fu, eaten), ro, fw, uu);
+      if (g.z > 5.0) {
+        float k = 142.0 / g.z;
+        float hid = g.z > zP ? (1.0 - op) * tr : 1.0;
+        float2 d = s0 - g.xy;
+        float back = satBack(f, fu, eaten);
+        v += sats * back * hid * smallGal(d, tw(31.0) + f * 2.2, (3.6 + f * 0.7) * k, 0.6);
+        float2 prev = d;
+        float tail = 0.0;
+        for (int j = 1; j < 9; ++j) {
+          float a = float(j);
+          float ago = a * 0.09 + a * a * 0.06;
+          float3 w = projg(sat3(f, ago, fu, eaten), ro, fw, uu);
+          float2 e = s0 - w.xy;
+          float2 ab = e - prev;
+          float m = clamp(-dot(prev, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0);
+          float2 c = prev + ab * m;
+          float ww = (1.1 + a * 0.2) * 142.0 / max(w.z, 12.0);
+          tail = max(tail, (1.0 - a / 9.0) * exp(-dot(c, c) / (ww * ww)));
+          prev = e;
+        }
+        v += 0.5 * sats * back * hid * tail * E;
+      }
+    }
+  }
+  // La lente: el anillo de luz curvada.
+  if (lens > 0.0) v += lens * 0.12 * exp(-(lr - 27.0) * (lr - 27.0) / 49.0);
   // dwarfGalaxy: galaxias enanas lejanas, detrás del disco (hasta seis, según el rasgo).
   float dwarfs = feat.y + 0.3 * boost.y;
   for (int k = 0; k < 6; ++k) {
@@ -208,12 +302,16 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
   float4 boost = current ? boostA : boostB;
   float4 bp = current ? boostP : float4(0.0);
   float v;
+  // Las mejoras con identidad son solo de la escena de las capas.
+  bool own = abs(id - layerB.x) < 0.5;
+  float4 ident = own ? idA : float4(0.0);
   if (id < 3.5) {
-    v = galactic((cell + 0.5 - center) * (108.0 / width), px, feat, boost, bp, deepA.w);
+    v = galactic((cell + 0.5 - center) * (108.0 / width), px, feat, boost, bp, deepA.w, ident,
+      own ? idB.z : 0.0);
   } else {
     v = interimField(cell);
   }
-  v = v * (1.0 - crunch * 0.6) + heat * 0.12 + glow;
+  v = v * (1.0 - crunch * 0.6) + heat * 0.12 + glow + ident.w;
   if (abs(id - layerB.x) < 0.5) {
     v += (kiloLight(cell + 0.5, pulseA) + kiloLight(cell + 0.5, pulseB)) * (1.0 - crunch);
   }

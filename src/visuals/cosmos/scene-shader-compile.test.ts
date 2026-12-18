@@ -176,10 +176,13 @@ describe('COSMOS_SKSL compiled by Skia', () => {
     expect(differ(cloud, render('nucleosynthesis', 2, 1.9))).toBeGreaterThan(50);
   });
 
-  it.each([0, 1, 2])('type %i is drawn at t = 0 (reduced motion), unlike no phenomenon', (kind) => {
-    const without = render('nucleosynthesis', kind, 0, false);
-    expect(differ(render('nucleosynthesis', kind, 0), without)).toBeGreaterThan(50);
-  });
+  it.each([0, 1, 2, 3])(
+    'type %i is drawn at t = 0 (reduced motion), unlike no phenomenon',
+    (kind) => {
+      const without = render('nucleosynthesis', kind, 0, false);
+      expect(differ(render('nucleosynthesis', kind, 0), without)).toBeGreaterThan(50);
+    },
+  );
 });
 
 describe('COSMOS_SKSL with several phenomena', () => {

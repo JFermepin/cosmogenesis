@@ -22,6 +22,7 @@ describe('sceneInputFrom', () => {
       planetFormed: false,
       layers: [],
       features: [],
+      mechanics: { merges: 0, orbitOuter: false, pressure: 0, copy: 0 },
       phenomena: [],
       traces: 0,
       surge: null,
@@ -162,5 +163,40 @@ describe('sceneInputFrom features', () => {
     const b = sceneInputFrom(galactic({ darkHalo: 8 }), flags);
     expect(sameSceneInput(a, b)).toBe(false);
     expect(sameSceneInput(a, { ...a, features: [...a.features] })).toBe(true);
+  });
+});
+
+describe('sceneInputFrom mechanics', () => {
+  it('is all zero without the upgrades that give them', () => {
+    expect(sceneInputFrom(makeState({ bigBangDone: true }), flags).mechanics).toEqual({
+      merges: 0,
+      orbitOuter: false,
+      pressure: 0,
+      copy: 0,
+    });
+  });
+
+  it('reads the merges made once galacticCannibalism is bought', () => {
+    const base = makeState({ bigBangDone: true, upgrades: ['galacticCannibalism'] });
+    const state = { ...base, stats: { ...base.stats, merges: 4 } };
+    expect(sceneInputFrom(state, flags).mechanics.merges).toBe(4);
+  });
+
+  it('reads the pressure in steps, so the scene is not rebuilt on every tick', () => {
+    const base = makeState({ bigBangDone: true, upgrades: ['plateTectonics'] });
+    const at = (seconds: number) =>
+      sceneInputFrom({ ...base, stats: { ...base.stats, pressureSeconds: seconds } }, flags);
+    const a = at(100);
+    expect(a.mechanics.pressure).toBeGreaterThan(0.3);
+    expect(a.mechanics.pressure).toBeLessThan(0.5);
+    expect(sameSceneInput(a, at(100.4))).toBe(true);
+    expect(sameSceneInput(a, at(130))).toBe(false);
+  });
+
+  it('a new merge changes the scene input', () => {
+    const base = makeState({ bigBangDone: true, upgrades: ['galacticCannibalism'] });
+    const a = sceneInputFrom(base, flags);
+    const b = sceneInputFrom({ ...base, stats: { ...base.stats, merges: 1 } }, flags);
+    expect(sameSceneInput(a, b)).toBe(false);
   });
 });

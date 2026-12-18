@@ -19,6 +19,7 @@ import type { EraId } from '@/engine';
 import {
   CLEAR_OLD_SCENE,
   DEEP_A_AT,
+  DEEP_B_AT,
   DEEP_UNIFORM_COUNT,
   FEAT_A_AT,
   LAYER_TIME_PERIOD,
@@ -162,5 +163,12 @@ describe('the renderer with two background programs', () => {
     expect(f.deep[0].slice(FEAT_A_AT, FEAT_A_AT + 4).map((v) => +v.toFixed(2))).toEqual([
       1, 0.4, 0, 0.8,
     ]);
+  });
+
+  it('the lens event lights the lens of the deep scene', () => {
+    const { r, frame } = harness();
+    frame('galactic');
+    (r as { lensAt: number }).lensAt = r.clock.time - 1;
+    expect(frame('galactic').deep[0][DEEP_B_AT]).toBeGreaterThan(0);
   });
 });

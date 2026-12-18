@@ -41,6 +41,8 @@ export type VisualEvent =
   | { type: 'fog' }
   /** El planeta crece desde cero. */
   | { type: 'planet' }
+  /** El primer halo oscuro del universo: la lente gravitatoria curva la luz unos segundos. */
+  | { type: 'lens' }
   /** Supernova en una estrella; `holdMs` > 0 congela la escena hasta la próxima disolución. */
   | { type: 'supernova'; holdMs: number }
   /** Big Crunch: el universo viejo se congela (lo anima la secuencia `crunch`) y al terminar vuelve el prólogo. */
