@@ -193,6 +193,13 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
     at(PREVIEW_REACTION_END_MS, finish);
     return;
   }
+  if (effect.type === 'selfCopy') {
+    // La autocopia: crece hasta su techo (los remolinos se extienden) y vuelve a empezar.
+    at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, copy: 1 } }));
+    at(PREVIEW_CAUGHT_MS + 3000, () => patch({ mechanics: NO_MECHANICS }));
+    at(PREVIEW_REACTION_END_MS, finish);
+    return;
+  }
   if (effect.type === 'pressure') {
     // La presión: se llena, las grietas brillan cada vez más, y se libera en un estallido.
     at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, pressure: 1 } }));

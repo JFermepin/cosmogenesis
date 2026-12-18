@@ -76,8 +76,7 @@ export interface LiveStep {
 }
 
 /**
- * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Tierra viva usa la
- * disolución de siempre hasta tener la suya (parte 2 del frente 5).
+ * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang.
  */
 export function eraTransition(era: EraId): SequenceKind | null {
   switch (era) {
@@ -91,6 +90,8 @@ export function eraTransition(era: EraId): SequenceKind | null {
       return 'galaxy';
     case 'solar':
       return 'dawn';
+    case 'livingEarth':
+      return 'ocean';
     default:
       return null;
   }
@@ -234,6 +235,14 @@ const DAWN_TITLE_AFTER_MS = 400;
 export function dawnSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
   const titleAt = phaseStart('dawn', 'ignite') + DAWN_TITLE_AFTER_MS;
   return cameraSpec('dawn', era, 'galactic', titleAt, reduceMotion);
+}
+
+/**
+ * "Los primeros mares": la lava se apaga, salen las nubes y, cuando suben los mares, el título de
+ * Tierra viva.
+ */
+export function oceanSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+  return cameraSpec('ocean', era, 'planet', phaseStart('ocean', 'seas'), reduceMotion);
 }
 
 /**
@@ -387,7 +396,9 @@ export function liveEffects(
               ? galaxySpec
               : transition === 'dawn'
                 ? dawnSpec
-                : diskSpec;
+                : transition === 'ocean'
+                  ? oceanSpec
+                  : diskSpec;
       steps.push(step({ delayMs: holdMs, sequence: spec(era, reduceMotion) }));
       continue;
     }

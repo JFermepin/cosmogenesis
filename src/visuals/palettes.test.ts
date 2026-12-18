@@ -16,7 +16,7 @@ describe('palettes', () => {
       ['#040e12', '#fff2c7', '#ffe9b0'],
       ['#0b0a0a', '#fff6d2', '#fff1c4'],
       ['#07070b', '#ffe9a8', '#fff0c8'],
-      ['#040b14', '#bfe3dc', '#d9a6ff'],
+      ['#050a14', '#fbfdf0', '#d9a6ff'],
     ]);
   });
 

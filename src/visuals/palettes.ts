@@ -31,14 +31,14 @@ export const PALETTES: Readonly<Record<EraId, Palette>> = {
   solar: ['#0b0a0a', '#2a2019', '#5c4426', '#a07834', '#eabc4c', '#fff6d2', '#9ae4ff', '#fff1c4'],
   // La de la maqueta planetaria: negro, rojo y naranja de lava; los acentos, el verde de los meteoritos.
   planet: ['#07070b', '#1d1a22', '#54222a', '#b5361f', '#ff7d2c', '#ffe9a8', '#8fe3a0', '#fff0c8'],
-  // Provisoria hasta su escena (parte 2 del frente 5).
+  // La del mar de la maqueta de Tierra viva; los acentos, el esmeralda de la vida y el violeta de las tormentas.
   livingEarth: [
-    '#040b14',
-    '#0a1f33',
-    '#123c52',
-    '#3f4a3a',
-    '#7a6a48',
-    '#bfe3dc',
+    '#050a14',
+    '#0b2650',
+    '#15558f',
+    '#2f93c4',
+    '#9fdcd6',
+    '#fbfdf0',
     '#52e08a',
     '#d9a6ff',
   ],

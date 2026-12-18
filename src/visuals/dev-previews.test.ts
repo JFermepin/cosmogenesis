@@ -10,6 +10,7 @@ describe('dev previews', () => {
         'galaxy',
         'dawn',
         'disk',
+        'ocean',
         'crunch',
       ]),
     );

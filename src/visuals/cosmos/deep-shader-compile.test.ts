@@ -140,11 +140,17 @@ describe('DEEP_SKSL compiled by Skia', () => {
     (era) => {
       const px = draw(deep!, uniforms(era, 40, 1), 40);
       const palette = paletteOf(era).map((c) => Math.round(c * 255));
+      const colors = [0, 1, 2, 3, 4, 5].map((k) => palette.slice(k * 3, k * 3 + 3));
+      // Tierra viva tiñe sus continentes de marrón (la rampa del tinte: oscuro, el color, blanqueado).
+      if (era === 'livingEarth') {
+        const land = [0.78, 0.52, 0.3];
+        for (const ramp of [land.map((c) => c * 0.55), land, land.map((c) => c + (1 - c) * 0.75)]) {
+          colors.push(ramp.map((c) => Math.round(c * 255)));
+        }
+      }
       for (let i = 0; i < 40 * 40; i += 37) {
         const rgb = px.slice(i * 4, i * 4 + 3);
-        const found = [0, 1, 2, 3, 4, 5].some((k) =>
-          rgb.every((c, j) => Math.abs(c - palette[k * 3 + j]) <= 1),
-        );
+        const found = colors.some((k) => rgb.every((c, j) => Math.abs(c - k[j]) <= 1));
         expect(found).toBe(true);
       }
     },
@@ -822,5 +828,144 @@ describe('the planet scene', () => {
     expect(Math.hypot(b.x - W / 2, b.y - W / 2)).toBeLessThan(
       Math.hypot(a.x - W / 2, a.y - W / 2) - 3,
     );
+  });
+});
+
+describe('the living Earth scene', () => {
+  const W = 60;
+  const at = (time: number, set: (u: number[]) => void = () => {}) => {
+    const u = uniforms('livingEarth', W, 1);
+    u[DEEP_A_AT + 1] = time;
+    u[LAYER_UNIFORM_AT + 4] = -9;
+    set(u);
+    return draw(deep!, u, W);
+  };
+  const differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
+  const lum = (px: number[], x: number, y: number) => {
+    const i = (y * W + x) * 4;
+    return px[i] + px[i + 1] + px[i + 2];
+  };
+  /** Píxeles con el tono de (r, g, b) dominante (más de 30 sobre los otros dos canales). */
+  const hue = (px: number[], k: 0 | 1 | 2) => {
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const c = [px[i], px[i + 1], px[i + 2]];
+      if (c[k] > c[(k + 1) % 3] + 30 && c[k] > c[(k + 2) % 3] + 30) n++;
+    }
+    return n;
+  };
+  /** Pixeles que no son de la paleta del mar. */
+  const offPalette = (px: number[]) => {
+    const pal = paletteOf('livingEarth').map((c) => Math.round(c * 255));
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const ok = [0, 1, 2, 3, 4, 5].some((k) =>
+        [0, 1, 2].every((j) => Math.abs(px[i + j] - pal[k * 3 + j]) <= 1),
+      );
+      if (!ok) n++;
+    }
+    return n;
+  };
+  const own = (u: number[], x: number, y: number, z: number) => {
+    u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.livingEarth;
+    u[IDENTITY_UNIFORM_AT] = x;
+    u[IDENTITY_UNIFORM_AT + 1] = y;
+    u[IDENTITY_UNIFORM_AT + 2] = z;
+  };
+
+  it('is complete with nothing bought: dark sky above a curved horizon, seas and land below', () => {
+    const px = at(30);
+    let sky = 0;
+    let ground = 0;
+    for (let x = 0; x < W; x++) {
+      sky += lum(px, x, 2);
+      ground += lum(px, x, W - 3);
+    }
+    expect(ground).toBeGreaterThan(sky * 3);
+    // El mar es azul y la tierra marrón (el tinte de los continentes).
+    expect(hue(px, 2)).toBeGreaterThan(W * 2);
+    expect(offPalette(px)).toBeGreaterThan(20);
+  });
+
+  it('turns: the clouds and the coasts move', () => {
+    expect(differ(at(30), at(60))).toBeGreaterThan(200);
+  });
+
+  it('each generator grows its own feature', () => {
+    const none = at(30);
+    for (const k of [0, 1, 2, 3]) {
+      expect(
+        differ(
+          none,
+          at(30, (u) => (u[FEAT_A_AT + k] = 1)),
+        ),
+      ).toBeGreaterThan(10);
+    }
+  });
+
+  it('comet water widens the seas, self-copy draws emerald swirls that grow and the soup pink pools', () => {
+    const seas = at(30, (u) => own(u, 1, 0, 0));
+    expect(hue(seas, 2)).toBeGreaterThan(hue(at(30), 2));
+    const few = at(30, (u) => {
+      own(u, 0, 1, 0);
+      u[MECH_A_AT + 3] = 0;
+    });
+    const many = at(30, (u) => {
+      own(u, 0, 1, 0);
+      u[MECH_A_AT + 3] = 1;
+    });
+    expect(hue(many, 1)).toBeGreaterThan(hue(few, 1));
+    const pools = at(30, (u) => own(u, 0, 0, 1));
+    expect(differ(at(30), pools)).toBeGreaterThan(10);
+    const glowing = at(30, (u) => {
+      own(u, 0, 0, 1);
+      u[IDENTITY_UNIFORM_AT + 6] = 1;
+    });
+    expect(differ(pools, glowing)).toBeGreaterThan(5);
+  });
+
+  it('starts the first seas as the lava globe, in the planet palette, and ends in its own', () => {
+    const planetPalette = paletteOf('planet');
+    const lavaGlobe = at(30, (u) => {
+      u[DEEP_A_AT + 3] = 0;
+      for (let i = 0; i < 18; i++) u[30 + i] = planetPalette[i];
+    });
+    // Todo de la paleta de la planetaria: el globo de lava de la era anterior.
+    const pal = planetPalette.map((c) => Math.round(c * 255));
+    for (let i = 0; i < lavaGlobe.length; i += 4 * 7) {
+      const ok = [0, 1, 2, 3, 4, 5].some((k) =>
+        [0, 1, 2].every((j) => Math.abs(lavaGlobe[i + j] - pal[k * 3 + j]) <= 1),
+      );
+      expect(ok).toBe(true);
+    }
+    expect(hue(lavaGlobe, 0)).toBeGreaterThan(20);
+    expect(hue(lavaGlobe, 2)).toBe(0);
+  });
+
+  /** Una tormenta en (x, y). */
+  const storm = (x: number, y: number) => (u: number[]) => {
+    const a = PHEN_UNIFORM_AT;
+    const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
+    u[a] = x;
+    u[a + 1] = y;
+    u[a + 2] = 1;
+    u[b] = SCENE_IDS.livingEarth;
+    u[b + 1] = 6;
+    u[b + 2] = 6;
+    u[b + 3] = 2;
+  };
+
+  it('draws the storm as violet clouds lit from inside, where it is', () => {
+    const px = at(30, storm(40, 42));
+    let sx = 0;
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 2] > px[i + 1] + 30 && px[i] > px[i + 1] + 15) {
+        sx += (i / 4) % W;
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(15);
+    expect(Math.abs(sx / n - 40)).toBeLessThan(6);
   });
 });

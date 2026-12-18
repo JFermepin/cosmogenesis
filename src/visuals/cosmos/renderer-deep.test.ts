@@ -79,7 +79,7 @@ function harness(withDeep = true) {
     return { classic: [...classic], deep: [...deep] };
   };
   /** Encola una secuencia como lo hace el director (el evento llega antes que la era nueva). */
-  const start = (kind: 'galaxy' | 'dawn' | 'disk') => {
+  const start = (kind: 'galaxy' | 'dawn' | 'disk' | 'ocean') => {
     queue.items.push({
       id: queue.nextId++,
       event: { type: 'sequence', kind, durationMs: totalMs(kind, false) },
@@ -287,6 +287,28 @@ describe('the renderer with two background programs', () => {
       expect(u[DEEP_A_AT + 3]).toBe(1);
       expect(u[FX_UNIFORM_AT + 3]).toBe(0);
       expect(u[10]).toBe(1);
+    });
+  });
+
+  describe('the first seas into the living Earth', () => {
+    it('the lava globe keeps the planet palette while it cools, and the seas rise to the end', () => {
+      const h = harness();
+      const planet = h.frame('planet').deep[0].slice(12, 30);
+      h.start('ocean');
+      let f = h.frame('livingEarth');
+      for (let i = 0; i < 12; i++) f = h.frame('livingEarth');
+      const early = f.deep[0];
+      expect(early[6]).toBe(SCENE_IDS.livingEarth);
+      expect(early[DEEP_A_AT + 3]).toBeLessThan(0.1);
+      expect(early.slice(30, 48)).toEqual(planet);
+      let last = early[DEEP_A_AT + 3];
+      while (h.r.seq !== null) {
+        f = h.frame('livingEarth');
+        expect(f.deep[0][DEEP_A_AT + 3]).toBeGreaterThanOrEqual(last);
+        last = f.deep[0][DEEP_A_AT + 3];
+      }
+      expect(last).toBeGreaterThan(0.95);
+      expect(h.frame('livingEarth').deep[0][DEEP_A_AT + 3]).toBe(1);
     });
   });
 
