@@ -46,6 +46,10 @@ export type LayerKind =
   | 'jupiter'
   | 'radioGrains'
   | 'iceBelt'
+  // Planetaria
+  | 'cracks'
+  | 'moon'
+  | 'craters'
   // Eras nuevas: los ×2 refuerzan el rasgo de su generador (ver `slot`).
   | 'boost';
 
@@ -80,6 +84,9 @@ export const LAYER_KINDS: readonly LayerKind[] = [
   'jupiter',
   'radioGrains',
   'iceBelt',
+  'cracks',
+  'moon',
+  'craters',
   'boost',
 ];
 
@@ -148,6 +155,9 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
   ironCatastrophe: { kind: 'boost', era: 'planet', cap: 1, slot: 1 },
   graniteRoots: { kind: 'boost', era: 'planet', cap: 1, slot: 2 },
   outgassing: { kind: 'boost', era: 'planet', cap: 1, slot: 3 },
+  plateTectonics: { kind: 'cracks', era: 'planet', cap: 1 },
+  theia: { kind: 'moon', era: 'planet', cap: 1 },
+  lateBombardment: { kind: 'craters', era: 'planet', cap: 25 },
   waterCycle: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 0 },
   mineralCatalysis: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 1 },
   ribozymes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 2 },

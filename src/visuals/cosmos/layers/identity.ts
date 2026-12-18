@@ -6,7 +6,7 @@
  */
 import type { Actor } from '../../actors';
 import { SCENE_LAYERS } from '../../scene-layers';
-import { IDENTITY_LIGHTS, IDENTITY_UNIFORM_FLOATS } from '../scene-shader';
+import { IDENTITY_LIGHTS, IDENTITY_UNIFORM_FLOATS, LAYER_TIME_PERIOD } from '../scene-shader';
 import { hash01 } from '../sequences/cooling';
 import type { SceneInput, SceneSurge } from '../types';
 import { layerFade, zoneSpot, type LayerTarget } from './common';
@@ -48,6 +48,14 @@ const SURGE_FADE = 0.75;
 const SURGE_END_SECONDS = 0.6;
 const SURGE_REDUCED = 0.5;
 
+/** Un cráter cazado en esta sesión: su índice, cuándo y dónde cayó el meteorito (en celdas). */
+export interface CraterSpot {
+  index: number;
+  at: number;
+  x: number;
+  y: number;
+}
+
 /** Una brasa en viaje: su índice, cuándo nació y dónde (el destello cazado). */
 export interface EmberJourney {
   index: number;
@@ -70,6 +78,8 @@ export interface IdentityTrack {
   /** Trazas ya vistas (-1: ninguna escena todavía) y las brasas en viaje (cada una con su origen). */
   traces: number;
   journeys: EmberJourney[];
+  /** Los cráteres cazados en esta sesión: conservan el lugar donde cayó su meteorito. */
+  craters: CraterSpot[];
   /** Brote: el fin en tiempo de juego (lo identifica), lo último que quedaba y sus tiempos propios. */
   surgeEndsAt: number;
   surgeLeft: number;
@@ -91,6 +101,7 @@ export function createIdentityTrack(): IdentityTrack {
     caughtY: 0,
     traces: -1,
     journeys: [],
+    craters: [],
     surgeEndsAt: 0,
     surgeLeft: 0,
     surgeFrom: -1e9,
@@ -116,7 +127,7 @@ export function startPoreWave(
   track.toY = toY;
 }
 
-/** Anota dónde se cazó un destello de fusión. */
+/** Anota dónde se cazó un fenómeno que deja traza (el destello de fusión, el meteorito). */
 export function noteFusionCatch(track: IdentityTrack, time: number, x: number, y: number): void {
   'worklet';
   track.caughtAt = time;
@@ -141,9 +152,12 @@ export function syncTraces(track: IdentityTrack, traces: number, time: number): 
     if (Math.abs(time - track.caughtAt) < EMBER_MATCH_SECONDS) {
       journeys.push({ index: traces - 1, at: time, x: track.caughtX, y: track.caughtY });
       if (journeys.length > EMBER_MAX_JOURNEYS) journeys.shift();
+      track.craters.push({ index: traces - 1, at: time, x: track.caughtX, y: track.caughtY });
+      if (track.craters.length > IDENTITY_LIGHTS) track.craters.shift();
     }
   } else {
     journeys.length = 0;
+    track.craters.length = 0;
   }
   track.traces = traces;
 }
@@ -183,6 +197,22 @@ export function surgeStrength(track: IdentityTrack, time: number, rm: boolean): 
 }
 
 /** Escribe en `u[at..at+2]` la brasa `i`: (x, y, fuerza). */
+/**
+ * El cráter `i` en la luz `at`: (x, y) donde cayó su meteorito y la hora de la caza en el reloj de las
+ * capas (el shader la usa para el giro del globo de entonces); z = -1 si no se cazó en esta sesión.
+ */
+function writeCrater(u: number[], at: number, track: IdentityTrack, i: number): void {
+  'worklet';
+  u[at + 2] = -1;
+  for (let k = 0; k < track.craters.length; k++) {
+    const c = track.craters[k];
+    if (c.index !== i) continue;
+    u[at] = c.x;
+    u[at + 1] = c.y;
+    u[at + 2] = c.at % LAYER_TIME_PERIOD;
+  }
+}
+
 function writeEmber(u: number[], at: number, r: LayerTarget, i: number, rm: boolean): void {
   'worklet';
   const track = r.identity;
@@ -284,6 +314,7 @@ export function fillIdentityUniforms(
       case 'litGas':
       case 'satellites':
       case 'jupiter':
+      case 'cracks':
         slot = 0;
         break;
       case 'setMatter':
@@ -291,6 +322,7 @@ export function fillIdentityUniforms(
       case 'remnants':
       case 'spiralArms':
       case 'radioGrains':
+      case 'moon':
         slot = 1;
         break;
       case 'vacuumPores':
@@ -298,6 +330,7 @@ export function fillIdentityUniforms(
       case 'starClusters':
       case 'jet':
       case 'iceBelt':
+      case 'craters':
         slot = 2;
         break;
     }
@@ -315,6 +348,11 @@ export function fillIdentityUniforms(
     else if (def.kind === 'embers') {
       const n = Math.min(track.traces, def.cap, IDENTITY_LIGHTS);
       for (let e = 0; e < n; e++) writeEmber(u, lightsAt + e * 3, r, e, rm);
+    } else if (def.kind === 'craters') {
+      // Los cráteres: cuántos y, en las luces, dónde cayó cada uno de esta sesión (z = -1: su lugar fijo).
+      const n = Math.min(track.traces, def.cap, IDENTITY_LIGHTS);
+      u[at + 7] = n;
+      for (let e = 0; e < n; e++) writeCrater(u, lightsAt + e * 3, track, e);
     } else if (def.kind === 'starClusters' || def.kind === 'jet') {
       // El brote: los cúmulos se encienden y el chorro se alarga.
       u[at + 6] = surgeStrength(track, time, rm);

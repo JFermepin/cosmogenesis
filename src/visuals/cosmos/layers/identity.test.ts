@@ -5,7 +5,12 @@ import type { UpgradeId } from '@/engine';
 import type { Actor } from '../../actors';
 import { SCENE_LAYERS } from '../../scene-layers';
 import { createBatches } from '../points';
-import { COSMOS_SKSL, IDENTITY_LIGHTS, IDENTITY_UNIFORM_FLOATS } from '../scene-shader';
+import {
+  COSMOS_SKSL,
+  IDENTITY_LIGHTS,
+  IDENTITY_UNIFORM_FLOATS,
+  LAYER_TIME_PERIOD,
+} from '../scene-shader';
 import { INITIAL_SCENE_INPUT, type SceneInput } from '../types';
 import { SCRATCH_SIZE, createEchoes, drawSceneLayers, type LayerTarget } from './index';
 import {
@@ -330,5 +335,47 @@ describe('galactic identity uniforms', () => {
     const u = fill(r, scene('relativisticJet', { surge: { ...surge, left: 18 } }));
     expect(u[6]).toBeGreaterThan(0);
     expect(fill(target(100), scene('relativisticJet'))[6]).toBe(0);
+  });
+});
+
+describe('planet identity uniforms', () => {
+  const bombed = (traces: number) => scene('lateBombardment', { traces });
+
+  it('puts the cracks, the Moon and the craters in the three identity slots', () => {
+    const u = fill(target(), {
+      ...scene('plateTectonics'),
+      layers: ['plateTectonics', 'theia', 'lateBombardment'],
+    });
+    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
+  });
+
+  it('the craters after loading: as many as the meteorites caught, each in its own fixed place', () => {
+    const u = fill(target(), bombed(6));
+    expect(u[7]).toBe(6);
+    for (let i = 0; i < 6; i++) expect(light(u, i)[2]).toBe(-1);
+    expect(fill(target(), bombed(40))[7]).toBe(25);
+  });
+
+  it('a crater caught now keeps the place where its meteorite fell, also after later catches', () => {
+    const r = target(100);
+    fill(r, bombed(2));
+    noteFusionCatch(r.identity, r.clock.time, 30, 90);
+    fill(r, bombed(3));
+    r.clock.time += 20;
+    noteFusionCatch(r.identity, r.clock.time, 60, 110);
+    const u = fill(r, bombed(4));
+    expect(light(u, 2)).toEqual([30, 90, 100 % LAYER_TIME_PERIOD]);
+    expect(light(u, 3)).toEqual([60, 110, 120 % LAYER_TIME_PERIOD]);
+    expect(light(u, 1)[2]).toBe(-1);
+  });
+
+  it('forgets the places of the craters when the count goes down (Big Crunch)', () => {
+    const r = target(100);
+    fill(r, bombed(2));
+    noteFusionCatch(r.identity, r.clock.time, 30, 90);
+    fill(r, bombed(3));
+    fill(r, bombed(0));
+    r.clock.time += 30;
+    expect(light(fill(r, bombed(3)), 2)[2]).toBe(-1);
   });
 });

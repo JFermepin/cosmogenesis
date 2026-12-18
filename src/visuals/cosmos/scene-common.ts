@@ -134,8 +134,9 @@ float2 phenAt(float4 a, float4 b) {
   float u = clamp(b.w / PHEN_DRIFT_SECONDS, 0.0, 1.0) - 0.5;
   return a.xy + to / max(length(to), 0.001) * u * PHEN_DRIFT_RADII * max(b.z, 1.0);
 }
-// El cometa en el punto p: (cabeza, cola, halo de la cabeza), en unidades de la maqueta. La cola apunta
-// en contra del centro de la escena (el Sol).
+// El cometa (tipo 4) o el meteorito (5) en el punto p: (cabeza, cola, halo de la cabeza), en unidades de
+// la maqueta. La cola apunta en contra del centro de la escena (el Sol, el planeta); la del meteorito es
+// más corta y ancha, y su cabeza es una roca de borde duro.
 float3 cometParts(float2 p, float4 a, float4 b, float r) {
   float2 c = phenAt(a, b);
   float2 away = c - center;
@@ -143,9 +144,14 @@ float3 cometParts(float2 p, float4 a, float4 b, float r) {
   float2 q = (p - c) * (PHEN_COMET_UNITS / r);
   float x = dot(q, ax);
   float y = dot(q, float2(-ax.y, ax.x));
+  float qq = dot(q, q);
+  if (b.y > 4.5) {
+    float w = 2.6 * exp(-max(x, 0.0) / 9.0) + 0.4;
+    float trail = step(0.0, x) * exp(-x / 10.0) * exp(-y * y / (w * w)) * (0.75 + 0.25 * sin(x * 1.3 - b.w * 7.0 + y));
+    return float3(exp(-qq * qq / 168.0), trail, exp(-qq / 20.0));
+  }
   float w = 1.3 + max(x, 0.0) * 0.15;
   float tail = step(0.0, x) * exp(-x / 15.0) * exp(-y * y / (w * w)) * (0.8 + 0.2 * sin(x * 0.9 - b.w * 5.0 + y));
-  float qq = dot(q, q);
   return float3(exp(-qq / 6.0), tail, exp(-qq / 14.0));
 }
 // Cuásar en unidades de la maqueta, girado como el de la maqueta (-0,25 rad).
@@ -173,8 +179,8 @@ float phenLight(float2 p, float4 a, float4 b) {
   float rb = max(b.z, 1.0);
   // Corte temprano: lo vivo llega a menos de 2 r (rayos de la fusión 1,3 r, cuerpo de la nube 1,1 r),
   // el anillo del estallido a 4 rb, y sus colas son despreciables 12 celdas después.
-  // La cola del cometa llega a 4,5 r.
-  float reach = b.y > 3.5 && b.y < 4.5 ? r * 4.5 : r * 2.0;
+  // La cola del cometa y la estela del meteorito llegan a 4,5 r.
+  float reach = b.y > 3.5 && b.y < 5.5 ? r * 4.5 : r * 2.0;
   if (min(dist - reach, burstDist - rb * 4.0) > 12.0) {
     return 0.0;
   }
@@ -220,7 +226,7 @@ float phenLight(float2 p, float4 a, float4 b) {
       float open = 1.0 - quasarHole(q);
       g = k * max(disk, 0.9 * arc) * open + 0.16 * k * exp(-qr / 7.0) * open;
     } else {
-      // Cometa: una cabeza y una cola que siempre apunta en contra del Sol.
+      // Cometa y meteorito: una cabeza y una cola que siempre apunta en contra del centro.
       float3 c = cometParts(p, a, b, r);
       g = PHEN_GAIN_COMET * (1.2 * c.x + 0.95 * c.y);
     }
@@ -250,7 +256,7 @@ float phenShade(float2 p, float4 a, float4 b) {
   float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);
   float shade = 1.0 - depth * a.z * edge;
   // El agujero del cuásar es negro.
-  if (b.y > 2.5) shade *= 1.0 - PHEN_QUASAR_HOLE * a.z * quasarHole(quasarAt(p - a.xy, r));
+  if (b.y > 2.5 && b.y < 3.5) shade *= 1.0 - PHEN_QUASAR_HOLE * a.z * quasarHole(quasarAt(p - a.xy, r));
   return shade;
 }
 

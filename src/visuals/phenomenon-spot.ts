@@ -6,7 +6,7 @@ export const PHENOMENON_ERAS: readonly EraId[] = ERA_IDS;
 
 /**
  * Tipo visual de cada fenómeno en el shader (`phenB.y`). Objeto plano: se lee en un worklet.
- * Provisorio: los de la Planetaria y Tierra viva se ven como la nube estelar hasta tener el suyo.
+ * Provisorio: los de Tierra viva se ven como la nube estelar hasta tener el suyo.
  */
 export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
   quantum: 0,
@@ -14,7 +14,7 @@ export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
   stellar: 2,
   galactic: 3,
   solar: 4,
-  planet: 2,
+  planet: 5,
   livingEarth: 2,
 };
 
@@ -115,11 +115,32 @@ export function phenomenonSeed(crunches: number, n: number): number {
 }
 
 /**
+ * Radio del globo de la Era planetaria en anchos de la zona (40 de las 108 unidades de la maqueta) y la
+ * proporción de una zona típica (360 × 560 dp), para pasar del ancho al alto.
+ */
+export const PLANET_SPOT_RADIUS = 40 / 108;
+export const PLANET_SPOT_ASPECT = 360 / 560;
+/** Cuánto se aparta (radianes) cada lugar de la diagonal de su cuadrante, a cada lado. */
+const PLANET_SPOT_JITTER = 0.25;
+
+/**
  * Lugar del fenómeno `seed` dentro del cuadrante `slot` de la zona del cosmos (0..1). Los
  * cuadrantes se numeran de izquierda a derecha y de arriba a abajo; entre ellos queda un margen
- * (`SLOT_GAP`), además de los márgenes exteriores.
+ * (`SLOT_GAP`), además de los márgenes exteriores. En la escena de la Era planetaria (`sceneEra`)
+ * los cuatro lugares rodean al globo, sobre su borde y cerca de la diagonal de su cuadrante: el
+ * meteorito que cae hacia el centro termina su recorrido sobre el planeta.
  */
-export function phenomenonSpot(seed: number, slot: number): Point {
+export function phenomenonSpot(seed: number, slot: number, sceneEra?: EraId): Point {
+  if (sceneEra === 'planet') {
+    const right = slot % 2 === 1;
+    const below = Math.floor(slot / 2) % 2 === 1;
+    const diagonal = (right ? 0 : Math.PI) + (below ? 1 : -1) * (right ? 1 : -1) * (Math.PI / 4);
+    const a = diagonal + (unit(seed) * 2 - 1) * PLANET_SPOT_JITTER;
+    return {
+      x: 0.5 + Math.cos(a) * PLANET_SPOT_RADIUS,
+      y: 0.5 + Math.sin(a) * PLANET_SPOT_RADIUS * PLANET_SPOT_ASPECT,
+    };
+  }
   const col = slot % 2;
   const row = Math.floor(slot / 2) % 2;
   const x0 = col === 0 ? MARGIN_X : 0.5 + SLOT_GAP_X / 2;

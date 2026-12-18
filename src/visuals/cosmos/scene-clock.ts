@@ -10,7 +10,6 @@ export const REDUCED_FOG_SECONDS = 0.1;
 /** Cuánto dura la ventana en que la niebla se anima en vez de cortar. */
 export const FOG_WINDOW_SECONDS = 5;
 export const HITSTOP_SECONDS = 0.04;
-export const PLANET_GROW_SECONDS = 2;
 const REDUCED_SPEED = 0.15;
 const DIMMED_SPEED = 0.5;
 
@@ -51,7 +50,7 @@ export interface SceneClock {
   crunch: number;
   /** Segundos que le quedan a la pausa de impacto. */
   hitstop: number;
-  /** `time` en que empezó a formarse el planeta; -Infinity = formado de antes. */
+  /** `time` en que se formó La Tierra (su pulso en la escena planetaria); -Infinity = formada de antes. */
   planetBorn: number;
 }
 

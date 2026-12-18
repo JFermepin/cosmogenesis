@@ -65,7 +65,8 @@ export function startPhenomenonPreview(request: PhenomenonPreviewRequest, deps: 
   const items = eras.map((era, i) => {
     const slot = free[i];
     const id = --lastId;
-    const spot = phenomenonSpot(id, slot);
+    // Dev: el lugar de la escena de su propia era (el meteorito, alrededor del globo).
+    const spot = phenomenonSpot(id, slot, era);
     const phenomenon: ScenePhenomenon = {
       era,
       slot,

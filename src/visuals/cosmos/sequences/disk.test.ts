@@ -30,6 +30,7 @@ import {
   bodyY,
   diskActorKeep,
   diskBackdrop,
+  diskEntry,
   diskFusionAt,
   diskFusionX,
   diskFusionY,
@@ -48,10 +49,7 @@ const TOTAL = totalMs('disk', false);
 const CX = 45;
 const CY = 60;
 
-function target(seeds: number[] = [], stars = 30): DiskTarget {
-  const sky: number[] = [];
-  for (let i = 0; i < stars; i++)
-    sky.push(((i * 37) % 90) + 0.5, ((i * 53) % 200) + 0.5, i * 0.7, i % 4 === 0 ? 1 : 0);
+function target(seeds: number[] = []): DiskTarget {
   return {
     pointPaint: {} as never,
     batches: createBatches(),
@@ -65,8 +63,6 @@ function target(seeds: number[] = [], stars = 30): DiskTarget {
     zh: 120,
     seeds: seeds.length > 0 ? seeds : new Array<number>(32).fill(0),
     seedCount: seeds.length / 2,
-    sky,
-    skyCount: stars,
     seedSky: new Array<number>(16).fill(-1),
   };
 }
@@ -204,20 +200,11 @@ describe('disk drawing', () => {
     let peak = 0;
     for (const ms of times()) {
       const r = fresh(base);
-      drawDisk(r, ms, ms / 1000, 1);
+      drawDisk(r, ms);
       peak = Math.max(peak, used(r));
       expect(used(r)).toBeLessThanOrEqual(DISK_MAX_POINTS);
     }
     expect(peak).toBeGreaterThan(100);
-  });
-
-  it('is within the cap even with the whole sky and no seeds', () => {
-    const base = target([], 46);
-    for (const ms of times()) {
-      const r = fresh(base);
-      drawDisk(r, ms, ms / 1000, 1);
-      expect(used(r)).toBeLessThanOrEqual(DISK_MAX_POINTS);
-    }
   });
 
   it('draws the same frame twice (no randomness)', () => {
@@ -225,36 +212,19 @@ describe('disk drawing', () => {
     for (const ms of times()) {
       const a = fresh(base);
       const b = fresh(base);
-      drawDisk(a, ms, ms / 1000, 1);
-      drawDisk(b, ms, ms / 1000, 1);
+      drawDisk(a, ms);
+      drawDisk(b, ms);
       expect(snapshot(a)).toEqual(snapshot(b));
     }
-  });
-
-  it('the starfield moves radially away from the star while the camera comes in', () => {
-    // Una sola estrella del cielo, a (8, 4) celdas del centro: es el punto más lejano del frame.
-    const base = target([], 0);
-    base.sky = [CX + 8, CY + 4, 0, 0];
-    base.skyCount = 1;
-    const farthest = (ms: number) => {
-      const r = fresh(base);
-      drawDisk(r, ms, ms / 1000, 1);
-      const pts = r.batches.slice(0, 9).flatMap((b) => b.pool.slice(0, b.used));
-      return Math.max(...pts.map((p) => Math.hypot(p.x / 4 - 0.5 - CX, p.y / 4 - 0.5 - CY)));
-    };
-    expect(farthest(1)).toBeCloseTo(Math.hypot(8, 4), 0);
-    expect(farthest(ZOOM_END - 1)).toBeGreaterThan(Math.hypot(8, 4) * 1.7);
-    // Al terminar la cámara retrocedió: el cielo vuelve a su lugar de siempre.
-    expect(farthest(TOTAL - 1)).toBeLessThan(farthest(ZOOM_END - 1));
   });
 
   it('the debris is born from the real seeds when the debris phase starts', () => {
     const list = seeds16();
     const base = target(list);
     const before = fresh(base);
-    drawDisk(before, DEBRIS - 1, (DEBRIS - 1) / 1000, 1);
+    drawDisk(before, DEBRIS - 1);
     const after = fresh(base);
-    drawDisk(after, DEBRIS + 1, (DEBRIS + 1) / 1000, 1);
+    drawDisk(after, DEBRIS + 1);
     expect(used(after) - used(before)).toBeGreaterThanOrEqual(DISK_GRAINS / 2);
     const cell = 4;
     const pts = after.batches.slice(0, 9).flatMap((b) => b.pool.slice(0, b.used));
@@ -274,66 +244,75 @@ describe('disk drawing', () => {
     const base = target(seeds16());
     const big = (ms: number) => {
       const r = fresh(base);
-      drawDisk(r, ms, ms / 1000, 1);
+      drawDisk(r, ms);
       return r.batches.slice(9).reduce((n, b) => n + b.used, 0);
     };
     expect(big(CLUMP - 1)).toBe(0);
     expect(big(CLUMP + 150)).toBeGreaterThanOrEqual(6);
   });
 
-  it('the final body cools: white-hot, the reds of the planet palette, then dark', () => {
-    // Sin cielo, el único dibujo de colores 3 y 4 es la brasa.
-    const base = target(seeds16(), 0);
-    const used3and4 = (u: number) => {
-      const r = fresh(base);
-      drawDisk(r, EMBER + SEQUENCES.disk[3].ms * u, (EMBER + SEQUENCES.disk[3].ms * u) / 1000, 1);
-      return [r.batches[3].used, r.batches[4].used];
-    };
-    expect(used3and4(0.25)[1]).toBeGreaterThan(0);
-    expect(used3and4(0.5)[0]).toBeGreaterThan(0);
-    expect(used3and4(0.5)[1]).toBeGreaterThan(0);
-    expect(used3and4(0.8)[0]).toBeGreaterThan(0);
-    expect(used3and4(0.8)[1]).toBe(0);
-  });
-
   it('draws white flash crosses at each fusion', () => {
     const base = target(seeds16());
     for (let i = 0; i < DISK_FUSIONS; i++) {
       const quiet = fresh(base);
-      drawDisk(quiet, diskFusionAt(i) - 40, 0, 1);
+      drawDisk(quiet, diskFusionAt(i) - 40);
       const hit = fresh(base);
-      drawDisk(hit, diskFusionAt(i) + 10, 0, 1);
+      drawDisk(hit, diskFusionAt(i) + 10);
       expect(hit.batches[8].used).toBeGreaterThan(quiet.batches[8].used);
     }
   });
 });
 
-describe('disk continuity with the normal scene', () => {
-  it('starts with the stellar core cross at its normal size', () => {
-    const r = fresh(target([], 0));
-    drawDisk(r, 1, 0, 1);
-    // Cruz de brazo 2 (9 puntos de color 7) y el punto blanco, como `drawCore`.
-    expect(r.batches[7].used).toBeGreaterThanOrEqual(9);
-    expect(r.batches[8].used).toBe(1);
+describe('disk continuity with the solar and planet scenes', () => {
+  it('draws nothing of its own while the camera comes in: the solar scene keeps its sky and its sun', () => {
+    for (const ms of [1, ZOOM_END / 2, ZOOM_END - 1]) {
+      const r = fresh(target(seeds16()));
+      drawDisk(r, ms);
+      expect(used(r)).toBe(0);
+    }
   });
 
-  it('the planet dust ring of the core fades in with the ember and is whole at the end', () => {
-    const ring = (ms: number) => {
-      const r = fresh(target([], 0));
-      drawDisk(r, ms, 0, 1);
-      return r.batches[3].used;
+  it('the last fusion happens in the middle, where the sun was and the planet will be', () => {
+    expect(diskFusionX(DISK_FUSIONS - 1, CX)).toBeCloseTo(CX, 6);
+    expect(diskFusionY(DISK_FUSIONS - 1, CY)).toBeCloseTo(CY, 6);
+  });
+
+  it('the ember is born white in the middle, stays red-hot while it grows and melts into the globe', () => {
+    const ember = (u: number) => {
+      const r = fresh(target(seeds16()));
+      drawDisk(r, EMBER + SEQUENCES.disk[3].ms * u);
+      return r;
     };
-    expect(ring(EMBER - 1)).toBe(0);
-    expect(ring(TOTAL - 1)).toBeGreaterThanOrEqual(36);
-    expect(ring(EMBER + 300)).toBeLessThan(ring(TOTAL - 1));
+    const born = ember(0.05);
+    expect(born.batches[8].used).toBeGreaterThan(0);
+    const white = born.batches[8].pool.slice(0, born.batches[8].used);
+    expect(
+      white.some((p) => Math.round(p.x / 4 - 0.5) === CX && Math.round(p.y / 4 - 0.5) === CY),
+    ).toBe(true);
+    const hot = ember(0.3);
+    expect(hot.batches[4].used).toBeGreaterThan(0);
+    expect(hot.batches[5].used).toBeGreaterThan(0);
+    expect(hot.batches[3].used).toBe(0);
+    expect(used(ember(0.9))).toBe(0);
   });
 
-  it('seeds that come from a sky star start where that star is drawn', () => {
-    const base = target([CX + 6, CY + 2], 1);
-    base.sky = [CX + 6, CY + 2, 0, 0];
+  it('the globe of the planet scene is born as small as the ember at the flash peak and grows', () => {
+    expect(diskEntry(EMBER)).toBe(0);
+    expect(diskEntry(EMBER + DISK_SWAP_AFTER_MS)).toBe(0);
+    let last = 0;
+    for (let ms = EMBER + DISK_SWAP_AFTER_MS; ms <= TOTAL; ms += 50) {
+      const e = diskEntry(ms);
+      expect(e).toBeGreaterThanOrEqual(last);
+      last = e;
+    }
+    expect(diskEntry(TOTAL)).toBe(1);
+  });
+
+  it('seeds that come from a sky star start where the camera pushed that star', () => {
+    const base = target([CX + 6, CY + 2]);
     base.seedSky = [0];
     const r = fresh(base);
-    drawDisk(r, DEBRIS + 1, (DEBRIS + 1) / 1000, 1);
+    drawDisk(r, DEBRIS + 1);
     const scale = 1 + 2.6 * (0.3 + 0.7 * hash01(0, 50));
     const sx = Math.round(CX + 6 * scale);
     const pts = r.batches.slice(0, 9).flatMap((b) => b.pool.slice(0, b.used));

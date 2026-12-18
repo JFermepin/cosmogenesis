@@ -44,9 +44,9 @@ export function sceneActivePhenomena(
 }
 
 /** Un fenómeno de la partida como lo dibuja la escena: su era, su lugar, su id y cuánto lleva. */
-function sceneOf(state: GameState, p: ActivePhenomenon): ScenePhenomenon {
+function sceneOf(state: GameState, p: ActivePhenomenon, sceneEra: EraId): ScenePhenomenon {
   const id = phenomenonSeed(state.prestige.crunches, p.n);
-  const spot = phenomenonSpot(id, p.slot);
+  const spot = phenomenonSpot(id, p.slot, sceneEra);
   // Siempre finito y dentro de su vida: un reloj raro no rompe la escena.
   const raw = state.stats.playTimeSeconds - p.appearedAt;
   const elapsed = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), PHENOMENON.visibleSeconds) : 0;
@@ -70,8 +70,9 @@ function sceneOf(state: GameState, p: ActivePhenomenon): ScenePhenomenon {
  * anterior) y nunca en el prólogo; uno de una era posterior es invisible y tampoco se puede cazar.
  */
 export function scenePhenomena(state: GameState, sceneEra?: EraId): readonly ScenePhenomenon[] {
-  const list = sceneActivePhenomena(state, sceneEra);
-  return list.length === 0 ? NO_PHENOMENA : list.map((p) => sceneOf(state, p));
+  const era = sceneEra ?? cosmosStage(state).era;
+  const list = sceneActivePhenomena(state, era);
+  return list.length === 0 ? NO_PHENOMENA : list.map((p) => sceneOf(state, p, era));
 }
 
 const NO_PHENOMENA: readonly ScenePhenomenon[] = [];

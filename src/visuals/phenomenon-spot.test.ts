@@ -9,6 +9,7 @@ import {
   PHENOMENON_KIND,
   PHENOMENON_RADIUS_DP,
   PHENOMENON_DRIFT_SECONDS,
+  PLANET_SPOT_RADIUS,
   phenomenonDrift,
   phenomenonMoves,
   phenomenonOnScene,
@@ -19,10 +20,11 @@ import {
 describe('phenomenon-spot', () => {
   it('every era has phenomena with a visual kind the shader draws', () => {
     expect(PHENOMENON_ERAS).toEqual(ERA_IDS);
-    for (const era of ERA_IDS) expect([0, 1, 2, 3, 4]).toContain(PHENOMENON_KIND[era]);
-    // La galáctica tiene el suyo, el cuásar; la solar, el cometa.
+    for (const era of ERA_IDS) expect([0, 1, 2, 3, 4, 5]).toContain(PHENOMENON_KIND[era]);
+    // La galáctica tiene el suyo, el cuásar; la solar, el cometa; la planetaria, el meteorito.
     expect(PHENOMENON_KIND.galactic).toBe(3);
     expect(PHENOMENON_KIND.solar).toBe(4);
+    expect(PHENOMENON_KIND.planet).toBe(5);
     expect(new Set(ERA_IDS.slice(0, 3).map((era) => PHENOMENON_KIND[era])).size).toBe(3);
   });
 
@@ -38,6 +40,13 @@ describe('phenomenon-spot', () => {
     expect(Math.max(-start, end)).toBeLessThan(PHENOMENON_HIT_DP);
     expect(phenomenonDrift(comet, PHENOMENON_DRIFT_SECONDS / 2)).toBe(0);
     expect(phenomenonDrift(comet, 99)).toBe(phenomenonDrift(comet, PHENOMENON_DRIFT_SECONDS));
+  });
+
+  it('the meteorite also falls, along the same path as the comet', () => {
+    expect(phenomenonMoves(PHENOMENON_KIND.planet)).toBe(true);
+    expect(phenomenonDrift(PHENOMENON_KIND.planet, 0)).toBe(
+      phenomenonDrift(PHENOMENON_KIND.solar, 0),
+    );
   });
 
   it('touches generously: the hit radius is at least 48 dp and wider than the drawn glow', () => {
@@ -87,6 +96,58 @@ describe('phenomenon-spot', () => {
     expect(phenomenonSpot(42, 1)).toEqual(phenomenonSpot(42, 1));
     expect(phenomenonSpot(42, 1)).not.toEqual(phenomenonSpot(43, 1));
     expect(phenomenonSpot(42, 1)).not.toEqual(phenomenonSpot(42, 2));
+  });
+
+  describe('on the planet scene', () => {
+    const planetSpots = (seed: number) =>
+      Array.from({ length: PHENOMENON_SLOTS }, (_, slot) => ({
+        slot,
+        ...phenomenonSpot(phenomenonSeed(seed % 7, seed), slot, 'planet'),
+      }));
+    /** Del centro de la zona, en dp. */
+    const offset = (s: { x: number; y: number }) => ({
+      x: (s.x - 0.5) * ZONE.width,
+      y: (s.y - 0.5) * ZONE.height,
+    });
+
+    it('the four spots sit on the rim of the globe, so the meteorite ends its fall over it', () => {
+      const rim = PLANET_SPOT_RADIUS * ZONE.width;
+      for (let seed = 0; seed < 400; seed++) {
+        for (const spot of planetSpots(seed)) {
+          const o = offset(spot);
+          expect(Math.hypot(o.x, o.y)).toBeCloseTo(rim, 6);
+          const end =
+            Math.hypot(o.x, o.y) -
+            phenomenonDrift(PHENOMENON_KIND.planet, 99) * PHENOMENON_RADIUS_DP;
+          expect(end).toBeLessThan(rim - 30);
+        }
+      }
+    });
+
+    it('each spot stays in its own quadrant, apart from the others and away from the edges', () => {
+      for (let seed = 0; seed < 600; seed++) {
+        const spots = planetSpots(seed);
+        for (const spot of spots) {
+          const o = offset(spot);
+          expect(o.x < 0).toBe(spot.slot % 2 === 0);
+          expect(o.y < 0).toBe(spot.slot < 2);
+          expect(spot.x * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
+          expect((1 - spot.x) * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
+          expect(spot.y).toBeGreaterThanOrEqual(0.25);
+        }
+        for (let a = 0; a < spots.length; a++) {
+          for (let b = a + 1; b < spots.length; b++) {
+            const oa = offset(spots[a]);
+            const ob = offset(spots[b]);
+            expect(Math.hypot(oa.x - ob.x, oa.y - ob.y)).toBeGreaterThan(PHENOMENON_BODY_RADIUS_DP);
+          }
+        }
+      }
+    });
+
+    it('other scenes keep the quadrants', () => {
+      expect(phenomenonSpot(42, 1, 'solar')).toEqual(phenomenonSpot(42, 1));
+    });
   });
 
   it('the body size used for the layout is the cloud body of the shader', () => {

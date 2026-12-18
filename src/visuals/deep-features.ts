@@ -58,6 +58,11 @@ export const FEATURE_SPOTS: Readonly<Partial<Record<GeneratorId, Point>>> = {
   accretion: { x: 0.7, y: 0.44 },
   iceLine: { x: 0.15, y: 0.42 },
   planetEmbryo: { x: 0.6, y: 0.36 },
+  // Planetaria: la lava del lado iluminado, el borde que brilla, una placa de corteza, un volcán.
+  bombardment: { x: 0.4, y: 0.45 },
+  ironCore: { x: 0.2, y: 0.36 },
+  crust: { x: 0.6, y: 0.56 },
+  volcano: { x: 0.62, y: 0.4 },
 };
 
 /** El punto del rasgo del generador (el centro de la zona si la era todavía no lo tiene). */

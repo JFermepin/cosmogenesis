@@ -40,8 +40,8 @@ describe('identity preview', () => {
   });
 
   it('there is one per upgrade with identity, and all of them have a layer', () => {
-    // Las nueve de las eras viejas y las tres de la galáctica y de la solar.
-    expect(IDENTITY_UPGRADE_IDS).toHaveLength(15);
+    // Las nueve de las eras viejas y las tres de la galáctica, de la solar y de la planetaria.
+    expect(IDENTITY_UPGRADE_IDS).toHaveLength(18);
     for (const id of IDENTITY_UPGRADE_IDS) expect(SCENE_LAYERS[id]?.era).toBe(UPGRADES[id].era);
   });
 
@@ -76,6 +76,18 @@ describe('identity preview', () => {
     jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
     expect(scene()?.mechanics.merges).toBe(1);
     expect(caught(deps)).toEqual([]);
+    jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
+    expect(scene()).toBeNull();
+  });
+
+  it('plate tectonics fills the pressure and then releases it', () => {
+    startIdentityPreview('plateTectonics', makeDeps());
+    expect(scene()?.planetFormed).toBe(false);
+    expect(scene()?.mechanics.pressure).toBe(0);
+    jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
+    expect(scene()?.mechanics.pressure).toBe(1);
+    jest.advanceTimersByTime(PREVIEW_CAUGHT_MS);
+    expect(scene()?.mechanics.pressure).toBe(0);
     jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
     expect(scene()).toBeNull();
   });

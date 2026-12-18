@@ -32,6 +32,7 @@ import { INITIAL_SCENE_INPUT, type SceneInput } from './types';
 import { createCosmosRenderer, drewDeep, renderCosmos } from './renderer';
 import { GALAXY_ENTRY_FROM } from './sequences/galaxy';
 import type { EventQueue } from '../visual-events';
+import { totalMs } from '../sequence/timeline';
 
 const CONFIG = { surface: 0, pixelDp: 4, deepPixelDp: 3, bgFps: 60, particles: 8 } as never;
 const LAYOUT = {
@@ -78,10 +79,10 @@ function harness(withDeep = true) {
     return { classic: [...classic], deep: [...deep] };
   };
   /** Encola una secuencia como lo hace el director (el evento llega antes que la era nueva). */
-  const start = (kind: 'galaxy' | 'dawn') => {
+  const start = (kind: 'galaxy' | 'dawn' | 'disk') => {
     queue.items.push({
       id: queue.nextId++,
-      event: { type: 'sequence', kind, durationMs: 4400 },
+      event: { type: 'sequence', kind, durationMs: totalMs(kind, false) },
     });
   };
   const startGalaxy = () => start('galaxy');
@@ -286,6 +287,28 @@ describe('the renderer with two background programs', () => {
       expect(u[DEEP_A_AT + 3]).toBe(1);
       expect(u[FX_UNIFORM_AT + 3]).toBe(0);
       expect(u[10]).toBe(1);
+    });
+  });
+
+  describe('the disk transition into the planet era', () => {
+    it('keeps the camera of the solar scene and grows the lava globe from the ember', () => {
+      const h = harness();
+      h.frame('solar');
+      h.start('disk');
+      let f = h.frame('planet');
+      const solarEntries: number[] = [];
+      const planetEntries: number[] = [];
+      while (h.r.seq !== null) {
+        const u = f.deep[0];
+        if (u[6] === SCENE_IDS.solar) solarEntries.push(u[DEEP_A_AT + 3]);
+        else planetEntries.push(u[DEEP_A_AT + 3]);
+        f = h.frame('planet');
+      }
+      expect(solarEntries.length).toBeGreaterThan(10);
+      for (const e of solarEntries) expect(e).toBe(1);
+      expect(planetEntries[0]).toBeLessThan(0.2);
+      expect(planetEntries[planetEntries.length - 1]).toBeGreaterThan(0.9);
+      expect(h.frame('planet').deep[0][DEEP_A_AT + 3]).toBe(1);
     });
   });
 

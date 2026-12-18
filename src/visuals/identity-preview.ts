@@ -93,7 +93,7 @@ let lastSurge = 0;
 
 function phenomenonAt(era: EraId, slot: number): ScenePhenomenon {
   const id = --lastId;
-  const spot = phenomenonSpot(id, slot);
+  const spot = phenomenonSpot(id, slot, era);
   const seconds = PHENOMENON_PREVIEW_SECONDS;
   return { era, slot, x: spot.x, y: spot.y, id, seconds, preview: true };
 }
@@ -161,7 +161,8 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
       era,
       stage: STAGES[era],
       intensity: 0.5,
-      planetFormed: era === 'planet' || era === 'livingEarth',
+      // En la planetaria, sin La Tierra: su borde azul taparía lo que se muestra.
+      planetFormed: era === 'livingEarth',
       layers: [upgrade],
       phenomena: [],
       traces: effect.type === 'phenomenonTrace' ? PREVIEW_TRACES : 0,
@@ -189,6 +190,13 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
     // Mover la órbita: Júpiter va afuera y vuelve adentro.
     at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, orbitOuter: true } }));
     at(PREVIEW_CAUGHT_MS + 2000, () => patch({ mechanics: NO_MECHANICS }));
+    at(PREVIEW_REACTION_END_MS, finish);
+    return;
+  }
+  if (effect.type === 'pressure') {
+    // La presión: se llena, las grietas brillan cada vez más, y se libera en un estallido.
+    at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, pressure: 1 } }));
+    at(PREVIEW_CAUGHT_MS + 1000, () => patch({ mechanics: NO_MECHANICS }));
     at(PREVIEW_REACTION_END_MS, finish);
     return;
   }

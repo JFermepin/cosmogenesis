@@ -1,5 +1,5 @@
 import { SKSL_COMMON, SKSL_UNIFORMS } from './scene-common';
-import { CLEAR_OLD_SCENE, LAYER_TIME_PERIOD, PHEN_LANES } from './scene-uniforms';
+import { CLEAR_OLD_SCENE, IDENTITY_LIGHTS, LAYER_TIME_PERIOD, PHEN_LANES } from './scene-uniforms';
 
 /** Radianes por segundo de un ciclo por período del reloj de las capas (ver `tw`). */
 export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
@@ -13,7 +13,8 @@ export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
  * Todo lo que se mueve usa `tw(m)`: m vueltas enteras por período del reloj (`deepA.y`, que da la
  * vuelta cada `LAYER_TIME_PERIOD` s), así la vuelta no salta.
  *
- * Escenas: 3 la gran galaxia (`galactic`); las eras que todavía no tienen la suya dibujan la interina
+ * Escenas: 3 la gran galaxia (`galactic`), 4 el disco solar (`solar`), 5 el globo de lava (`planet`);
+ * las eras que todavía no tienen la suya dibujan la interina
  * (la nebulosa tenue con un núcleo, el aspecto de la vieja escena 3).
  */
 export const DEEP_SKSL = `${SKSL_UNIFORMS}uniform float4 deepA;
@@ -439,6 +440,183 @@ float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
   return v;
 }
 
+// Ruido 3D barato (tres planos de ruido de valor) y el giro del globo alrededor de su eje.
+float n3(float3 q) {
+  return (vnoise(q.xy + 3.0) + vnoise(q.yz + 17.0) + vnoise(q.zx + 41.0)) / 3.0;
+}
+float3 spinY(float3 q, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return float3(q.x * c + q.z * s, q.y, q.z * c - q.x * s);
+}
+// Un punto de la esfera unidad por latitud y longitud.
+float3 spherePt(float la, float lo) {
+  return float3(cos(la) * sin(lo), sin(la), cos(la) * cos(lo));
+}
+// Distancia del rayo (ro, rd normalizado) a una esfera de centro c y radio R, o -1 si no la toca.
+float hitSphere(float3 ro, float3 rd, float3 c, float R) {
+  float3 oc = ro - c;
+  float b = dot(oc, rd);
+  float disc = b * b - dot(oc, oc) + R * R;
+  if (disc < 0.0) return -1.0;
+  return -b - sqrt(disc);
+}
+
+// La era planetaria (escena 5): el globo de lava entero, que gira, visto por una cámara con perspectiva.
+// Coordenadas de la maqueta: x a la derecha, y hacia abajo, z hacia la cámara. q0: el punto en unidades
+// de la maqueta desde el centro; feat, boost, bp: rasgos (cantidad de lava, resplandor del borde, placas
+// de corteza oscura, puntos de erupción), ×2 y pulsos. E: el tamaño del globo (la brasa de "disk" que
+// crece hasta 1). pressure: la presión (0..1); released: segundos desde que se liberó (0: nada);
+// formed: segundos desde La Tierra (0: todavía no; desde ahí, un borde azul fino). craters: cuántos.
+float planet(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
+    float pressure, float released, float formed, float craters) {
+  float sway = deepA.z;
+  float size = mix(0.1, 1.0, E);
+  float Rs = 10.0 * size;
+  float D = 36.9;
+  float yaw = 0.06 * sin(tw(36.0)) * sway;
+  float3 ro = spinY(float3(0.0, 0.0, D), yaw);
+  float3 rd = spinY(normalize(float3(q0.x, q0.y, -142.0)), yaw);
+  float3 L = normalize(float3(-0.55, -0.6, 0.45));
+  float spin = tw(17.0);
+  float tect = ident.x;
+  float moon = ident.y;
+  float crat = ident.z;
+  float er = released > 0.0 ? exp(-released * 1.3) : 0.0;
+  // Radio del globo en la pantalla (unidades de la maqueta) y el punto respecto de su centro.
+  float Rp = 142.0 * Rs / sqrt(D * D - Rs * Rs);
+  float r = length(q0) / Rp;
+  float2 e = q0 / Rp;
+  float v = 0.02 + 0.04 * vnoise(q0 * 0.05 + 3.0);
+  float tg = hitSphere(ro, rd, float3(0.0), Rs);
+  float glowK = 0.25 + 0.35 * min(1.2, feat.y + 0.3 * boost.y) + 0.4 * bp.y;
+  if (tg > 0.0) {
+    float3 N = (ro + rd * tg) / Rs;
+    N = spinY(N, -yaw);
+    float lit = smoothstep(-0.15, 0.9, dot(N, L));
+    float3 P = spinY(N, spin);
+    // bombardment: más lava; tectónica, un poco menos (la corteza se parte en placas).
+    float lavaLo = 0.52 - 0.08 * min(1.2, feat.x + 0.3 * boost.x) + 0.06 * tect;
+    float n = n3(P * 2.2) * 0.62 + n3(P * 6.0 + 5.0) * 0.38;
+    float lava = smoothstep(lavaLo, lavaLo + 0.1, n);
+    float crust = 0.1 + 0.34 * lit * (0.45 + n3(P * 13.0));
+    float3 flow = 0.6 * float3(sin(tw(23.0)), cos(tw(23.0)), 0.0);
+    v = mix(crust, 0.46 + 0.46 * n3(P * 5.0 + flow) + 0.25 * bp.x, lava);
+    // crust: placas de corteza oscura que tapan la lava.
+    float fz = min(1.0, feat.z + 0.3 * boost.z);
+    float plates = smoothstep(0.56, 0.6, n3(P * 1.6 + 31.0));
+    v = mix(v, 0.06 + 0.12 * lit + 0.3 * bp.z, fz * 0.6 * plates);
+    v *= 0.5 + 0.5 * smoothstep(0.0, 0.35, N.z);
+    // Chico (la brasa que crece en "disk"), todavía al rojo.
+    v = mix(v, 0.9, 0.75 * (1.0 - E));
+    // volcano: puntos de erupción con un anillo de humo oscuro.
+    for (int i = 0; i < 5; ++i) {
+      float fi = float(i);
+      float on = clamp((feat.w + 0.3 * boost.w) * 5.0 - fi, 0.0, 1.0);
+      if (on > 0.0) {
+        float3 Q = spherePt(hash21(float2(fi, 1.0)) * 1.5 - 0.75, fi * 1.3 + hash21(float2(fi, 2.0)));
+        float g = distance(P, Q);
+        float puff = 0.8 + 0.2 * sin(tw(90.0 + fi * 13.0));
+        v += on * (0.55 + 0.4 * bp.w) * puff * exp(-g * g / 0.004);
+        v *= 1.0 - on * 0.45 * exp(-pow((g - 0.13) / 0.04, 2.0));
+      }
+    }
+    // plateTectonics: grietas que brillan con la presión y estallan al liberarla.
+    if (tect > 0.0) {
+      float n1 = n3(P * 1.9 + 11.0) - 0.5;
+      float n2 = n3(P * 1.7 + float3(37.0, 5.0, 2.0)) - 0.5;
+      float wd = 0.016 + 0.012 * pressure + 0.03 * er;
+      float ln = max(exp(-n1 * n1 / (wd * wd)), exp(-n2 * n2 / (wd * wd)));
+      v = mix(v, 0.5 + 0.35 * pressure + 0.6 * er, tect * ln * (0.75 + 0.25 * N.z));
+    }
+    // lateBombardment: los cráteres de los meteoritos cazados, que giran con el planeta.
+    if (crat > 0.0) {
+      float3 Ls = spinY(L, spin);
+      for (int k = 0; k < ${IDENTITY_LIGHTS}; ++k) {
+        float fk = float(k);
+        if (fk >= craters) break;
+        float3 Q = spherePt(hash21(float2(fk, 11.0)) * 2.0 - 1.0, fk * 2.4);
+        float fresh = 0.0;
+        float3 c = idLights[k];
+        if (c.z >= 0.0) {
+          // Cazado en esta sesión: donde cayó el meteorito, con el giro que tenía el globo entonces.
+          float2 s = (c.xy + 0.5 - center) * (108.0 / width) / Rp;
+          float sl = length(s);
+          if (sl > 0.95) s *= 0.95 / sl;
+          float3 N0 = float3(s, sqrt(max(0.0, 1.0 - dot(s, s))));
+          Q = spinY(N0, c.z * ${DEEP_TURN.toFixed(7)} * 17.0);
+          float ago = deepA.y - c.z;
+          ago = ago < 0.0 ? ago + ${LAYER_TIME_PERIOD.toFixed(1)} : ago;
+          fresh = exp(-ago * 0.7);
+        }
+        float sz = 0.1 + 0.1 * hash21(float2(fk, 14.0));
+        float g = distance(P, Q) / sz;
+        if (g < 3.4) {
+          float bowl = smoothstep(1.0, 0.75, g);
+          float side = dot(normalize(P - Q + 0.0001), Ls);
+          v = mix(v, 0.1 + 0.16 * max(0.0, -side) + 1.1 * fresh, crat * bowl * 0.9);
+          v += crat * exp(-pow((g - 1.12) / 0.2, 2.0)) * (0.2 + 0.24 * side + 0.6 * fresh);
+        }
+      }
+    }
+    // ironCore: el resplandor del borde.
+    v += glowK * 0.6 * pow(1.0 - N.z, 3.0);
+    // La Tierra: un pulso al nacer y un borde azul fino desde entonces.
+    if (formed > 0.0) {
+      float pulse = exp(-formed * 1.5);
+      v += 0.5 * pulse * (0.4 + 0.6 * pow(1.0 - N.z, 2.0));
+      float rim = smoothstep(0.94, 0.995, r) * (0.6 + 0.4 * dot(normalize(e + 0.0001), normalize(L.xy)));
+      addTint(min(1.0, rim * 1.3 + pulse * 0.6), float3(0.3, 0.62, 0.98));
+    }
+  } else {
+    // Afuera: estrellas y el resplandor de la lava alrededor del globo.
+    float dp = 4.0 * deepA.x;
+    float2 sh = float2(30.0 * cos(tw(1.0)), 6.0 * sin(tw(36.0))) * (4.0 / dp) * sway;
+    v += deepStars(px + floor(sh * 0.25), dp * dp / 16.0) * 0.8
+      + deepStars(px + 400.0 + floor(sh), dp * dp / 52.0) * 1.2;
+    v += glowK * (1.2 + 2.0 * (1.0 - E)) * exp(-(r - 1.0) * Rp / 4.5) * (0.55 + 0.45 * dot(normalize(e), normalize(L.xy)));
+    if (formed > 0.0) {
+      float halo = exp(-(r - 1.0) * Rp / 0.8);
+      v += 0.2 * halo;
+      addTint(halo, float3(0.3, 0.62, 0.98));
+    }
+    // La liberación de la presión: chorros de lava que salen del borde.
+    if (tect > 0.0 && er > 0.02) {
+      for (int i = 0; i < 5; ++i) {
+        float fi = float(i);
+        float a = fi * 1.31 + 0.4;
+        float2 ax = float2(cos(a), sin(a));
+        float2 d = q0 - ax * Rp;
+        float x = dot(d, ax);
+        float y = dot(d, float2(-ax.y, ax.x));
+        float w = 1.3 + max(x, 0.0) * 0.38;
+        float front = released * 22.0;
+        v += tect * 1.5 * exp(-y * y / (w * w)) * step(-1.0, x) * exp(-max(x, 0.0) / 9.0)
+          * smoothstep(4.0 + front, front - 4.0, x) * (0.45 + 0.8 * vnoise(float2(x * 0.4 - released * 9.0, y * 0.5 + fi * 7.0)))
+          * min(1.0, er * 1.8);
+      }
+    }
+  }
+  // Theia: la Luna, en una órbita inclinada; pasa por delante y por detrás del globo.
+  if (moon > 0.0) {
+    float a = tw(67.0) + 2.2;
+    float Ro = 12.5 * size;
+    float2 xy = rotm(float2(cos(a) * Ro, sin(a) * Ro * 0.37), -0.32);
+    float3 M = float3(xy, sin(a) * Ro * 0.93);
+    float Rm = 1.75 * size;
+    float tm = hitSphere(ro, rd, M, Rm);
+    if (tm > 0.0 && (tg < 0.0 || tm < tg)) {
+      float3 Nm = spinY((ro + rd * tm - M) / Rm, -yaw);
+      float ml = smoothstep(-0.2, 0.9, dot(Nm, L));
+      float m = vnoise(Nm.xy * 2.3 + 4.0);
+      v = mix(v, 0.1 + 0.78 * ml * (0.62 + 0.55 * smoothstep(0.35, 0.6, m)), moon);
+      tint = 0.0;
+      addTint(moon, float3(0.72, 0.74, 0.82));
+    }
+  }
+  return v;
+}
+
 // Escena interina de las eras que todavía no tienen la suya: la nebulosa tenue con un núcleo.
 float interimField(float2 cell) {
   float r = length(cell + 0.5 - center) / width;
@@ -468,6 +646,9 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
     v = galactic(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, own ? idB.z : 0.0);
   } else if (id < 4.5) {
     v = solar(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.y);
+  } else if (id < 5.5) {
+    v = planet(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.z,
+      current ? deepB.z : 0.0, deepB.w, own ? idB.w : 0.0);
   } else {
     v = interimField(cell);
   }
@@ -483,13 +664,13 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
     if ((a.z > 0.0 || a.w > 0.0) && abs(id - b.x) < 0.5) {
       phenDark *= phenShade(cell + 0.5, a, b);
       phenGlow += phenLight(cell + 0.5, a, b);
-      // El cometa es celeste: la cola y la cabeza.
-      if (a.z > 0.0 && b.y > 3.5 && b.y < 4.5) {
+      // El cometa es celeste y el meteorito verdoso, como los bólidos: la cola y la cabeza.
+      if (a.z > 0.0 && b.y > 3.5 && b.y < 5.5) {
         float3 c = cometParts(cell + 0.5, a, b, phenRadius(b));
         float amount = a.z * min(1.0, 2.2 * c.y + 1.5 * c.z);
         if (amount > ptint) {
           ptint = amount;
-          pcol = float3(0.45, 0.78, 0.95);
+          pcol = b.y > 4.5 ? float3(0.48, 0.92, 0.55) : float3(0.45, 0.78, 0.95);
         }
       }
     }

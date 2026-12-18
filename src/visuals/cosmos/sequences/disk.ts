@@ -1,15 +1,15 @@
 /**
- * Dibujo de la transición `disk` (estelar a planeta), "El disco": el propio cielo se acerca a una
- * estrella joven (`zoom`: las estrellas se desplazan radialmente y el fondo se viñetea hacia el
- * centro), los actores y estrellas del universo viejo son atraídos y entran en órbita como restos
- * de supernova (`debris`, el fondo dibuja el anillo elíptico de polvo), el polvo se junta en seis
- * grumos que se funden de a pares hasta quedar uno (`clump`: cada fusión pulsa el fondo con un
- * destello y una onda) y la última fusión es el pico del destello: el fondo pasa de rojo vivo a la
- * paleta fría de la era planeta mientras la brasa se enfría hasta un cuerpo oscuro en órbita
- * (`ember`). El fondo (shader) hace casi todo (`diskBackdrop`); acá solo van los puntos que se
- * repintan. Todo en celdas, con colores de la paleta (3..7) o blanco (8), sin alfa. Nada es
- * aleatorio dentro del frame: todo sale de un hash por índice. Las funciones son worklets y solo
- * llaman a lo importado con `'worklet'` o definido más arriba (sin recursión).
+ * Dibujo de la transición `disk` (Era solar a Era planetaria), "El disco": la cámara se acerca al
+ * disco del Sol (`zoom`: el fondo se viñetea hacia el centro), los actores y estrellas del universo
+ * viejo son atraídos y entran en órbita (`debris`, el fondo dibuja el anillo elíptico de polvo), el
+ * polvo se junta en seis grumos que se funden de a pares hasta quedar uno (`clump`: cada fusión pulsa
+ * el fondo con un destello y una onda) y la última fusión, en el centro, es el pico del destello: ahí
+ * empieza la escena planetaria, cuyo globo de lava nace del tamaño de la brasa y crece (`diskEntry`)
+ * mientras la brasa al rojo se funde en él (`ember`). El fondo (shader) hace casi todo
+ * (`diskBackdrop`); acá solo van los puntos que se repintan. El cielo y el Sol los dibuja la escena
+ * deep. Todo en celdas, con colores de la paleta (3..7) o blanco (8), sin alfa. Nada es aleatorio
+ * dentro del frame: todo sale de un hash por índice. Las funciones son worklets y solo llaman a lo
+ * importado con `'worklet'` o definido más arriba (sin recursión).
  */
 import {
   DISK_MERGE_MS,
@@ -38,17 +38,14 @@ export const DISK_B = 6.5;
 
 export type DiskPhase = 'zoom' | 'debris' | 'clump' | 'ember';
 
-/** Lo que el dibujo necesita además de los lotes: la zona del cosmos, el cielo y los restos. */
+/** Lo que el dibujo necesita además de los lotes: la zona del cosmos y los restos. */
 export interface DiskTarget extends FlatTarget {
   zw: number;
   zh: number;
   /** Posiciones (x, y, en celdas) de lo que había en el universo viejo; `seedCount` son válidas. */
   seeds: number[];
   seedCount: number;
-  /** Cielo: (x, y, fase, grande) de cada estrella, en celdas; `skyCount` son válidas. */
-  sky: number[];
-  skyCount: number;
-  /** Por semilla: índice de su estrella en `sky`, o -1 si viene de un actor. */
+  /** Por semilla: índice de su estrella del cielo, o -1 si viene de un actor. */
   seedSky: number[];
 }
 
@@ -70,6 +67,9 @@ const SKY_ZOOM = 2.6;
 const DIVE_MS = 260;
 const FLASH_MS = 260;
 const FLASH_WHITE_MS = 90;
+/** Radio de la brasa al nacer y al terminar de fundirse en el globo (celdas). */
+const EMBER_RADIUS = 3;
+const EMBER_GROWTH = 2;
 
 function clamp01(u: number): number {
   'worklet';
@@ -106,6 +106,17 @@ export function diskPhaseScale(ms: number): number {
   if (ms < CLUMP_AT) return 0.6 + 1.9 * (1 - ease.out3((ms - DEBRIS_AT) / DEBRIS_MS));
   if (ms < EMBER_AT) return 0.6;
   return 0.6 + 0.4 * ease.inOut((ms - EMBER_AT) / EMBER_MS);
+}
+
+/**
+ * El tamaño del globo de la escena planetaria (`deepA.w`, 0 = la brasa, 1 = entero): nace en el pico
+ * del destello, cuando empieza la escena, y crece hasta el final. El renderer lo usa solo en esa escena.
+ */
+export function diskEntry(ms: number): number {
+  'worklet';
+  const from = EMBER_AT + DISK_SWAP_AFTER_MS;
+  if (ms < from) return 0;
+  return ease.out3((ms - from) / (EMBER_MS - DISK_SWAP_AFTER_MS));
 }
 
 /** Qué fracción (0..1) de los actores viejos se dibuja: los traga el polvo; vuelven tras el pico. */
@@ -155,13 +166,13 @@ function leafRho(n: number): number {
   return 0.5 + 0.5 * hash01(n, 42);
 }
 
-/** Radio de la órbita (fracción de los semiejes). El cuerpo final orbita como el planeta de la era. */
+/** Radio de la órbita (fracción de los semiejes). El cuerpo final nace en el centro: es el planeta. */
 function bodyRho(n: number): number {
   'worklet';
   if (n < 6) return leafRho(n);
   if (n < 9) return (leafRho(2 * (n - 6)) + leafRho(2 * (n - 6) + 1)) / 2;
   if (n === 9) return (leafRho(0) + leafRho(1) + leafRho(2) + leafRho(3)) / 4;
-  return 0.71;
+  return 0;
 }
 
 function bodyPhi(n: number): number {
@@ -214,46 +225,6 @@ export function diskFusionX(i: number, cx: number): number {
 export function diskFusionY(i: number, cy: number): number {
   'worklet';
   return orbitY(6 + i, diskFusionAt(i) / 1000, cy);
-}
-
-/** Cuánto se mueve la cámara (0..1): las estrellas dejan estela mientras se acercan o se alejan. */
-function skyMotion(ms: number): number {
-  'worklet';
-  if (ms < DEBRIS_AT) return Math.sin((Math.PI * ms) / ZOOM_MS);
-  if (ms >= EMBER_AT) return Math.sin((Math.PI * (ms - EMBER_AT)) / EMBER_MS);
-  return 0;
-}
-
-/**
- * El cielo viene hacia nosotros: cada estrella (con su propia profundidad) se aleja del centro
- * según el zoom y deja una estela corta; al retroceder la cámara vuelve a su lugar de siempre.
- */
-function drawSky(r: DiskTarget, ms: number, t: number, alpha: number): void {
-  'worklet';
-  const zoom = diskZoom(ms);
-  const motion = skyMotion(ms);
-  const outward = ms >= EMBER_AT ? 1 : -1;
-  const tick = Math.floor(t * 12) * 0.618;
-  for (let j = 0; j < r.skyCount; j++) {
-    const x0 = r.sky[j * 4];
-    const y0 = r.sky[j * 4 + 1];
-    const p = r.sky[j * 4 + 2];
-    const depth = 0.3 + 0.7 * hash01(j, 50);
-    const scale = 1 + SKY_ZOOM * depth * zoom;
-    const x = r.cx + (x0 - r.cx) * scale;
-    const y = r.cy + (y0 - r.cy) * scale;
-    if (x < 0 || x >= r.wCells || y < 0 || y >= r.hCells) continue;
-    // El mismo titileo y tramado que el cielo de siempre (reloj visual), para no saltar al empezar ni al terminar.
-    if ((p * 7.31 + tick) % 1 > alpha) continue;
-    const twinkle = Math.sin(t * 1.5 + p);
-    addPoint(r, twinkle > 0.2 ? 7 : 5, x, y, false);
-    if (r.sky[j * 4 + 3] > 0 && twinkle > 0.8) addCross(r, 5, x, y, 1);
-    const trail = Math.round(3 * depth * motion);
-    for (let s = 1; s <= trail; s++) {
-      const k = scale + outward * 0.12 * depth * s;
-      addPoint(r, 5, r.cx + (x0 - r.cx) * k, r.cy + (y0 - r.cy) * k, false);
-    }
-  }
 }
 
 /** Semilla `i` (del universo viejo, ya acercada por el zoom) o, si no hay, un punto del borde. */
@@ -366,17 +337,17 @@ function drawFlashes(r: DiskTarget, ms: number): void {
 }
 
 /**
- * La brasa: del pico del destello al cuerpo oscuro en órbita. Blanca, roja viva (colores 5 y 4 de
- * la paleta planeta), más oscura (3) y, hacia el final, se deshace (tramado) en el disco de polvo.
+ * La brasa: nace blanca en el pico del destello, en el centro, y sigue al rojo vivo (colores 5 y 4)
+ * mientras crece; se funde (tramado) en el globo de lava de la escena, que nace de su tamaño.
  */
 function drawEmber(r: DiskTarget, ms: number): void {
   'worklet';
   if (ms < EMBER_AT) return;
   const u = phaseProgress('disk', 'ember', ms);
-  const radius = 3 - 1.5 * ease.out3(u);
-  const inner = u < 0.12 ? WHITE : u < 0.35 ? 5 : u < 0.65 ? 4 : 3;
-  const edge = u < 0.35 ? 4 : 3;
-  const fade = clamp01((u - 0.7) / 0.3);
+  const radius = EMBER_RADIUS + EMBER_GROWTH * ease.out3(u);
+  const inner = u < 0.15 ? WHITE : 5;
+  const fade = clamp01((u - 0.3) / 0.4);
+  if (fade >= 1) return;
   const x = bodyX(10, ms, r.cx);
   const y = bodyY(10, ms, r.cy);
   const reach = Math.ceil(radius);
@@ -385,50 +356,19 @@ function drawEmber(r: DiskTarget, ms: number): void {
     for (let xx = -reach; xx <= reach; xx++) {
       const d2 = xx * xx + yy * yy;
       if (d2 > radius * radius) continue;
-      if (fade > 0 && hash01((yy + 3) * 7 + xx + 3, 52) < fade) continue;
-      addPoint(r, d2 > core * core ? edge : inner, x + xx, y + yy, false);
-    }
-  }
-}
-
-/** La estrella joven del centro: crece de cruz de 1 a disco de 3 celdas con el zoom y late. */
-function drawCentralStar(r: DiskTarget, ms: number, t: number): void {
-  'worklet';
-  const growth = ms < DEBRIS_AT ? ease.out3(ms / ZOOM_MS) : 1;
-  const radius = 1.5 * growth;
-  const beat = ms >= DEBRIS_AT && ms < EMBER_AT && Math.sin((ms / 1000) * 6) > 0.6 ? 1 : 0;
-  // Con la brasa el disco se deshace y queda la cruz de siempre del centro de la era planeta.
-  const fade = ms >= EMBER_AT ? ease.inOut((ms - EMBER_AT) / EMBER_MS) : 0;
-  for (let yy = -1; yy <= 1; yy++) {
-    for (let xx = -1; xx <= 1; xx++) {
-      if (xx * xx + yy * yy > radius * radius) continue;
-      if (fade > 0 && hash01((yy + 1) * 3 + xx + 1, 51) < fade) continue;
-      addPoint(r, 7, r.cx + xx, r.cy + yy, false);
-    }
-  }
-  // La cruz arranca ya en su tamaño de siempre (brazo 2): es la del núcleo estelar que había.
-  addCross(r, 7, r.cx, r.cy, 2 + beat);
-  addPoint(r, WHITE, r.cx, r.cy, false);
-  // El anillo de polvo del núcleo de la era planeta aparece con la brasa (tramado), igual al de siempre.
-  if (ms >= EMBER_AT) {
-    const born = ease.inOut((ms - EMBER_AT) / EMBER_MS);
-    for (let j = 0; j < 40; j++) {
-      if (hash01(j, 59) >= born) continue;
-      const a = (j / 40) * TWO_PI + t * 0.1;
-      addPoint(r, 3, r.cx + Math.cos(a) * 22, r.cy + Math.sin(a) * 6, false);
+      if (fade > 0 && hash01((yy + 6) * 13 + xx + 6, 52) < fade) continue;
+      addPoint(r, d2 > core * core ? 4 : inner, x + xx, y + yy, false);
     }
   }
 }
 
 /** Lo que se dibuja encima de la escena en `ms` desde el inicio. */
-export function drawDisk(r: DiskTarget, ms: number, t: number, starsAlpha: number): void {
+export function drawDisk(r: DiskTarget, ms: number): void {
   'worklet';
-  drawSky(r, ms, t, starsAlpha);
   drawGrains(r, ms);
   drawBodies(r, ms);
   drawEmber(r, ms);
   drawFlashes(r, ms);
-  drawCentralStar(r, ms, t);
 }
 
 /**
