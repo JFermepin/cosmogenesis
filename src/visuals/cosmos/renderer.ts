@@ -151,13 +151,12 @@ import {
 } from './layers/phenomenon';
 import { PHENOMENON_KIND } from '../phenomenon-spot';
 import { DEEP_SKSL } from './deep-shader';
+import { createDeepTrack, fillDeepUniforms, type DeepTrack } from './layers/deep';
 import {
   BANG_UNIFORM_AT,
   CLEAR_OLD_SCENE,
   COSMOS_SKSL,
-  DEEP_A_AT,
   DEEP_UNIFORM_COUNT,
-  LAYER_TIME_PERIOD,
   isDeepScene,
   CRUNCH_UNIFORM_AT,
   FRONT_UNIFORM_AT,
@@ -330,6 +329,8 @@ export interface CosmosRenderer {
   viewWidth: number;
   viewHeight: number;
   clearColor: SkColor;
+  /** Rasgos de los generadores y ×2 de las eras nuevas (ver `layers/deep`). */
+  deepTrack: DeepTrack;
   /** Paleta guardada mientras se dibuja la escena vieja de una disolución entre programas. */
   paletteSave: number[];
   recorder: SkPictureRecorder;
@@ -501,6 +502,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     viewHeight: 0,
     clearColor: Skia.Color('transparent'),
     paletteSave: new Array<number>(18).fill(0),
+    deepTrack: createDeepTrack(),
     recorder: Skia.PictureRecorder(),
     shaderPaint: Skia.Paint(),
     pointPaint,
@@ -1202,14 +1204,6 @@ function ensureDeepSurface(r: CosmosRenderer): void {
   r.deepHeight = h;
 }
 
-/** El bloque deep: la escala del píxel y el reloj que da la vuelta. */
-function fillDeepUniforms(r: CosmosRenderer, d: number[]): void {
-  'worklet';
-  for (let i = UNIFORM_COUNT; i < DEEP_UNIFORM_COUNT; i++) d[i] = 0;
-  d[DEEP_A_AT] = r.deepCell / r.cell;
-  d[DEEP_A_AT + 1] = r.clock.time % LAYER_TIME_PERIOD;
-}
-
 /** Dibuja `u` con el programa clásico; con `clear`, sobre la superficie vacía (celdas transparentes). */
 function paintClassic(r: CosmosRenderer, u: number[], clear: boolean): void {
   'worklet';
@@ -1226,14 +1220,13 @@ function paintClassic(r: CosmosRenderer, u: number[], clear: boolean): void {
   previous?.dispose();
 }
 
-/** Dibuja `u` (más el bloque deep) con el programa de las eras nuevas, en su superficie. */
+/** Dibuja `u` (más el bloque deep, ya escrito en `deepUniforms`) con el programa de las eras nuevas. */
 function paintDeep(r: CosmosRenderer, u: number[], clear: boolean): void {
   'worklet';
   const effect = ensureDeep(r);
   ensureDeepSurface(r);
   const d = r.deepUniforms;
   for (let i = 0; i < UNIFORM_COUNT; i++) d[i] = u[i];
-  fillDeepUniforms(r, d);
   const shader = effect.makeShader(d);
   r.shaderPaint.setShader(shader);
   if (clear) r.deepCanvas!.clear(r.clearColor);
@@ -1419,6 +1412,7 @@ function renderBackground(
     r.livePhens,
   );
   fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, cast, scene.reduceMotion, layerKeep);
+  fillDeepUniforms(r.deepUniforms, r, scene, r.deepCell / r.cell, scene.reduceMotion, layerKeep);
   paintBackground(r, u);
 }
 
@@ -2017,6 +2011,8 @@ export function renderCosmos(
     // Del corte al último golpe el universo contiene el aliento: el fondo se apaga (shader) y quedan
     // solo las estrellas más tenues, titilando muy lento.
     const quiet = isQuiet(coolingMs, darkMs);
+    // Las eras nuevas dibujan su cielo y su núcleo en el propio fondo (programa deep).
+    const deepScene = isDeepScene(SCENE_IDS[scene.era]);
     // En `disk` el cielo lo dibuja la propia secuencia (se acerca con la cámara).
     if (quiet && coolingMs >= 0) {
       // El titilar se frena desde el corte (sin saltar de fase) y el brillo baja con el corte.
@@ -2028,7 +2024,9 @@ export function renderCosmos(
       );
     } else if (quiet) drawStars(r, QUIET_STAR_ALPHA, t * QUIET_STAR_SPEED);
     // En la detonación las estrellas del cielo son las despedidas (`drawFlungStars`): no se dibujan dos veces.
-    else if (diskMs < 0 && det < 0) drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
+    else if (diskMs < 0 && det < 0 && !deepScene) {
+      drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
+    }
     if (!input.dimmed && !quiet) {
       const keep = actorKeep(coolingMs, darkMs, diskMs);
       const zoom = diskMs >= 0 ? diskActorScale(diskMs) : 1;
@@ -2045,7 +2043,7 @@ export function renderCosmos(
       (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_WARM_MS) ||
       (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS);
     // En `disk` el núcleo (cruz y, al final, el anillo de polvo) lo dibuja la secuencia.
-    if (!coreOut && diskMs < 0) drawCore(r, scene.era, t, rm);
+    if (!coreOut && diskMs < 0 && !deepScene) drawCore(r, scene.era, t, rm);
   }
   drawSequence(r, input, starAlpha(scene.stage, r.clock.fog));
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) {

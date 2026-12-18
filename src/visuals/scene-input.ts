@@ -13,6 +13,7 @@ import { actorsFor, specialsFor, type Actor } from './actors';
 import { cosmosStage } from './cosmos-stage';
 import type { SceneInput, ScenePhenomenon, SceneSurge } from './cosmos/types';
 import { phenomenonOnScene, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
+import { isDeepEra } from './deep-features';
 import { sceneLayers } from './scene-layers';
 
 export interface SceneFlags {
@@ -86,11 +87,24 @@ function sceneSurge(state: GameState, era: EraId): SceneSurge | null {
   return null;
 }
 
+/** Tope de unidades que lee la escena: con 100 el rasgo de un generador ya está completo. */
+export const FEATURE_COUNT_CAP = 100;
+const NO_FEATURES: readonly number[] = [];
+
+/** Las unidades de cada generador de una era nueva, hasta el tope (vacío en las eras viejas). */
+function sceneFeatures(state: GameState, era: EraId): readonly number[] {
+  if (!isDeepEra(era)) return NO_FEATURES;
+  return GENERATORS_BY_ERA[era].map((id) =>
+    Math.floor(Math.min(FEATURE_COUNT_CAP, state.generators[id].toNumber())),
+  );
+}
+
 export function sceneInputFrom(state: GameState, flags: SceneFlags): SceneInput {
   const stage = cosmosStage(state);
   return {
     ...stage,
     layers: sceneLayers(state, stage.era),
+    features: sceneFeatures(state, stage.era),
     phenomena: scenePhenomena(state, stage.era),
     traces: sceneTraces(state, stage.era),
     surge: sceneSurge(state, stage.era),
@@ -110,6 +124,10 @@ function sameLayers(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
 }
 
+function sameFeatures(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((n, i) => n === b[i]);
+}
+
 export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
   return (
     a.era === b.era &&
@@ -117,6 +135,7 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
     a.intensity === b.intensity &&
     a.planetFormed === b.planetFormed &&
     sameLayers(a.layers, b.layers) &&
+    sameFeatures(a.features, b.features) &&
     a.prologue === b.prologue &&
     a.dimmed === b.dimmed &&
     a.reduceMotion === b.reduceMotion &&

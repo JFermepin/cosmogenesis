@@ -54,6 +54,11 @@ export interface SceneInput {
   planetFormed: boolean;
   /** Mejoras compradas de la era de la escena: cada una suma su capa visual (ver `scene-layers`). */
   layers: readonly UpgradeId[];
+  /**
+   * Eras nuevas: unidades de cada generador de la era (en el orden de `GENERATORS_BY_ERA`, hasta 100,
+   * donde el rasgo ya está completo). Vacío en las eras viejas.
+   */
+  features: readonly number[];
   /** Los fenómenos visibles que se dibujan, uno por cuadrante (ver `scenePhenomena`). */
   phenomena: readonly ScenePhenomenon[];
   /** Trazas de fenómenos cazados de la era de la escena (Litio primordial): una brasa cada una. */
@@ -75,6 +80,7 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
   intensity: 0,
   planetFormed: false,
   layers: [],
+  features: [],
   phenomena: [],
   traces: 0,
   surge: null,

@@ -1,5 +1,5 @@
 import { SKSL_COMMON, SKSL_UNIFORMS } from './scene-common';
-import { CLEAR_OLD_SCENE, LAYER_TIME_PERIOD, PHEN_LANES, cycles } from './scene-uniforms';
+import { CLEAR_OLD_SCENE, LAYER_TIME_PERIOD, PHEN_LANES } from './scene-uniforms';
 
 /** Radianes por segundo de un ciclo por período del reloj de las capas (ver `tw`). */
 export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
@@ -13,8 +13,8 @@ export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
  * Todo lo que se mueve usa `tw(m)`: m vueltas enteras por período del reloj (`deepA.y`, que da la
  * vuelta cada `LAYER_TIME_PERIOD` s), así la vuelta no salta.
  *
- * Mientras una era no tiene su escena, se dibuja la interina: la nebulosa tenue con un núcleo, el polvo
- * dorado y los destellos de kilonova (el aspecto de la vieja escena 3).
+ * Escenas: 3 la gran galaxia (`galactic`); las eras que todavía no tienen la suya dibujan la interina
+ * (la nebulosa tenue con un núcleo, el aspecto de la vieja escena 3).
  */
 export const DEEP_SKSL = `${SKSL_UNIFORMS}uniform float4 deepA;
 uniform float4 deepB;
@@ -39,31 +39,183 @@ float kiloLight(float2 p, float4 e) {
   return e.w * (0.7 * exp(-d * d / (14.0 + 60.0 * e.z)) + 0.45 * exp(-x * x));
 }
 
-// Capa goldDust (galáctica): el anillo de polvo del disco brilla dorado, girando.
-float goldLight(float2 p) {
-  float2 d = p - center;
-  float x = (length(float2(d.x, d.y / 0.27)) - 18.0) / 8.0;
-  float swirl = 0.7 + 0.3 * sin(atan(d.y, d.x + 0.0001) * 3.0 - layerB.y * ${cycles(115)});
-  return layerB.w * 0.1 * exp(-x * x) * swirl;
+
+// Rotación de la maqueta (GLSL rot(a) * v).
+float2 rotm(float2 v, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return float2(c * v.x + s * v.y, c * v.y - s * v.x);
 }
 
-// Escena interina: la nebulosa tenue con un núcleo.
+// Ruido de valor con el hash de la app (el de la maqueta con sin pierde precisión en el celular).
+float vnoise(float2 p) {
+  float2 i = floor(p);
+  float2 f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + float2(1.0, 0.0)), f.x),
+    mix(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Una galaxia chica: bulbo y halo, aplastada por su inclinación.
+float smallGal(float2 d, float a, float size, float incl) {
+  d = rotm(d, a);
+  d.y /= incl;
+  float r = length(d) / size;
+  return 0.95 * exp(-r * r * 5.0) + 0.5 * exp(-r * 1.9);
+}
+
+// Estrellas sueltas de una celda del píxel deep: dens ajusta la cantidad al tamaño del píxel (con
+// píxeles más chicos el cielo no se llena más). Cada una titila con su propio ritmo entero.
+float deepStars(float2 c, float dens) {
+  float s = hash21(floor(c));
+  float q = 1.0 - 0.009 * dens;
+  return s > q ? 0.35 + 0.35 * sin(tw(115.0 + floor(fract(s * 977.0) * 96.0)) + s * 900.0) : 0.0;
+}
+
+// Tinte de la escena (cunas rosas de los brazos): lo lee main.
+float tint = 0.0;
+
+// La gran galaxia (escena 3): un disco de tres capas de altura visto por una cámara, con franja de
+// polvo, núcleo que tapa y es tapado, y estrellas a dos profundidades. q0: el punto en unidades de la
+// maqueta desde el centro de la escena; px: el píxel deep. feat, boost, bp: rasgos, ×2 y sus pulsos
+// (halo y tamaño del disco, galaxias enanas, núcleo, destellos de kilonova).
+float galactic(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E) {
+  float sway = deepA.z;
+  float dist = mix(6.0, 142.0, E);
+  float el = mix(0.06, 0.40, E) + 0.035 * sin(tw(42.0)) * E * sway;
+  float roll = 0.42 + 0.02 * sin(tw(32.0)) * sway;
+  float2 s0 = rotm(q0, roll);
+  float3 fw = float3(0.0, -sin(el), cos(el));
+  float3 uu = float3(0.0, cos(el), sin(el));
+  float3 ro = -fw * dist;
+  float3 rd = fw * 142.0 + float3(s0.x, 0.0, 0.0) - uu * s0.y;
+  float2 drift = 3.8 * float2(cos(tw(1.0)), sin(tw(1.0)));
+  float v = 0.045 + 0.07 * vnoise((q0 + float2(54.0, 74.0)) * 0.04 + drift);
+  float tr = 1.0;
+  float op = 0.0;
+  float zP = 100000.0;
+  float dk = 0.0;
+  // darkHalo: el disco crece; su ×2, un poco más.
+  float size = 0.88 + 0.14 * feat.x + 0.05 * boost.x;
+  float arms = 0.0;
+  for (int i = 0; i < 3; ++i) {
+    float lay = 1.0 - float(i);
+    float T = (lay * 1.7 - ro.y) / rd.y;
+    if (T > 0.0) {
+      float3 P = ro + rd * T;
+      float2 q = P.xz / size;
+      float r = length(q);
+      if (r < 92.0) {
+        float z = T * 142.0;
+        float2 sq = rotm(q, -tw(13.0));
+        float ph = 2.0 * atan(q.y, q.x + 0.001) - 4.6 * log(max(r, 1.0) / 6.0) + tw(48.0);
+        float cs = 0.5 + 0.5 * cos(ph);
+        float arm = pow(cs, 2.5) * smoothstep(7.0, 15.0, r);
+        float n = vnoise(sq * 0.13 + lay * 0.6) * vnoise(sq * 0.31 + 9.0);
+        float fine = vnoise(sq * 0.85 + lay * 3.0);
+        float edge = smoothstep(64.0, 42.0, r);
+        float fade = smoothstep(3.0, 16.0, z);
+        float clump = 0.35 + 1.7 * n + 0.5 * fine * fine;
+        float shape = mix(0.62, 0.30 + 1.15 * arm, arms);
+        float thin = lay * lay > 0.5 ? 0.72 * step(0.16, arm * n * 2.0) : 1.0;
+        dk += tr * 0.5 * exp(-r / 36.0) * clump * shape * edge * fade * thin;
+        if (i == 1) {
+          float lane = pow(0.5 + 0.5 * cos(ph + 1.15), 3.0) * smoothstep(8.0, 16.0, r) * edge
+            * smoothstep(0.25, 0.6, fine * 0.6 + n * 0.9);
+          tr *= 1.0 - 0.72 * lane * fade;
+          zP = z;
+          op = edge * (0.35 + 0.4 * arm) * fade;
+          float kn = arms * smoothstep(0.55, 0.9, arm) * smoothstep(0.62, 0.76, vnoise(sq * 0.22 + 31.0))
+            * smoothstep(56.0, 40.0, r) * fade;
+          tint = max(tint, kn);
+          dk += 0.3 * kn;
+          // rProcess: el polvo dorado brilla sobre las crestas del disco, girando con él.
+          if (layerB.w > 0.0 && abs(layerB.x - 3.0) < 0.5) {
+            dk += layerB.w * 0.16 * smoothstep(0.6, 0.95, cs) * smoothstep(10.0, 18.0, r) * edge
+              * smoothstep(0.45, 0.8, fine) * fade;
+          }
+          // neutronMerger: destellos de kilonova sobre el plano del disco (uno, dos o tres según el
+          // rasgo), que suben en medio segundo y se apagan en uno y medio, sin parpadeo.
+          for (int k = 0; k < 3; ++k) {
+            float fk = float(k);
+            float on = clamp(feat.w * 3.0 - fk, 0.0, 1.0);
+            if (on > 0.0) {
+              float per = 8.0 + 2.0 * fk;
+              float c = deepA.y / per;
+              float cyc = floor(c);
+              float u = fract(c) * per;
+              float rad = 12.0 + 30.0 * hash21(float2(cyc, fk + 3.0));
+              float ang = 6.2832 * hash21(float2(cyc, fk + 7.0));
+              float2 kd = q - rad * float2(cos(ang), sin(ang));
+              float env = smoothstep(0.0, 0.5, u) * exp(-max(u - 0.5, 0.0) / 0.6);
+              dk += on * env * (0.55 + 0.35 * boost.w) * exp(-dot(kd, kd) / 7.0) * fade;
+            }
+          }
+        }
+      }
+    }
+  }
+  // Núcleo: una bola de luz; el polvo de adelante la cruza y ella tapa el disco de atrás. galaxyMerger
+  // lo agranda y lo enciende.
+  float3 rn = normalize(rd * float3(1.0, 1.5, 1.0));
+  float3 o2 = ro * float3(1.0, 1.5, 1.0);
+  float b = length(cross(o2, rn));
+  float coreSize = 46.0 * (0.8 + 0.3 * feat.z + 0.1 * boost.z);
+  float core = exp(-b * b / coreSize) + 0.35 * exp(-b / 9.0);
+  float front = step(zP, dist);
+  float coreGain = 0.92 * (0.85 + 0.2 * feat.z + 0.1 * boost.z + 0.5 * bp.z);
+  v += dk * (1.0 - 0.55 * core * (1.0 - front)) + coreGain * core * mix(1.0, tr * 0.9 + 0.1, front);
+  // darkHalo: un halo ancho y tenue alrededor de todo.
+  v += (0.06 * feat.x + 0.05 * boost.x + 0.3 * bp.x) * exp(-b / 40.0);
+  // Estrellas en dos profundidades: las de adelante se corren más con el vaivén.
+  float dp = 4.0 * deepA.x;
+  float2 sh = float2(66.8 * cos(tw(1.0)), 9.0 * sin(tw(42.0))) * (4.0 / dp) * sway;
+  float bg = deepStars(px + floor(sh * 0.25), dp * dp / 16.0) * 0.8
+    + deepStars(px + 400.0 + floor(sh), dp * dp / 52.0) * 1.3;
+  float clear = (1.0 - min(1.0, op * 1.5));
+  v += bg * clear * step(0.12, 1.0 - core);
+  // dwarfGalaxy: galaxias enanas lejanas, detrás del disco (hasta seis, según el rasgo).
+  float dwarfs = feat.y + 0.3 * boost.y;
+  for (int k = 0; k < 6; ++k) {
+    float fk = float(k);
+    float on = clamp(dwarfs * 6.0 - fk, 0.0, 1.0);
+    if (on > 0.0) {
+      float2 c = float2(hash21(float2(fk, 1.0)) * 100.0 - 50.0, hash21(float2(fk, 2.0)) * 140.0 - 70.0);
+      float z = hash21(float2(fk, 3.0));
+      float g = smallGal(q0 - c, hash21(float2(fk, 5.0)) * 3.14 + tw(6.0), 2.0 + z * z * 5.0,
+        0.28 + 0.6 * hash21(float2(fk, 7.0)));
+      v += on * (0.22 + 0.3 * z) * g * clear * (0.8 + 0.8 * bp.y);
+    }
+  }
+  return v;
+}
+
+// Escena interina de las eras que todavía no tienen la suya: la nebulosa tenue con un núcleo.
 float interimField(float2 cell) {
   float r = length(cell + 0.5 - center) / width;
   return nebula(cell, phase) * 0.45 + max(0.0, 0.5 - r * 2.2);
 }
 
-// El fondo de la escena id en la celda de mundo cell0 (puede tener fracción).
-float deepValue(float id, float f, float2 cell0) {
+// El fondo de la escena id en la celda de mundo cell0 (puede tener fracción); px es el píxel deep.
+// Los rasgos y los ×2 son los de la escena actual o, si id es la de la que viene, los de antes.
+float deepValue(float id, float f, float2 cell0, float2 px) {
+  tint = 0.0;
   float2 cell = cell0;
   if (crunchA.x > 0.0 || crunchA.y > 0.0) cell = crunchWarp(cell0);
   float ring = fxA.z > 0.0 ? coolingRing(cell0) : 0.0;
-  float v = interimField(cell);
+  bool current = abs(id - scene) < 0.5;
+  float4 feat = current ? featA : featB;
+  float4 boost = current ? boostA : boostB;
+  float4 bp = current ? boostP : float4(0.0);
+  float v;
+  if (id < 3.5) {
+    v = galactic((cell + 0.5 - center) * (108.0 / width), px, feat, boost, bp, deepA.w);
+  } else {
+    v = interimField(cell);
+  }
   v = v * (1.0 - crunch * 0.6) + heat * 0.12 + glow;
   if (abs(id - layerB.x) < 0.5) {
-    float g = kiloLight(cell + 0.5, pulseA) + kiloLight(cell + 0.5, pulseB);
-    if (layerB.w > 0.0) g += goldLight(cell + 0.5);
-    v += g * (1.0 - crunch);
+    v += (kiloLight(cell + 0.5, pulseA) + kiloLight(cell + 0.5, pulseB)) * (1.0 - crunch);
   }
   float phenDark = 1.0;
   float phenGlow = 0.0;
@@ -93,7 +245,7 @@ half4 main(float2 coord) {
   if (old && fromScene < ${CLEAR_OLD_SCENE + 0.5}) return half4(0.0);
   // La celda de mundo de este píxel (con el temblor del crunch, en celdas de mundo).
   float2 cell = (px + 0.5) * deepA.x - 0.5 - bangB;
-  float v = old ? deepValue(fromScene, fromFog, cell) : deepValue(scene, fog, cell);
+  float v = old ? deepValue(fromScene, fromFog, cell, px) : deepValue(scene, fog, cell, px);
   float scaled = v * 5.99;
   float level = floor(scaled);
   if (fract(scaled) > threshold) level += 1.0;
@@ -101,6 +253,10 @@ half4 main(float2 coord) {
   float3 color = old ? fromPalette[0] : palette[0];
   for (int i = 1; i < 6; ++i) {
     if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
+  }
+  // Las cunas rosas de los brazos (nunca sobre un fenómeno).
+  if (tint > threshold && tint * clearOfPhenomena(cell + 0.5) > threshold) {
+    color = level > 3.5 ? float3(1.0, 0.66, 0.78) : float3(0.82, 0.28, 0.52);
   }
   if (crunchA.z > 0.0) {
     color = mix(color, float3(1.0, 0.28, 0.14) * (0.2 + 0.8 * level / 5.0), crunchA.z * 0.45);
