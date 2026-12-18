@@ -1002,7 +1002,8 @@
       "medium": "Media",
       "low": "Baja"
     },
-    "qualityHint": "En automática, el juego mide unos segundos al empezar y baja la calidad si nota que va lento."
+    "qualityHint": "En automática, el juego mide unos segundos al empezar y baja la calidad si nota que va lento.",
+    "sceneMeter": "Medir escenas"
   },
   "tutorial": {
     "tap": "Tocá el universo para generar energía",
@@ -1037,7 +1038,18 @@
     "close": "Salir",
     "tapArea": "Tocar el cosmos",
     "cardAmount": "x{{value}}",
-    "buy": "Comprar"
+    "buy": "Comprar",
+    "meter": {
+      "eraA11y": "Escena a medir",
+      "qualityA11y": "Calidad a medir",
+      "result": "p95 {{p95}} ms · lentos {{percent}} % · {{frames}} cuadros",
+      "waiting": "Midiendo…",
+      "program": {
+        "deep": "Programa de las eras nuevas",
+        "classic": "Programa clásico"
+      },
+      "close": "Terminar la medición"
+    }
   },
   "errorBoundary": {
     "title": "Algo salió mal",
