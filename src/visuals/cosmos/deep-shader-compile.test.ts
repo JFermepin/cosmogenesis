@@ -400,3 +400,160 @@ describe('the galactic scene', () => {
     ]);
   });
 });
+
+describe('the solar scene', () => {
+  const W = 60;
+  const at = (time: number, set: (u: number[]) => void = () => {}) => {
+    const u = uniforms('solar', W, 1);
+    u[DEEP_A_AT + 1] = time;
+    u[LAYER_UNIFORM_AT + 4] = -9;
+    set(u);
+    return draw(deep!, u, W);
+  };
+  const differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
+  /** Píxeles de un color (con 1 de margen por canal). */
+  const count = (px: number[], rgb: number[]) => {
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (rgb.every((c, k) => Math.abs(px[i + k] - c) <= 1)) n++;
+    }
+    return n;
+  };
+  const level = (k: number) =>
+    paletteOf('solar')
+      .slice(k * 3, k * 3 + 3)
+      .map((c) => Math.round(c * 255));
+  /** Píxeles que no son de la paleta: los de algún tinte. */
+  const tinted = (px: number[]) => {
+    const pal = [0, 1, 2, 3, 4, 5].map(level);
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (!pal.some((p) => p.every((c, k) => Math.abs(px[i + k] - c) <= 1))) n++;
+    }
+    return n;
+  };
+  /** Con las mejoras con identidad (x Júpiter, y granos, z cinturón) y la órbita de Júpiter. */
+  const own = (u: number[], x: number, y: number, z: number, orbit = 0) => {
+    u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar;
+    u[IDENTITY_UNIFORM_AT] = x;
+    u[IDENTITY_UNIFORM_AT + 1] = y;
+    u[IDENTITY_UNIFORM_AT + 2] = z;
+    u[MECH_A_AT + 1] = orbit;
+  };
+
+  it('is complete with nothing bought: the sun lit in the middle of its rings', () => {
+    const px = at(30);
+    const white = count(px, level(5));
+    expect(white).toBeGreaterThan(8);
+    expect(white).toBeLessThan((W * W) / 8);
+    // El Sol en el centro.
+    const c = lightCenter(px, W);
+    expect(Math.abs(c.x - W / 2)).toBeLessThan(3);
+    expect(Math.abs(c.y - W / 2)).toBeLessThan(3);
+    const levels = new Set<string>();
+    for (let i = 0; i < px.length; i += 4) levels.add(px.slice(i, i + 3).join());
+    expect(levels.size).toBeGreaterThanOrEqual(5);
+    expect(tinted(px)).toBe(0);
+  });
+
+  it('each generator grows its own feature', () => {
+    const none = at(30);
+    for (const k of [0, 1, 3]) {
+      expect(
+        differ(
+          none,
+          at(30, (u) => (u[FEAT_A_AT + k] = 1)),
+        ),
+      ).toBeGreaterThan(15);
+    }
+    // iceLine: escarcha clara con tinte frío en la mitad de afuera.
+    expect(tinted(at(30, (u) => (u[FEAT_A_AT + 2] = 1)))).toBeGreaterThan(5);
+  });
+
+  it('Jupiter clears its groove and moves to the outer orbit', () => {
+    const inner = at(30, (u) => own(u, 1, 0, 0, 0));
+    const outer = at(30, (u) => own(u, 1, 0, 0, 1));
+    expect(differ(at(30), inner)).toBeGreaterThan(60);
+    expect(differ(inner, outer)).toBeGreaterThan(60);
+    // Sus bandas naranjas.
+    expect(tinted(outer)).toBeGreaterThan(3);
+  });
+
+  it('the nearby supernova seeds violet grains and the split comet an icy belt', () => {
+    const grains = at(30, (u) => own(u, 0, 1, 0));
+    const belt = at(30, (u) => own(u, 0, 0, 1));
+    expect(tinted(grains)).toBeGreaterThan(10);
+    expect(tinted(belt)).toBeGreaterThan(10);
+    expect(differ(grains, belt)).toBeGreaterThan(20);
+  });
+
+  it('the identity of another scene does not touch the solar system', () => {
+    const other = at(30, (u) => {
+      own(u, 1, 1, 1, 1);
+      u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.galactic;
+    });
+    expect(other).toEqual(at(30, (u) => (u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.galactic)));
+  });
+
+  it('the camera starts inside the disk with the sun off and rises to see it from above', () => {
+    const dark = at(30, (u) => (u[DEEP_A_AT + 3] = -1));
+    const inside = at(30, (u) => (u[DEEP_A_AT + 3] = 0));
+    expect(count(dark, level(5))).toBe(0);
+    expect(count(inside, level(5))).toBeGreaterThan(5);
+    expect(differ(inside, at(30))).toBeGreaterThan(500);
+  });
+
+  /** Un cometa en (x, y) con `age` segundos de vida. */
+  const comet = (x: number, y: number, age: number) => (u: number[]) => {
+    const a = PHEN_UNIFORM_AT;
+    const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
+    u[a] = x;
+    u[a + 1] = y;
+    u[a + 2] = 1;
+    u[b] = SCENE_IDS.solar;
+    u[b + 1] = 4;
+    u[b + 2] = 4;
+    u[b + 3] = age;
+  };
+
+  it('draws the comet in light blue, falling towards the sun as it ages', () => {
+    const early = at(30, comet(12, 12, 0));
+    const late = at(30, comet(12, 12, 10));
+    expect(tinted(early)).toBeGreaterThan(5);
+    const blue = (px: number[]) => {
+      let sx = 0;
+      let sy = 0;
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i + 2] > px[i] + 30) {
+          sx += (i / 4) % W;
+          sy += Math.floor(i / 4 / W);
+          n++;
+        }
+      }
+      return { x: sx / n, y: sy / n };
+    };
+    const a = blue(early);
+    const b = blue(late);
+    // Más cerca del Sol (el centro) al final.
+    expect(Math.hypot(b.x - W / 2, b.y - W / 2)).toBeLessThan(
+      Math.hypot(a.x - W / 2, a.y - W / 2) - 3,
+    );
+  });
+
+  it('the comet tail points away from the sun', () => {
+    const px = at(30, comet(15, 15, 5));
+    // La cola queda del lado de afuera (arriba a la izquierda), no hacia el Sol.
+    const blueAt = (x: number, y: number) => {
+      const i = (y * W + x) * 4;
+      return px[i + 2] > px[i] + 30;
+    };
+    let outward = 0;
+    let inward = 0;
+    for (let k = 3; k <= 8; k++) {
+      if (blueAt(15 - k, 15 - k)) outward++;
+      if (blueAt(15 + k, 15 + k)) inward++;
+    }
+    expect(outward).toBeGreaterThan(inward);
+  });
+});

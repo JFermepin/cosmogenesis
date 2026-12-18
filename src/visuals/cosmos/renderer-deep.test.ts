@@ -77,14 +77,15 @@ function harness(withDeep = true) {
     );
     return { classic: [...classic], deep: [...deep] };
   };
-  /** Encola la secuencia `galaxy` como lo hace el director (el evento llega antes que la era nueva). */
-  const startGalaxy = () => {
+  /** Encola una secuencia como lo hace el director (el evento llega antes que la era nueva). */
+  const start = (kind: 'galaxy' | 'dawn') => {
     queue.items.push({
       id: queue.nextId++,
-      event: { type: 'sequence', kind: 'galaxy', durationMs: 4400 },
+      event: { type: 'sequence', kind, durationMs: 4400 },
     });
   };
-  return { r, frame, startGalaxy };
+  const startGalaxy = () => start('galaxy');
+  return { r, frame, start, startGalaxy };
 }
 
 describe('the renderer with two background programs', () => {
@@ -243,6 +244,48 @@ describe('the renderer with two background programs', () => {
       expect(h.r.k).toBe(0);
       expect(f.deep[0][CRUNCH_UNIFORM_AT + 1]).toBe(0);
       expect(f.deep[0][DEEP_A_AT + 3]).toBe(1);
+    });
+  });
+
+  describe('the dawn transition', () => {
+    const until = (h: ReturnType<typeof harness>, ms: number) => {
+      let f = h.frame('solar');
+      while (h.r.seq !== null && h.r.seq.t * 1000 < ms) f = h.frame('solar');
+      return f;
+    };
+
+    it('dives into the frozen galaxy and goes dark', () => {
+      const h = harness();
+      h.frame('galactic');
+      h.start('dawn');
+      const f = until(h, 900);
+      expect(f.classic).toHaveLength(0);
+      const u = f.deep[0];
+      expect(u[6]).toBe(SCENE_IDS.galactic);
+      expect(u[DEEP_A_AT + 3]).toBeLessThan(0.6);
+      expect(u[FX_UNIFORM_AT + 3]).toBeGreaterThan(0.5);
+    });
+
+    it('then shows the solar disk from inside with the sun off, in the dark', () => {
+      const h = harness();
+      h.frame('galactic');
+      h.start('dawn');
+      const u = until(h, 1050).deep[0];
+      expect(u[6]).toBe(SCENE_IDS.solar);
+      expect(u[DEEP_A_AT + 3]).toBeLessThan(0);
+      expect(u[FX_UNIFORM_AT + 3]).toBe(1);
+    });
+
+    it('ends on the solar disk seen from above, with nothing of the transition left', () => {
+      const h = harness();
+      h.frame('galactic');
+      h.start('dawn');
+      until(h, 4400);
+      const u = h.frame('solar').deep[0];
+      expect(u[6]).toBe(SCENE_IDS.solar);
+      expect(u[DEEP_A_AT + 3]).toBe(1);
+      expect(u[FX_UNIFORM_AT + 3]).toBe(0);
+      expect(u[10]).toBe(1);
     });
   });
 

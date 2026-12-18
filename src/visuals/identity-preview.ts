@@ -185,6 +185,13 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
     at(PREVIEW_REACTION_END_MS, finish);
     return;
   }
+  if (effect.type === 'orbit') {
+    // Mover la órbita: Júpiter va afuera y vuelve adentro.
+    at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, orbitOuter: true } }));
+    at(PREVIEW_CAUGHT_MS + 2000, () => patch({ mechanics: NO_MECHANICS }));
+    at(PREVIEW_REACTION_END_MS, finish);
+    return;
+  }
   if (!reacts) {
     at(PREVIEW_STILL_END_MS, finish);
     return;

@@ -4,7 +4,13 @@
  * deterministas.
  */
 import { PHENOMENON_SLOTS } from '@/engine';
-import { PHENOMENON_KIND, PHENOMENON_RADIUS_DP, phenomenonOnScene } from '../../phenomenon-spot';
+import {
+  PHENOMENON_DRIFT_SECONDS,
+  PHENOMENON_KIND,
+  PHENOMENON_RADIUS_DP,
+  phenomenonMoves,
+  phenomenonOnScene,
+} from '../../phenomenon-spot';
 import { PHEN_LANES, PHEN_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
 import type { SceneInput, ScenePhenomenon } from '../types';
 
@@ -211,13 +217,15 @@ export function fillPhenomenonUniforms(
       if (life > 0) {
         const a = phenLaneAt(at, slot);
         const bt = phenLaneBt(at, slot);
+        const kind = PHENOMENON_KIND[p.era];
         u[a] = geo.zx + p.x * geo.zw;
         u[a + 1] = geo.zy + p.y * geo.zh;
         u[a + 2] = life;
         u[bt] = SCENE_IDS[scene.era];
-        u[bt + 1] = PHENOMENON_KIND[p.era];
+        u[bt + 1] = kind;
         u[bt + 2] = radius;
-        u[bt + 3] = rm ? 0 : age;
+        // Con movimiento reducido no respira; el que se mueve queda quieto en su lugar (media vida).
+        u[bt + 3] = rm ? (phenomenonMoves(kind) ? PHENOMENON_DRIFT_SECONDS / 2 : 0) : age;
       }
     }
     const burstAge = time - track.burstAt;

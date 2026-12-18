@@ -40,8 +40,8 @@ describe('identity preview', () => {
   });
 
   it('there is one per upgrade with identity, and all of them have a layer', () => {
-    // Las nueve de las eras viejas y las tres de la galáctica.
-    expect(IDENTITY_UPGRADE_IDS).toHaveLength(12);
+    // Las nueve de las eras viejas y las tres de la galáctica y de la solar.
+    expect(IDENTITY_UPGRADE_IDS).toHaveLength(15);
     for (const id of IDENTITY_UPGRADE_IDS) expect(SCENE_LAYERS[id]?.era).toBe(UPGRADES[id].era);
   });
 
@@ -76,6 +76,17 @@ describe('identity preview', () => {
     jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
     expect(scene()?.mechanics.merges).toBe(1);
     expect(caught(deps)).toEqual([]);
+    jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
+    expect(scene()).toBeNull();
+  });
+
+  it('Jupiter migration moves the orbit out and back in while it runs', () => {
+    startIdentityPreview('jupiterMigration', makeDeps());
+    expect(scene()?.mechanics.orbitOuter).toBe(false);
+    jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
+    expect(scene()?.mechanics.orbitOuter).toBe(true);
+    jest.advanceTimersByTime(PREVIEW_CAUGHT_MS);
+    expect(scene()?.mechanics.orbitOuter).toBe(false);
     jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
     expect(scene()).toBeNull();
   });

@@ -53,6 +53,11 @@ export const FEATURE_SPOTS: Readonly<Partial<Record<GeneratorId, Point>>> = {
   dwarfGalaxy: { x: 0.8, y: 0.2 },
   galaxyMerger: { x: 0.5, y: 0.47 },
   neutronMerger: { x: 0.68, y: 0.6 },
+  // Solar: el polvo del disco, un anillo con grumos, la mitad de afuera, un surco.
+  solarNebula: { x: 0.38, y: 0.6 },
+  accretion: { x: 0.7, y: 0.44 },
+  iceLine: { x: 0.15, y: 0.42 },
+  planetEmbryo: { x: 0.6, y: 0.36 },
 };
 
 /** El punto del rasgo del generador (el centro de la zona si la era todavía no lo tiene). */

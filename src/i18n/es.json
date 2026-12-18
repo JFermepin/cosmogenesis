@@ -980,7 +980,8 @@
       "phenomenonSeveral": "Fenómenos: varios a la vez",
       "upgrade": "Mejora: {{name}}",
       "galaxy": "La gran galaxia",
-      "lens": "Lente gravitatoria"
+      "lens": "Lente gravitatoria",
+      "dawn": "El amanecer del Sol"
     },
     "devIntro": {
       "prologue": "Intro: prólogo (en un universo nuevo)",

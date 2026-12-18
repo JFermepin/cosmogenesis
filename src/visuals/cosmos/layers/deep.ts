@@ -9,6 +9,7 @@ import { SCENE_LAYERS } from '../../scene-layers';
 import {
   DEEP_B_AT,
   MECH_A_AT,
+  MECH_B_AT,
   BOOST_A_AT,
   BOOST_B_AT,
   BOOST_P_AT,
@@ -31,6 +32,8 @@ export const DEEP_SLOTS = 4;
 export const MERGE_SECONDS = 9;
 /** Satélites que orbitan la galaxia (siempre tres: el que cae reaparece). */
 export const SATELLITES = 3;
+/** Segundos que tarda Júpiter en pasar de una órbita a la otra. */
+export const ORBIT_TRAVEL_SECONDS = 2;
 
 export interface DeepTrack {
   era: EraId | null;
@@ -45,6 +48,9 @@ export interface DeepTrack {
   /** Fusiones vistas (-1 = todavía ninguna lectura) y cuándo empezó la última. */
   merges: number;
   mergeAt: number;
+  /** Dónde se ve Júpiter (0 adentro, 1 afuera; -1 = todavía ninguna lectura) y dónde estaba en la era anterior. */
+  orbit: number;
+  prevOrbit: number;
 }
 
 export function createDeepTrack(): DeepTrack {
@@ -59,6 +65,8 @@ export function createDeepTrack(): DeepTrack {
     lastTime: 0,
     merges: -1,
     mergeAt: -1e9,
+    orbit: -1,
+    prevOrbit: 0,
   };
 }
 
@@ -110,6 +118,8 @@ export function fillDeepUniforms(
     }
     k.era = scene.era;
     k.lastTime = t;
+    k.prevOrbit = Math.max(k.orbit, 0);
+    k.orbit = -1;
   }
   // Fusionar: el satélite de turno cae sobre el núcleo. Una carga o un cambio de era no la dispara.
   const merges = scene.mechanics.merges;
@@ -122,6 +132,16 @@ export function fillDeepUniforms(
   if (!rm && lensAge > 0 && lensAge < LENS_SECONDS) d[DEEP_B_AT] = lensAge;
   const dt = Math.max(0, t - k.lastTime);
   k.lastTime = t;
+  // Júpiter viaja a la órbita elegida; al cargar (o con movimiento reducido) ya está ahí.
+  const orbitTo = scene.mechanics.orbitOuter ? 1 : 0;
+  if (k.orbit < 0 || rm) k.orbit = orbitTo;
+  else {
+    const step = dt / ORBIT_TRAVEL_SECONDS;
+    k.orbit =
+      Math.abs(orbitTo - k.orbit) <= step ? orbitTo : k.orbit + Math.sign(orbitTo - k.orbit) * step;
+  }
+  d[MECH_A_AT + 1] = k.orbit;
+  d[MECH_B_AT + 1] = k.prevOrbit;
   for (let i = 0; i < DEEP_SLOTS; i++) {
     // Una compra en vuelo no hace crecer el rasgo hasta que el proyectil llega.
     if (i < gens.length && !isHiddenId(r, featureId(gens[i]))) {

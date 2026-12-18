@@ -8,6 +8,9 @@ import {
   PHENOMENON_HIT_DP,
   PHENOMENON_KIND,
   PHENOMENON_RADIUS_DP,
+  PHENOMENON_DRIFT_SECONDS,
+  phenomenonDrift,
+  phenomenonMoves,
   phenomenonOnScene,
   phenomenonSeed,
   phenomenonSpot,
@@ -16,10 +19,25 @@ import {
 describe('phenomenon-spot', () => {
   it('every era has phenomena with a visual kind the shader draws', () => {
     expect(PHENOMENON_ERAS).toEqual(ERA_IDS);
-    for (const era of ERA_IDS) expect([0, 1, 2, 3]).toContain(PHENOMENON_KIND[era]);
-    // La galáctica tiene el suyo: el cuásar.
+    for (const era of ERA_IDS) expect([0, 1, 2, 3, 4]).toContain(PHENOMENON_KIND[era]);
+    // La galáctica tiene el suyo, el cuásar; la solar, el cometa.
     expect(PHENOMENON_KIND.galactic).toBe(3);
+    expect(PHENOMENON_KIND.solar).toBe(4);
     expect(new Set(ERA_IDS.slice(0, 3).map((era) => PHENOMENON_KIND[era])).size).toBe(3);
+  });
+
+  it('the comet falls towards the centre along at most 90 dp, centred on its spot, inside the touch radius', () => {
+    expect(phenomenonMoves(PHENOMENON_KIND.solar)).toBe(true);
+    expect(phenomenonMoves(PHENOMENON_KIND.galactic)).toBe(false);
+    expect(phenomenonDrift(PHENOMENON_KIND.galactic, 3)).toBe(0);
+    const comet = PHENOMENON_KIND.solar;
+    const start = phenomenonDrift(comet, 0) * PHENOMENON_RADIUS_DP;
+    const end = phenomenonDrift(comet, PHENOMENON_DRIFT_SECONDS) * PHENOMENON_RADIUS_DP;
+    expect(end - start).toBeLessThanOrEqual(90);
+    expect(start).toBeCloseTo(-end);
+    expect(Math.max(-start, end)).toBeLessThan(PHENOMENON_HIT_DP);
+    expect(phenomenonDrift(comet, PHENOMENON_DRIFT_SECONDS / 2)).toBe(0);
+    expect(phenomenonDrift(comet, 99)).toBe(phenomenonDrift(comet, PHENOMENON_DRIFT_SECONDS));
   });
 
   it('touches generously: the hit radius is at least 48 dp and wider than the drawn glow', () => {

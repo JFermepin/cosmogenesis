@@ -42,6 +42,10 @@ export type LayerKind =
   | 'satellites'
   | 'spiralArms'
   | 'jet'
+  // Solar
+  | 'jupiter'
+  | 'radioGrains'
+  | 'iceBelt'
   // Eras nuevas: los ×2 refuerzan el rasgo de su generador (ver `slot`).
   | 'boost';
 
@@ -73,6 +77,9 @@ export const LAYER_KINDS: readonly LayerKind[] = [
   'satellites',
   'spiralArms',
   'jet',
+  'jupiter',
+  'radioGrains',
+  'iceBelt',
   'boost',
 ];
 
@@ -134,6 +141,9 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
   stickyDust: { kind: 'boost', era: 'solar', cap: 1, slot: 1 },
   frozenGrains: { kind: 'boost', era: 'solar', cap: 1, slot: 2 },
   runawayGrowth: { kind: 'boost', era: 'solar', cap: 1, slot: 3 },
+  jupiterMigration: { kind: 'jupiter', era: 'solar', cap: 1 },
+  nearbySupernova: { kind: 'radioGrains', era: 'solar', cap: 1 },
+  splitComet: { kind: 'iceBelt', era: 'solar', cap: 1 },
   lateAccretion: { kind: 'boost', era: 'planet', cap: 1, slot: 0 },
   ironCatastrophe: { kind: 'boost', era: 'planet', cap: 1, slot: 1 },
   graniteRoots: { kind: 'boost', era: 'planet', cap: 1, slot: 2 },

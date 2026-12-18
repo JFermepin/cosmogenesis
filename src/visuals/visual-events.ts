@@ -18,6 +18,8 @@ export type SequenceKind =
   | 'disk'
   /** Estelar → galáctica: las estrellas se juntan en un punto de luz, que es el núcleo de la galaxia. */
   | 'galaxy'
+  /** Galáctica → solar: se entra al disco, el Sol se enciende y la cámara sube. */
+  | 'dawn'
   /** Big Crunch: el universo cae en espiral a un punto y queda el silencio. */
   | 'crunch';
 

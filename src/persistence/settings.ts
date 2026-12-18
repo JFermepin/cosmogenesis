@@ -37,6 +37,7 @@ export const SEEN_ANIMATIONS = [
   'cooling',
   'darkAges',
   'galaxy',
+  'dawn',
   'disk',
   'crunch',
 ] as const;

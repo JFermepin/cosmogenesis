@@ -27,8 +27,9 @@ export const PALETTES: Readonly<Record<EraId, Palette>> = {
     '#e87aa8',
     '#ffe9b0',
   ],
+  // La de la maqueta solar: marrón y dorado.
+  solar: ['#0b0a0a', '#2a2019', '#5c4426', '#a07834', '#eabc4c', '#fff6d2', '#9ae4ff', '#fff1c4'],
   // Provisorias hasta sus escenas (parte 2 del frente 5).
-  solar: ['#0b0705', '#21140c', '#432a17', '#7a5228', '#c08a3e', '#ffd98a', '#9ae4ff', '#fff1c4'],
   planet: ['#0a0604', '#1e0c0a', '#3a1610', '#64241a', '#a8402c', '#e5734f', '#3fe0d0', '#ffd23f'],
   livingEarth: [
     '#040b14',

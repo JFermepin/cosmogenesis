@@ -3,6 +3,7 @@ import {
   coolingSpec,
   crunchSpec,
   darkAgesSpec,
+  dawnSpec,
   diskSpec,
   galaxySpec,
   type SequenceSpec,
@@ -24,6 +25,7 @@ export const DEV_PREVIEWS: readonly DevPreview[] = [
   { kind: 'cooling', era: 'nucleosynthesis', spec: coolingSpec },
   { kind: 'darkAges', era: 'stellar', spec: darkAgesSpec },
   { kind: 'galaxy', era: 'galactic', spec: galaxySpec },
+  { kind: 'dawn', era: 'solar', spec: dawnSpec },
   { kind: 'disk', era: 'planet', spec: diskSpec },
   // Solo visual: no hay crunch en la partida, el universo vuelve a la vista al terminar.
   { kind: 'crunch', era: 'quantum', spec: (_era, reduceMotion) => crunchSpec(reduceMotion) },

@@ -283,18 +283,21 @@ export function fillIdentityUniforms(
       case 'furnaceCurrents':
       case 'litGas':
       case 'satellites':
+      case 'jupiter':
         slot = 0;
         break;
       case 'setMatter':
       case 'antimatterIslands':
       case 'remnants':
       case 'spiralArms':
+      case 'radioGrains':
         slot = 1;
         break;
       case 'vacuumPores':
       case 'embers':
       case 'starClusters':
       case 'jet':
+      case 'iceBelt':
         slot = 2;
         break;
     }
