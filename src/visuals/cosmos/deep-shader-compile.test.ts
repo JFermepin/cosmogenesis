@@ -1,0 +1,205 @@
+/**
+ * @jest-environment node
+ */
+// El programa de las eras nuevas compilado por Skia (CanvasKit), como el clásico en
+// `scene-shader-compile.test.ts`: sus uniformes, la escala del píxel y la disolución entre programas.
+import path from 'path';
+import type { CanvasKit, RuntimeEffect } from 'canvaskit-wasm';
+import { PALETTES } from '../palettes';
+import { DEEP_SKSL, DEEP_TURN } from './deep-shader';
+import {
+  CLEAR_OLD_SCENE,
+  COSMOS_SKSL,
+  DEEP_A_AT,
+  DEEP_UNIFORM_COUNT,
+  DEEP_UNIFORM_ORDER,
+  LAYER_TIME_PERIOD,
+  PHEN_LANES,
+  PHEN_UNIFORM_AT,
+  SCENE_IDS,
+  UNIFORM_COUNT,
+  UNIFORM_ORDER,
+} from './scene-shader';
+import type { EraId } from '@/engine';
+
+jest.setTimeout(60_000);
+
+let ck: CanvasKit;
+let deep: RuntimeEffect | null = null;
+let classic: RuntimeEffect | null = null;
+let compileError = '';
+
+beforeAll(async () => {
+  const bin = path.join(path.dirname(require.resolve('canvaskit-wasm/package.json')), 'bin');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const init = require(path.join(bin, 'canvaskit.js')) as (opts: {
+    locateFile: (file: string) => string;
+  }) => Promise<CanvasKit>;
+  ck = await init({ locateFile: (file) => path.join(bin, file) });
+  deep = ck.RuntimeEffect.Make(DEEP_SKSL, (err) => {
+    compileError += err;
+  });
+  classic = ck.RuntimeEffect.Make(COSMOS_SKSL);
+});
+
+const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const paletteOf = (era: EraId) =>
+  (PALETTES[era] as readonly unknown[])
+    .slice(0, 6)
+    .flatMap((c) =>
+      typeof c === 'string' ? hex(c) : Array.from(c as ArrayLike<number>).slice(0, 3),
+    );
+
+/** Uniformes de una escena de `world` celdas de mundo de lado, con píxel deep de `scale` celdas. */
+function uniforms(era: EraId, world: number, scale: number, count = DEEP_UNIFORM_COUNT): number[] {
+  const u = new Array<number>(count).fill(0);
+  const palette = paletteOf(era);
+  u[0] = world;
+  u[1] = world / 2;
+  u[2] = world / 2;
+  u[3] = 1.3;
+  u[6] = SCENE_IDS[era];
+  u[7] = 0;
+  u[8] = u[6];
+  u[10] = 1;
+  for (let i = 0; i < 18; i++) {
+    u[12 + i] = palette[i];
+    u[30 + i] = palette[i];
+  }
+  for (let lane = 0; lane < PHEN_LANES; lane++) u[PHEN_UNIFORM_AT + 4 * PHEN_LANES + 4 * lane] = -9;
+  if (count === DEEP_UNIFORM_COUNT) {
+    u[DEEP_A_AT] = scale;
+    u[DEEP_A_AT + 1] = 7;
+  }
+  return u;
+}
+
+function draw(effect: RuntimeEffect, u: number[], size: number) {
+  const surface = ck.MakeSurface(size, size)!;
+  const paint = new ck.Paint();
+  const shader = effect.makeShader(u);
+  paint.setShader(shader);
+  surface.getCanvas().clear(ck.TRANSPARENT);
+  surface.getCanvas().drawPaint(paint);
+  const image = surface.makeImageSnapshot();
+  const pixels = Array.from(
+    image.readPixels(0, 0, {
+      width: size,
+      height: size,
+      colorType: ck.ColorType.RGBA_8888,
+      alphaType: ck.AlphaType.Unpremul,
+      colorSpace: ck.ColorSpace.SRGB,
+    }) as Uint8Array,
+  );
+  image.delete();
+  shader.delete();
+  paint.delete();
+  surface.delete();
+  return pixels;
+}
+
+/** Centro de la luz (promedio de las posiciones pesado por el brillo), en píxeles. */
+function lightCenter(px: number[], size: number) {
+  let sx = 0;
+  let sy = 0;
+  let sw = 0;
+  for (let i = 0; i < size * size; i++) {
+    const w = Math.max(0, px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] - 60);
+    sx += w * (i % size);
+    sy += w * Math.floor(i / size);
+    sw += w;
+  }
+  return { x: sx / sw, y: sy / sw };
+}
+
+describe('DEEP_SKSL compiled by Skia', () => {
+  it('compiles with the common uniforms followed by the deep block', () => {
+    expect(compileError).toBe('');
+    expect(deep).not.toBeNull();
+    expect(deep!.getUniformFloatCount()).toBe(DEEP_UNIFORM_COUNT);
+    const names: string[] = [];
+    for (let i = 0; i < deep!.getUniformCount(); i++) names.push(deep!.getUniformName(i));
+    expect(names).toEqual([...UNIFORM_ORDER, ...DEEP_UNIFORM_ORDER]);
+  });
+
+  it('turns tw(m) exactly m times per layer clock period', () => {
+    expect(DEEP_TURN * LAYER_TIME_PERIOD).toBeCloseTo(2 * Math.PI, 6);
+    expect(DEEP_SKSL).toContain(`deepA.y * ${DEEP_TURN.toFixed(7)} * m`);
+  });
+
+  it.each(['galactic', 'solar', 'planet', 'livingEarth'] as const)(
+    'draws the %s scene with its palette',
+    (era) => {
+      const px = draw(deep!, uniforms(era, 40, 1), 40);
+      const palette = paletteOf(era).map((c) => Math.round(c * 255));
+      for (let i = 0; i < 40 * 40; i += 37) {
+        const rgb = px.slice(i * 4, i * 4 + 3);
+        const found = [0, 1, 2, 3, 4, 5].some((k) =>
+          rgb.every((c, j) => Math.abs(c - palette[k * 3 + j]) <= 1),
+        );
+        expect(found).toBe(true);
+      }
+    },
+  );
+
+  it('maps its pixels to world cells with deepA.x (3 dp pixels over 4 dp cells)', () => {
+    // El mismo mundo de 40 celdas: con píxel de mundo (40 px) o con píxel de 3/4 de celda (53 px).
+    const coarse = lightCenter(draw(deep!, uniforms('galactic', 40, 1), 40), 40);
+    const fine = lightCenter(draw(deep!, uniforms('galactic', 40, 0.75), 53), 53);
+    // La luz queda en el mismo lugar del mundo: en píxeles finos, 4/3 más lejos del origen.
+    expect(Math.abs(fine.x * 0.75 - coarse.x)).toBeLessThan(1);
+    expect(Math.abs(fine.y * 0.75 - coarse.y)).toBeLessThan(1);
+    // Sin la escala, el mismo dibujo en 53 px quedaría corrido 1/3 (más de 4 celdas).
+    const unscaled = lightCenter(draw(deep!, uniforms('galactic', 40, 1), 53), 53);
+    expect(Math.abs(unscaled.x * 0.75 - coarse.x)).toBeGreaterThan(2);
+  });
+
+  it('dissolves between two deep scenes inside the program, each with its palette', () => {
+    const u = uniforms('solar', 40, 1);
+    u[8] = SCENE_IDS.galactic;
+    u[10] = 0.5;
+    const galactic = paletteOf('galactic');
+    for (let i = 0; i < 18; i++) u[30 + i] = galactic[i];
+    const both = draw(deep!, u, 40);
+    expect(both).not.toEqual(draw(deep!, uniforms('solar', 40, 1), 40));
+    expect(both).not.toEqual(draw(deep!, uniforms('galactic', 40, 1), 40));
+  });
+});
+
+describe('the dissolve between programs', () => {
+  /** Cuántas celdas salen transparentes y cuántas opacas. */
+  const alphas = (px: number[]) => {
+    let clear = 0;
+    let solid = 0;
+    for (let i = 3; i < px.length; i += 4) {
+      if (px[i] === 0) clear++;
+      else if (px[i] === 255) solid++;
+    }
+    return { clear, solid };
+  };
+
+  it('leaves the old cells transparent in the deep program with fromScene CLEAR_OLD_SCENE', () => {
+    const u = uniforms('galactic', 40, 1);
+    u[8] = CLEAR_OLD_SCENE;
+    u[10] = 0.5;
+    const { clear, solid } = alphas(draw(deep!, u, 40));
+    expect(clear).toBeGreaterThan(600);
+    expect(solid).toBeGreaterThan(600);
+    expect(clear + solid).toBe(1600);
+  });
+
+  it('leaves the old cells transparent in the classic program too', () => {
+    const u = uniforms('stellar', 40, 1, UNIFORM_COUNT);
+    u[8] = CLEAR_OLD_SCENE;
+    u[10] = 0.5;
+    const { clear, solid } = alphas(draw(classic!, u, 40));
+    expect(clear).toBeGreaterThan(600);
+    expect(solid).toBeGreaterThan(600);
+  });
+
+  it('is fully opaque once the dissolve ends', () => {
+    const u = uniforms('galactic', 40, 1);
+    u[8] = CLEAR_OLD_SCENE;
+    expect(alphas(draw(deep!, u, 40)).solid).toBe(1600);
+  });
+});

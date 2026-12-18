@@ -150,9 +150,15 @@ import {
   type PhenomenonTrack,
 } from './layers/phenomenon';
 import { PHENOMENON_KIND } from '../phenomenon-spot';
+import { DEEP_SKSL } from './deep-shader';
 import {
   BANG_UNIFORM_AT,
+  CLEAR_OLD_SCENE,
   COSMOS_SKSL,
+  DEEP_A_AT,
+  DEEP_UNIFORM_COUNT,
+  LAYER_TIME_PERIOD,
+  isDeepScene,
   CRUNCH_UNIFORM_AT,
   FRONT_UNIFORM_AT,
   DISK_UNIFORM_AT,
@@ -163,6 +169,10 @@ import {
   SCENE_IDS,
   UNIFORM_COUNT,
 } from './scene-shader';
+/** Qué imagen del fondo se dibuja: ninguna, la del programa clásico o la del de las eras nuevas. */
+const BG_NONE = -1;
+const BG_CLASSIC = 0;
+const BG_DEEP = 1;
 import {
   FOG_WINDOW_SECONDS,
   HITSTOP_SECONDS,
@@ -302,6 +312,26 @@ export interface ActiveSequence {
 
 export interface CosmosRenderer {
   effect: SkRuntimeEffect;
+  /** Programa de las eras nuevas: se compila la primera vez que hace falta (ver `ensureDeep`). */
+  deepEffect: SkRuntimeEffect | null;
+  /** Uniformes del programa deep: los comunes (copiados de `uniforms`) más el bloque deep. */
+  deepUniforms: number[];
+  deepSurface: SkSurface | null;
+  deepCanvas: SkCanvas | null;
+  deepWidth: number;
+  deepHeight: number;
+  /** Píxel (dp) del programa deep, según la calidad gráfica; el clásico usa `cell`. */
+  deepCell: number;
+  deepImage: SkImage | null;
+  /** Imagen del fondo de arriba y la de abajo (disolución entre programas): `BG_*`. */
+  bgTop: number;
+  bgUnder: number;
+  /** Tamaño de la vista en dp (para la superficie deep). */
+  viewWidth: number;
+  viewHeight: number;
+  clearColor: SkColor;
+  /** Paleta guardada mientras se dibuja la escena vieja de una disolución entre programas. */
+  paletteSave: number[];
   recorder: SkPictureRecorder;
   shaderPaint: SkPaint;
   pointPaint: SkPaint;
@@ -453,8 +483,24 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
   pointPaint.setStrokeCap(StrokeCap.Square);
   const dimPaint = Skia.Paint();
   dimPaint.setColor(Skia.Color(`rgba(0, 0, 0, ${DIM_ALPHA})`));
+  const deepUniforms: number[] = [];
+  for (let i = 0; i < DEEP_UNIFORM_COUNT; i++) deepUniforms.push(0);
   return {
     effect,
+    deepEffect: null,
+    deepUniforms,
+    deepSurface: null,
+    deepCanvas: null,
+    deepWidth: 0,
+    deepHeight: 0,
+    deepCell: 4,
+    deepImage: null,
+    bgTop: BG_CLASSIC,
+    bgUnder: BG_NONE,
+    viewWidth: 0,
+    viewHeight: 0,
+    clearColor: Skia.Color('transparent'),
+    paletteSave: new Array<number>(18).fill(0),
     recorder: Skia.PictureRecorder(),
     shaderPaint: Skia.Paint(),
     pointPaint,
@@ -540,6 +586,10 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
 function ensureSurface(r: CosmosRenderer, config: SceneConfig, layout: CosmosLayout): void {
   'worklet';
   const cell = Math.max(1, Math.round(config.pixelDp * layout.density)) / layout.density;
+  const deepDp = config.deepPixelDp ?? config.pixelDp;
+  r.deepCell = Math.max(1, Math.round(deepDp * layout.density)) / layout.density;
+  r.viewWidth = layout.width;
+  r.viewHeight = layout.height;
   const lowWidth = Math.ceil(layout.width / cell);
   const lowHeight = Math.ceil(layout.height / cell);
   if (r.surface && r.lowWidth === lowWidth && r.lowHeight === lowHeight && r.cell === cell) return;
@@ -1128,6 +1178,143 @@ function isQuiet(coolingMs: number, darkMs: number): boolean {
   );
 }
 
+/** Compila el programa de las eras nuevas si todavía no está. */
+function ensureDeep(r: CosmosRenderer): SkRuntimeEffect {
+  'worklet';
+  if (r.deepEffect === null) {
+    const effect = Skia.RuntimeEffect.Make(DEEP_SKSL);
+    if (effect === null) throw new Error('deep SkSL failed to compile');
+    r.deepEffect = effect;
+  }
+  return r.deepEffect;
+}
+
+function ensureDeepSurface(r: CosmosRenderer): void {
+  'worklet';
+  const w = Math.ceil(r.viewWidth / r.deepCell);
+  const h = Math.ceil(r.viewHeight / r.deepCell);
+  if (r.deepSurface && r.deepWidth === w && r.deepHeight === h) return;
+  r.deepSurface?.dispose();
+  r.deepSurface = Skia.Surface.MakeOffscreen(w, h);
+  if (!r.deepSurface) throw new Error('Skia.Surface.MakeOffscreen returned null');
+  r.deepCanvas = r.deepSurface.getCanvas();
+  r.deepWidth = w;
+  r.deepHeight = h;
+}
+
+/** El bloque deep: la escala del píxel y el reloj que da la vuelta. */
+function fillDeepUniforms(r: CosmosRenderer, d: number[]): void {
+  'worklet';
+  for (let i = UNIFORM_COUNT; i < DEEP_UNIFORM_COUNT; i++) d[i] = 0;
+  d[DEEP_A_AT] = r.deepCell / r.cell;
+  d[DEEP_A_AT + 1] = r.clock.time % LAYER_TIME_PERIOD;
+}
+
+/** Dibuja `u` con el programa clásico; con `clear`, sobre la superficie vacía (celdas transparentes). */
+function paintClassic(r: CosmosRenderer, u: number[], clear: boolean): void {
+  'worklet';
+  const shader = r.effect.makeShader(u);
+  r.shaderPaint.setShader(shader);
+  if (clear) r.surfaceCanvas!.clear(r.clearColor);
+  r.surfaceCanvas!.drawPaint(r.shaderPaint);
+  r.shaderPaint.setShader(null);
+  shader.dispose();
+  r.surface!.flush();
+  const previous = r.image;
+  r.image = r.surface!.makeImageSnapshot();
+  // La picture anterior guarda su propia referencia: soltar la nuestra es seguro.
+  previous?.dispose();
+}
+
+/** Dibuja `u` (más el bloque deep) con el programa de las eras nuevas, en su superficie. */
+function paintDeep(r: CosmosRenderer, u: number[], clear: boolean): void {
+  'worklet';
+  const effect = ensureDeep(r);
+  ensureDeepSurface(r);
+  const d = r.deepUniforms;
+  for (let i = 0; i < UNIFORM_COUNT; i++) d[i] = u[i];
+  fillDeepUniforms(r, d);
+  const shader = effect.makeShader(d);
+  r.shaderPaint.setShader(shader);
+  if (clear) r.deepCanvas!.clear(r.clearColor);
+  r.deepCanvas!.drawPaint(r.shaderPaint);
+  r.shaderPaint.setShader(null);
+  shader.dispose();
+  r.deepSurface!.flush();
+  const previous = r.deepImage;
+  r.deepImage = r.deepSurface!.makeImageSnapshot();
+  previous?.dispose();
+}
+
+function paintScene(r: CosmosRenderer, u: number[], clear: boolean): number {
+  'worklet';
+  if (isDeepScene(u[6])) {
+    paintDeep(r, u, clear);
+    return BG_DEEP;
+  }
+  paintClassic(r, u, clear);
+  return BG_CLASSIC;
+}
+
+/**
+ * Dibuja el fondo. Una disolución entre escenas del mismo programa la resuelve el shader; entre
+ * programas, la escena vieja se dibuja entera con el suyo (abajo) y la nueva con el suyo encima, con
+ * las celdas viejas transparentes (`CLEAR_OLD_SCENE`).
+ */
+function paintBackground(r: CosmosRenderer, u: number[]): void {
+  'worklet';
+  const to = u[6];
+  const from = u[8];
+  const crossing = u[10] < 1 && u[FRONT_UNIFORM_AT] <= 0 && isDeepScene(to) !== isDeepScene(from);
+  if (!crossing) {
+    r.bgTop = paintScene(r, u, false);
+    r.bgUnder = BG_NONE;
+    return;
+  }
+  const fog = u[7];
+  const dissolve = u[10];
+  const s = r.paletteSave;
+  for (let i = 0; i < 18; i++) {
+    s[i] = u[12 + i];
+    u[12 + i] = u[30 + i];
+  }
+  u[6] = from;
+  u[7] = u[9];
+  u[10] = 1;
+  r.bgUnder = paintScene(r, u, false);
+  for (let i = 0; i < 18; i++) u[12 + i] = s[i];
+  u[6] = to;
+  u[7] = fog;
+  u[10] = dissolve;
+  u[8] = CLEAR_OLD_SCENE;
+  r.bgTop = paintScene(r, u, true);
+  u[8] = from;
+}
+
+/** Estira una imagen del fondo (la de `which`) a la vista, sin suavizar. */
+function drawBackdrop(r: CosmosRenderer, canvas: SkCanvas, which: number): void {
+  'worklet';
+  const deep = which === BG_DEEP;
+  const image = deep ? r.deepImage : r.image;
+  if (image === null) return;
+  const w = deep ? r.deepWidth : r.lowWidth;
+  const h = deep ? r.deepHeight : r.lowHeight;
+  const cell = deep ? r.deepCell : r.cell;
+  canvas.drawImageRectOptions(
+    image,
+    { x: 0, y: 0, width: w, height: h },
+    { x: 0, y: 0, width: w * cell, height: h * cell },
+    FilterMode.Nearest,
+    MipmapMode.None,
+  );
+}
+
+/** El último fondo dibujado usó el programa de las eras nuevas (para la medición automática). */
+export function drewDeep(r: CosmosRenderer): boolean {
+  'worklet';
+  return r.bgTop === BG_DEEP || r.bgUnder === BG_DEEP;
+}
+
 function renderBackground(
   r: CosmosRenderer,
   scene: SceneInput,
@@ -1232,16 +1419,7 @@ function renderBackground(
     r.livePhens,
   );
   fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, cast, scene.reduceMotion, layerKeep);
-  const shader = r.effect.makeShader(u);
-  r.shaderPaint.setShader(shader);
-  r.surfaceCanvas!.drawPaint(r.shaderPaint);
-  r.shaderPaint.setShader(null);
-  shader.dispose();
-  r.surface!.flush();
-  const previous = r.image;
-  r.image = r.surface!.makeImageSnapshot();
-  // La picture anterior guarda su propia referencia: soltar la nuestra es seguro.
-  previous?.dispose();
+  paintBackground(r, u);
 }
 
 function starAlpha(stage: Stage, fog: number): number {
@@ -1679,6 +1857,16 @@ export function renderCosmos(
     for (const id in r.layerAt) if (r.layerAt[id] === Infinity) r.layerAt[id] = r.clock.time;
   }
   const cast = r.frozen ? r.frozen.actors : actors;
+  // El programa de las eras nuevas se compila de antemano en la estelar, en un cuadro tranquilo (sin
+  // secuencia ni disolución): así la primera escena galáctica no espera la compilación.
+  if (
+    r.deepEffect === null &&
+    SCENE_IDS[scene.era] >= SCENE_IDS.stellar &&
+    r.seq === null &&
+    r.clock.dissolve >= 1
+  ) {
+    ensureDeep(r);
+  }
   if (r.drawnEra !== scene.era) {
     if (r.drawnEra !== null && now < r.dissolveUntil) {
       startDissolve(r.clock, r.drawnEra, r.clock.fog);
@@ -1794,13 +1982,8 @@ export function renderCosmos(
 
   const t = r.clock.time;
   const canvas = r.recorder.beginRecording();
-  canvas.drawImageRectOptions(
-    r.image!,
-    { x: 0, y: 0, width: r.lowWidth, height: r.lowHeight },
-    { x: 0, y: 0, width: r.lowWidth * r.cell, height: r.lowHeight * r.cell },
-    FilterMode.Nearest,
-    MipmapMode.None,
-  );
+  if (r.bgUnder !== BG_NONE) drawBackdrop(r, canvas, r.bgUnder);
+  drawBackdrop(r, canvas, r.bgTop);
   if (input.dimmed) {
     canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
   }
@@ -1904,6 +2087,13 @@ export function disposeRenderer(r: CosmosRenderer): void {
   'worklet';
   r.image?.dispose();
   r.surface?.dispose();
+  r.deepImage?.dispose();
+  r.deepSurface?.dispose();
+  r.deepEffect?.dispose();
+  r.deepImage = null;
+  r.deepSurface = null;
+  r.deepCanvas = null;
+  r.deepEffect = null;
   r.shaderPaint?.dispose();
   r.pointPaint?.dispose();
   r.dimPaint?.dispose();

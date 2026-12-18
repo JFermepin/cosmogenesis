@@ -1,4 +1,18 @@
 import {
+  BOOST_A_AT,
+  BOOST_B_AT,
+  BOOST_P_AT,
+  CLEAR_OLD_SCENE,
+  DEEP_A_AT,
+  DEEP_B_AT,
+  DEEP_UNIFORM_AT,
+  DEEP_UNIFORM_COUNT,
+  FEAT_A_AT,
+  FEAT_B_AT,
+  MECH_A_AT,
+  MECH_B_AT,
+  SCENE_IDS,
+  isDeepScene,
   BANG_UNIFORM_AT,
   BANG_UNIFORM_FLOATS,
   COSMOS_SKSL,
@@ -20,6 +34,7 @@ import {
   UNIFORM_COUNT,
   UNIFORM_ORDER,
 } from './scene-shader';
+import { SKSL_COMMON } from './scene-common';
 
 const FLOATS: Record<string, number> = { float: 1, float2: 2, float3: 3, float4: 4 };
 
@@ -140,10 +155,8 @@ describe('cosmos shader Big Bang void', () => {
 });
 
 describe('cosmos shader Big Crunch', () => {
-  const crunch = COSMOS_SKSL.slice(
-    COSMOS_SKSL.indexOf('float2 crunchWarp'),
-    COSMOS_SKSL.indexOf('float sceneValue'),
-  );
+  // El warp y la luz del crunch son de los dos programas: viven al final de lo común.
+  const crunch = SKSL_COMMON.slice(SKSL_COMMON.indexOf('float2 crunchWarp'));
 
   it('uses no loops and no integers in the warp and the core light', () => {
     expect(crunch).not.toMatch(/for \(|\bint\b/);
@@ -214,9 +227,10 @@ describe('cosmos shader cooling front', () => {
 });
 
 describe('cosmos shader phenomenon', () => {
-  const phen = COSMOS_SKSL.slice(
-    COSMOS_SKSL.indexOf('// Fenómeno (frente 1)'),
-    COSMOS_SKSL.indexOf('// Grietas del vacío'),
+  // El fenómeno es de los dos programas: vive en lo común, antes de clearOfPhenomena.
+  const phen = SKSL_COMMON.slice(
+    SKSL_COMMON.indexOf('// Fenómeno (frente 1)'),
+    SKSL_COMMON.indexOf('// 0 sobre un fenómeno'),
   );
   // Sin comentarios: el chequeo mira solo el código.
   const code = phen.replace(/\/\/.*$/gm, '');
@@ -309,5 +323,28 @@ describe('cosmos shader phenomenon', () => {
   it('skips far pixels before any work, beyond the widest burst ring (4 rb) and the live shapes', () => {
     expect(code).toMatch(/if \(dist > max\(r \* 2\.0, rb \* 4\.0\) \+ 12\.0\) \{\s+return 0\.0;/);
     expect(code).toMatch(/rb \* \(1\.0 \+ 3\.0 \* k\)/);
+  });
+});
+
+describe('scene ids and the deep program block', () => {
+  it('gives each new era its own scene, all of them in the deep program', () => {
+    expect([SCENE_IDS.galactic, SCENE_IDS.solar, SCENE_IDS.planet, SCENE_IDS.livingEarth]).toEqual([
+      3, 4, 5, 6,
+    ]);
+    for (const id of [3, 4, 5, 6]) expect(isDeepScene(id)).toBe(true);
+    for (const id of [-1, 0, 1, 2, CLEAR_OLD_SCENE]) expect(isDeepScene(id)).toBe(false);
+  });
+
+  it('puts the deep block, float4 by float4, right after the common uniforms', () => {
+    expect(DEEP_UNIFORM_AT).toBe(UNIFORM_COUNT);
+    expect(DEEP_UNIFORM_COUNT).toBe(UNIFORM_COUNT + 36);
+    expect([DEEP_A_AT, DEEP_B_AT, FEAT_A_AT, BOOST_A_AT, BOOST_P_AT, MECH_A_AT]).toEqual(
+      [0, 4, 8, 12, 16, 20].map((i) => UNIFORM_COUNT + i),
+    );
+    expect([FEAT_B_AT, BOOST_B_AT, MECH_B_AT]).toEqual([24, 28, 32].map((i) => UNIFORM_COUNT + i));
+  });
+
+  it('the classic program has no scene 3 left (kilonova and gold dust moved to the deep one)', () => {
+    expect(COSMOS_SKSL).not.toMatch(/kiloLight|goldLight/);
   });
 });
