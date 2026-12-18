@@ -10,6 +10,8 @@ import {
   type SceneInput,
   type UiShake,
 } from './cosmos/types';
+import type { SceneConfig } from './perf/perf-renderer';
+import { sceneConfigFor, DEFAULT_AUTO_LEVEL } from './quality';
 import { EMPTY_QUEUE, pushEvent, type EventQueue, type VisualEvent } from './visual-events';
 
 /**
@@ -31,6 +33,8 @@ export interface RevealState {
 }
 export const revealState = makeMutable<RevealState>({ revealing: false, hintReady: false });
 export const visualQueue = makeMutable<EventQueue>(EMPTY_QUEUE);
+/** La configuración del canvas según la calidad gráfica: la escribe `useRenderQuality`. */
+export const renderConfig = makeMutable<SceneConfig>(sceneConfigFor(DEFAULT_AUTO_LEVEL));
 /** Lo escribe el canvas; lo lee la vista que sacude la interfaz. */
 export const uiShake = makeMutable<UiShake>({ x: 0, y: 0, r: 0 });
 

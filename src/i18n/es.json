@@ -992,7 +992,15 @@
     "sentryTest": "Enviar error de prueba",
     "sentryTestSent": "Error de prueba enviado.",
     "sentryDisabled": "Sentry no está configurado (falta EXPO_PUBLIC_SENTRY_DSN).",
-    "perfTest": "Prueba de rendimiento"
+    "perfTest": "Prueba de rendimiento",
+    "quality": "Calidad gráfica",
+    "qualityOptions": {
+      "auto": "Automática",
+      "high": "Alta",
+      "medium": "Media",
+      "low": "Baja"
+    },
+    "qualityHint": "En automática, el juego mide unos segundos al empezar y baja la calidad si nota que va lento."
   },
   "tutorial": {
     "tap": "Tocá el universo para generar energía",

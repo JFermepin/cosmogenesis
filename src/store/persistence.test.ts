@@ -8,6 +8,7 @@ import {
   saveGame,
 } from '@/persistence';
 import type { KeyValueStorage } from '@/persistence';
+import { DEFAULT_SETTINGS_STATE } from './settings-store';
 
 const mockSetLanguage = jest.fn(() => Promise.resolve());
 const mockReportError = jest.fn();
@@ -264,7 +265,7 @@ describe('startGame', () => {
     const { startGame, useSettingsStore } = load();
     startGame(1);
     expect(useSettingsStore.getState()).toEqual({
-      ...DEFAULT_TOGGLES,
+      ...DEFAULT_SETTINGS_STATE,
       music: true,
       shake: false,
     });
@@ -275,7 +276,7 @@ describe('startGame', () => {
     const { startGame, useTutorialStore, useSettingsStore } = load();
     startGame(1);
     expect(useTutorialStore.getState().step).toBe(4);
-    expect(useSettingsStore.getState()).toEqual(DEFAULT_TOGGLES);
+    expect(useSettingsStore.getState()).toEqual(DEFAULT_SETTINGS_STATE);
   });
 
   it('marks the tutorial done for a save with an upgrade or a crunch, and persists it', () => {
@@ -408,5 +409,54 @@ describe('persistToggle', () => {
     expect(() => persistToggle('music', true)).not.toThrow();
     expect(useSettingsStore.getState().music).toBe(true);
     expect(mockReportError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('graphics quality', () => {
+  it('loads the chosen quality and the last good automatic level', () => {
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ quality: 'medium', autoQuality: 'low' }));
+    const { startGame, useSettingsStore } = load();
+    startGame(1);
+    expect(useSettingsStore.getState()).toMatchObject({ quality: 'medium', autoQuality: 'low' });
+  });
+
+  it('starts on automatic and high on a device that never measured', () => {
+    const { startGame, useSettingsStore } = load();
+    startGame(1);
+    expect(useSettingsStore.getState()).toMatchObject({ quality: 'auto', autoQuality: 'high' });
+  });
+
+  it('stores the chosen quality with the settings, keeping the rest', () => {
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ music: true, tutorialStep: 2 }));
+    const { persistQuality, useSettingsStore } = load();
+    persistQuality('low');
+    expect(useSettingsStore.getState().quality).toBe('low');
+    expect(loadSettings(mockStorage)).toMatchObject({ quality: 'low', music: true, tutorialStep: 2 });
+  });
+
+  it('a slow measurement on automatic lowers one level and remembers it', () => {
+    const { applyAutoMeasure, useSettingsStore } = load();
+    applyAutoMeasure(25);
+    expect(useSettingsStore.getState().autoQuality).toBe('medium');
+    expect(loadSettings(mockStorage).autoQuality).toBe('medium');
+    applyAutoMeasure(25);
+    applyAutoMeasure(25);
+    expect(useSettingsStore.getState().autoQuality).toBe('low');
+  });
+
+  it('a smooth measurement never raises the level', () => {
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ autoQuality: 'low' }));
+    const { startGame, applyAutoMeasure, useSettingsStore } = load();
+    startGame(1);
+    applyAutoMeasure(8);
+    expect(useSettingsStore.getState().autoQuality).toBe('low');
+  });
+
+  it('a measurement does nothing with a level chosen by hand', () => {
+    const { persistQuality, applyAutoMeasure, useSettingsStore } = load();
+    persistQuality('high');
+    applyAutoMeasure(40);
+    expect(useSettingsStore.getState().autoQuality).toBe('high');
+    expect(loadSettings(mockStorage).autoQuality).toBeUndefined();
   });
 });

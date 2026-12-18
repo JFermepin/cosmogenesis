@@ -15,7 +15,8 @@ import { reportError } from './report';
 import { TUTORIAL_DONE, isLegacyProgress, shouldAutoComplete } from '@/tutorial/progress';
 import { useTutorialStore } from '@/tutorial/tutorial-store';
 import { useSeenStore } from './seen-store';
-import { useSettingsStore } from './settings-store';
+import { DEFAULT_SETTINGS_STATE, useSettingsStore } from './settings-store';
+import { autoVerdict, type QualityLevel, type QualitySetting } from '@/visuals/quality';
 
 const reported = new Set<string>();
 /** Un solo reporte por sesión y causa: el autoguardado no debe inundar Sentry. */
@@ -56,8 +57,13 @@ export function saveNow(now = Date.now()): void {
 export function startGame(now = Date.now()): void {
   try {
     const storage = appStorage();
-    const { language, tutorialStep, seenAnimations, ...toggles } = loadSettings(storage);
-    useSettingsStore.setState(toggles);
+    const { language, tutorialStep, seenAnimations, quality, autoQuality, ...toggles } =
+      loadSettings(storage);
+    useSettingsStore.setState({
+      ...toggles,
+      quality: quality ?? DEFAULT_SETTINGS_STATE.quality,
+      autoQuality: autoQuality ?? DEFAULT_SETTINGS_STATE.autoQuality,
+    });
     useTutorialStore.getState().setStep(tutorialStep ?? 0, now);
     useSeenStore.getState().load(seenAnimations ?? []);
     if (language) void setLanguage(language);
@@ -108,6 +114,29 @@ export function persistLanguage(language: Language): void {
 export function persistToggle(key: ToggleKey, value: boolean): void {
   useSettingsStore.setState({ [key]: value });
   storeSettings({ [key]: value });
+}
+
+/** Cambia la calidad gráfica elegida y la guarda (con los ajustes, no con la partida). */
+export function persistQuality(quality: QualitySetting): void {
+  useSettingsStore.setState({ quality });
+  storeSettings({ quality });
+}
+
+/** Guarda el último nivel bueno que midió el automático: la próxima sesión arranca ahí. */
+export function persistAutoQuality(autoQuality: QualityLevel): void {
+  if (useSettingsStore.getState().autoQuality === autoQuality) return;
+  useSettingsStore.setState({ autoQuality });
+  storeSettings({ autoQuality });
+}
+
+/**
+ * Una medición del automático terminó con este p95: si el cuadro fue lento, baja un nivel y lo
+ * recuerda. Con un nivel elegido a mano no hace nada.
+ */
+export function applyAutoMeasure(p95: number): void {
+  const { quality, autoQuality } = useSettingsStore.getState();
+  if (quality !== 'auto') return;
+  persistAutoQuality(autoVerdict(autoQuality, p95));
 }
 
 /** Marca una animación como vista (desde entonces se puede saltear) y lo guarda. */

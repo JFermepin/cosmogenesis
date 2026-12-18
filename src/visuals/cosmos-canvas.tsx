@@ -5,6 +5,8 @@ import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { colors } from '@/theme';
 import { reportError } from '@/store/report';
+import { applyAutoMeasure } from '@/store/persistence';
+import { createAutoMeasure, stepAutoMeasure, type AutoMeasure } from './auto-quality';
 import {
   commitPicture,
   createCosmosRenderer,
@@ -14,10 +16,12 @@ import {
 } from './cosmos/renderer';
 import { displayPeriod } from './perf/frame-stats';
 import { PERF_BUDGET } from './perf-budget';
+import { useRenderQuality } from './use-render-quality';
 import type { EventQueue } from './visual-events';
 import {
   cosmosLayout,
   introGate,
+  renderConfig,
   revealState,
   sceneActors,
   sceneInput,
@@ -34,6 +38,9 @@ interface Loop {
   last: number;
   failed: boolean;
   shaking: boolean;
+  /** Último cuadro dibujado (para medir el intervalo entre dibujos) y la medición del automático. */
+  lastDrawn: number;
+  auto: AutoMeasure;
 }
 
 function lastQueuedId(queue: EventQueue): number {
@@ -52,6 +59,7 @@ function reportFailure(message: string): void {
  * renderer falla, deja de dibujar (queda el último frame) y reporta una vez: nunca cierra la app.
  */
 export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boolean }) {
+  useRenderQuality();
   const [empty] = useState<SkPicture>(() => {
     const recorder = Skia.PictureRecorder();
     const canvas = recorder.beginRecording();
@@ -78,6 +86,8 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
         last: 0,
         failed: false,
         shaking: false,
+        lastDrawn: 0,
+        auto: createAutoMeasure(),
       };
       loop.set(state);
     }
@@ -92,23 +102,33 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
     }
     state.last = timestamp;
     try {
+      const config = renderConfig.get();
       if (state.renderer === null)
-        state.renderer = createCosmosRenderer(
-          PERF_BUDGET.particles,
-          lastQueuedId(visualQueue.get()),
-        );
+        state.renderer = createCosmosRenderer(config.particles, lastQueuedId(visualQueue.get()));
+      const input = sceneInput.get();
       const next = renderCosmos(
         state.renderer,
         timestamp,
-        PERF_BUDGET,
+        config,
         layout,
-        sceneInput.get(),
+        input,
         sceneActors.get(),
         visualQueue.get(),
         state.displayMs,
         introGate.get(),
       );
       if (next === null) return;
+      // El automático mide los intervalos entre cuadros dibujados de la escena de verdad.
+      if (state.lastDrawn > 0) {
+        const p95 = stepAutoMeasure(
+          state.auto,
+          timestamp - state.lastDrawn,
+          !input.prologue && !input.dimmed && state.renderer.seq === null,
+          false,
+        );
+        if (p95 !== null) scheduleOnRN(applyAutoMeasure, p95);
+      }
+      state.lastDrawn = timestamp;
       const reveal = revealState.get();
       if (
         reveal.revealing !== state.renderer.revealing ||
