@@ -77,6 +77,13 @@ describe('the deep block', () => {
     expect(fill(r, galactic([0, 0, 0, 0]), true)[DEEP_A_AT + 2]).toBe(0);
   });
 
+  it('runs the wrapped clock at a quarter of the speed with reduced motion', () => {
+    const r = target();
+    r.clock.time = 8;
+    expect(fill(r, galactic([0, 0, 0, 0]))[DEEP_A_AT + 1]).toBe(8);
+    expect(fill(r, galactic([0, 0, 0, 0]), true)[DEEP_A_AT + 1]).toBe(2);
+  });
+
   it('starts a new era at the level of its units, without growing', () => {
     const r = target();
     expect(feat(fill(r, galactic([10, 25, 50, 100])))).toEqual([0.4, 0.6, 0.8, 1]);

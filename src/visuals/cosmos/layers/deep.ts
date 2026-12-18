@@ -21,7 +21,7 @@ import {
   DEEP_UNIFORM_COUNT,
 } from '../scene-uniforms';
 import type { SceneInput } from '../types';
-import { layerFade, type LayerTarget } from './common';
+import { layerFade, layerTime, type LayerTarget } from './common';
 
 /** Segundos que tarda un rasgo en alcanzar el nivel de sus unidades nuevas. */
 export const FEATURE_EASE_SECONDS = 1.5;
@@ -125,7 +125,7 @@ export function fillDeepUniforms(
   for (let i = UNIFORM_COUNT; i < DEEP_UNIFORM_COUNT; i++) d[i] = 0;
   const t = r.clock.time;
   d[DEEP_A_AT] = pixelScale;
-  d[DEEP_A_AT + 1] = t % LAYER_TIME_PERIOD;
+  d[DEEP_A_AT + 1] = layerTime(t, rm) % LAYER_TIME_PERIOD;
   // El vaivén de la cámara: quieto con movimiento reducido.
   d[DEEP_A_AT + 2] = rm ? 0 : 1;
   d[DEEP_A_AT + 3] = 1;
