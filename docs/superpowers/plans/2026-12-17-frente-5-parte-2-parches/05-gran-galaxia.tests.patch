@@ -1,0 +1,520 @@
+diff --git a/src/persistence/settings.test.ts b/src/persistence/settings.test.ts
+index 8e4dc91..82a8c67 100644
+--- a/src/persistence/settings.test.ts
++++ b/src/persistence/settings.test.ts
+@@ -76,8 +76,8 @@ describe('settings', () => {
+ describe('seenAnimations', () => {
+   it('guarda las animaciones vistas y descarta ids desconocidos o un valor que no es lista', () => {
+     const storage = createMemoryStorage();
+-    saveSettings(storage, { ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'cooling'] });
+-    expect(loadSettings(storage).seenAnimations).toEqual(['reveal', 'cooling']);
++    saveSettings(storage, { ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'cooling', 'galaxy'] });
++    expect(loadSettings(storage).seenAnimations).toEqual(['reveal', 'cooling', 'galaxy']);
+     storage.set(
+       SETTINGS_KEY,
+       JSON.stringify({ ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'nope', 3] }),
+diff --git a/src/screens/settings/index.test.tsx b/src/screens/settings/index.test.tsx
+index a452fc0..86372e6 100644
+--- a/src/screens/settings/index.test.tsx
++++ b/src/screens/settings/index.test.tsx
+@@ -51,6 +51,19 @@ describe('Settings dev previews of the upgrades with identity', () => {
+     }
+     expect(router.back).toHaveBeenCalledTimes(IDENTITY_UPGRADE_IDS.length);
+   });
++
++  it('the gravitational lens has its own button', async () => {
++    await render(<SettingsScreen />);
++    await fireEvent.press(screen.getByText(es.settings.devPreview.lens));
++    expect(useUiStore.getState().identityPreview).toBe('lens');
++    expect(router.back).toHaveBeenCalledTimes(1);
++  });
++
++  it('the galaxy transition has its own button', async () => {
++    await render(<SettingsScreen />);
++    await fireEvent.press(screen.getByText(es.settings.devPreview.galaxy));
++    expect(useUiStore.getState().devPreview).toBe('galaxy');
++  });
+ });
+ 
+ describe('Settings graphics quality', () => {
+diff --git a/src/screens/universe/surge-badge.test.tsx b/src/screens/universe/surge-badge.test.tsx
+index e77c1c1..a55d983 100644
+--- a/src/screens/universe/surge-badge.test.tsx
++++ b/src/screens/universe/surge-badge.test.tsx
+@@ -5,6 +5,7 @@ import { makeState } from '@/engine/testing';
+ import { setLanguage } from '@/i18n';
+ import es from '@/i18n/es.json';
+ import { resetGameStore } from '@/store/game-store';
++import { NO_MECHANICS } from '@/visuals/cosmos/types';
+ import { useIdentityPreview } from '@/visuals/identity-preview-store';
+ import { SurgeBadge } from './surge-badge';
+ 
+@@ -68,6 +69,8 @@ describe('SurgeBadge', () => {
+           traces: 0,
+           surge: null,
+           prologue: false,
++          features: [],
++          mechanics: NO_MECHANICS,
+         },
+       }),
+     );
+diff --git a/src/visuals/cosmos/renderer-deep.test.ts b/src/visuals/cosmos/renderer-deep.test.ts
+index b23eebf..29c0e1d 100644
+--- a/src/visuals/cosmos/renderer-deep.test.ts
++++ b/src/visuals/cosmos/renderer-deep.test.ts
+@@ -18,16 +18,20 @@ jest.mock('@shopify/react-native-skia', () => {
+ import type { EraId } from '@/engine';
+ import {
+   CLEAR_OLD_SCENE,
++  CRUNCH_UNIFORM_AT,
+   DEEP_A_AT,
+   DEEP_B_AT,
+   DEEP_UNIFORM_COUNT,
+   FEAT_A_AT,
++  FX_UNIFORM_AT,
+   LAYER_TIME_PERIOD,
+   SCENE_IDS,
+   UNIFORM_COUNT,
+ } from './scene-shader';
+ import { INITIAL_SCENE_INPUT, type SceneInput } from './types';
+ import { createCosmosRenderer, drewDeep, renderCosmos } from './renderer';
++import { GALAXY_ENTRY_FROM } from './sequences/galaxy';
++import type { EventQueue } from '../visual-events';
+ 
+ const CONFIG = { surface: 0, pixelDp: 4, deepPixelDp: 3, bgFps: 60, particles: 8 } as never;
+ const LAYOUT = {
+@@ -56,6 +60,7 @@ function harness(withDeep = true) {
+   (r as { effect: unknown }).effect = spy(classic);
+   if (withDeep) (r as { deepEffect: unknown }).deepEffect = spy(deep);
+   let now = 1000;
++  const queue: EventQueue = { nextId: 1, items: [] };
+   const frame = (era: EraId, extra: Partial<SceneInput> = {}) => {
+     now += 100;
+     classic.length = 0;
+@@ -67,12 +72,19 @@ function harness(withDeep = true) {
+       LAYOUT,
+       { ...INITIAL_SCENE_INPUT, era, stage: 'stellar', ...extra },
+       [],
+-      { nextId: 1, items: [] },
++      queue,
+       16,
+     );
+     return { classic: [...classic], deep: [...deep] };
+   };
+-  return { r, frame };
++  /** Encola la secuencia `galaxy` como lo hace el director (el evento llega antes que la era nueva). */
++  const startGalaxy = () => {
++    queue.items.push({
++      id: queue.nextId++,
++      event: { type: 'sequence', kind: 'galaxy', durationMs: 4400 },
++    });
++  };
++  return { r, frame, startGalaxy };
+ }
+ 
+ describe('the renderer with two background programs', () => {
+@@ -165,6 +177,75 @@ describe('the renderer with two background programs', () => {
+     ]);
+   });
+ 
++  describe('the galaxy transition', () => {
++    /** Cuadros hasta que la secuencia pasa `ms` (cada cuadro avanza 50 ms: el paso máximo del reloj). */
++    const until = (h: ReturnType<typeof harness>, ms: number, extra: Partial<SceneInput> = {}) => {
++      let f = h.frame('galactic', extra);
++      while (h.r.seq !== null && h.r.seq.t * 1000 < ms) f = h.frame('galactic', extra);
++      return f;
++    };
++
++    it('pulls the frozen stellar sky to a point with the classic program: no twist, no red', () => {
++      const h = harness();
++      h.frame('stellar');
++      h.startGalaxy();
++      const f = until(h, 1000);
++      expect(f.deep).toHaveLength(0);
++      const u = f.classic[0];
++      expect(u[6]).toBe(SCENE_IDS.stellar);
++      expect(u[CRUNCH_UNIFORM_AT]).toBe(0);
++      expect(u[CRUNCH_UNIFORM_AT + 1]).toBeGreaterThan(0);
++      expect(u[CRUNCH_UNIFORM_AT + 2]).toBe(0);
++      expect(u[CRUNCH_UNIFORM_AT + 3]).toBeGreaterThan(0);
++      // Las estrellas y los actores caen al centro con el fondo, sin giro.
++      expect(h.r.k).toBeGreaterThan(0);
++      expect(h.r.twist).toBe(0);
++    });
++
++    it('unfolds into the galaxy across programs: the old sky black below, the camera backing away above', () => {
++      const h = harness();
++      h.frame('stellar');
++      h.startGalaxy();
++      const f = until(h, 2100);
++      expect(f.classic).toHaveLength(1);
++      expect(f.deep).toHaveLength(1);
++      expect(f.classic[0][6]).toBe(SCENE_IDS.stellar);
++      expect(f.classic[0][FX_UNIFORM_AT + 3]).toBe(1);
++      const u = f.deep[0];
++      expect(u[6]).toBe(SCENE_IDS.galactic);
++      expect(u[8]).toBe(CLEAR_OLD_SCENE);
++      expect(u[FX_UNIFORM_AT + 3]).toBe(0);
++      expect(u[CRUNCH_UNIFORM_AT + 1]).toBe(0);
++      expect(u[CRUNCH_UNIFORM_AT + 3]).toBeGreaterThan(0.5);
++      expect(u[DEEP_A_AT + 3]).toBeGreaterThanOrEqual(GALAXY_ENTRY_FROM);
++      expect(u[DEEP_A_AT + 3]).toBeLessThan(1);
++      expect(h.r.k).toBe(0);
++    });
++
++    it('ends on the galaxy at the usual distance, with nothing of the transition left', () => {
++      const h = harness();
++      h.frame('stellar');
++      h.startGalaxy();
++      until(h, 4400);
++      const f = h.frame('galactic');
++      expect(f.classic).toHaveLength(0);
++      const u = f.deep[0];
++      expect(u[DEEP_A_AT + 3]).toBe(1);
++      expect(u[CRUNCH_UNIFORM_AT + 3]).toBe(0);
++      expect(u[FX_UNIFORM_AT + 3]).toBe(0);
++    });
++
++    it('with reduce motion it is the short dissolve, with no pull and no camera move', () => {
++      const h = harness();
++      h.frame('stellar', { reduceMotion: true });
++      h.startGalaxy();
++      const f = h.frame('galactic', { reduceMotion: true });
++      expect(h.r.k).toBe(0);
++      expect(f.deep[0][CRUNCH_UNIFORM_AT + 1]).toBe(0);
++      expect(f.deep[0][DEEP_A_AT + 3]).toBe(1);
++    });
++  });
++
+   it('the lens event lights the lens of the deep scene', () => {
+     const { r, frame } = harness();
+     frame('galactic');
+diff --git a/src/visuals/cosmos/sequences/galaxy.test.ts b/src/visuals/cosmos/sequences/galaxy.test.ts
+new file mode 100644
+index 0000000..3152e65
+--- /dev/null
++++ b/src/visuals/cosmos/sequences/galaxy.test.ts
+@@ -0,0 +1,104 @@
++import { SEQUENCES, phaseStart, totalMs } from '../../sequence/timeline';
++import { CRUNCH_UNIFORM_AT, FX_UNIFORM_AT, UNIFORM_COUNT } from '../scene-shader';
++import {
++  GALAXY_DISSOLVE_SECONDS,
++  GALAXY_ENTRY_FROM,
++  GALAXY_UNFOLD_AT,
++  galaxyBackdrop,
++  galaxyEntry,
++  galaxyFall,
++  galaxyKeep,
++  galaxyPhaseAt,
++} from './galaxy';
++
++const backdrop = (ms: number) => {
++  const u = new Array<number>(UNIFORM_COUNT).fill(0);
++  galaxyBackdrop(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, ms, 40, 60);
++  return {
++    dark: u[FX_UNIFORM_AT + 3],
++    center: [u[FX_UNIFORM_AT + 5], u[FX_UNIFORM_AT + 6]],
++    twist: u[CRUNCH_UNIFORM_AT],
++    pinch: u[CRUNCH_UNIFORM_AT + 1],
++    red: u[CRUNCH_UNIFORM_AT + 2],
++    core: u[CRUNCH_UNIFORM_AT + 3],
++  };
++};
++
++describe('galaxy sequence', () => {
++  it('has the pull, point and unfold phases, as long as darkAges and disk', () => {
++    expect(SEQUENCES.galaxy.map((p) => p.name)).toEqual(['pull', 'point', 'unfold']);
++    expect(SEQUENCES.galaxy.map((p) => p.ms)).toEqual([1400, 600, 2400]);
++    expect(totalMs('galaxy', false)).toBe(4400);
++    expect(totalMs('galaxy', true)).toBe(500);
++    expect(GALAXY_UNFOLD_AT).toBe(phaseStart('galaxy', 'unfold'));
++  });
++
++  it('names the phase at each moment', () => {
++    expect(galaxyPhaseAt(0)).toBe('pull');
++    expect(galaxyPhaseAt(1500)).toBe('point');
++    expect(galaxyPhaseAt(2000)).toBe('unfold');
++    expect(galaxyPhaseAt(9000)).toBe('unfold');
++  });
++
++  it('pulls the stars to the centre with no twist, and lets go when the galaxy unfolds', () => {
++    expect(galaxyFall(0)).toBe(0);
++    expect(galaxyFall(700)).toBeGreaterThan(0);
++    expect(galaxyFall(700)).toBeLessThan(galaxyFall(1400));
++    expect(galaxyFall(1400)).toBeGreaterThan(0.9);
++    expect(galaxyFall(1900)).toBeLessThanOrEqual(1);
++    expect(galaxyFall(GALAXY_UNFOLD_AT)).toBe(0);
++  });
++
++  it('keeps the old actors through the pull, hides them in the point and brings the layers back', () => {
++    expect(galaxyKeep(0)).toBe(1);
++    expect(galaxyKeep(1300)).toBe(1);
++    expect(galaxyKeep(1700)).toBeGreaterThan(0);
++    expect(galaxyKeep(1700)).toBeLessThan(1);
++    expect(galaxyKeep(1999)).toBeLessThan(0.05);
++    expect(galaxyKeep(GALAXY_UNFOLD_AT + 1200)).toBeGreaterThan(0);
++    expect(galaxyKeep(4400)).toBe(1);
++  });
++
++  it('shrinks the old sky into a white point: no twist, no red', () => {
++    const start = backdrop(0);
++    expect(start.pinch).toBe(0);
++    expect(start.core).toBe(0);
++    expect(start.dark).toBe(0);
++    for (const ms of [300, 900, 1400, 1700]) {
++      const b = backdrop(ms);
++      expect(b.twist).toBe(0);
++      expect(b.red).toBe(0);
++      expect(b.center).toEqual([40, 60]);
++    }
++    expect(backdrop(1400).pinch).toBeGreaterThan(backdrop(700).pinch);
++    expect(backdrop(1400).core).toBeGreaterThan(backdrop(700).core);
++    expect(backdrop(1999).dark).toBeGreaterThan(0.95);
++    expect(backdrop(1999).core).toBeGreaterThan(0.95);
++  });
++
++  it('in the unfold the light fades over the new galaxy, unwarped and undimmed', () => {
++    const early = backdrop(GALAXY_UNFOLD_AT + 100);
++    expect(early.pinch).toBe(0);
++    expect(early.dark).toBe(0);
++    expect(early.core).toBeGreaterThan(0.8);
++    expect(backdrop(GALAXY_UNFOLD_AT + 1200).core).toBeLessThan(early.core);
++    expect(backdrop(4400).core).toBe(0);
++  });
++
++  it('moves the camera back from a small core to the usual distance', () => {
++    expect(GALAXY_ENTRY_FROM).toBeGreaterThan(0.3);
++    expect(GALAXY_ENTRY_FROM).toBeLessThan(1);
++    expect(galaxyEntry(0)).toBe(GALAXY_ENTRY_FROM);
++    expect(galaxyEntry(GALAXY_UNFOLD_AT)).toBe(GALAXY_ENTRY_FROM);
++    const mid = galaxyEntry(GALAXY_UNFOLD_AT + 1200);
++    expect(mid).toBeGreaterThan(GALAXY_ENTRY_FROM);
++    expect(mid).toBeLessThan(1);
++    expect(galaxyEntry(4400)).toBe(1);
++    expect(galaxyEntry(9000)).toBe(1);
++  });
++
++  it('the cross-program dissolve is shorter than the unfold', () => {
++    expect(GALAXY_DISSOLVE_SECONDS * 1000).toBeLessThan(SEQUENCES.galaxy[2].ms);
++    expect(GALAXY_DISSOLVE_SECONDS).toBeGreaterThan(0.5);
++  });
++});
+diff --git a/src/visuals/dev-previews.test.ts b/src/visuals/dev-previews.test.ts
+index acb9ed1..b356bff 100644
+--- a/src/visuals/dev-previews.test.ts
++++ b/src/visuals/dev-previews.test.ts
+@@ -1,12 +1,16 @@
+ import { DEV_PREVIEWS, previewSpec } from './dev-previews';
+ 
+ describe('dev previews', () => {
+-  it('lists the Big Bang, cooling, the dark ages, the disk and the Big Crunch', () => {
++  it('lists the Big Bang, cooling, the dark ages, the galaxy, the disk and the Big Crunch', () => {
+     expect(DEV_PREVIEWS.map((p) => p.kind)).toEqual(
+-      expect.arrayContaining(['detonation', 'cooling', 'darkAges', 'disk', 'crunch']),
++      expect.arrayContaining(['detonation', 'cooling', 'darkAges', 'galaxy', 'disk', 'crunch']),
+     );
+   });
+ 
++  it('the galaxy preview announces the galactic era', () => {
++    expect(previewSpec('galaxy', false)?.era).toBe('galactic');
++  });
++
+   it('every era transition builds a spec of its own kind', () => {
+     for (const p of DEV_PREVIEWS.filter((p) => p.spec !== null)) {
+       expect(previewSpec(p.kind, false)?.kind).toBe(p.kind);
+diff --git a/src/visuals/identity-preview.test.ts b/src/visuals/identity-preview.test.ts
+index aca7633..1473c23 100644
+--- a/src/visuals/identity-preview.test.ts
++++ b/src/visuals/identity-preview.test.ts
+@@ -8,8 +8,11 @@ import {
+   PREVIEW_PHENOMENON_MS,
+   PREVIEW_REACTION_END_MS,
+   PREVIEW_STILL_END_MS,
++  PREVIEW_LENS_AT_MS,
++  PREVIEW_LENS_END_MS,
+   previewActors,
+   startIdentityPreview,
++  startLensPreview,
+   stopIdentityPreview,
+ } from './identity-preview';
+ import { useIdentityPreview } from './identity-preview-store';
+@@ -59,6 +62,36 @@ describe('identity preview', () => {
+     },
+   );
+ 
++  it('shows the sample generators of the era as features, not the real ones', () => {
++    startIdentityPreview('spiralArms', makeDeps());
++    const features = scene()!.features;
++    expect(features).toHaveLength(4);
++    expect(features.every((n) => n > 0)).toBe(true);
++  });
++
++  it('galactic cannibalism merges a satellite into the core while it runs', () => {
++    const deps = makeDeps();
++    startIdentityPreview('galacticCannibalism', deps);
++    expect(scene()?.mechanics.merges).toBe(0);
++    jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
++    expect(scene()?.mechanics.merges).toBe(1);
++    expect(caught(deps)).toEqual([]);
++    jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
++    expect(scene()).toBeNull();
++  });
++
++  it('the lens preview shows the galaxy, bends its light once and goes back', () => {
++    const deps = makeDeps();
++    startLensPreview(deps);
++    expect(scene()).toMatchObject({ era: 'galactic', layers: [], prologue: false });
++    jest.advanceTimersByTime(PREVIEW_LENS_AT_MS);
++    expect(deps.emit).toHaveBeenLastCalledWith({ type: 'lens' });
++    expect(types(deps).filter((t) => t === 'lens')).toHaveLength(1);
++    jest.advanceTimersByTime(PREVIEW_LENS_END_MS - PREVIEW_LENS_AT_MS);
++    expect(scene()).toBeNull();
++    expect(types(deps).at(-1)).toBe('dissolve');
++  });
++
+   it('an upgrade without reaction ends earlier and shows no phenomenon', () => {
+     const deps = makeDeps();
+     startIdentityPreview('materialization', deps);
+diff --git a/src/visuals/live-effects.test.ts b/src/visuals/live-effects.test.ts
+index 2f65957..77b2292 100644
+--- a/src/visuals/live-effects.test.ts
++++ b/src/visuals/live-effects.test.ts
+@@ -6,6 +6,7 @@ import {
+   darkAgesSpec,
+   diskSpec,
+   eraTransition,
++  galaxySpec,
+   liveEffects,
+ } from './live-effects';
+ import { CRUNCH_PULSES, DISK_MERGE_MS, phaseStart, totalMs } from './sequence/timeline';
+@@ -182,12 +183,55 @@ describe('liveEffects', () => {
+     expect(eraTransition('nucleosynthesis')).toBe('cooling');
+     expect(eraTransition('stellar')).toBe('darkAges');
+     expect(eraTransition('planet')).toBe('disk');
+-    // Provisorio: las otras eras nuevas abren con la disolución de siempre.
+-    for (const era of ['galactic', 'solar', 'livingEarth'] as const) {
++    expect(eraTransition('galactic')).toBe('galaxy');
++    // Provisorio: Solar y Tierra viva abren con la disolución de siempre.
++    for (const era of ['solar', 'livingEarth'] as const) {
+       expect(eraTransition(era)).toBeNull();
+     }
+   });
+ 
++  describe('the great galaxy into the galactic era', () => {
++    const buy = (reduce: boolean) =>
++      liveEffects(
++        {
++          prev: base,
++          next: base,
++          events: { eras: ['galactic'], milestones: [] },
++          crunch: false,
++        },
++        reduce,
++      );
++
++    it('starts one galaxy sequence with the labels rolling from the stellar era', () => {
++      const { steps, handled } = buy(false);
++      expect(steps).toHaveLength(1);
++      const [s] = steps;
++      expect(s.title).toBeNull();
++      expect(s.sound).toBeNull();
++      expect(s.visuals).toEqual([]);
++      expect(s.sequence?.kind).toBe('galaxy');
++      expect(s.sequence?.era).toBe('galactic');
++      expect(s.sequence?.labels).toEqual(['stellar', 'galactic']);
++      expect(handled.eras).toEqual(['galactic']);
++    });
++
++    it('titles the era when the point of light unfolds into the galaxy', () => {
++      const cues = galaxySpec('galactic', false).cues;
++      expect(cues).toHaveLength(1);
++      expect(cues[0].atMs).toBe(phaseStart('galaxy', 'unfold'));
++      expect(cues[0].title).toEqual({ key: 'fx.newEra', era: 'galactic', subtitleEra: 'galactic' });
++      expect(cues[0].sound).toEqual({ kind: 'newEra', era: 'galactic' });
++      expect(cues[0].rollLabel).toBe(true);
++    });
++
++    it('with reduce motion it is a 500 ms fade titled at the end', () => {
++      const spec = buy(true).steps[0].sequence!;
++      expect(spec.cues).toHaveLength(1);
++      expect(spec.cues[0].atMs).toBe(500);
++      expect(spec.labels).toEqual(['galactic']);
++    });
++  });
++
+   describe('cooling into nucleosynthesis', () => {
+     const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
+       liveEffects(
+diff --git a/src/visuals/sequence/timeline.test.ts b/src/visuals/sequence/timeline.test.ts
+index 26b86e5..c8520b4 100644
+--- a/src/visuals/sequence/timeline.test.ts
++++ b/src/visuals/sequence/timeline.test.ts
+@@ -14,8 +14,15 @@ const KINDS = Object.keys(SEQUENCES) as SequenceKind[];
+ const sum = (kind: SequenceKind) => SEQUENCES[kind].reduce((acc, phase) => acc + phase.ms, 0);
+ 
+ describe('SEQUENCES', () => {
+-  it('defines the five sequences', () => {
+-    expect([...KINDS].sort()).toEqual(['cooling', 'crunch', 'darkAges', 'detonation', 'disk']);
++  it('defines the six sequences', () => {
++    expect([...KINDS].sort()).toEqual([
++      'cooling',
++      'crunch',
++      'darkAges',
++      'detonation',
++      'disk',
++      'galaxy',
++    ]);
+   });
+ 
+   it.each([
+@@ -23,6 +30,7 @@ describe('SEQUENCES', () => {
+     ['cooling', 4400],
+     ['darkAges', 5000],
+     ['disk', 5000],
++    ['galaxy', 4400],
+     ['crunch', 3100],
+   ] as const)('%s lasts %i ms', (kind, ms) => {
+     expect(sum(kind)).toBe(ms);
+diff --git a/src/visuals/tap.test.ts b/src/visuals/tap.test.ts
+index 0586485..1057090 100644
+--- a/src/visuals/tap.test.ts
++++ b/src/visuals/tap.test.ts
+@@ -3,6 +3,7 @@ import { feedback } from '@/audio';
+ import { makeState } from '@/engine/testing';
+ import { resetGameStore, useGameStore } from '@/store/game-store';
+ import { useFxStore } from './fx/fx-store';
++import { NO_MECHANICS } from './cosmos/types';
+ import { useIdentityPreview } from './identity-preview-store';
+ import { emitVisual } from './visual-bus';
+ import { tapCosmos } from './tap';
+@@ -48,6 +49,8 @@ describe('tapCosmos during a preview of an upgrade', () => {
+         traces: 0,
+         surge: null,
+         prologue: false,
++        features: [],
++        mechanics: NO_MECHANICS,
+       },
+     });
+     tapCosmos(10, 10);
+diff --git a/src/visuals/use-cosmos-host.test.tsx b/src/visuals/use-cosmos-host.test.tsx
+index bb8bf89..bc33cb7 100644
+--- a/src/visuals/use-cosmos-host.test.tsx
++++ b/src/visuals/use-cosmos-host.test.tsx
+@@ -5,7 +5,7 @@ import { makeState } from '@/engine/testing';
+ import { resetGameStore, useGameStore } from '@/store/game-store';
+ import { resetUiStore, useUiStore } from '@/store/ui-store';
+ import { usePreviewPhenomenon } from './phenomenon-preview';
+-import type { SceneInput } from './cosmos/types';
++import { NO_MECHANICS, type SceneInput } from './cosmos/types';
+ import { useIdentityPreview } from './identity-preview-store';
+ import { sceneActors, sceneInput } from './visual-bus';
+ import { useCosmosHost } from './use-cosmos-host';
+@@ -197,6 +197,8 @@ describe('useCosmosHost and the preview of an upgrade', () => {
+       traces: 0,
+       surge: null,
+       prologue: false,
++      features: [],
++      mechanics: NO_MECHANICS,
+     } as const;
+     await act(async () => useIdentityPreview.setState({ scene }));
+     expect(last()).toMatchObject(scene);

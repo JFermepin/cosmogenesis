@@ -1,0 +1,618 @@
+diff --git a/src/visuals/actors.test.ts b/src/visuals/actors.test.ts
+index a17b74d..58e8de8 100644
+--- a/src/visuals/actors.test.ts
++++ b/src/visuals/actors.test.ts
+@@ -15,6 +15,7 @@ import {
+   unitActorId,
+   type OwnedGenerators,
+ } from './actors';
++import { isDeepEra } from './deep-features';
+ 
+ function owned(counts: Partial<Record<GeneratorId, number>> = {}): OwnedGenerators {
+   return Object.fromEntries(GENERATOR_IDS.map((id) => [id, D(counts[id] ?? 0)])) as OwnedGenerators;
+@@ -135,25 +136,21 @@ describe('actorsFor', () => {
+     expect([units('gasCloud'), units('stellarCollapse')]).toEqual([30, 29]);
+   });
+ 
+-  it.each(ERA_IDS)('respects the cap and keeps every special visible (%s)', (era) => {
+-    const counts = everything(1e6);
+-    const specials = specialsFor(era, counts);
+-    const list = actorsFor(era, counts, specials);
+-    expect(list.length).toBeLessThanOrEqual(MAX_ACTORS);
+-    expect(list.filter((a) => a.kind === 'special')).toHaveLength(specials.length);
+-  });
++  it.each(ERA_IDS.filter((era) => !isDeepEra(era)))(
++    'respects the cap and keeps every special visible (%s)',
++    (era) => {
++      const counts = everything(1e6);
++      const specials = specialsFor(era, counts);
++      const list = actorsFor(era, counts, specials);
++      expect(list.length).toBeLessThanOrEqual(MAX_ACTORS);
++      expect(list.filter((a) => a.kind === 'special')).toHaveLength(specials.length);
++    },
++  );
+ 
+   it('handles counts beyond the range of a double', () => {
+     const counts = { ...owned(), fluctuation: D('1e1000') };
+     expect(actors('quantum', counts).length).toBeLessThanOrEqual(MAX_ACTORS);
+   });
+-
+-  it('shows the units of the new eras like those of any other', () => {
+-    expect(actors('planet', owned())).toEqual([]);
+-    const list = actors('planet', { ...owned(), bombardment: D(3) });
+-    expect(list).toHaveLength(3);
+-    expect(list.every((a) => a.kind === 'dust')).toBe(true);
+-  });
+ });
+ 
+ describe('actor ids', () => {
+@@ -167,3 +164,14 @@ describe('actor ids', () => {
+     expect(placeActor(unit.id)).toMatchObject({ x: unit.x, y: unit.y });
+   });
+ });
++
++describe('actors in the new eras', () => {
++  it.each(['galactic', 'solar', 'planet', 'livingEarth'] as const)(
++    '%s has no loose actors: its generators grow features of the scene',
++    (era) => {
++      const owned = { ...createInitialState().generators };
++      for (const id of GENERATORS_BY_ERA[era]) owned[id] = D(60);
++      expect(actorsFor(era, owned, specialsFor(era, owned))).toEqual([]);
++    },
++  );
++});
+diff --git a/src/visuals/cosmos/deep-shader-compile.test.ts b/src/visuals/cosmos/deep-shader-compile.test.ts
+index 5992a49..f3609a3 100644
+--- a/src/visuals/cosmos/deep-shader-compile.test.ts
++++ b/src/visuals/cosmos/deep-shader-compile.test.ts
+@@ -8,7 +8,10 @@ import type { CanvasKit, RuntimeEffect } from 'canvaskit-wasm';
+ import { PALETTES } from '../palettes';
+ import { DEEP_SKSL, DEEP_TURN } from './deep-shader';
+ import {
++  BOOST_P_AT,
+   CLEAR_OLD_SCENE,
++  FEAT_A_AT,
++  LAYER_UNIFORM_AT,
+   COSMOS_SKSL,
+   DEEP_A_AT,
+   DEEP_UNIFORM_COUNT,
+@@ -70,6 +73,8 @@ function uniforms(era: EraId, world: number, scale: number, count = DEEP_UNIFORM
+   if (count === DEEP_UNIFORM_COUNT) {
+     u[DEEP_A_AT] = scale;
+     u[DEEP_A_AT + 1] = 7;
++    u[DEEP_A_AT + 2] = 1;
++    u[DEEP_A_AT + 3] = 1;
+   }
+   return u;
+ }
+@@ -144,13 +149,14 @@ describe('DEEP_SKSL compiled by Skia', () => {
+ 
+   it('maps its pixels to world cells with deepA.x (3 dp pixels over 4 dp cells)', () => {
+     // El mismo mundo de 40 celdas: con píxel de mundo (40 px) o con píxel de 3/4 de celda (53 px).
+-    const coarse = lightCenter(draw(deep!, uniforms('galactic', 40, 1), 40), 40);
+-    const fine = lightCenter(draw(deep!, uniforms('galactic', 40, 0.75), 53), 53);
++    // La solar tiene la luz concentrada (el Sol): su centro de luz marca dónde cae el mundo.
++    const coarse = lightCenter(draw(deep!, uniforms('solar', 40, 1), 40), 40);
++    const fine = lightCenter(draw(deep!, uniforms('solar', 40, 0.75), 53), 53);
+     // La luz queda en el mismo lugar del mundo: en píxeles finos, 4/3 más lejos del origen.
+     expect(Math.abs(fine.x * 0.75 - coarse.x)).toBeLessThan(1);
+     expect(Math.abs(fine.y * 0.75 - coarse.y)).toBeLessThan(1);
+     // Sin la escala, el mismo dibujo en 53 px quedaría corrido 1/3 (más de 4 celdas).
+-    const unscaled = lightCenter(draw(deep!, uniforms('galactic', 40, 1), 53), 53);
++    const unscaled = lightCenter(draw(deep!, uniforms('solar', 40, 1), 53), 53);
+     expect(Math.abs(unscaled.x * 0.75 - coarse.x)).toBeGreaterThan(2);
+   });
+ 
+@@ -203,3 +209,95 @@ describe('the dissolve between programs', () => {
+     expect(alphas(draw(deep!, u, 40)).solid).toBe(1600);
+   });
+ });
++
++describe('the galactic scene', () => {
++  const W = 60;
++  const at = (time: number, set: (u: number[]) => void = () => {}) => {
++    const u = uniforms('galactic', W, 1);
++    u[DEEP_A_AT + 1] = time;
++    // Ninguna capa: la escena de layerB.x no es la galáctica.
++    u[LAYER_UNIFORM_AT + 4] = -9;
++    set(u);
++    return draw(deep!, u, W);
++  };
++  const differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
++  /** Píxeles de los dos niveles más altos de la paleta (dorado y blanco). */
++  const bright = (px: number[]) => {
++    const pal = paletteOf('galactic').map((c) => Math.round(c * 255));
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) {
++      if (
++        [4, 5].some(
++          (k) => Math.abs(px[i] - pal[k * 3]) <= 1 && Math.abs(px[i + 1] - pal[k * 3 + 1]) <= 1,
++        )
++      )
++        n++;
++    }
++    return n;
++  };
++
++  it('is complete with nothing bought: a lit core among darker levels', () => {
++    const px = at(30);
++    expect(bright(px)).toBeGreaterThan(20);
++    expect(bright(px)).toBeLessThan((W * W) / 4);
++    const levels = new Set<string>();
++    for (let i = 0; i < px.length; i += 4) levels.add(px.slice(i, i + 3).join());
++    expect(levels.size).toBeGreaterThanOrEqual(4);
++  });
++
++  it('galaxyMerger grows and lights the core', () => {
++    const none = at(30);
++    const full = at(30, (u) => (u[FEAT_A_AT + 2] = 1));
++    expect(bright(full)).toBeGreaterThan(bright(none));
++  });
++
++  it('darkHalo and dwarfGalaxy change the scene, neutronMerger lights flashes on the disk', () => {
++    const none = at(30);
++    expect(
++      differ(
++        none,
++        at(30, (u) => (u[FEAT_A_AT] = 1)),
++      ),
++    ).toBeGreaterThan(40);
++    expect(
++      differ(
++        none,
++        at(30, (u) => (u[FEAT_A_AT + 1] = 1)),
++      ),
++    ).toBeGreaterThan(20);
++    // Algún destello en algún momento de su ciclo.
++    let flashes = 0;
++    for (const t of [30.3, 31.1, 32.4, 35.6, 40.2]) {
++      flashes += differ(
++        at(t),
++        at(t, (u) => (u[FEAT_A_AT + 3] = 1)),
++      );
++    }
++    expect(flashes).toBeGreaterThan(10);
++  });
++
++  it('a purchase pulse lights its feature for a moment', () => {
++    expect(
++      differ(
++        at(30),
++        at(30, (u) => (u[BOOST_P_AT + 2] = 1)),
++      ),
++    ).toBeGreaterThan(20);
++  });
++
++  it('draws the gold dust of rProcess only on the galactic scene', () => {
++    const gold = (scene: number) =>
++      at(30, (u) => {
++        u[LAYER_UNIFORM_AT + 4] = scene;
++        u[LAYER_UNIFORM_AT + 7] = 1;
++      });
++    expect(differ(at(30), gold(SCENE_IDS.galactic))).toBeGreaterThan(10);
++    expect(gold(SCENE_IDS.solar)).toEqual(at(30));
++  });
++
++  it('moves with the clock and loops with it: every sine turns whole times in the period', () => {
++    expect(differ(at(30), at(31))).toBeGreaterThan(20);
++    // Al dar la vuelta no hay salto: a lo sumo unos píxeles por el redondeo de sin con ángulos grandes.
++    expect(differ(at(0), at(LAYER_TIME_PERIOD))).toBeLessThan(10);
++  });
++});
+diff --git a/src/visuals/cosmos/layers/deep.test.ts b/src/visuals/cosmos/layers/deep.test.ts
+new file mode 100644
+index 0000000..df23c33
+--- /dev/null
++++ b/src/visuals/cosmos/layers/deep.test.ts
+@@ -0,0 +1,134 @@
++// points.ts importa Skia (ESM); acá no se dibujan puntos.
++jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
++
++import {
++  BOOST_A_AT,
++  BOOST_B_AT,
++  BOOST_P_AT,
++  DEEP_A_AT,
++  DEEP_UNIFORM_COUNT,
++  FEAT_A_AT,
++  FEAT_B_AT,
++  LAYER_TIME_PERIOD,
++} from '../scene-uniforms';
++import { INITIAL_SCENE_INPUT, type SceneInput } from '../types';
++import { createEchoes } from './common';
++import {
++  FEATURE_EASE_SECONDS,
++  FEATURE_PULSE_SECONDS,
++  createDeepTrack,
++  fillDeepUniforms,
++  type DeepTarget,
++} from './deep';
++import { createIdentityTrack } from './identity';
++import { SCRATCH_SIZE } from './index';
++
++function target(): DeepTarget {
++  return {
++    zx: 0,
++    zy: 0,
++    zw: 90,
++    zh: 140,
++    cx: 45,
++    cy: 70,
++    cell: 4,
++    clock: { time: 10, spin: 0 },
++    layerAt: {},
++    scratch: new Array<number>(SCRATCH_SIZE).fill(0),
++    echo: createEchoes(),
++    identity: createIdentityTrack(),
++    hidden: [],
++    born: [],
++    deepTrack: createDeepTrack(),
++  } as unknown as DeepTarget;
++}
++
++const galactic = (features: number[], layers: SceneInput['layers'] = []): SceneInput => ({
++  ...INITIAL_SCENE_INPUT,
++  era: 'galactic',
++  features,
++  layers,
++});
++
++function fill(r: DeepTarget, scene: SceneInput, rm = false) {
++  const d = new Array<number>(DEEP_UNIFORM_COUNT).fill(7);
++  fillDeepUniforms(d, r, scene, 0.75, rm, 1);
++  return d;
++}
++const feat = (d: number[]) => d.slice(FEAT_A_AT, FEAT_A_AT + 4);
++const boost = (d: number[]) => d.slice(BOOST_A_AT, BOOST_A_AT + 4);
++const pulse = (d: number[]) => d.slice(BOOST_P_AT, BOOST_P_AT + 4);
++
++describe('the deep block', () => {
++  it('writes the pixel scale, the wrapped clock, the sway and a finished entry', () => {
++    const r = target();
++    r.clock.time = LAYER_TIME_PERIOD + 5;
++    const d = fill(r, galactic([0, 0, 0, 0]));
++    expect(d.slice(DEEP_A_AT, DEEP_A_AT + 4)).toEqual([0.75, 5, 1, 1]);
++    // Con movimiento reducido la cámara queda quieta.
++    expect(fill(r, galactic([0, 0, 0, 0]), true)[DEEP_A_AT + 2]).toBe(0);
++  });
++
++  it('starts a new era at the level of its units, without growing', () => {
++    const r = target();
++    expect(feat(fill(r, galactic([10, 25, 50, 100])))).toEqual([0.4, 0.6, 0.8, 1]);
++  });
++
++  it('grows a feature slowly to its new level when units arrive', () => {
++    const r = target();
++    fill(r, galactic([0, 0, 0, 0]));
++    r.clock.time += FEATURE_EASE_SECONDS * 0.25;
++    const half = feat(fill(r, galactic([10, 0, 0, 0])))[0];
++    expect(half).toBeGreaterThan(0.1);
++    expect(half).toBeLessThan(0.4);
++    r.clock.time += FEATURE_EASE_SECONDS;
++    expect(feat(fill(r, galactic([10, 0, 0, 0])))[0]).toBeCloseTo(0.4);
++  });
++
++  it('does not grow a feature while its purchase is still flying', () => {
++    const r = target();
++    fill(r, galactic([0, 0, 0, 0]));
++    r.hidden = [{ id: 'feature:darkHalo', until: 1e9 }];
++    r.clock.time += 5;
++    expect(feat(fill(r, galactic([10, 0, 0, 0])))[0]).toBe(0);
++    r.hidden = [];
++    r.born = [{ id: 'feature:darkHalo', at: r.clock.time }];
++    r.clock.time += 0.1;
++    const d = fill(r, galactic([10, 0, 0, 0]));
++    expect(feat(d)[0]).toBeGreaterThan(0);
++    // El pulso de luz al llegar el proyectil, que se apaga.
++    expect(pulse(d)[0]).toBeGreaterThan(0.8);
++    r.clock.time += FEATURE_PULSE_SECONDS;
++    expect(pulse(fill(r, galactic([10, 0, 0, 0])))[0]).toBe(0);
++  });
++
++  it('fades each ×2 in its slot with a light pulse while it appears', () => {
++    const r = target();
++    r.layerAt = { tidalTails: r.clock.time - 0.6, kilonova: r.clock.time - 5 };
++    const d = fill(r, galactic([0, 0, 0, 0], ['tidalTails', 'kilonova']));
++    const [b0, b1, b2, b3] = boost(d);
++    expect([b0, b2, b3]).toEqual([0, 0, 1]);
++    expect(b1).toBeCloseTo(0.5);
++    expect(pulse(d)[1]).toBeCloseTo(1);
++    expect(pulse(d)[3]).toBe(0);
++  });
++
++  it('keeps the levels of the era it leaves for the dissolve', () => {
++    const r = target();
++    r.layerAt = {};
++    fill(r, galactic([100, 50, 0, 0], ['coldDarkMatter']));
++    const d = fill(r, { ...galactic([0, 0, 0, 0]), era: 'solar' });
++    expect(d.slice(FEAT_B_AT, FEAT_B_AT + 4)).toEqual([1, 0.8, 0, 0]);
++    expect(d.slice(BOOST_B_AT, BOOST_B_AT + 4)).toEqual([1, 0, 0, 0]);
++    expect(feat(d)).toEqual([0, 0, 0, 0]);
++  });
++
++  it('with reduced motion jumps to the level and never pulses', () => {
++    const r = target();
++    fill(r, galactic([0, 0, 0, 0]), true);
++    r.born = [{ id: 'feature:darkHalo', at: r.clock.time }];
++    const d = fill(r, galactic([50, 0, 0, 0], ['coldDarkMatter']), true);
++    expect(feat(d)[0]).toBeCloseTo(0.8);
++    expect(pulse(d)).toEqual([0, 0, 0, 0]);
++  });
++});
+diff --git a/src/visuals/cosmos/layers/layers.test.ts b/src/visuals/cosmos/layers/layers.test.ts
+index c6d5a10..83851c9 100644
+--- a/src/visuals/cosmos/layers/layers.test.ts
++++ b/src/visuals/cosmos/layers/layers.test.ts
+@@ -172,6 +172,7 @@ function sceneFor(era: EraId, layers: readonly UpgradeId[] = layersOf(era)): Sce
+     intensity: 0.5,
+     planetFormed: false,
+     layers,
++    features: [],
+     phenomena: [],
+     traces: 0,
+     surge: null,
+diff --git a/src/visuals/cosmos/renderer-deep.test.ts b/src/visuals/cosmos/renderer-deep.test.ts
+index e1a58ce..bdfa81a 100644
+--- a/src/visuals/cosmos/renderer-deep.test.ts
++++ b/src/visuals/cosmos/renderer-deep.test.ts
+@@ -20,6 +20,7 @@ import {
+   CLEAR_OLD_SCENE,
+   DEEP_A_AT,
+   DEEP_UNIFORM_COUNT,
++  FEAT_A_AT,
+   LAYER_TIME_PERIOD,
+   SCENE_IDS,
+   UNIFORM_COUNT,
+@@ -154,4 +155,12 @@ describe('the renderer with two background programs', () => {
+     expect(f.deep[0][6]).toBe(SCENE_IDS.solar);
+     expect(f.deep[0][10]).toBeLessThan(1);
+   });
++
++  it('hands the features of the new era to the deep program', () => {
++    const { frame } = harness();
++    const f = frame('galactic', { features: [100, 10, 0, 50] });
++    expect(f.deep[0].slice(FEAT_A_AT, FEAT_A_AT + 4).map((v) => +v.toFixed(2))).toEqual([
++      1, 0.4, 0, 0.8,
++    ]);
++  });
+ });
+diff --git a/src/visuals/cosmos/worklet-directives.test.ts b/src/visuals/cosmos/worklet-directives.test.ts
+new file mode 100644
+index 0000000..87107ba
+--- /dev/null
++++ b/src/visuals/cosmos/worklet-directives.test.ts
+@@ -0,0 +1,31 @@
++import { readdirSync, readFileSync } from 'fs';
++import { join } from 'path';
++
++/**
++ * Las capas y las secuencias corren en el hilo de UI, dentro del renderer: si una función exportada
++ * no es worklet, en el teléfono la llamada falla y el cosmos deja de dibujarse. Jest no lo nota.
++ */
++const DIRS = ['layers', 'sequences'].map((d) => join(__dirname, d));
++
++const sources = DIRS.flatMap((dir) =>
++  readdirSync(dir)
++    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
++    .map((f) => ({ file: f, text: readFileSync(join(dir, f), 'utf8') })),
++);
++
++describe('the functions the renderer calls on the UI thread', () => {
++  it('finds the layer and sequence files', () => {
++    expect(sources.length).toBeGreaterThan(10);
++  });
++
++  it('marks every exported function of the layers and the sequences as a worklet', () => {
++    const missing: string[] = [];
++    for (const { file, text } of sources) {
++      const exported = /^export function (\w+)[^{]*?\)(?:\s*:[^{]+)?\s*\{\s*\n\s*([^\n]*)/gm;
++      for (const m of text.matchAll(exported)) {
++        if (!m[2].startsWith("'worklet'")) missing.push(`${file}: ${m[1]}`);
++      }
++    }
++    expect(missing).toEqual([]);
++  });
++});
+diff --git a/src/visuals/deep-features.test.ts b/src/visuals/deep-features.test.ts
+new file mode 100644
+index 0000000..7a60002
+--- /dev/null
++++ b/src/visuals/deep-features.test.ts
+@@ -0,0 +1,39 @@
++import { ERA_IDS, GENERATORS_BY_ERA } from '@/engine';
++import { FEATURE_SPOTS, featureId, featureLevel, featureSpot, isDeepEra } from './deep-features';
++
++describe('features of the new eras', () => {
++  it('only the four new eras are drawn by the deep program', () => {
++    expect(ERA_IDS.filter(isDeepEra)).toEqual(['galactic', 'solar', 'planet', 'livingEarth']);
++  });
++
++  it('grows fast at first: 10 units 40 %, 25 units 60 %, 50 units 80 %, 100 units all', () => {
++    expect(featureLevel(0)).toBe(0);
++    expect(featureLevel(10)).toBeCloseTo(0.4);
++    expect(featureLevel(25)).toBeCloseTo(0.6);
++    expect(featureLevel(50)).toBeCloseTo(0.8);
++    expect(featureLevel(100)).toBe(1);
++    expect(featureLevel(5)).toBeCloseTo(0.2);
++    expect(featureLevel(75)).toBeCloseTo(0.9);
++    expect(featureLevel(5000)).toBe(1);
++  });
++
++  it('never breaks with a bad count', () => {
++    expect(featureLevel(-3)).toBe(0);
++    expect(featureLevel(Number.NaN)).toBe(0);
++  });
++
++  it('names the hidden feature after its generator', () => {
++    expect(featureId('darkHalo')).toBe('feature:darkHalo');
++  });
++
++  it('gives every galactic generator a spot inside the cosmos zone', () => {
++    for (const id of GENERATORS_BY_ERA.galactic) {
++      const spot = FEATURE_SPOTS[id]!;
++      expect(spot.x).toBeGreaterThan(0.05);
++      expect(spot.x).toBeLessThan(0.95);
++      expect(spot.y).toBeGreaterThan(0.05);
++      expect(spot.y).toBeLessThan(0.95);
++    }
++    expect(featureSpot('galaxyMerger')).toEqual(FEATURE_SPOTS.galaxyMerger);
++  });
++});
+diff --git a/src/visuals/palettes.test.ts b/src/visuals/palettes.test.ts
+index 7c88290..e5ba0ec 100644
+--- a/src/visuals/palettes.test.ts
++++ b/src/visuals/palettes.test.ts
+@@ -13,7 +13,7 @@ describe('palettes', () => {
+       ['#0a0824', '#c9d6ff', '#ffffff'],
+       ['#160a10', '#ffcc94', '#fff2d0'],
+       ['#0c0618', '#ff7ab0', '#ffd23f'],
+-      ['#05070f', '#f3cf7a', '#ffe9b0'],
++      ['#040e12', '#fff2c7', '#ffe9b0'],
+       ['#0b0705', '#ffd98a', '#fff1c4'],
+       ['#0a0604', '#e5734f', '#ffd23f'],
+       ['#040b14', '#bfe3dc', '#d9a6ff'],
+diff --git a/src/visuals/purchase-plan.test.ts b/src/visuals/purchase-plan.test.ts
+index f4dc8cf..7f89558 100644
+--- a/src/visuals/purchase-plan.test.ts
++++ b/src/visuals/purchase-plan.test.ts
+@@ -1,5 +1,6 @@
+ import { D, createInitialState } from '@/engine';
+ import { actorsFor, specialsFor } from './actors';
++import { FEATURE_SPOTS } from './deep-features';
+ import { MAX_HIDDEN_UNITS, planPurchase } from './purchase-plan';
+ 
+ describe('planPurchase', () => {
+@@ -49,3 +50,23 @@ describe('planPurchase in bulk', () => {
+     expect(big.hide.length).toBeLessThanOrEqual(MAX_HIDDEN_UNITS + 1);
+   });
+ });
++
++describe('planPurchase in the new eras', () => {
++  it('flies to the feature of the generator and hides it until it lands', () => {
++    const plan = planPurchase('dwarfGalaxy', D(3), D(4), 'galactic')!;
++    expect(plan.hide).toEqual(['feature:dwarfGalaxy']);
++    expect(plan.target).toEqual(FEATURE_SPOTS.dwarfGalaxy);
++    expect(plan.threshold).toBeNull();
++  });
++
++  it('still celebrates a threshold, with no special actor', () => {
++    const plan = planPurchase('darkHalo', D(9), D(10), 'galactic')!;
++    expect(plan.threshold).toBe(10);
++    expect(plan.hide).toEqual(['feature:darkHalo']);
++  });
++
++  it('a purchase of an older era seen from a new one only flies (no actor, no feature)', () => {
++    const plan = planPurchase('supernova', D(3), D(4), 'galactic')!;
++    expect(plan.hide).toEqual([]);
++  });
++});
+diff --git a/src/visuals/scene-input.test.ts b/src/visuals/scene-input.test.ts
+index 4104759..a883f60 100644
+--- a/src/visuals/scene-input.test.ts
++++ b/src/visuals/scene-input.test.ts
+@@ -21,6 +21,7 @@ describe('sceneInputFrom', () => {
+       intensity: 0,
+       planetFormed: false,
+       layers: [],
++      features: [],
+       phenomena: [],
+       traces: 0,
+       surge: null,
+@@ -135,3 +136,31 @@ describe('scene of the upgrades with identity', () => {
+     expect(sameSceneInput(a, { ...a, traces: a.traces + 1 })).toBe(false);
+   });
+ });
++
++describe('sceneInputFrom features', () => {
++  /** Una partida en la galáctica con estas unidades. */
++  const galactic = (generators: Record<string, number>) => {
++    const s = makeState({ bigBangDone: true, generators });
++    const eras = ['quantum', 'nucleosynthesis', 'stellar', 'galactic'] as const;
++    return { ...s, unlocked: { ...s.unlocked, eras: [...eras] } };
++  };
++
++  it('reads the units of each generator of a new era, up to 100', () => {
++    const state = galactic({ darkHalo: 7, dwarfGalaxy: 250.6, neutronMerger: 3 });
++    const input = sceneInputFrom(state, flags);
++    expect(input.era).toBe('galactic');
++    expect(input.features).toEqual([7, 100, 0, 3]);
++  });
++
++  it('is empty in the old eras', () => {
++    const state = makeState({ bigBangDone: true, generators: { supernova: 4 } });
++    expect(sceneInputFrom(state, flags).features).toEqual([]);
++  });
++
++  it('a new unit changes the scene input', () => {
++    const a = sceneInputFrom(galactic({ darkHalo: 7 }), flags);
++    const b = sceneInputFrom(galactic({ darkHalo: 8 }), flags);
++    expect(sameSceneInput(a, b)).toBe(false);
++    expect(sameSceneInput(a, { ...a, features: [...a.features] })).toBe(true);
++  });
++});
+diff --git a/src/visuals/scene-layers.test.ts b/src/visuals/scene-layers.test.ts
+index 6bdccb8..7b27065 100644
+--- a/src/visuals/scene-layers.test.ts
++++ b/src/visuals/scene-layers.test.ts
+@@ -1,4 +1,4 @@
+-import { ERA_IDS, UPGRADES, bigCrunch, type EraId } from '@/engine';
++import { ERA_IDS, GENERATORS_BY_ERA, UPGRADES, bigCrunch, type EraId } from '@/engine';
+ import { makeState } from '@/engine/testing';
+ import { decodeSave, encodeSave } from '@/persistence/serialize';
+ import {
+@@ -19,14 +19,17 @@ const eraTotal = (era: EraId) =>
+ describe('SCENE_LAYERS', () => {
+   it('gives a layer to the upgrades that had one, in the era of its upgrade', () => {
+     expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
+-    expect(LAYERED_UPGRADE_IDS).toHaveLength(24);
++    // 24 del frente 2 más los 15 ×2 de las eras nuevas (el de kilonova ya tenía capa).
++    expect(LAYERED_UPGRADE_IDS).toHaveLength(39);
+     for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
+   });
+ 
+-  it('gives every upgrade its own kind of layer, all of them known', () => {
+-    const kinds = LAYERED_UPGRADE_IDS.map((id) => SCENE_LAYERS[id]!.kind);
+-    expect(new Set(kinds).size).toBe(LAYERED_UPGRADE_IDS.length);
+-    expect([...kinds].sort()).toEqual([...LAYER_KINDS].sort());
++  it('gives every upgrade its own kind of layer (the ×2 share boost), all of them known', () => {
++    const kinds = LAYERED_UPGRADE_IDS.map((id) => SCENE_LAYERS[id]!.kind).filter(
++      (kind) => kind !== 'boost',
++    );
++    expect(new Set(kinds).size).toBe(kinds.length);
++    expect([...kinds, 'boost'].sort()).toEqual([...LAYER_KINDS].sort());
+   });
+ 
+   it('keeps every cap positive and within the per-layer limit', () => {
+@@ -88,3 +91,32 @@ describe('sceneLayers', () => {
+     for (const era of ERA_IDS) expect(sceneLayers(next, era)).toEqual([]);
+   });
+ });
++
++describe('the ×2 of the new eras', () => {
++  const NEW_ERAS = ['galactic', 'solar', 'planet', 'livingEarth'] as const;
++
++  it.each(NEW_ERAS)(
++    'each generator of %s has one ×2 layer, in the slot of its generator',
++    (era) => {
++      const boosts = LAYERED_UPGRADE_IDS.filter(
++        (id) => SCENE_LAYERS[id]!.era === era && SCENE_LAYERS[id]!.slot !== undefined,
++      );
++      expect(boosts).toHaveLength(4);
++      for (const id of boosts) {
++        const { effect } = UPGRADES[id];
++        expect(effect.type).toBe('generatorMultiplier');
++        if (effect.type !== 'generatorMultiplier') continue;
++        expect(GENERATORS_BY_ERA[era].indexOf(effect.generator)).toBe(SCENE_LAYERS[id]!.slot);
++      }
++    },
++  );
++
++  it('rProcess keeps its gold dust and kilonova its flashes, now in the galactic era', () => {
++    expect(SCENE_LAYERS.rProcess).toMatchObject({ kind: 'goldDust', era: 'galactic' });
++    expect(SCENE_LAYERS.kilonova).toMatchObject({
++      kind: 'kilonovaFlashes',
++      era: 'galactic',
++      slot: 3,
++    });
++  });
++});

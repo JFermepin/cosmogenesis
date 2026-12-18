@@ -1,0 +1,761 @@
+diff --git a/src/visuals/actors.ts b/src/visuals/actors.ts
+index 03a9111..819aaca 100644
+--- a/src/visuals/actors.ts
++++ b/src/visuals/actors.ts
+@@ -1,4 +1,5 @@
+ import { GENERATORS_BY_ERA, type EraId, type GameState, type GeneratorId } from '@/engine';
++import { isDeepEra } from './deep-features';
+ import { THRESHOLDS, type Threshold } from './celebrations';
+ 
+ export const MAX_ACTORS = 70;
+@@ -103,6 +104,8 @@ export function actorsFor(
+   owned: OwnedGenerators,
+   specials: readonly SpecialRef[],
+ ): Actor[] {
++  // En las eras nuevas cada generador hace crecer un rasgo de la escena: no hay actores sueltos.
++  if (isDeepEra(era)) return [];
+   const generators = GENERATORS_BY_ERA[era];
+   const kind = KIND_BY_ERA[era];
+ 
+diff --git a/src/visuals/cosmos/deep-shader.ts b/src/visuals/cosmos/deep-shader.ts
+index 9aa0b80..5cb97ce 100644
+--- a/src/visuals/cosmos/deep-shader.ts
++++ b/src/visuals/cosmos/deep-shader.ts
+@@ -1,5 +1,5 @@
+ import { SKSL_COMMON, SKSL_UNIFORMS } from './scene-common';
+-import { CLEAR_OLD_SCENE, LAYER_TIME_PERIOD, PHEN_LANES, cycles } from './scene-uniforms';
++import { CLEAR_OLD_SCENE, LAYER_TIME_PERIOD, PHEN_LANES } from './scene-uniforms';
+ 
+ /** Radianes por segundo de un ciclo por período del reloj de las capas (ver `tw`). */
+ export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
+@@ -13,8 +13,8 @@ export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
+  * Todo lo que se mueve usa `tw(m)`: m vueltas enteras por período del reloj (`deepA.y`, que da la
+  * vuelta cada `LAYER_TIME_PERIOD` s), así la vuelta no salta.
+  *
+- * Mientras una era no tiene su escena, se dibuja la interina: la nebulosa tenue con un núcleo, el polvo
+- * dorado y los destellos de kilonova (el aspecto de la vieja escena 3).
++ * Escenas: 3 la gran galaxia (`galactic`); las eras que todavía no tienen la suya dibujan la interina
++ * (la nebulosa tenue con un núcleo, el aspecto de la vieja escena 3).
+  */
+ export const DEEP_SKSL = `${SKSL_UNIFORMS}uniform float4 deepA;
+ uniform float4 deepB;
+@@ -39,31 +39,183 @@ float kiloLight(float2 p, float4 e) {
+   return e.w * (0.7 * exp(-d * d / (14.0 + 60.0 * e.z)) + 0.45 * exp(-x * x));
+ }
+ 
+-// Capa goldDust (galáctica): el anillo de polvo del disco brilla dorado, girando.
+-float goldLight(float2 p) {
+-  float2 d = p - center;
+-  float x = (length(float2(d.x, d.y / 0.27)) - 18.0) / 8.0;
+-  float swirl = 0.7 + 0.3 * sin(atan(d.y, d.x + 0.0001) * 3.0 - layerB.y * ${cycles(115)});
+-  return layerB.w * 0.1 * exp(-x * x) * swirl;
++
++// Rotación de la maqueta (GLSL rot(a) * v).
++float2 rotm(float2 v, float a) {
++  float c = cos(a);
++  float s = sin(a);
++  return float2(c * v.x + s * v.y, c * v.y - s * v.x);
++}
++
++// Ruido de valor con el hash de la app (el de la maqueta con sin pierde precisión en el celular).
++float vnoise(float2 p) {
++  float2 i = floor(p);
++  float2 f = p - i;
++  f = f * f * (3.0 - 2.0 * f);
++  return mix(mix(hash21(i), hash21(i + float2(1.0, 0.0)), f.x),
++    mix(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), f.x), f.y);
++}
++
++// Una galaxia chica: bulbo y halo, aplastada por su inclinación.
++float smallGal(float2 d, float a, float size, float incl) {
++  d = rotm(d, a);
++  d.y /= incl;
++  float r = length(d) / size;
++  return 0.95 * exp(-r * r * 5.0) + 0.5 * exp(-r * 1.9);
++}
++
++// Estrellas sueltas de una celda del píxel deep: dens ajusta la cantidad al tamaño del píxel (con
++// píxeles más chicos el cielo no se llena más). Cada una titila con su propio ritmo entero.
++float deepStars(float2 c, float dens) {
++  float s = hash21(floor(c));
++  float q = 1.0 - 0.009 * dens;
++  return s > q ? 0.35 + 0.35 * sin(tw(115.0 + floor(fract(s * 977.0) * 96.0)) + s * 900.0) : 0.0;
++}
++
++// Tinte de la escena (cunas rosas de los brazos): lo lee main.
++float tint = 0.0;
++
++// La gran galaxia (escena 3): un disco de tres capas de altura visto por una cámara, con franja de
++// polvo, núcleo que tapa y es tapado, y estrellas a dos profundidades. q0: el punto en unidades de la
++// maqueta desde el centro de la escena; px: el píxel deep. feat, boost, bp: rasgos, ×2 y sus pulsos
++// (halo y tamaño del disco, galaxias enanas, núcleo, destellos de kilonova).
++float galactic(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E) {
++  float sway = deepA.z;
++  float dist = mix(6.0, 142.0, E);
++  float el = mix(0.06, 0.40, E) + 0.035 * sin(tw(42.0)) * E * sway;
++  float roll = 0.42 + 0.02 * sin(tw(32.0)) * sway;
++  float2 s0 = rotm(q0, roll);
++  float3 fw = float3(0.0, -sin(el), cos(el));
++  float3 uu = float3(0.0, cos(el), sin(el));
++  float3 ro = -fw * dist;
++  float3 rd = fw * 142.0 + float3(s0.x, 0.0, 0.0) - uu * s0.y;
++  float2 drift = 3.8 * float2(cos(tw(1.0)), sin(tw(1.0)));
++  float v = 0.045 + 0.07 * vnoise((q0 + float2(54.0, 74.0)) * 0.04 + drift);
++  float tr = 1.0;
++  float op = 0.0;
++  float zP = 100000.0;
++  float dk = 0.0;
++  // darkHalo: el disco crece; su ×2, un poco más.
++  float size = 0.88 + 0.14 * feat.x + 0.05 * boost.x;
++  float arms = 0.0;
++  for (int i = 0; i < 3; ++i) {
++    float lay = 1.0 - float(i);
++    float T = (lay * 1.7 - ro.y) / rd.y;
++    if (T > 0.0) {
++      float3 P = ro + rd * T;
++      float2 q = P.xz / size;
++      float r = length(q);
++      if (r < 92.0) {
++        float z = T * 142.0;
++        float2 sq = rotm(q, -tw(13.0));
++        float ph = 2.0 * atan(q.y, q.x + 0.001) - 4.6 * log(max(r, 1.0) / 6.0) + tw(48.0);
++        float cs = 0.5 + 0.5 * cos(ph);
++        float arm = pow(cs, 2.5) * smoothstep(7.0, 15.0, r);
++        float n = vnoise(sq * 0.13 + lay * 0.6) * vnoise(sq * 0.31 + 9.0);
++        float fine = vnoise(sq * 0.85 + lay * 3.0);
++        float edge = smoothstep(64.0, 42.0, r);
++        float fade = smoothstep(3.0, 16.0, z);
++        float clump = 0.35 + 1.7 * n + 0.5 * fine * fine;
++        float shape = mix(0.62, 0.30 + 1.15 * arm, arms);
++        float thin = lay * lay > 0.5 ? 0.72 * step(0.16, arm * n * 2.0) : 1.0;
++        dk += tr * 0.5 * exp(-r / 36.0) * clump * shape * edge * fade * thin;
++        if (i == 1) {
++          float lane = pow(0.5 + 0.5 * cos(ph + 1.15), 3.0) * smoothstep(8.0, 16.0, r) * edge
++            * smoothstep(0.25, 0.6, fine * 0.6 + n * 0.9);
++          tr *= 1.0 - 0.72 * lane * fade;
++          zP = z;
++          op = edge * (0.35 + 0.4 * arm) * fade;
++          float kn = arms * smoothstep(0.55, 0.9, arm) * smoothstep(0.62, 0.76, vnoise(sq * 0.22 + 31.0))
++            * smoothstep(56.0, 40.0, r) * fade;
++          tint = max(tint, kn);
++          dk += 0.3 * kn;
++          // rProcess: el polvo dorado brilla sobre las crestas del disco, girando con él.
++          if (layerB.w > 0.0 && abs(layerB.x - 3.0) < 0.5) {
++            dk += layerB.w * 0.16 * smoothstep(0.6, 0.95, cs) * smoothstep(10.0, 18.0, r) * edge
++              * smoothstep(0.45, 0.8, fine) * fade;
++          }
++          // neutronMerger: destellos de kilonova sobre el plano del disco (uno, dos o tres según el
++          // rasgo), que suben en medio segundo y se apagan en uno y medio, sin parpadeo.
++          for (int k = 0; k < 3; ++k) {
++            float fk = float(k);
++            float on = clamp(feat.w * 3.0 - fk, 0.0, 1.0);
++            if (on > 0.0) {
++              float per = 8.0 + 2.0 * fk;
++              float c = deepA.y / per;
++              float cyc = floor(c);
++              float u = fract(c) * per;
++              float rad = 12.0 + 30.0 * hash21(float2(cyc, fk + 3.0));
++              float ang = 6.2832 * hash21(float2(cyc, fk + 7.0));
++              float2 kd = q - rad * float2(cos(ang), sin(ang));
++              float env = smoothstep(0.0, 0.5, u) * exp(-max(u - 0.5, 0.0) / 0.6);
++              dk += on * env * (0.55 + 0.35 * boost.w) * exp(-dot(kd, kd) / 7.0) * fade;
++            }
++          }
++        }
++      }
++    }
++  }
++  // Núcleo: una bola de luz; el polvo de adelante la cruza y ella tapa el disco de atrás. galaxyMerger
++  // lo agranda y lo enciende.
++  float3 rn = normalize(rd * float3(1.0, 1.5, 1.0));
++  float3 o2 = ro * float3(1.0, 1.5, 1.0);
++  float b = length(cross(o2, rn));
++  float coreSize = 46.0 * (0.8 + 0.3 * feat.z + 0.1 * boost.z);
++  float core = exp(-b * b / coreSize) + 0.35 * exp(-b / 9.0);
++  float front = step(zP, dist);
++  float coreGain = 0.92 * (0.85 + 0.2 * feat.z + 0.1 * boost.z + 0.5 * bp.z);
++  v += dk * (1.0 - 0.55 * core * (1.0 - front)) + coreGain * core * mix(1.0, tr * 0.9 + 0.1, front);
++  // darkHalo: un halo ancho y tenue alrededor de todo.
++  v += (0.06 * feat.x + 0.05 * boost.x + 0.3 * bp.x) * exp(-b / 40.0);
++  // Estrellas en dos profundidades: las de adelante se corren más con el vaivén.
++  float dp = 4.0 * deepA.x;
++  float2 sh = float2(66.8 * cos(tw(1.0)), 9.0 * sin(tw(42.0))) * (4.0 / dp) * sway;
++  float bg = deepStars(px + floor(sh * 0.25), dp * dp / 16.0) * 0.8
++    + deepStars(px + 400.0 + floor(sh), dp * dp / 52.0) * 1.3;
++  float clear = (1.0 - min(1.0, op * 1.5));
++  v += bg * clear * step(0.12, 1.0 - core);
++  // dwarfGalaxy: galaxias enanas lejanas, detrás del disco (hasta seis, según el rasgo).
++  float dwarfs = feat.y + 0.3 * boost.y;
++  for (int k = 0; k < 6; ++k) {
++    float fk = float(k);
++    float on = clamp(dwarfs * 6.0 - fk, 0.0, 1.0);
++    if (on > 0.0) {
++      float2 c = float2(hash21(float2(fk, 1.0)) * 100.0 - 50.0, hash21(float2(fk, 2.0)) * 140.0 - 70.0);
++      float z = hash21(float2(fk, 3.0));
++      float g = smallGal(q0 - c, hash21(float2(fk, 5.0)) * 3.14 + tw(6.0), 2.0 + z * z * 5.0,
++        0.28 + 0.6 * hash21(float2(fk, 7.0)));
++      v += on * (0.22 + 0.3 * z) * g * clear * (0.8 + 0.8 * bp.y);
++    }
++  }
++  return v;
+ }
+ 
+-// Escena interina: la nebulosa tenue con un núcleo.
++// Escena interina de las eras que todavía no tienen la suya: la nebulosa tenue con un núcleo.
+ float interimField(float2 cell) {
+   float r = length(cell + 0.5 - center) / width;
+   return nebula(cell, phase) * 0.45 + max(0.0, 0.5 - r * 2.2);
+ }
+ 
+-// El fondo de la escena id en la celda de mundo cell0 (puede tener fracción).
+-float deepValue(float id, float f, float2 cell0) {
++// El fondo de la escena id en la celda de mundo cell0 (puede tener fracción); px es el píxel deep.
++// Los rasgos y los ×2 son los de la escena actual o, si id es la de la que viene, los de antes.
++float deepValue(float id, float f, float2 cell0, float2 px) {
++  tint = 0.0;
+   float2 cell = cell0;
+   if (crunchA.x > 0.0 || crunchA.y > 0.0) cell = crunchWarp(cell0);
+   float ring = fxA.z > 0.0 ? coolingRing(cell0) : 0.0;
+-  float v = interimField(cell);
++  bool current = abs(id - scene) < 0.5;
++  float4 feat = current ? featA : featB;
++  float4 boost = current ? boostA : boostB;
++  float4 bp = current ? boostP : float4(0.0);
++  float v;
++  if (id < 3.5) {
++    v = galactic((cell + 0.5 - center) * (108.0 / width), px, feat, boost, bp, deepA.w);
++  } else {
++    v = interimField(cell);
++  }
+   v = v * (1.0 - crunch * 0.6) + heat * 0.12 + glow;
+   if (abs(id - layerB.x) < 0.5) {
+-    float g = kiloLight(cell + 0.5, pulseA) + kiloLight(cell + 0.5, pulseB);
+-    if (layerB.w > 0.0) g += goldLight(cell + 0.5);
+-    v += g * (1.0 - crunch);
++    v += (kiloLight(cell + 0.5, pulseA) + kiloLight(cell + 0.5, pulseB)) * (1.0 - crunch);
+   }
+   float phenDark = 1.0;
+   float phenGlow = 0.0;
+@@ -93,7 +245,7 @@ half4 main(float2 coord) {
+   if (old && fromScene < ${CLEAR_OLD_SCENE + 0.5}) return half4(0.0);
+   // La celda de mundo de este píxel (con el temblor del crunch, en celdas de mundo).
+   float2 cell = (px + 0.5) * deepA.x - 0.5 - bangB;
+-  float v = old ? deepValue(fromScene, fromFog, cell) : deepValue(scene, fog, cell);
++  float v = old ? deepValue(fromScene, fromFog, cell, px) : deepValue(scene, fog, cell, px);
+   float scaled = v * 5.99;
+   float level = floor(scaled);
+   if (fract(scaled) > threshold) level += 1.0;
+@@ -102,6 +254,10 @@ half4 main(float2 coord) {
+   for (int i = 1; i < 6; ++i) {
+     if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
+   }
++  // Las cunas rosas de los brazos (nunca sobre un fenómeno).
++  if (tint > threshold && tint * clearOfPhenomena(cell + 0.5) > threshold) {
++    color = level > 3.5 ? float3(1.0, 0.66, 0.78) : float3(0.82, 0.28, 0.52);
++  }
+   if (crunchA.z > 0.0) {
+     color = mix(color, float3(1.0, 0.28, 0.14) * (0.2 + 0.8 * level / 5.0), crunchA.z * 0.45);
+   }
+diff --git a/src/visuals/cosmos/layers/deep.ts b/src/visuals/cosmos/layers/deep.ts
+new file mode 100644
+index 0000000..46bab26
+--- /dev/null
++++ b/src/visuals/cosmos/layers/deep.ts
+@@ -0,0 +1,135 @@
++/**
++ * El bloque del programa de las eras nuevas (`DEEP_UNIFORM_ORDER`): rasgos de los generadores, ×2,
++ * sus pulsos y el estado de la escena de la que viene una disolución. Todo son worklets.
++ */
++import { GENERATORS_BY_ERA, type EraId } from '@/engine';
++import { featureId, featureLevel } from '../../deep-features';
++import { SCENE_LAYERS } from '../../scene-layers';
++import {
++  BOOST_A_AT,
++  BOOST_B_AT,
++  BOOST_P_AT,
++  DEEP_A_AT,
++  FEAT_A_AT,
++  FEAT_B_AT,
++  LAYER_TIME_PERIOD,
++  UNIFORM_COUNT,
++  DEEP_UNIFORM_COUNT,
++} from '../scene-uniforms';
++import type { SceneInput } from '../types';
++import { layerFade, type LayerTarget } from './common';
++
++/** Segundos que tarda un rasgo en alcanzar el nivel de sus unidades nuevas. */
++export const FEATURE_EASE_SECONDS = 1.5;
++/** Segundos del pulso de luz del rasgo cuando llega el proyectil de una compra. */
++export const FEATURE_PULSE_SECONDS = 0.8;
++export const DEEP_SLOTS = 4;
++
++export interface DeepTrack {
++  era: EraId | null;
++  /** Nivel visible de cada rasgo (0..1) y al que va. */
++  level: number[];
++  target: number[];
++  /** El nivel de los rasgos y de los ×2 de la era anterior (para la disolución). */
++  prevLevel: number[];
++  prevBoost: number[];
++  boost: number[];
++  lastTime: number;
++}
++
++export function createDeepTrack(): DeepTrack {
++  'worklet';
++  return {
++    era: null,
++    level: [0, 0, 0, 0],
++    target: [0, 0, 0, 0],
++    prevLevel: [0, 0, 0, 0],
++    prevBoost: [0, 0, 0, 0],
++    boost: [0, 0, 0, 0],
++    lastTime: 0,
++  };
++}
++
++/** Lo que necesita del renderer: las capas, el reloj, lo escondido hasta que llega y lo que llegó. */
++export interface DeepTarget extends LayerTarget {
++  hidden: { id: string; until: number }[];
++  born: { id: string; at: number }[];
++  deepTrack: DeepTrack;
++}
++
++function isHiddenId(r: DeepTarget, id: string): boolean {
++  'worklet';
++  for (let i = 0; i < r.hidden.length; i++) if (r.hidden[i].id === id) return true;
++  return false;
++}
++
++/**
++ * Escribe el bloque deep en `d` (desde `UNIFORM_COUNT`). `pixelScale`: celdas de mundo por píxel del
++ * programa deep. `keep` apaga los ×2 con los actores en una transición, como las capas.
++ */
++export function fillDeepUniforms(
++  d: number[],
++  r: DeepTarget,
++  scene: SceneInput,
++  pixelScale: number,
++  rm: boolean,
++  keep: number,
++): void {
++  'worklet';
++  for (let i = UNIFORM_COUNT; i < DEEP_UNIFORM_COUNT; i++) d[i] = 0;
++  const t = r.clock.time;
++  d[DEEP_A_AT] = pixelScale;
++  d[DEEP_A_AT + 1] = t % LAYER_TIME_PERIOD;
++  // El vaivén de la cámara: quieto con movimiento reducido.
++  d[DEEP_A_AT + 2] = rm ? 0 : 1;
++  d[DEEP_A_AT + 3] = 1;
++  const k = r.deepTrack;
++  const gens = GENERATORS_BY_ERA[scene.era];
++  if (k.era !== scene.era) {
++    // Otra era: la que se va queda como "la de antes" y la nueva arranca en su nivel, sin crecer.
++    for (let i = 0; i < DEEP_SLOTS; i++) {
++      k.prevLevel[i] = k.level[i];
++      k.prevBoost[i] = k.boost[i];
++      const n = scene.features[i] ?? 0;
++      k.level[i] = featureLevel(n);
++      k.target[i] = k.level[i];
++    }
++    k.era = scene.era;
++    k.lastTime = t;
++  }
++  const dt = Math.max(0, t - k.lastTime);
++  k.lastTime = t;
++  for (let i = 0; i < DEEP_SLOTS; i++) {
++    // Una compra en vuelo no hace crecer el rasgo hasta que el proyectil llega.
++    if (i < gens.length && !isHiddenId(r, featureId(gens[i]))) {
++      k.target[i] = featureLevel(scene.features[i] ?? 0);
++    }
++    const step = rm ? 1 : dt / FEATURE_EASE_SECONDS;
++    const gap = k.target[i] - k.level[i];
++    k.level[i] = Math.abs(gap) <= step ? k.target[i] : k.level[i] + Math.sign(gap) * step;
++    d[FEAT_A_AT + i] = k.level[i];
++    d[FEAT_B_AT + i] = k.prevLevel[i];
++    d[BOOST_B_AT + i] = k.prevBoost[i];
++    k.boost[i] = 0;
++  }
++  for (let i = 0; i < scene.layers.length; i++) {
++    const def = SCENE_LAYERS[scene.layers[i] as keyof typeof SCENE_LAYERS];
++    if (def === undefined || def.era !== scene.era || def.slot === undefined) continue;
++    const fade = layerFade(r, scene.layers[i], rm) * keep;
++    k.boost[def.slot] = fade;
++    d[BOOST_A_AT + def.slot] = fade;
++    // El pulso de compra: sube y baja mientras la capa aparece.
++    if (!rm && fade > 0 && fade < 1) d[BOOST_P_AT + def.slot] = Math.sin(Math.PI * fade);
++  }
++  if (rm) return;
++  // El pulso del rasgo cuando llega el proyectil de una compra.
++  for (let i = 0; i < r.born.length; i++) {
++    const age = t - r.born[i].at;
++    if (age < 0 || age >= FEATURE_PULSE_SECONDS) continue;
++    for (let g = 0; g < gens.length && g < DEEP_SLOTS; g++) {
++      if (r.born[i].id !== featureId(gens[g])) continue;
++      const p = 1 - age / FEATURE_PULSE_SECONDS;
++      if (p > d[BOOST_P_AT + g]) d[BOOST_P_AT + g] = p;
++    }
++  }
++}
+diff --git a/src/visuals/cosmos/renderer.ts b/src/visuals/cosmos/renderer.ts
+index 0def8d4..e0dc19e 100644
+--- a/src/visuals/cosmos/renderer.ts
++++ b/src/visuals/cosmos/renderer.ts
+@@ -151,13 +151,12 @@ import {
+ } from './layers/phenomenon';
+ import { PHENOMENON_KIND } from '../phenomenon-spot';
+ import { DEEP_SKSL } from './deep-shader';
++import { createDeepTrack, fillDeepUniforms, type DeepTrack } from './layers/deep';
+ import {
+   BANG_UNIFORM_AT,
+   CLEAR_OLD_SCENE,
+   COSMOS_SKSL,
+-  DEEP_A_AT,
+   DEEP_UNIFORM_COUNT,
+-  LAYER_TIME_PERIOD,
+   isDeepScene,
+   CRUNCH_UNIFORM_AT,
+   FRONT_UNIFORM_AT,
+@@ -330,6 +329,8 @@ export interface CosmosRenderer {
+   viewWidth: number;
+   viewHeight: number;
+   clearColor: SkColor;
++  /** Rasgos de los generadores y ×2 de las eras nuevas (ver `layers/deep`). */
++  deepTrack: DeepTrack;
+   /** Paleta guardada mientras se dibuja la escena vieja de una disolución entre programas. */
+   paletteSave: number[];
+   recorder: SkPictureRecorder;
+@@ -501,6 +502,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
+     viewHeight: 0,
+     clearColor: Skia.Color('transparent'),
+     paletteSave: new Array<number>(18).fill(0),
++    deepTrack: createDeepTrack(),
+     recorder: Skia.PictureRecorder(),
+     shaderPaint: Skia.Paint(),
+     pointPaint,
+@@ -1202,14 +1204,6 @@ function ensureDeepSurface(r: CosmosRenderer): void {
+   r.deepHeight = h;
+ }
+ 
+-/** El bloque deep: la escala del píxel y el reloj que da la vuelta. */
+-function fillDeepUniforms(r: CosmosRenderer, d: number[]): void {
+-  'worklet';
+-  for (let i = UNIFORM_COUNT; i < DEEP_UNIFORM_COUNT; i++) d[i] = 0;
+-  d[DEEP_A_AT] = r.deepCell / r.cell;
+-  d[DEEP_A_AT + 1] = r.clock.time % LAYER_TIME_PERIOD;
+-}
+-
+ /** Dibuja `u` con el programa clásico; con `clear`, sobre la superficie vacía (celdas transparentes). */
+ function paintClassic(r: CosmosRenderer, u: number[], clear: boolean): void {
+   'worklet';
+@@ -1226,14 +1220,13 @@ function paintClassic(r: CosmosRenderer, u: number[], clear: boolean): void {
+   previous?.dispose();
+ }
+ 
+-/** Dibuja `u` (más el bloque deep) con el programa de las eras nuevas, en su superficie. */
++/** Dibuja `u` (más el bloque deep, ya escrito en `deepUniforms`) con el programa de las eras nuevas. */
+ function paintDeep(r: CosmosRenderer, u: number[], clear: boolean): void {
+   'worklet';
+   const effect = ensureDeep(r);
+   ensureDeepSurface(r);
+   const d = r.deepUniforms;
+   for (let i = 0; i < UNIFORM_COUNT; i++) d[i] = u[i];
+-  fillDeepUniforms(r, d);
+   const shader = effect.makeShader(d);
+   r.shaderPaint.setShader(shader);
+   if (clear) r.deepCanvas!.clear(r.clearColor);
+@@ -1419,6 +1412,7 @@ function renderBackground(
+     r.livePhens,
+   );
+   fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, cast, scene.reduceMotion, layerKeep);
++  fillDeepUniforms(r.deepUniforms, r, scene, r.deepCell / r.cell, scene.reduceMotion, layerKeep);
+   paintBackground(r, u);
+ }
+ 
+@@ -2017,6 +2011,8 @@ export function renderCosmos(
+     // Del corte al último golpe el universo contiene el aliento: el fondo se apaga (shader) y quedan
+     // solo las estrellas más tenues, titilando muy lento.
+     const quiet = isQuiet(coolingMs, darkMs);
++    // Las eras nuevas dibujan su cielo y su núcleo en el propio fondo (programa deep).
++    const deepScene = isDeepScene(SCENE_IDS[scene.era]);
+     // En `disk` el cielo lo dibuja la propia secuencia (se acerca con la cámara).
+     if (quiet && coolingMs >= 0) {
+       // El titilar se frena desde el corte (sin saltar de fase) y el brillo baja con el corte.
+@@ -2028,7 +2024,9 @@ export function renderCosmos(
+       );
+     } else if (quiet) drawStars(r, QUIET_STAR_ALPHA, t * QUIET_STAR_SPEED);
+     // En la detonación las estrellas del cielo son las despedidas (`drawFlungStars`): no se dibujan dos veces.
+-    else if (diskMs < 0 && det < 0) drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
++    else if (diskMs < 0 && det < 0 && !deepScene) {
++      drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
++    }
+     if (!input.dimmed && !quiet) {
+       const keep = actorKeep(coolingMs, darkMs, diskMs);
+       const zoom = diskMs >= 0 ? diskActorScale(diskMs) : 1;
+@@ -2045,7 +2043,7 @@ export function renderCosmos(
+       (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_WARM_MS) ||
+       (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS);
+     // En `disk` el núcleo (cruz y, al final, el anillo de polvo) lo dibuja la secuencia.
+-    if (!coreOut && diskMs < 0) drawCore(r, scene.era, t, rm);
++    if (!coreOut && diskMs < 0 && !deepScene) drawCore(r, scene.era, t, rm);
+   }
+   drawSequence(r, input, starAlpha(scene.stage, r.clock.fog));
+   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) {
+diff --git a/src/visuals/cosmos/types.ts b/src/visuals/cosmos/types.ts
+index afa490a..4a07b9a 100644
+--- a/src/visuals/cosmos/types.ts
++++ b/src/visuals/cosmos/types.ts
+@@ -54,6 +54,11 @@ export interface SceneInput {
+   planetFormed: boolean;
+   /** Mejoras compradas de la era de la escena: cada una suma su capa visual (ver `scene-layers`). */
+   layers: readonly UpgradeId[];
++  /**
++   * Eras nuevas: unidades de cada generador de la era (en el orden de `GENERATORS_BY_ERA`, hasta 100,
++   * donde el rasgo ya está completo). Vacío en las eras viejas.
++   */
++  features: readonly number[];
+   /** Los fenómenos visibles que se dibujan, uno por cuadrante (ver `scenePhenomena`). */
+   phenomena: readonly ScenePhenomenon[];
+   /** Trazas de fenómenos cazados de la era de la escena (Litio primordial): una brasa cada una. */
+@@ -75,6 +80,7 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
+   intensity: 0,
+   planetFormed: false,
+   layers: [],
++  features: [],
+   phenomena: [],
+   traces: 0,
+   surge: null,
+diff --git a/src/visuals/deep-features.ts b/src/visuals/deep-features.ts
+new file mode 100644
+index 0000000..35901c4
+--- /dev/null
++++ b/src/visuals/deep-features.ts
+@@ -0,0 +1,56 @@
++import type { EraId, GeneratorId } from '@/engine';
++import { DEEP_SCENE_MIN, SCENE_IDS } from './cosmos/scene-uniforms';
++import type { Point } from './visual-events';
++
++/**
++ * Los rasgos de las eras nuevas: en ellas no hay actores sueltos por unidad, cada generador hace
++ * crecer un rasgo de su escena (spec del frente 5, "La escena responde al juego"). Lo usan la compra
++ * (a dónde vuela el proyectil) y el renderer (cuánto se ve).
++ */
++
++/** La era se dibuja con el programa de las eras nuevas. */
++export function isDeepEra(era: EraId): boolean {
++  'worklet';
++  return SCENE_IDS[era] >= DEEP_SCENE_MIN;
++}
++
++/** Unidades del generador y cuánto del rasgo se ve: rápido al principio, completo en 100. */
++const FEATURE_COUNTS = [0, 10, 25, 50, 100];
++const FEATURE_LEVELS = [0, 0.4, 0.6, 0.8, 1];
++
++/** 0..1: cuánto del rasgo se ve con `count` unidades (interpolado entre 0, 10, 25, 50 y 100). */
++export function featureLevel(count: number): number {
++  'worklet';
++  if (!(count > 0)) return 0;
++  for (let i = 1; i < FEATURE_COUNTS.length; i++) {
++    if (count <= FEATURE_COUNTS[i]) {
++      const a = FEATURE_COUNTS[i - 1];
++      const k = (count - a) / (FEATURE_COUNTS[i] - a);
++      return FEATURE_LEVELS[i - 1] + (FEATURE_LEVELS[i] - FEATURE_LEVELS[i - 1]) * k;
++    }
++  }
++  return 1;
++}
++
++/** Lo que esconde una compra hasta que llega el proyectil: el rasgo no crece antes. */
++export function featureId(generator: GeneratorId): string {
++  'worklet';
++  return `feature:${generator}`;
++}
++
++/**
++ * Punto fijo (0..1 de la zona del cosmos) de cada rasgo, a donde vuela el proyectil al comprar. Es
++ * el lugar de la escena donde ese rasgo se ve más.
++ */
++export const FEATURE_SPOTS: Readonly<Partial<Record<GeneratorId, Point>>> = {
++  // Galáctica: el borde del disco y su halo, una galaxia enana lejana, el núcleo, el disco.
++  darkHalo: { x: 0.2, y: 0.4 },
++  dwarfGalaxy: { x: 0.8, y: 0.2 },
++  galaxyMerger: { x: 0.5, y: 0.47 },
++  neutronMerger: { x: 0.68, y: 0.6 },
++};
++
++/** El punto del rasgo del generador (el centro de la zona si la era todavía no lo tiene). */
++export function featureSpot(generator: GeneratorId): Point {
++  return FEATURE_SPOTS[generator] ?? { x: 0.5, y: 0.5 };
++}
+diff --git a/src/visuals/palettes.ts b/src/visuals/palettes.ts
+index 52067d9..a2cf230 100644
+--- a/src/visuals/palettes.ts
++++ b/src/visuals/palettes.ts
+@@ -16,17 +16,18 @@ export const PALETTES: Readonly<Record<EraId, Palette>> = {
+     '#fff2d0',
+   ],
+   stellar: ['#0c0618', '#1e0d3a', '#3a1660', '#6a2280', '#b0408a', '#ff7ab0', '#3fe0d0', '#ffd23f'],
+-  // Provisorias hasta las escenas propias (parte 2 del frente 5).
++  // La de la maqueta de estilo: petróleo y dorado.
+   galactic: [
+-    '#05070f',
+-    '#0c1626',
+-    '#17303f',
+-    '#4a3a2a',
+-    '#a5783a',
+-    '#f3cf7a',
++    '#040e12',
++    '#092430',
++    '#144759',
++    '#408080',
++    '#e0b861',
++    '#fff2c7',
+     '#e87aa8',
+     '#ffe9b0',
+   ],
++  // Provisorias hasta sus escenas (parte 2 del frente 5).
+   solar: ['#0b0705', '#21140c', '#432a17', '#7a5228', '#c08a3e', '#ffd98a', '#9ae4ff', '#fff1c4'],
+   planet: ['#0a0604', '#1e0c0a', '#3a1610', '#64241a', '#a8402c', '#e5734f', '#3fe0d0', '#ffd23f'],
+   livingEarth: [
+diff --git a/src/visuals/purchase-plan.ts b/src/visuals/purchase-plan.ts
+index 187c04b..71e18e2 100644
+--- a/src/visuals/purchase-plan.ts
++++ b/src/visuals/purchase-plan.ts
+@@ -1,6 +1,7 @@
+ import { GENERATORS, type Decimal, type EraId, type GeneratorId } from '@/engine';
+ import { placeActor, specialActorId, unitActorId } from './actors';
+ import { crossedThreshold, type Threshold } from './celebrations';
++import { featureId, featureSpot, isDeepEra } from './deep-features';
+ import type { Point } from './visual-events';
+ 
+ export interface PurchasePlan {
+@@ -32,6 +33,11 @@ export function planPurchase(
+     const spot = placeActor(`${generator}:elsewhere:${first}`);
+     return { hide: [], target: { x: spot.x, y: spot.y }, threshold };
+   }
++  // Eras nuevas: no hay actor por unidad; el proyectil vuela al rasgo del generador, que crece al llegar.
++  if (isDeepEra(sceneEra)) {
++    const spot = featureSpot(generator);
++    return { hide: [featureId(generator)], target: { x: spot.x, y: spot.y }, threshold };
++  }
+   // Compra en lote: se esconden todas las unidades nuevas (hasta el tope) y aparecen juntas.
+   const count = Math.min(MAX_HIDDEN_UNITS, Math.max(1, Math.floor(after.toNumber()) - first));
+   const units = Array.from({ length: count }, (_, i) => unitActorId(generator, first + i));
+diff --git a/src/visuals/scene-input.ts b/src/visuals/scene-input.ts
+index 2feb9b8..e3f310a 100644
+--- a/src/visuals/scene-input.ts
++++ b/src/visuals/scene-input.ts
+@@ -13,6 +13,7 @@ import { actorsFor, specialsFor, type Actor } from './actors';
+ import { cosmosStage } from './cosmos-stage';
+ import type { SceneInput, ScenePhenomenon, SceneSurge } from './cosmos/types';
+ import { phenomenonOnScene, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
++import { isDeepEra } from './deep-features';
+ import { sceneLayers } from './scene-layers';
+ 
+ export interface SceneFlags {
+@@ -86,11 +87,24 @@ function sceneSurge(state: GameState, era: EraId): SceneSurge | null {
+   return null;
+ }
+ 
++/** Tope de unidades que lee la escena: con 100 el rasgo de un generador ya está completo. */
++export const FEATURE_COUNT_CAP = 100;
++const NO_FEATURES: readonly number[] = [];
++
++/** Las unidades de cada generador de una era nueva, hasta el tope (vacío en las eras viejas). */
++function sceneFeatures(state: GameState, era: EraId): readonly number[] {
++  if (!isDeepEra(era)) return NO_FEATURES;
++  return GENERATORS_BY_ERA[era].map((id) =>
++    Math.floor(Math.min(FEATURE_COUNT_CAP, state.generators[id].toNumber())),
++  );
++}
++
+ export function sceneInputFrom(state: GameState, flags: SceneFlags): SceneInput {
+   const stage = cosmosStage(state);
+   return {
+     ...stage,
+     layers: sceneLayers(state, stage.era),
++    features: sceneFeatures(state, stage.era),
+     phenomena: scenePhenomena(state, stage.era),
+     traces: sceneTraces(state, stage.era),
+     surge: sceneSurge(state, stage.era),
+@@ -110,6 +124,10 @@ function sameLayers(a: readonly string[], b: readonly string[]): boolean {
+   return a.length === b.length && a.every((id, i) => id === b[i]);
+ }
+ 
++function sameFeatures(a: readonly number[], b: readonly number[]): boolean {
++  return a.length === b.length && a.every((n, i) => n === b[i]);
++}
++
+ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
+   return (
+     a.era === b.era &&
+@@ -117,6 +135,7 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
+     a.intensity === b.intensity &&
+     a.planetFormed === b.planetFormed &&
+     sameLayers(a.layers, b.layers) &&
++    sameFeatures(a.features, b.features) &&
+     a.prologue === b.prologue &&
+     a.dimmed === b.dimmed &&
+     a.reduceMotion === b.reduceMotion &&
+diff --git a/src/visuals/scene-layers.ts b/src/visuals/scene-layers.ts
+index 64a588c..67d8ff5 100644
+--- a/src/visuals/scene-layers.ts
++++ b/src/visuals/scene-layers.ts
+@@ -36,9 +36,11 @@ export type LayerKind =
+   | 'remnants'
+   | 'litGas'
+   | 'starClusters'
+-  // Planeta
++  // Galáctica
+   | 'goldDust'
+-  | 'kilonovaFlashes';
++  | 'kilonovaFlashes'
++  // Eras nuevas: los ×2 refuerzan el rasgo de su generador (ver `slot`).
++  | 'boost';
+ 
+ export const LAYER_KINDS: readonly LayerKind[] = [
+   'foam',
+@@ -65,6 +67,7 @@ export const LAYER_KINDS: readonly LayerKind[] = [
+   'starClusters',
+   'goldDust',
+   'kilonovaFlashes',
++  'boost',
+ ];
+ 
+ export interface SceneLayerDef {
+@@ -72,6 +75,11 @@ export interface SceneLayerDef {
+   era: EraId;
+   /** Tope de elementos de la capa (burbujas, tríos, rayos...). Las que solo cambian a los actores o al fondo valen 1. */
+   cap: number;
++  /**
++   * Eras nuevas: el ×2 de qué generador es (0 a 3, en el orden de `GENERATORS_BY_ERA`). Refuerza el
++   * rasgo de ese generador en la escena, con un pulso de luz al comprarlo.
++   */
++  slot?: number;
+ }
+ 
+ /** Ninguna capa pide más elementos que esto. */
+@@ -109,7 +117,22 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
+   reionization: { kind: 'litGas', era: 'stellar', cap: 9 },
+   starburst: { kind: 'starClusters', era: 'stellar', cap: 25 },
+   rProcess: { kind: 'goldDust', era: 'galactic', cap: 24 },
+-  kilonova: { kind: 'kilonovaFlashes', era: 'galactic', cap: 2 },
++  coldDarkMatter: { kind: 'boost', era: 'galactic', cap: 1, slot: 0 },
++  tidalTails: { kind: 'boost', era: 'galactic', cap: 1, slot: 1 },
++  starburstMergers: { kind: 'boost', era: 'galactic', cap: 1, slot: 2 },
++  kilonova: { kind: 'kilonovaFlashes', era: 'galactic', cap: 2, slot: 3 },
++  nebulaCollapse: { kind: 'boost', era: 'solar', cap: 1, slot: 0 },
++  stickyDust: { kind: 'boost', era: 'solar', cap: 1, slot: 1 },
++  frozenGrains: { kind: 'boost', era: 'solar', cap: 1, slot: 2 },
++  runawayGrowth: { kind: 'boost', era: 'solar', cap: 1, slot: 3 },
++  lateAccretion: { kind: 'boost', era: 'planet', cap: 1, slot: 0 },
++  ironCatastrophe: { kind: 'boost', era: 'planet', cap: 1, slot: 1 },
++  graniteRoots: { kind: 'boost', era: 'planet', cap: 1, slot: 2 },
++  outgassing: { kind: 'boost', era: 'planet', cap: 1, slot: 3 },
++  waterCycle: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 0 },
++  mineralCatalysis: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 1 },
++  ribozymes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 2 },
++  lipidMembranes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 3 },
+ };
+ 
+ /** Las mejoras que tienen capa, en el orden de `UPGRADE_IDS`. */

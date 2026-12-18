@@ -1,0 +1,440 @@
+diff --git a/src/visuals/cosmos/deep-shader-compile.test.ts b/src/visuals/cosmos/deep-shader-compile.test.ts
+index f3609a3..a3f0b74 100644
+--- a/src/visuals/cosmos/deep-shader-compile.test.ts
++++ b/src/visuals/cosmos/deep-shader-compile.test.ts
+@@ -9,6 +9,9 @@ import { PALETTES } from '../palettes';
+ import { DEEP_SKSL, DEEP_TURN } from './deep-shader';
+ import {
+   BOOST_P_AT,
++  DEEP_B_AT,
++  IDENTITY_UNIFORM_AT,
++  MECH_A_AT,
+   CLEAR_OLD_SCENE,
+   FEAT_A_AT,
+   LAYER_UNIFORM_AT,
+@@ -300,4 +303,100 @@ describe('the galactic scene', () => {
+     // Al dar la vuelta no hay salto: a lo sumo unos píxeles por el redondeo de sin con ángulos grandes.
+     expect(differ(at(0), at(LAYER_TIME_PERIOD))).toBeLessThan(10);
+   });
++
++  /** Con las mejoras con identidad (x satélites, y brazos, z chorro) y el brote. */
++  const own = (u: number[], x: number, y: number, z: number, surge = 0) => {
++    u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.galactic;
++    u[IDENTITY_UNIFORM_AT] = x;
++    u[IDENTITY_UNIFORM_AT + 1] = y;
++    u[IDENTITY_UNIFORM_AT + 2] = z;
++    u[IDENTITY_UNIFORM_AT + 6] = surge;
++  };
++  /** Píxeles con el rosa de las cunas de los brazos. */
++  const pink = (px: number[]) => {
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) {
++      const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
++      if ((r === 255 && g === 168 && b === 199) || (r === 209 && g === 71 && b === 133)) n++;
++    }
++    return n;
++  };
++  const lit = (px: number[]) => {
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 300) n++;
++    return n;
++  };
++
++  it('galacticCannibalism adds three satellites with their trails', () => {
++    expect(
++      differ(
++        at(30),
++        at(30, (u) => own(u, 1, 0, 0)),
++      ),
++    ).toBeGreaterThan(30);
++  });
++
++  it('a merge makes a satellite fall and lights the core when it arrives', () => {
++    const before = at(30, (u) => own(u, 1, 0, 0));
++    const hit = at(30, (u) => {
++      own(u, 1, 0, 0);
++      u[DEEP_B_AT + 1] = 3.9;
++      u[MECH_A_AT] = 1;
++    });
++    expect(bright(hit)).toBeGreaterThan(bright(before));
++  });
++
++  it('spiralArms draws pink knots on the arms, never on a phenomenon', () => {
++    expect(pink(at(30))).toBe(0);
++    expect(pink(at(30, (u) => own(u, 0, 1, 0)))).toBeGreaterThan(5);
++  });
++
++  it('the jet grows longer during the surge', () => {
++    const calm = at(30, (u) => own(u, 0, 0, 1));
++    const surge = at(30, (u) => own(u, 0, 0, 1, 1));
++    expect(differ(at(30), calm)).toBeGreaterThan(10);
++    expect(lit(surge)).toBeGreaterThan(lit(calm));
++  });
++
++  it('the identity of another scene does not touch the galaxy', () => {
++    const other = at(30, (u) => {
++      own(u, 1, 1, 1);
++      u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar;
++    });
++    expect(other).toEqual(at(30, (u) => (u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar)));
++  });
++
++  it('the gravitational lens bends the light for a moment', () => {
++    expect(
++      differ(
++        at(30),
++        at(30, (u) => (u[DEEP_B_AT] = 1.4)),
++      ),
++    ).toBeGreaterThan(100);
++  });
++
++  it('draws the quasar: a dark hole under a bright disk and arc', () => {
++    const quasar = at(30, (u) => {
++      const a = PHEN_UNIFORM_AT;
++      const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
++      u[a] = 20;
++      u[a + 1] = 20;
++      u[a + 2] = 1;
++      u[b] = SCENE_IDS.galactic;
++      u[b + 1] = 3;
++      u[b + 2] = 6;
++      u[b + 3] = 2;
++    });
++    expect(differ(at(30), quasar)).toBeGreaterThan(60);
++    // El agujero (sobre el disco, que lo cruza por el medio) es el negro de la paleta.
++    const dark = paletteOf('galactic')
++      .slice(0, 3)
++      .map((c) => Math.round(c * 255));
++    const i = (17 * W + 20) * 4;
++    expect(quasar.slice(i, i + 3).map((c, k) => Math.abs(c - dark[k]) <= 1)).toEqual([
++      true,
++      true,
++      true,
++    ]);
++  });
+ });
+diff --git a/src/visuals/cosmos/layers/deep.test.ts b/src/visuals/cosmos/layers/deep.test.ts
+index df23c33..bac9ab3 100644
+--- a/src/visuals/cosmos/layers/deep.test.ts
++++ b/src/visuals/cosmos/layers/deep.test.ts
+@@ -2,6 +2,8 @@
+ jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
+ 
+ import {
++  DEEP_B_AT,
++  MECH_A_AT,
+   BOOST_A_AT,
+   BOOST_B_AT,
+   BOOST_P_AT,
+@@ -16,6 +18,8 @@ import { createEchoes } from './common';
+ import {
+   FEATURE_EASE_SECONDS,
+   FEATURE_PULSE_SECONDS,
++  LENS_SECONDS,
++  MERGE_SECONDS,
+   createDeepTrack,
+   fillDeepUniforms,
+   type DeepTarget,
+@@ -40,6 +44,7 @@ function target(): DeepTarget {
+     hidden: [],
+     born: [],
+     deepTrack: createDeepTrack(),
++    lensAt: -1e9,
+   } as unknown as DeepTarget;
+ }
+ 
+@@ -132,3 +137,58 @@ describe('the deep block', () => {
+     expect(pulse(d)).toEqual([0, 0, 0, 0]);
+   });
+ });
++
++describe('the deep block mechanics', () => {
++  const merged = (merges: number): SceneInput => ({
++    ...galactic([0, 0, 0, 0]),
++    mechanics: { merges, orbitOuter: false, pressure: 0, copy: 0 },
++  });
++
++  it('a loaded game with merges made does not replay a merge', () => {
++    const r = target();
++    expect(fill(r, merged(5))[DEEP_B_AT + 1]).toBe(0);
++  });
++
++  it('a new merge makes the next satellite fall for a while', () => {
++    const r = target();
++    fill(r, merged(1));
++    r.clock.time += 0.5;
++    fill(r, merged(2));
++    r.clock.time += 1;
++    const d = fill(r, merged(2));
++    expect(d[DEEP_B_AT + 1]).toBeCloseTo(1);
++    // El que cae va rotando entre los tres satélites.
++    expect(d[MECH_A_AT]).toBe(1);
++    expect(fill(r, merged(3))[MECH_A_AT]).toBe(2);
++    expect(fill(r, merged(4))[MECH_A_AT]).toBe(0);
++    r.clock.time += MERGE_SECONDS;
++    expect(fill(r, merged(4))[DEEP_B_AT + 1]).toBe(0);
++  });
++
++  it('a new universe (fewer merges) replays nothing', () => {
++    const r = target();
++    fill(r, merged(3));
++    r.clock.time += 1;
++    fill(r, merged(0));
++    r.clock.time += 1;
++    expect(fill(r, merged(0))[DEEP_B_AT + 1]).toBe(0);
++  });
++
++  it('shows the gravitational lens for a few seconds after its event', () => {
++    const r = target();
++    r.lensAt = r.clock.time - 1;
++    expect(fill(r, galactic([1, 0, 0, 0]))[DEEP_B_AT]).toBeCloseTo(1);
++    r.lensAt = r.clock.time - LENS_SECONDS;
++    expect(fill(r, galactic([1, 0, 0, 0]))[DEEP_B_AT]).toBe(0);
++  });
++
++  it('with reduced motion neither the merge fall nor the lens play', () => {
++    const r = target();
++    fill(r, merged(1), true);
++    r.lensAt = r.clock.time - 0.5;
++    r.clock.time += 0.2;
++    const d = fill(r, merged(2), true);
++    expect(d[DEEP_B_AT]).toBe(0);
++    expect(d[DEEP_B_AT + 1]).toBe(0);
++  });
++});
+diff --git a/src/visuals/cosmos/layers/identity.test.ts b/src/visuals/cosmos/layers/identity.test.ts
+index 354aa59..84f016c 100644
+--- a/src/visuals/cosmos/layers/identity.test.ts
++++ b/src/visuals/cosmos/layers/identity.test.ts
+@@ -310,3 +310,25 @@ describe('clusters', () => {
+     expect(centers).toEqual(CLUSTER_HOMES.map((c) => [...c]));
+   });
+ });
++
++describe('galactic identity uniforms', () => {
++  it('puts satellites, spiral arms and the jet in the three identity slots', () => {
++    const r = target();
++    const u = fill(r, {
++      ...scene('galacticCannibalism'),
++      layers: ['galacticCannibalism', 'spiralArms', 'relativisticJet'],
++    });
++    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
++  });
++
++  it('the jet grows with the surge of a caught quasar', () => {
++    const r = target(100);
++    const surge = { endsAt: 120, left: 20, total: 20 };
++    fill(r, scene('relativisticJet', { surge }));
++    // El brote sube de a poco desde que empieza.
++    r.clock.time = 102;
++    const u = fill(r, scene('relativisticJet', { surge: { ...surge, left: 18 } }));
++    expect(u[6]).toBeGreaterThan(0);
++    expect(fill(target(100), scene('relativisticJet'))[6]).toBe(0);
++  });
++});
+diff --git a/src/visuals/cosmos/layers/layers.test.ts b/src/visuals/cosmos/layers/layers.test.ts
+index 83851c9..48241d2 100644
+--- a/src/visuals/cosmos/layers/layers.test.ts
++++ b/src/visuals/cosmos/layers/layers.test.ts
+@@ -8,7 +8,7 @@ import { LAYERED_UPGRADE_IDS, SCENE_LAYERS } from '../../scene-layers';
+ import { sceneActorsFor } from '../../scene-input';
+ import { createBatches } from '../points';
+ import { LAYER_TIME_PERIOD, LAYER_UNIFORM_FLOATS, SCENE_IDS } from '../scene-shader';
+-import type { SceneInput } from '../types';
++import { NO_MECHANICS, type SceneInput } from '../types';
+ import {
+   SCRATCH_SIZE,
+   createEchoes,
+@@ -173,6 +173,7 @@ function sceneFor(era: EraId, layers: readonly UpgradeId[] = layersOf(era)): Sce
+     planetFormed: false,
+     layers,
+     features: [],
++    mechanics: NO_MECHANICS,
+     phenomena: [],
+     traces: 0,
+     surge: null,
+diff --git a/src/visuals/cosmos/renderer-deep.test.ts b/src/visuals/cosmos/renderer-deep.test.ts
+index bdfa81a..b23eebf 100644
+--- a/src/visuals/cosmos/renderer-deep.test.ts
++++ b/src/visuals/cosmos/renderer-deep.test.ts
+@@ -19,6 +19,7 @@ import type { EraId } from '@/engine';
+ import {
+   CLEAR_OLD_SCENE,
+   DEEP_A_AT,
++  DEEP_B_AT,
+   DEEP_UNIFORM_COUNT,
+   FEAT_A_AT,
+   LAYER_TIME_PERIOD,
+@@ -163,4 +164,11 @@ describe('the renderer with two background programs', () => {
+       1, 0.4, 0, 0.8,
+     ]);
+   });
++
++  it('the lens event lights the lens of the deep scene', () => {
++    const { r, frame } = harness();
++    frame('galactic');
++    (r as { lensAt: number }).lensAt = r.clock.time - 1;
++    expect(frame('galactic').deep[0][DEEP_B_AT]).toBeGreaterThan(0);
++  });
+ });
+diff --git a/src/visuals/cosmos/scene-shader-compile.test.ts b/src/visuals/cosmos/scene-shader-compile.test.ts
+index f21d713..bc91177 100644
+--- a/src/visuals/cosmos/scene-shader-compile.test.ts
++++ b/src/visuals/cosmos/scene-shader-compile.test.ts
+@@ -176,10 +176,13 @@ describe('COSMOS_SKSL compiled by Skia', () => {
+     expect(differ(cloud, render('nucleosynthesis', 2, 1.9))).toBeGreaterThan(50);
+   });
+ 
+-  it.each([0, 1, 2])('type %i is drawn at t = 0 (reduced motion), unlike no phenomenon', (kind) => {
+-    const without = render('nucleosynthesis', kind, 0, false);
+-    expect(differ(render('nucleosynthesis', kind, 0), without)).toBeGreaterThan(50);
+-  });
++  it.each([0, 1, 2, 3])(
++    'type %i is drawn at t = 0 (reduced motion), unlike no phenomenon',
++    (kind) => {
++      const without = render('nucleosynthesis', kind, 0, false);
++      expect(differ(render('nucleosynthesis', kind, 0), without)).toBeGreaterThan(50);
++    },
++  );
+ });
+ 
+ describe('COSMOS_SKSL with several phenomena', () => {
+diff --git a/src/visuals/fx/purchase.test.ts b/src/visuals/fx/purchase.test.ts
+index 127bf9d..df1f70e 100644
+--- a/src/visuals/fx/purchase.test.ts
++++ b/src/visuals/fx/purchase.test.ts
+@@ -270,3 +270,38 @@ describe('buyGenerator in bulk', () => {
+     expect(nope.feedback.buyFailed).toHaveBeenCalledTimes(1);
+   });
+ });
++
++describe('the gravitational lens', () => {
++  /** Una partida en la galáctica con elementos pesados de sobra. */
++  function galactic(darkHalo: number): GameState {
++    const s = makeState({ bigBangDone: true, resources: { heavyElement: 1e12 } });
++    return {
++      ...s,
++      unlocked: {
++        ...s.unlocked,
++        eras: ['quantum', 'nucleosynthesis', 'stellar', 'galactic'],
++        generators: [...s.unlocked.generators, 'darkHalo'],
++      },
++      generators: { ...s.generators, darkHalo: D(darkHalo) },
++    };
++  }
++
++  it('lights up with the first dark halo of the universe', () => {
++    resetGameStore(galactic(0));
++    const d = deps();
++    expect(createPurchaseFx(d).buyGenerator('darkHalo', { x: 0, y: 0 })).toBe(true);
++    expect(d.emit).toHaveBeenCalledWith({ type: 'lens' });
++  });
++
++  it('not with the next ones, nor without motion', () => {
++    resetGameStore(galactic(1));
++    const d = deps();
++    createPurchaseFx(d).buyGenerator('darkHalo', { x: 0, y: 0 });
++    expect(d.emit).not.toHaveBeenCalledWith({ type: 'lens' });
++    resetGameStore(galactic(0));
++    const still = deps();
++    still.reduceMotion.mockReturnValue(true);
++    createPurchaseFx(still).buyGenerator('darkHalo', { x: 0, y: 0 });
++    expect(still.emit).not.toHaveBeenCalledWith({ type: 'lens' });
++  });
++});
+diff --git a/src/visuals/identity-preview.test.ts b/src/visuals/identity-preview.test.ts
+index 984830b..aca7633 100644
+--- a/src/visuals/identity-preview.test.ts
++++ b/src/visuals/identity-preview.test.ts
+@@ -37,7 +37,8 @@ describe('identity preview', () => {
+   });
+ 
+   it('there is one per upgrade with identity, and all of them have a layer', () => {
+-    expect(IDENTITY_UPGRADE_IDS).toHaveLength(9);
++    // Las nueve de las eras viejas y las tres de la galáctica.
++    expect(IDENTITY_UPGRADE_IDS).toHaveLength(12);
+     for (const id of IDENTITY_UPGRADE_IDS) expect(SCENE_LAYERS[id]?.era).toBe(UPGRADES[id].era);
+   });
+ 
+diff --git a/src/visuals/phenomenon-spot.test.ts b/src/visuals/phenomenon-spot.test.ts
+index 2997159..79ff12f 100644
+--- a/src/visuals/phenomenon-spot.test.ts
++++ b/src/visuals/phenomenon-spot.test.ts
+@@ -16,7 +16,9 @@ import {
+ describe('phenomenon-spot', () => {
+   it('every era has phenomena with a visual kind the shader draws', () => {
+     expect(PHENOMENON_ERAS).toEqual(ERA_IDS);
+-    for (const era of ERA_IDS) expect([0, 1, 2]).toContain(PHENOMENON_KIND[era]);
++    for (const era of ERA_IDS) expect([0, 1, 2, 3]).toContain(PHENOMENON_KIND[era]);
++    // La galáctica tiene el suyo: el cuásar.
++    expect(PHENOMENON_KIND.galactic).toBe(3);
+     expect(new Set(ERA_IDS.slice(0, 3).map((era) => PHENOMENON_KIND[era])).size).toBe(3);
+   });
+ 
+diff --git a/src/visuals/scene-input.test.ts b/src/visuals/scene-input.test.ts
+index a883f60..fa166a9 100644
+--- a/src/visuals/scene-input.test.ts
++++ b/src/visuals/scene-input.test.ts
+@@ -22,6 +22,7 @@ describe('sceneInputFrom', () => {
+       planetFormed: false,
+       layers: [],
+       features: [],
++      mechanics: { merges: 0, orbitOuter: false, pressure: 0, copy: 0 },
+       phenomena: [],
+       traces: 0,
+       surge: null,
+@@ -164,3 +165,38 @@ describe('sceneInputFrom features', () => {
+     expect(sameSceneInput(a, { ...a, features: [...a.features] })).toBe(true);
+   });
+ });
++
++describe('sceneInputFrom mechanics', () => {
++  it('is all zero without the upgrades that give them', () => {
++    expect(sceneInputFrom(makeState({ bigBangDone: true }), flags).mechanics).toEqual({
++      merges: 0,
++      orbitOuter: false,
++      pressure: 0,
++      copy: 0,
++    });
++  });
++
++  it('reads the merges made once galacticCannibalism is bought', () => {
++    const base = makeState({ bigBangDone: true, upgrades: ['galacticCannibalism'] });
++    const state = { ...base, stats: { ...base.stats, merges: 4 } };
++    expect(sceneInputFrom(state, flags).mechanics.merges).toBe(4);
++  });
++
++  it('reads the pressure in steps, so the scene is not rebuilt on every tick', () => {
++    const base = makeState({ bigBangDone: true, upgrades: ['plateTectonics'] });
++    const at = (seconds: number) =>
++      sceneInputFrom({ ...base, stats: { ...base.stats, pressureSeconds: seconds } }, flags);
++    const a = at(100);
++    expect(a.mechanics.pressure).toBeGreaterThan(0.3);
++    expect(a.mechanics.pressure).toBeLessThan(0.5);
++    expect(sameSceneInput(a, at(100.4))).toBe(true);
++    expect(sameSceneInput(a, at(130))).toBe(false);
++  });
++
++  it('a new merge changes the scene input', () => {
++    const base = makeState({ bigBangDone: true, upgrades: ['galacticCannibalism'] });
++    const a = sceneInputFrom(base, flags);
++    const b = sceneInputFrom({ ...base, stats: { ...base.stats, merges: 1 } }, flags);
++    expect(sameSceneInput(a, b)).toBe(false);
++  });
++});
+diff --git a/src/visuals/scene-layers.test.ts b/src/visuals/scene-layers.test.ts
+index 7b27065..12c07e4 100644
+--- a/src/visuals/scene-layers.test.ts
++++ b/src/visuals/scene-layers.test.ts
+@@ -19,8 +19,9 @@ const eraTotal = (era: EraId) =>
+ describe('SCENE_LAYERS', () => {
+   it('gives a layer to the upgrades that had one, in the era of its upgrade', () => {
+     expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
+-    // 24 del frente 2 más los 15 ×2 de las eras nuevas (el de kilonova ya tenía capa).
+-    expect(LAYERED_UPGRADE_IDS).toHaveLength(39);
++    // 24 del frente 2, los 15 ×2 de las eras nuevas (el de kilonova ya tenía capa) y las 3 de
++    // identidad de la galáctica.
++    expect(LAYERED_UPGRADE_IDS).toHaveLength(42);
+     for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
+   });
+ 

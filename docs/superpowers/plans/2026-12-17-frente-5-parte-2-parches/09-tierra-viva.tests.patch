@@ -1,0 +1,2308 @@
+diff --git a/src/visuals/cosmos/deep-shader-compile.test.ts b/src/visuals/cosmos/deep-shader-compile.test.ts
+index eafa86b..f577876 100644
+--- a/src/visuals/cosmos/deep-shader-compile.test.ts
++++ b/src/visuals/cosmos/deep-shader-compile.test.ts
+@@ -140,11 +140,17 @@ describe('DEEP_SKSL compiled by Skia', () => {
+     (era) => {
+       const px = draw(deep!, uniforms(era, 40, 1), 40);
+       const palette = paletteOf(era).map((c) => Math.round(c * 255));
++      const colors = [0, 1, 2, 3, 4, 5].map((k) => palette.slice(k * 3, k * 3 + 3));
++      // Tierra viva tiñe sus continentes de marrón (la rampa del tinte: oscuro, el color, blanqueado).
++      if (era === 'livingEarth') {
++        const land = [0.78, 0.52, 0.3];
++        for (const ramp of [land.map((c) => c * 0.55), land, land.map((c) => c + (1 - c) * 0.75)]) {
++          colors.push(ramp.map((c) => Math.round(c * 255)));
++        }
++      }
+       for (let i = 0; i < 40 * 40; i += 37) {
+         const rgb = px.slice(i * 4, i * 4 + 3);
+-        const found = [0, 1, 2, 3, 4, 5].some((k) =>
+-          rgb.every((c, j) => Math.abs(c - palette[k * 3 + j]) <= 1),
+-        );
++        const found = colors.some((k) => rgb.every((c, j) => Math.abs(c - k[j]) <= 1));
+         expect(found).toBe(true);
+       }
+     },
+@@ -824,3 +830,142 @@ describe('the planet scene', () => {
+     );
+   });
+ });
++
++describe('the living Earth scene', () => {
++  const W = 60;
++  const at = (time: number, set: (u: number[]) => void = () => {}) => {
++    const u = uniforms('livingEarth', W, 1);
++    u[DEEP_A_AT + 1] = time;
++    u[LAYER_UNIFORM_AT + 4] = -9;
++    set(u);
++    return draw(deep!, u, W);
++  };
++  const differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
++  const lum = (px: number[], x: number, y: number) => {
++    const i = (y * W + x) * 4;
++    return px[i] + px[i + 1] + px[i + 2];
++  };
++  /** Píxeles con el tono de (r, g, b) dominante (más de 30 sobre los otros dos canales). */
++  const hue = (px: number[], k: 0 | 1 | 2) => {
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) {
++      const c = [px[i], px[i + 1], px[i + 2]];
++      if (c[k] > c[(k + 1) % 3] + 30 && c[k] > c[(k + 2) % 3] + 30) n++;
++    }
++    return n;
++  };
++  /** Pixeles que no son de la paleta del mar. */
++  const offPalette = (px: number[]) => {
++    const pal = paletteOf('livingEarth').map((c) => Math.round(c * 255));
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) {
++      const ok = [0, 1, 2, 3, 4, 5].some((k) =>
++        [0, 1, 2].every((j) => Math.abs(px[i + j] - pal[k * 3 + j]) <= 1),
++      );
++      if (!ok) n++;
++    }
++    return n;
++  };
++  const own = (u: number[], x: number, y: number, z: number) => {
++    u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.livingEarth;
++    u[IDENTITY_UNIFORM_AT] = x;
++    u[IDENTITY_UNIFORM_AT + 1] = y;
++    u[IDENTITY_UNIFORM_AT + 2] = z;
++  };
++
++  it('is complete with nothing bought: dark sky above a curved horizon, seas and land below', () => {
++    const px = at(30);
++    let sky = 0;
++    let ground = 0;
++    for (let x = 0; x < W; x++) {
++      sky += lum(px, x, 2);
++      ground += lum(px, x, W - 3);
++    }
++    expect(ground).toBeGreaterThan(sky * 3);
++    // El mar es azul y la tierra marrón (el tinte de los continentes).
++    expect(hue(px, 2)).toBeGreaterThan(W * 2);
++    expect(offPalette(px)).toBeGreaterThan(20);
++  });
++
++  it('turns: the clouds and the coasts move', () => {
++    expect(differ(at(30), at(60))).toBeGreaterThan(200);
++  });
++
++  it('each generator grows its own feature', () => {
++    const none = at(30);
++    for (const k of [0, 1, 2, 3]) {
++      expect(
++        differ(
++          none,
++          at(30, (u) => (u[FEAT_A_AT + k] = 1)),
++        ),
++      ).toBeGreaterThan(10);
++    }
++  });
++
++  it('comet water widens the seas, self-copy draws emerald swirls that grow and the soup pink pools', () => {
++    const seas = at(30, (u) => own(u, 1, 0, 0));
++    expect(hue(seas, 2)).toBeGreaterThan(hue(at(30), 2));
++    const few = at(30, (u) => {
++      own(u, 0, 1, 0);
++      u[MECH_A_AT + 3] = 0;
++    });
++    const many = at(30, (u) => {
++      own(u, 0, 1, 0);
++      u[MECH_A_AT + 3] = 1;
++    });
++    expect(hue(many, 1)).toBeGreaterThan(hue(few, 1));
++    const pools = at(30, (u) => own(u, 0, 0, 1));
++    expect(differ(at(30), pools)).toBeGreaterThan(10);
++    const glowing = at(30, (u) => {
++      own(u, 0, 0, 1);
++      u[IDENTITY_UNIFORM_AT + 6] = 1;
++    });
++    expect(differ(pools, glowing)).toBeGreaterThan(5);
++  });
++
++  it('starts the first seas as the lava globe, in the planet palette, and ends in its own', () => {
++    const planetPalette = paletteOf('planet');
++    const lavaGlobe = at(30, (u) => {
++      u[DEEP_A_AT + 3] = 0;
++      for (let i = 0; i < 18; i++) u[30 + i] = planetPalette[i];
++    });
++    // Todo de la paleta de la planetaria: el globo de lava de la era anterior.
++    const pal = planetPalette.map((c) => Math.round(c * 255));
++    for (let i = 0; i < lavaGlobe.length; i += 4 * 7) {
++      const ok = [0, 1, 2, 3, 4, 5].some((k) =>
++        [0, 1, 2].every((j) => Math.abs(lavaGlobe[i + j] - pal[k * 3 + j]) <= 1),
++      );
++      expect(ok).toBe(true);
++    }
++    expect(hue(lavaGlobe, 0)).toBeGreaterThan(20);
++    expect(hue(lavaGlobe, 2)).toBe(0);
++  });
++
++  /** Una tormenta en (x, y). */
++  const storm = (x: number, y: number) => (u: number[]) => {
++    const a = PHEN_UNIFORM_AT;
++    const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
++    u[a] = x;
++    u[a + 1] = y;
++    u[a + 2] = 1;
++    u[b] = SCENE_IDS.livingEarth;
++    u[b + 1] = 6;
++    u[b + 2] = 6;
++    u[b + 3] = 2;
++  };
++
++  it('draws the storm as violet clouds lit from inside, where it is', () => {
++    const px = at(30, storm(40, 42));
++    let sx = 0;
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) {
++      if (px[i + 2] > px[i + 1] + 30 && px[i] > px[i + 1] + 15) {
++        sx += (i / 4) % W;
++        n++;
++      }
++    }
++    expect(n).toBeGreaterThan(15);
++    expect(Math.abs(sx / n - 40)).toBeLessThan(6);
++  });
++});
+diff --git a/src/visuals/cosmos/layers/deep.test.ts b/src/visuals/cosmos/layers/deep.test.ts
+index 22a4b92..56b6bb3 100644
+--- a/src/visuals/cosmos/layers/deep.test.ts
++++ b/src/visuals/cosmos/layers/deep.test.ts
+@@ -256,6 +256,23 @@ describe('the deep block mechanics', () => {
+     expect(fill(r, pressing(0), true)[DEEP_B_AT + 2]).toBe(0);
+   });
+ 
++  it('the swirls start at the self-copy of the game and grow slowly when a storm advances it', () => {
++    const copying = (copy: number): SceneInput => ({
++      ...INITIAL_SCENE_INPUT,
++      era: 'livingEarth',
++      features: [0, 0, 0, 0],
++      mechanics: { merges: 0, orbitOuter: false, pressure: 0, copy },
++    });
++    const r = target();
++    expect(fill(r, copying(0.3))[MECH_A_AT + 3]).toBe(0.3);
++    r.clock.time += PRESSURE_EASE_SECONDS / 20;
++    const d = fill(r, copying(0.4))[MECH_A_AT + 3];
++    expect(d).toBeGreaterThan(0.3);
++    expect(d).toBeLessThan(0.4);
++    r.clock.time += PRESSURE_EASE_SECONDS;
++    expect(fill(r, copying(0.4))[MECH_A_AT + 3]).toBe(0.4);
++  });
++
+   it('the Earth pulses when it is formed and keeps its rim afterwards', () => {
+     const r = target();
+     expect(fill(r, pressing(0))[DEEP_B_AT + 3]).toBe(0);
+diff --git a/src/visuals/cosmos/layers/identity.test.ts b/src/visuals/cosmos/layers/identity.test.ts
+index 98fecdf..d945eac 100644
+--- a/src/visuals/cosmos/layers/identity.test.ts
++++ b/src/visuals/cosmos/layers/identity.test.ts
+@@ -1,381 +1,401 @@
+-// points.ts importa Skia (ESM); acá solo se usan los lotes de puntos.
+-jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
+-
+-import type { UpgradeId } from '@/engine';
+-import type { Actor } from '../../actors';
+-import { SCENE_LAYERS } from '../../scene-layers';
+-import { createBatches } from '../points';
+-import {
+-  COSMOS_SKSL,
+-  IDENTITY_LIGHTS,
+-  IDENTITY_UNIFORM_FLOATS,
+-  LAYER_TIME_PERIOD,
+-} from '../scene-shader';
+-import { INITIAL_SCENE_INPUT, type SceneInput } from '../types';
+-import { SCRATCH_SIZE, createEchoes, drawSceneLayers, type LayerTarget } from './index';
+-import {
+-  CLUSTER_HOMES,
+-  EMBER_HOMES,
+-  createIdentityTrack,
+-  fillIdentityUniforms,
+-  noteFusionCatch,
+-  startPoreWave,
+-  surgeStrength,
+-  syncSurge,
+-  syncTraces,
+-} from './identity';
+-
+-const LIGHTS = 12;
+-
+-function target(time = 100): LayerTarget {
+-  return {
+-    pointPaint: {} as never,
+-    batches: createBatches(),
+-    cell: 4,
+-    cx: 45,
+-    cy: 100,
+-    k: 0,
+-    wCells: 90,
+-    hCells: 200,
+-    zx: 0,
+-    zy: 20,
+-    zw: 90,
+-    zh: 160,
+-    clock: { time, spin: time },
+-    layerAt: {},
+-    scratch: new Array<number>(SCRATCH_SIZE).fill(0),
+-    echo: createEchoes(),
+-    identity: createIdentityTrack(),
+-  };
+-}
+-
+-const scene = (id: UpgradeId, over: Partial<SceneInput> = {}): SceneInput => ({
+-  ...INITIAL_SCENE_INPUT,
+-  era: SCENE_LAYERS[id]!.era,
+-  layers: [id],
+-  ...over,
+-});
+-
+-function fill(r: LayerTarget, s: SceneInput, actors: Actor[] = [], rm = false, keep = 1) {
+-  const u = new Array<number>(IDENTITY_UNIFORM_FLOATS + 2).fill(7);
+-  fillIdentityUniforms(u, 1, r, s, actors, rm, keep);
+-  // No escribe fuera de su bloque.
+-  expect(u[0]).toBe(7);
+-  expect(u[u.length - 1]).toBe(7);
+-  return u.slice(1, -1);
+-}
+-const light = (u: number[], i: number) => u.slice(LIGHTS + i * 3, LIGHTS + i * 3 + 3);
+-
+-const star = (n: number, phase: number): Actor => ({
+-  id: `star:${n}`,
+-  x: (n % 10) / 10,
+-  y: (n % 7) / 7,
+-  phase,
+-  speed: 0,
+-  kind: 'star',
+-  generator: 'stellarCollapse',
+-});
+-
+-describe('identity uniforms', () => {
+-  it('are all zero without these upgrades, in the prologue and with everything turned off', () => {
+-    const zero = (u: number[]) => expect(u.every((v) => v === 0)).toBe(true);
+-    zero(fill(target(), scene('vacuumResonance')));
+-    zero(fill(target(), scene('cosmicInflation', { layers: [] })));
+-    zero(fill(target(), scene('cosmicInflation', { prologue: true })));
+-    zero(fill(target(), scene('cosmicInflation'), [], false, 0));
+-    // Una mejora de otra era no enciende nada.
+-    zero(fill(target(), scene('cosmicInflation', { era: 'stellar' })));
+-  });
+-
+-  it.each([
+-    ['cosmicInflation', 0],
+-    ['materialization', 1],
+-    ['foamCascade', 2],
+-    ['reactionNetwork', 0],
+-    ['baryonAsymmetry', 1],
+-    ['primordialLithium', 2],
+-    ['reionization', 0],
+-    ['shockWaves', 1],
+-    ['starburst', 2],
+-  ] as const)('%s turns on its own intensity and the zone height', (id, slot) => {
+-    const r = target();
+-    const u = fill(r, scene(id));
+-    expect(u.slice(0, 3)).toEqual([0, 1, 2].map((i) => (i === slot ? 1 : 0)));
+-    expect(u[5]).toBe(r.zh);
+-    // `keep` la apaga con los actores.
+-    expect(fill(target(), scene(id), [], false, 0.4)[slot]).toBeCloseTo(0.4);
+-  });
+-
+-  it('grows with its layer and flashes once when it is born, never with reduced motion', () => {
+-    const at = (age: number, rm = false) => {
+-      const r = target();
+-      r.layerAt.cosmicInflation = r.clock.time - age;
+-      return fill(r, scene('cosmicInflation'), [], rm);
+-    };
+-    expect(at(0.3)[0]).toBeCloseTo(0.25);
+-    expect(at(0.3)[3]).toBeGreaterThan(0.1);
+-    expect(at(4)[0]).toBe(1);
+-    expect(at(4)[3]).toBeLessThan(0.001);
+-    expect(at(0.3, true).slice(0, 4)).toEqual([1, 0, 0, 0]);
+-    // Cargada con la partida (sin nacimiento): completa y sin destello.
+-    expect(fill(target(), scene('cosmicInflation')).slice(0, 4)).toEqual([1, 0, 0, 0]);
+-  });
+-});
+-
+-describe('pore wave', () => {
+-  it('goes from the caught bubble to the echo and ends on its own', () => {
+-    const r = target();
+-    startPoreWave(r.identity, 100, 10, 20, 60, 90);
+-    r.clock.time = 100.5;
+-    const u = fill(r, scene('foamCascade'));
+-    expect(u[4]).toBeCloseTo(0.5);
+-    expect(u.slice(8, 12)).toEqual([10, 20, 60, 90]);
+-    expect(fill(r, scene('foamCascade'), [], true)[4]).toBe(0);
+-    r.clock.time = 103;
+-    expect(fill(r, scene('foamCascade')).slice(8, 12)).toEqual([0, 0, 0, 0]);
+-  });
+-});
+-
+-describe('embers', () => {
+-  const lithium = (traces: number) => scene('primordialLithium', { traces });
+-
+-  it('are already in their groups after loading, one light per trace up to the cap', () => {
+-    const r = target();
+-    const u = fill(r, lithium(7));
+-    for (let i = 0; i < 7; i++) expect(light(u, i)[2]).toBeCloseTo(0.85);
+-    expect(light(u, 7)).toEqual([0, 0, 0]);
+-    // Las 5 primeras, cada una en el centro de su grupo.
+-    EMBER_HOMES.forEach(([x, y], i) => {
+-      expect(light(u, i)[0]).toBeCloseTo(r.zx + x * r.zw);
+-      expect(light(u, i)[1]).toBeCloseTo(r.zy + y * r.zh);
+-    });
+-    const full = fill(target(), lithium(IDENTITY_LIGHTS + 10));
+-    expect(light(full, IDENTITY_LIGHTS - 1)[2]).toBeCloseTo(0.85);
+-  });
+-
+-  it('the new one is born where the flash was caught and travels to its group', () => {
+-    const r = target();
+-    fill(r, lithium(3));
+-    noteFusionCatch(r.identity, r.clock.time, 70, 150);
+-    fill(r, lithium(4));
+-    const home = light(fill(target(), lithium(4)), 3);
+-    r.clock.time += 0.4;
+-    const early = light(fill(r, lithium(4)), 3);
+-    expect(early.slice(0, 2)).toEqual([70, 150]);
+-    expect(early[2]).toBeGreaterThan(home[2]);
+-    r.clock.time += 1;
+-    const middle = light(fill(r, lithium(4)), 3);
+-    expect(Math.hypot(middle[0] - 70, middle[1] - 150)).toBeGreaterThan(5);
+-    expect(Math.hypot(middle[0] - home[0], middle[1] - home[1])).toBeGreaterThan(5);
+-    r.clock.time += 5;
+-    const late = light(fill(r, lithium(4)), 3);
+-    expect(late[0]).toBeCloseTo(home[0]);
+-    expect(late[1]).toBeCloseTo(home[1]);
+-    expect(late[2]).toBeCloseTo(home[2], 2);
+-  });
+-
+-  it('does not travel with reduced motion nor without a recent catch', () => {
+-    const home = light(fill(target(), lithium(4)), 3);
+-    const still = target();
+-    fill(still, lithium(3));
+-    noteFusionCatch(still.identity, still.clock.time, 70, 150);
+-    expect(light(fill(still, lithium(4), [], true), 3)).toEqual(home);
+-    const old = target();
+-    fill(old, lithium(3));
+-    noteFusionCatch(old.identity, old.clock.time - 10, 70, 150);
+-    expect(light(fill(old, lithium(4)), 3)).toEqual(home);
+-  });
+-
+-  it('forgets the trip when the count goes down (Big Crunch)', () => {
+-    const track = createIdentityTrack();
+-    syncTraces(track, 3, 1);
+-    noteFusionCatch(track, 2, 5, 6);
+-    syncTraces(track, 4, 2);
+-    expect(track.journeys.map((j) => j.index)).toEqual([3]);
+-    syncTraces(track, 0, 3);
+-    expect(track.journeys).toEqual([]);
+-  });
+-
+-  it('two catches less than a trip apart keep each ember on its own way', () => {
+-    const r = target();
+-    fill(r, lithium(3));
+-    noteFusionCatch(r.identity, r.clock.time, 70, 150);
+-    fill(r, lithium(4));
+-    r.clock.time += 1;
+-    noteFusionCatch(r.identity, r.clock.time, 20, 60);
+-    fill(r, lithium(5));
+-    const homes = fill(target(), lithium(5));
+-    r.clock.time += 0.2;
+-    const u = fill(r, lithium(5));
+-    // La primera sigue saliendo de donde se cazó, sin saltar a su grupo ni al origen de la segunda.
+-    const first = light(u, 3);
+-    const k = Math.min(1, Math.max(0, (1.2 - 0.5) / 1.8));
+-    const eased = k * k * (3 - 2 * k);
+-    expect(first[0]).toBeCloseTo(70 + (light(homes, 3)[0] - 70) * eased, 3);
+-    expect(first[1]).toBeCloseTo(150 + (light(homes, 3)[1] - 150) * eased, 3);
+-    // La segunda nace donde se cazó la suya.
+-    expect(light(u, 4).slice(0, 2)).toEqual([20, 60]);
+-  });
+-});
+-
+-describe('lit gas', () => {
+-  const cap = SCENE_LAYERS.reionization!.cap;
+-  const stars = Array.from({ length: 30 }, (_, i) => star(i, (i * 0.37) % 1));
+-
+-  it('lights the gas around real stars of the scene', () => {
+-    const r = target();
+-    const u = fill(r, scene('reionization'), stars);
+-    const spots = stars.map((s) => `${r.zx + s.x * r.zw},${r.zy + s.y * r.zh}`);
+-    for (let i = 0; i < cap; i++) {
+-      const [x, y, strength] = light(u, i);
+-      expect(spots).toContain(`${x},${y}`);
+-      expect(strength).toBeGreaterThanOrEqual(0.75);
+-      expect(strength).toBeLessThanOrEqual(1.25);
+-    }
+-    expect(light(u, cap)).toEqual([0, 0, 0]);
+-  });
+-
+-  it('does not move when more stars are bought, and has a place even without stars', () => {
+-    const before = fill(target(), scene('reionization'), stars);
+-    const more = [star(90, 0.99), ...stars, star(91, 0.98)];
+-    expect(fill(target(), scene('reionization'), more)).toEqual(before);
+-    const none = fill(target(), scene('reionization'));
+-    for (let i = 0; i < cap; i++) expect(light(none, i)[2]).toBeGreaterThan(0);
+-  });
+-});
+-
+-describe('surge', () => {
+-  const surge = (endsAt: number, left: number) => ({ endsAt, left, total: 20 });
+-
+-  it('rises fast, fades as it runs out and ends at zero', () => {
+-    const track = createIdentityTrack();
+-    syncSurge(track, surge(50, 20), 100);
+-    expect(surgeStrength(track, 100, false)).toBe(0);
+-    const full = surgeStrength(track, 100.3, false);
+-    expect(full).toBeGreaterThan(0.9);
+-    const half = surgeStrength(track, 110, false);
+-    expect(half).toBeLessThan(full);
+-    expect(half).toBeGreaterThan(0.4);
+-    expect(surgeStrength(track, 119.9, false)).toBeLessThan(0.1);
+-    expect(surgeStrength(track, 120, false)).toBe(0);
+-    // Movimiento reducido: un brillo fijo mientras dura.
+-    expect(surgeStrength(track, 101, true)).toBe(surgeStrength(track, 118, true));
+-    expect(surgeStrength(track, 121, true)).toBe(0);
+-  });
+-
+-  it('catching another cloud extends it without a dip', () => {
+-    const track = createIdentityTrack();
+-    syncSurge(track, surge(50, 20), 100);
+-    const before = surgeStrength(track, 110, false);
+-    syncSurge(track, surge(60, 20), 110);
+-    expect(surgeStrength(track, 110, false)).toBeGreaterThanOrEqual(before);
+-    expect(surgeStrength(track, 125, false)).toBeGreaterThan(0);
+-  });
+-
+-  it('resumes halfway after loading or after the canvas was paused', () => {
+-    const loaded = createIdentityTrack();
+-    syncSurge(loaded, surge(50, 5), 100);
+-    expect(surgeStrength(loaded, 100, false)).toBeGreaterThan(0.3);
+-    expect(surgeStrength(loaded, 105, false)).toBe(0);
+-    const paused = createIdentityTrack();
+-    syncSurge(paused, surge(50, 20), 100);
+-    syncSurge(paused, surge(50, 4), 101);
+-    expect(surgeStrength(paused, 105.5, false)).toBe(0);
+-    // El mismo objeto en cada frame no estira nada.
+-    syncSurge(paused, surge(50, 4), 103);
+-    expect(surgeStrength(paused, 105.5, false)).toBe(0);
+-    syncSurge(paused, null, 103);
+-    expect(surgeStrength(paused, 103, false)).toBe(0);
+-  });
+-});
+-
+-describe('clusters', () => {
+-  const used = (r: LayerTarget) => r.batches.reduce((n, b) => n + b.used, 0);
+-
+-  it('draws 25 stars at rest and up to 50 (plus their glints) in a surge', () => {
+-    const rest = target();
+-    drawSceneLayers(rest, 'stellar', ['starburst'], [], 10, 1, 1, false);
+-    expect(used(rest)).toBe(SCENE_LAYERS.starburst!.cap);
+-    const live = target();
+-    syncSurge(live.identity, { endsAt: 50, left: 20, total: 20 }, 99.7);
+-    drawSceneLayers(live, 'stellar', ['starburst'], [], 10, 1, 1, false);
+-    expect(used(live)).toBeGreaterThan(45);
+-    expect(used(live)).toBeLessThanOrEqual(50 + CLUSTER_HOMES.length * 5);
+-  });
+-
+-  it('puts the light of the shader on the same centers', () => {
+-    const glow = COSMOS_SKSL.slice(
+-      COSMOS_SKSL.indexOf('float clusterGlow'),
+-      COSMOS_SKSL.indexOf('float identityLight'),
+-    );
+-    const centers = [...glow.matchAll(/float2\((0\.\d+), (0\.\d+)\)/g)].map((m) => [
+-      Number(m[1]),
+-      Number(m[2]),
+-    ]);
+-    expect(centers).toEqual(CLUSTER_HOMES.map((c) => [...c]));
+-  });
+-});
+-
+-describe('galactic identity uniforms', () => {
+-  it('puts satellites, spiral arms and the jet in the three identity slots', () => {
+-    const r = target();
+-    const u = fill(r, {
+-      ...scene('galacticCannibalism'),
+-      layers: ['galacticCannibalism', 'spiralArms', 'relativisticJet'],
+-    });
+-    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
+-  });
+-
+-  it('the jet grows with the surge of a caught quasar', () => {
+-    const r = target(100);
+-    const surge = { endsAt: 120, left: 20, total: 20 };
+-    fill(r, scene('relativisticJet', { surge }));
+-    // El brote sube de a poco desde que empieza.
+-    r.clock.time = 102;
+-    const u = fill(r, scene('relativisticJet', { surge: { ...surge, left: 18 } }));
+-    expect(u[6]).toBeGreaterThan(0);
+-    expect(fill(target(100), scene('relativisticJet'))[6]).toBe(0);
+-  });
+-});
+-
+-describe('planet identity uniforms', () => {
+-  const bombed = (traces: number) => scene('lateBombardment', { traces });
+-
+-  it('puts the cracks, the Moon and the craters in the three identity slots', () => {
+-    const u = fill(target(), {
+-      ...scene('plateTectonics'),
+-      layers: ['plateTectonics', 'theia', 'lateBombardment'],
+-    });
+-    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
+-  });
+-
+-  it('the craters after loading: as many as the meteorites caught, each in its own fixed place', () => {
+-    const u = fill(target(), bombed(6));
+-    expect(u[7]).toBe(6);
+-    for (let i = 0; i < 6; i++) expect(light(u, i)[2]).toBe(-1);
+-    expect(fill(target(), bombed(40))[7]).toBe(25);
+-  });
+-
+-  it('a crater caught now keeps the place where its meteorite fell, also after later catches', () => {
+-    const r = target(100);
+-    fill(r, bombed(2));
+-    noteFusionCatch(r.identity, r.clock.time, 30, 90);
+-    fill(r, bombed(3));
+-    r.clock.time += 20;
+-    noteFusionCatch(r.identity, r.clock.time, 60, 110);
+-    const u = fill(r, bombed(4));
+-    expect(light(u, 2)).toEqual([30, 90, 100 % LAYER_TIME_PERIOD]);
+-    expect(light(u, 3)).toEqual([60, 110, 120 % LAYER_TIME_PERIOD]);
+-    expect(light(u, 1)[2]).toBe(-1);
+-  });
+-
+-  it('forgets the places of the craters when the count goes down (Big Crunch)', () => {
+-    const r = target(100);
+-    fill(r, bombed(2));
+-    noteFusionCatch(r.identity, r.clock.time, 30, 90);
+-    fill(r, bombed(3));
+-    fill(r, bombed(0));
+-    r.clock.time += 30;
+-    expect(light(fill(r, bombed(3)), 2)[2]).toBe(-1);
+-  });
+-});
++// points.ts importa Skia (ESM); acá solo se usan los lotes de puntos.
++jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
++
++import type { UpgradeId } from '@/engine';
++import type { Actor } from '../../actors';
++import { SCENE_LAYERS } from '../../scene-layers';
++import { createBatches } from '../points';
++import {
++  COSMOS_SKSL,
++  IDENTITY_LIGHTS,
++  IDENTITY_UNIFORM_FLOATS,
++  LAYER_TIME_PERIOD,
++} from '../scene-shader';
++import { INITIAL_SCENE_INPUT, type SceneInput } from '../types';
++import { SCRATCH_SIZE, createEchoes, drawSceneLayers, type LayerTarget } from './index';
++import {
++  CLUSTER_HOMES,
++  EMBER_HOMES,
++  createIdentityTrack,
++  fillIdentityUniforms,
++  noteFusionCatch,
++  startPoreWave,
++  surgeStrength,
++  syncSurge,
++  syncTraces,
++} from './identity';
++
++const LIGHTS = 12;
++
++function target(time = 100): LayerTarget {
++  return {
++    pointPaint: {} as never,
++    batches: createBatches(),
++    cell: 4,
++    cx: 45,
++    cy: 100,
++    k: 0,
++    wCells: 90,
++    hCells: 200,
++    zx: 0,
++    zy: 20,
++    zw: 90,
++    zh: 160,
++    clock: { time, spin: time },
++    layerAt: {},
++    scratch: new Array<number>(SCRATCH_SIZE).fill(0),
++    echo: createEchoes(),
++    identity: createIdentityTrack(),
++  };
++}
++
++const scene = (id: UpgradeId, over: Partial<SceneInput> = {}): SceneInput => ({
++  ...INITIAL_SCENE_INPUT,
++  era: SCENE_LAYERS[id]!.era,
++  layers: [id],
++  ...over,
++});
++
++function fill(r: LayerTarget, s: SceneInput, actors: Actor[] = [], rm = false, keep = 1) {
++  const u = new Array<number>(IDENTITY_UNIFORM_FLOATS + 2).fill(7);
++  fillIdentityUniforms(u, 1, r, s, actors, rm, keep);
++  // No escribe fuera de su bloque.
++  expect(u[0]).toBe(7);
++  expect(u[u.length - 1]).toBe(7);
++  return u.slice(1, -1);
++}
++const light = (u: number[], i: number) => u.slice(LIGHTS + i * 3, LIGHTS + i * 3 + 3);
++
++const star = (n: number, phase: number): Actor => ({
++  id: `star:${n}`,
++  x: (n % 10) / 10,
++  y: (n % 7) / 7,
++  phase,
++  speed: 0,
++  kind: 'star',
++  generator: 'stellarCollapse',
++});
++
++describe('identity uniforms', () => {
++  it('are all zero without these upgrades, in the prologue and with everything turned off', () => {
++    const zero = (u: number[]) => expect(u.every((v) => v === 0)).toBe(true);
++    zero(fill(target(), scene('vacuumResonance')));
++    zero(fill(target(), scene('cosmicInflation', { layers: [] })));
++    zero(fill(target(), scene('cosmicInflation', { prologue: true })));
++    zero(fill(target(), scene('cosmicInflation'), [], false, 0));
++    // Una mejora de otra era no enciende nada.
++    zero(fill(target(), scene('cosmicInflation', { era: 'stellar' })));
++  });
++
++  it.each([
++    ['cosmicInflation', 0],
++    ['materialization', 1],
++    ['foamCascade', 2],
++    ['reactionNetwork', 0],
++    ['baryonAsymmetry', 1],
++    ['primordialLithium', 2],
++    ['reionization', 0],
++    ['shockWaves', 1],
++    ['starburst', 2],
++  ] as const)('%s turns on its own intensity and the zone height', (id, slot) => {
++    const r = target();
++    const u = fill(r, scene(id));
++    expect(u.slice(0, 3)).toEqual([0, 1, 2].map((i) => (i === slot ? 1 : 0)));
++    expect(u[5]).toBe(r.zh);
++    // `keep` la apaga con los actores.
++    expect(fill(target(), scene(id), [], false, 0.4)[slot]).toBeCloseTo(0.4);
++  });
++
++  it('grows with its layer and flashes once when it is born, never with reduced motion', () => {
++    const at = (age: number, rm = false) => {
++      const r = target();
++      r.layerAt.cosmicInflation = r.clock.time - age;
++      return fill(r, scene('cosmicInflation'), [], rm);
++    };
++    expect(at(0.3)[0]).toBeCloseTo(0.25);
++    expect(at(0.3)[3]).toBeGreaterThan(0.1);
++    expect(at(4)[0]).toBe(1);
++    expect(at(4)[3]).toBeLessThan(0.001);
++    expect(at(0.3, true).slice(0, 4)).toEqual([1, 0, 0, 0]);
++    // Cargada con la partida (sin nacimiento): completa y sin destello.
++    expect(fill(target(), scene('cosmicInflation')).slice(0, 4)).toEqual([1, 0, 0, 0]);
++  });
++});
++
++describe('pore wave', () => {
++  it('goes from the caught bubble to the echo and ends on its own', () => {
++    const r = target();
++    startPoreWave(r.identity, 100, 10, 20, 60, 90);
++    r.clock.time = 100.5;
++    const u = fill(r, scene('foamCascade'));
++    expect(u[4]).toBeCloseTo(0.5);
++    expect(u.slice(8, 12)).toEqual([10, 20, 60, 90]);
++    expect(fill(r, scene('foamCascade'), [], true)[4]).toBe(0);
++    r.clock.time = 103;
++    expect(fill(r, scene('foamCascade')).slice(8, 12)).toEqual([0, 0, 0, 0]);
++  });
++});
++
++describe('embers', () => {
++  const lithium = (traces: number) => scene('primordialLithium', { traces });
++
++  it('are already in their groups after loading, one light per trace up to the cap', () => {
++    const r = target();
++    const u = fill(r, lithium(7));
++    for (let i = 0; i < 7; i++) expect(light(u, i)[2]).toBeCloseTo(0.85);
++    expect(light(u, 7)).toEqual([0, 0, 0]);
++    // Las 5 primeras, cada una en el centro de su grupo.
++    EMBER_HOMES.forEach(([x, y], i) => {
++      expect(light(u, i)[0]).toBeCloseTo(r.zx + x * r.zw);
++      expect(light(u, i)[1]).toBeCloseTo(r.zy + y * r.zh);
++    });
++    const full = fill(target(), lithium(IDENTITY_LIGHTS + 10));
++    expect(light(full, IDENTITY_LIGHTS - 1)[2]).toBeCloseTo(0.85);
++  });
++
++  it('the new one is born where the flash was caught and travels to its group', () => {
++    const r = target();
++    fill(r, lithium(3));
++    noteFusionCatch(r.identity, r.clock.time, 70, 150);
++    fill(r, lithium(4));
++    const home = light(fill(target(), lithium(4)), 3);
++    r.clock.time += 0.4;
++    const early = light(fill(r, lithium(4)), 3);
++    expect(early.slice(0, 2)).toEqual([70, 150]);
++    expect(early[2]).toBeGreaterThan(home[2]);
++    r.clock.time += 1;
++    const middle = light(fill(r, lithium(4)), 3);
++    expect(Math.hypot(middle[0] - 70, middle[1] - 150)).toBeGreaterThan(5);
++    expect(Math.hypot(middle[0] - home[0], middle[1] - home[1])).toBeGreaterThan(5);
++    r.clock.time += 5;
++    const late = light(fill(r, lithium(4)), 3);
++    expect(late[0]).toBeCloseTo(home[0]);
++    expect(late[1]).toBeCloseTo(home[1]);
++    expect(late[2]).toBeCloseTo(home[2], 2);
++  });
++
++  it('does not travel with reduced motion nor without a recent catch', () => {
++    const home = light(fill(target(), lithium(4)), 3);
++    const still = target();
++    fill(still, lithium(3));
++    noteFusionCatch(still.identity, still.clock.time, 70, 150);
++    expect(light(fill(still, lithium(4), [], true), 3)).toEqual(home);
++    const old = target();
++    fill(old, lithium(3));
++    noteFusionCatch(old.identity, old.clock.time - 10, 70, 150);
++    expect(light(fill(old, lithium(4)), 3)).toEqual(home);
++  });
++
++  it('forgets the trip when the count goes down (Big Crunch)', () => {
++    const track = createIdentityTrack();
++    syncTraces(track, 3, 1);
++    noteFusionCatch(track, 2, 5, 6);
++    syncTraces(track, 4, 2);
++    expect(track.journeys.map((j) => j.index)).toEqual([3]);
++    syncTraces(track, 0, 3);
++    expect(track.journeys).toEqual([]);
++  });
++
++  it('two catches less than a trip apart keep each ember on its own way', () => {
++    const r = target();
++    fill(r, lithium(3));
++    noteFusionCatch(r.identity, r.clock.time, 70, 150);
++    fill(r, lithium(4));
++    r.clock.time += 1;
++    noteFusionCatch(r.identity, r.clock.time, 20, 60);
++    fill(r, lithium(5));
++    const homes = fill(target(), lithium(5));
++    r.clock.time += 0.2;
++    const u = fill(r, lithium(5));
++    // La primera sigue saliendo de donde se cazó, sin saltar a su grupo ni al origen de la segunda.
++    const first = light(u, 3);
++    const k = Math.min(1, Math.max(0, (1.2 - 0.5) / 1.8));
++    const eased = k * k * (3 - 2 * k);
++    expect(first[0]).toBeCloseTo(70 + (light(homes, 3)[0] - 70) * eased, 3);
++    expect(first[1]).toBeCloseTo(150 + (light(homes, 3)[1] - 150) * eased, 3);
++    // La segunda nace donde se cazó la suya.
++    expect(light(u, 4).slice(0, 2)).toEqual([20, 60]);
++  });
++});
++
++describe('lit gas', () => {
++  const cap = SCENE_LAYERS.reionization!.cap;
++  const stars = Array.from({ length: 30 }, (_, i) => star(i, (i * 0.37) % 1));
++
++  it('lights the gas around real stars of the scene', () => {
++    const r = target();
++    const u = fill(r, scene('reionization'), stars);
++    const spots = stars.map((s) => `${r.zx + s.x * r.zw},${r.zy + s.y * r.zh}`);
++    for (let i = 0; i < cap; i++) {
++      const [x, y, strength] = light(u, i);
++      expect(spots).toContain(`${x},${y}`);
++      expect(strength).toBeGreaterThanOrEqual(0.75);
++      expect(strength).toBeLessThanOrEqual(1.25);
++    }
++    expect(light(u, cap)).toEqual([0, 0, 0]);
++  });
++
++  it('does not move when more stars are bought, and has a place even without stars', () => {
++    const before = fill(target(), scene('reionization'), stars);
++    const more = [star(90, 0.99), ...stars, star(91, 0.98)];
++    expect(fill(target(), scene('reionization'), more)).toEqual(before);
++    const none = fill(target(), scene('reionization'));
++    for (let i = 0; i < cap; i++) expect(light(none, i)[2]).toBeGreaterThan(0);
++  });
++});
++
++describe('surge', () => {
++  const surge = (endsAt: number, left: number) => ({ endsAt, left, total: 20 });
++
++  it('rises fast, fades as it runs out and ends at zero', () => {
++    const track = createIdentityTrack();
++    syncSurge(track, surge(50, 20), 100);
++    expect(surgeStrength(track, 100, false)).toBe(0);
++    const full = surgeStrength(track, 100.3, false);
++    expect(full).toBeGreaterThan(0.9);
++    const half = surgeStrength(track, 110, false);
++    expect(half).toBeLessThan(full);
++    expect(half).toBeGreaterThan(0.4);
++    expect(surgeStrength(track, 119.9, false)).toBeLessThan(0.1);
++    expect(surgeStrength(track, 120, false)).toBe(0);
++    // Movimiento reducido: un brillo fijo mientras dura.
++    expect(surgeStrength(track, 101, true)).toBe(surgeStrength(track, 118, true));
++    expect(surgeStrength(track, 121, true)).toBe(0);
++  });
++
++  it('catching another cloud extends it without a dip', () => {
++    const track = createIdentityTrack();
++    syncSurge(track, surge(50, 20), 100);
++    const before = surgeStrength(track, 110, false);
++    syncSurge(track, surge(60, 20), 110);
++    expect(surgeStrength(track, 110, false)).toBeGreaterThanOrEqual(before);
++    expect(surgeStrength(track, 125, false)).toBeGreaterThan(0);
++  });
++
++  it('resumes halfway after loading or after the canvas was paused', () => {
++    const loaded = createIdentityTrack();
++    syncSurge(loaded, surge(50, 5), 100);
++    expect(surgeStrength(loaded, 100, false)).toBeGreaterThan(0.3);
++    expect(surgeStrength(loaded, 105, false)).toBe(0);
++    const paused = createIdentityTrack();
++    syncSurge(paused, surge(50, 20), 100);
++    syncSurge(paused, surge(50, 4), 101);
++    expect(surgeStrength(paused, 105.5, false)).toBe(0);
++    // El mismo objeto en cada frame no estira nada.
++    syncSurge(paused, surge(50, 4), 103);
++    expect(surgeStrength(paused, 105.5, false)).toBe(0);
++    syncSurge(paused, null, 103);
++    expect(surgeStrength(paused, 103, false)).toBe(0);
++  });
++});
++
++describe('clusters', () => {
++  const used = (r: LayerTarget) => r.batches.reduce((n, b) => n + b.used, 0);
++
++  it('draws 25 stars at rest and up to 50 (plus their glints) in a surge', () => {
++    const rest = target();
++    drawSceneLayers(rest, 'stellar', ['starburst'], [], 10, 1, 1, false);
++    expect(used(rest)).toBe(SCENE_LAYERS.starburst!.cap);
++    const live = target();
++    syncSurge(live.identity, { endsAt: 50, left: 20, total: 20 }, 99.7);
++    drawSceneLayers(live, 'stellar', ['starburst'], [], 10, 1, 1, false);
++    expect(used(live)).toBeGreaterThan(45);
++    expect(used(live)).toBeLessThanOrEqual(50 + CLUSTER_HOMES.length * 5);
++  });
++
++  it('puts the light of the shader on the same centers', () => {
++    const glow = COSMOS_SKSL.slice(
++      COSMOS_SKSL.indexOf('float clusterGlow'),
++      COSMOS_SKSL.indexOf('float identityLight'),
++    );
++    const centers = [...glow.matchAll(/float2\((0\.\d+), (0\.\d+)\)/g)].map((m) => [
++      Number(m[1]),
++      Number(m[2]),
++    ]);
++    expect(centers).toEqual(CLUSTER_HOMES.map((c) => [...c]));
++  });
++});
++
++describe('galactic identity uniforms', () => {
++  it('puts satellites, spiral arms and the jet in the three identity slots', () => {
++    const r = target();
++    const u = fill(r, {
++      ...scene('galacticCannibalism'),
++      layers: ['galacticCannibalism', 'spiralArms', 'relativisticJet'],
++    });
++    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
++  });
++
++  it('the jet grows with the surge of a caught quasar', () => {
++    const r = target(100);
++    const surge = { endsAt: 120, left: 20, total: 20 };
++    fill(r, scene('relativisticJet', { surge }));
++    // El brote sube de a poco desde que empieza.
++    r.clock.time = 102;
++    const u = fill(r, scene('relativisticJet', { surge: { ...surge, left: 18 } }));
++    expect(u[6]).toBeGreaterThan(0);
++    expect(fill(target(100), scene('relativisticJet'))[6]).toBe(0);
++  });
++});
++
++describe('living Earth identity uniforms', () => {
++  it('puts the bigger seas, the swirls and the warm pools in the three identity slots', () => {
++    const u = fill(target(), {
++      ...scene('cometWater'),
++      layers: ['cometWater', 'selfCopy', 'primordialSoup'],
++    });
++    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
++  });
++
++  it('the warm pools glow with the surge of a caught storm', () => {
++    const r = target(100);
++    const surge = { endsAt: 120, left: 20, total: 20 };
++    fill(r, scene('primordialSoup', { surge }));
++    r.clock.time = 102;
++    const late = fill(r, scene('primordialSoup', { surge: { ...surge, left: 18 } }));
++    expect(late[6]).toBeGreaterThan(0);
++    expect(fill(target(100), scene('primordialSoup'))[6]).toBe(0);
++  });
++});
++
++describe('planet identity uniforms', () => {
++  const bombed = (traces: number) => scene('lateBombardment', { traces });
++
++  it('puts the cracks, the Moon and the craters in the three identity slots', () => {
++    const u = fill(target(), {
++      ...scene('plateTectonics'),
++      layers: ['plateTectonics', 'theia', 'lateBombardment'],
++    });
++    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
++  });
++
++  it('the craters after loading: as many as the meteorites caught, each in its own fixed place', () => {
++    const u = fill(target(), bombed(6));
++    expect(u[7]).toBe(6);
++    for (let i = 0; i < 6; i++) expect(light(u, i)[2]).toBe(-1);
++    expect(fill(target(), bombed(40))[7]).toBe(25);
++  });
++
++  it('a crater caught now keeps the place where its meteorite fell, also after later catches', () => {
++    const r = target(100);
++    fill(r, bombed(2));
++    noteFusionCatch(r.identity, r.clock.time, 30, 90);
++    fill(r, bombed(3));
++    r.clock.time += 20;
++    noteFusionCatch(r.identity, r.clock.time, 60, 110);
++    const u = fill(r, bombed(4));
++    expect(light(u, 2)).toEqual([30, 90, 100 % LAYER_TIME_PERIOD]);
++    expect(light(u, 3)).toEqual([60, 110, 120 % LAYER_TIME_PERIOD]);
++    expect(light(u, 1)[2]).toBe(-1);
++  });
++
++  it('forgets the places of the craters when the count goes down (Big Crunch)', () => {
++    const r = target(100);
++    fill(r, bombed(2));
++    noteFusionCatch(r.identity, r.clock.time, 30, 90);
++    fill(r, bombed(3));
++    fill(r, bombed(0));
++    r.clock.time += 30;
++    expect(light(fill(r, bombed(3)), 2)[2]).toBe(-1);
++  });
++});
+diff --git a/src/visuals/cosmos/renderer-deep.test.ts b/src/visuals/cosmos/renderer-deep.test.ts
+index 6fd2293..cc1adce 100644
+--- a/src/visuals/cosmos/renderer-deep.test.ts
++++ b/src/visuals/cosmos/renderer-deep.test.ts
+@@ -79,7 +79,7 @@ function harness(withDeep = true) {
+     return { classic: [...classic], deep: [...deep] };
+   };
+   /** Encola una secuencia como lo hace el director (el evento llega antes que la era nueva). */
+-  const start = (kind: 'galaxy' | 'dawn' | 'disk') => {
++  const start = (kind: 'galaxy' | 'dawn' | 'disk' | 'ocean') => {
+     queue.items.push({
+       id: queue.nextId++,
+       event: { type: 'sequence', kind, durationMs: totalMs(kind, false) },
+@@ -290,6 +290,28 @@ describe('the renderer with two background programs', () => {
+     });
+   });
+ 
++  describe('the first seas into the living Earth', () => {
++    it('the lava globe keeps the planet palette while it cools, and the seas rise to the end', () => {
++      const h = harness();
++      const planet = h.frame('planet').deep[0].slice(12, 30);
++      h.start('ocean');
++      let f = h.frame('livingEarth');
++      for (let i = 0; i < 12; i++) f = h.frame('livingEarth');
++      const early = f.deep[0];
++      expect(early[6]).toBe(SCENE_IDS.livingEarth);
++      expect(early[DEEP_A_AT + 3]).toBeLessThan(0.1);
++      expect(early.slice(30, 48)).toEqual(planet);
++      let last = early[DEEP_A_AT + 3];
++      while (h.r.seq !== null) {
++        f = h.frame('livingEarth');
++        expect(f.deep[0][DEEP_A_AT + 3]).toBeGreaterThanOrEqual(last);
++        last = f.deep[0][DEEP_A_AT + 3];
++      }
++      expect(last).toBeGreaterThan(0.95);
++      expect(h.frame('livingEarth').deep[0][DEEP_A_AT + 3]).toBe(1);
++    });
++  });
++
+   describe('the disk transition into the planet era', () => {
+     it('keeps the camera of the solar scene and grows the lava globe from the ember', () => {
+       const h = harness();
+diff --git a/src/visuals/cosmos/sequences/ocean.test.ts b/src/visuals/cosmos/sequences/ocean.test.ts
+new file mode 100644
+index 0000000..085e13a
+--- /dev/null
++++ b/src/visuals/cosmos/sequences/ocean.test.ts
+@@ -0,0 +1,29 @@
++import { phaseStart, totalMs } from '../../sequence/timeline';
++import { OCEAN_DISSOLVE_SECONDS, OCEAN_SWAP_AT, oceanEntry, oceanPhaseAt } from './ocean';
++
++const TOTAL = totalMs('ocean', false);
++
++describe('ocean', () => {
++  it('cools the lava, raises the steam and then the seas', () => {
++    expect(oceanPhaseAt(0)).toBe('cool');
++    expect(oceanPhaseAt(phaseStart('ocean', 'steam'))).toBe('steam');
++    expect(oceanPhaseAt(phaseStart('ocean', 'seas'))).toBe('seas');
++    expect(oceanPhaseAt(TOTAL + 100)).toBe('seas');
++  });
++
++  it('the Earth starts as the lava globe and ends as its seas, without going back', () => {
++    expect(oceanEntry(0)).toBe(0);
++    expect(oceanEntry(TOTAL)).toBe(1);
++    let last = 0;
++    for (let ms = 0; ms <= TOTAL; ms += 50) {
++      const e = oceanEntry(ms);
++      expect(e).toBeGreaterThanOrEqual(last);
++      last = e;
++    }
++  });
++
++  it('swaps the scenes right away, while both still show the same lava globe', () => {
++    expect(OCEAN_SWAP_AT).toBeLessThan(200);
++    expect(oceanEntry(OCEAN_SWAP_AT + OCEAN_DISSOLVE_SECONDS * 1000)).toBeLessThan(0.05);
++  });
++});
+diff --git a/src/visuals/deep-features.test.ts b/src/visuals/deep-features.test.ts
+index c29cf38..92df412 100644
+--- a/src/visuals/deep-features.test.ts
++++ b/src/visuals/deep-features.test.ts
+@@ -31,6 +31,7 @@ describe('features of the new eras', () => {
+       ...GENERATORS_BY_ERA.galactic,
+       ...GENERATORS_BY_ERA.solar,
+       ...GENERATORS_BY_ERA.planet,
++      ...GENERATORS_BY_ERA.livingEarth,
+     ]) {
+       const spot = FEATURE_SPOTS[id]!;
+       expect(spot.x).toBeGreaterThan(0.05);
+diff --git a/src/visuals/dev-previews.test.ts b/src/visuals/dev-previews.test.ts
+index a098430..75b2e4d 100644
+--- a/src/visuals/dev-previews.test.ts
++++ b/src/visuals/dev-previews.test.ts
+@@ -10,6 +10,7 @@ describe('dev previews', () => {
+         'galaxy',
+         'dawn',
+         'disk',
++        'ocean',
+         'crunch',
+       ]),
+     );
+diff --git a/src/visuals/identity-preview.test.ts b/src/visuals/identity-preview.test.ts
+index cdb707a..ad8ee18 100644
+--- a/src/visuals/identity-preview.test.ts
++++ b/src/visuals/identity-preview.test.ts
+@@ -40,8 +40,8 @@ describe('identity preview', () => {
+   });
+ 
+   it('there is one per upgrade with identity, and all of them have a layer', () => {
+-    // Las nueve de las eras viejas y las tres de la galáctica, de la solar y de la planetaria.
+-    expect(IDENTITY_UPGRADE_IDS).toHaveLength(18);
++    // Las nueve de las eras viejas y las tres de cada era nueva.
++    expect(IDENTITY_UPGRADE_IDS).toHaveLength(21);
+     for (const id of IDENTITY_UPGRADE_IDS) expect(SCENE_LAYERS[id]?.era).toBe(UPGRADES[id].era);
+   });
+ 
+@@ -80,6 +80,17 @@ describe('identity preview', () => {
+     expect(scene()).toBeNull();
+   });
+ 
++  it('self-copy grows to its ceiling and starts again', () => {
++    startIdentityPreview('selfCopy', makeDeps());
++    expect(scene()?.mechanics.copy).toBe(0);
++    jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
++    expect(scene()?.mechanics.copy).toBe(1);
++    jest.advanceTimersByTime(PREVIEW_CAUGHT_MS + 1000);
++    expect(scene()?.mechanics.copy).toBe(0);
++    jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
++    expect(scene()).toBeNull();
++  });
++
+   it('plate tectonics fills the pressure and then releases it', () => {
+     startIdentityPreview('plateTectonics', makeDeps());
+     expect(scene()?.planetFormed).toBe(false);
+diff --git a/src/visuals/live-effects.test.ts b/src/visuals/live-effects.test.ts
+index 942e976..8b9b66b 100644
+--- a/src/visuals/live-effects.test.ts
++++ b/src/visuals/live-effects.test.ts
+@@ -1,525 +1,554 @@
+-import { D, createInitialState, type GameState } from '@/engine';
+-import { TITLE_MS } from './fx/title-timing';
+-import {
+-  SUPERNOVA_LEAD_MS,
+-  crunchSpec,
+-  darkAgesSpec,
+-  diskSpec,
+-  dawnSpec,
+-  eraTransition,
+-  galaxySpec,
+-  liveEffects,
+-} from './live-effects';
+-import { CRUNCH_PULSES, DISK_MERGE_MS, phaseStart, totalMs } from './sequence/timeline';
+-
+-const base = createInitialState();
+-const none = { eras: [], milestones: [] };
+-
+-function nucleosynthesis(recombined: boolean): GameState {
+-  return {
+-    ...base,
+-    unlocked: { ...base.unlocked, eras: ['quantum', 'nucleosynthesis'] },
+-    milestones: recombined ? ['lastScattering'] : [],
+-    generators: { ...base.generators, recombination: D(recombined ? 1 : 0) },
+-  };
+-}
+-
+-describe('liveEffects', () => {
+-  it('does nothing for a plain tick', () => {
+-    expect(liveEffects({ prev: base, next: base, events: none, crunch: false }, false)).toEqual({
+-      steps: [],
+-      handled: none,
+-    });
+-  });
+-
+-  it('a crunch is a sequence plus the sound: the title and flash come with the detonation', () => {
+-    for (const reduce of [false, true]) {
+-      const { steps, handled } = liveEffects(
+-        { prev: base, next: base, events: none, crunch: true },
+-        reduce,
+-      );
+-      expect(steps).toHaveLength(1);
+-      expect(steps[0]).toMatchObject({
+-        delayMs: 0,
+-        sequence: { kind: 'crunch' },
+-        visuals: [{ type: 'crunch' }],
+-        sound: reduce ? null : { kind: 'crunch' },
+-        title: null,
+-        flash: null,
+-      });
+-      expect(handled).toEqual(none);
+-    }
+-  });
+-
+-  it('igniting the Big Bang announces nothing: the detonation does', () => {
+-    const next = {
+-      ...base,
+-      bigBangDone: true,
+-      unlocked: { ...base.unlocked, eras: ['quantum' as const] },
+-    };
+-    const { steps, handled } = liveEffects(
+-      { prev: base, next, events: { eras: ['quantum'], milestones: [] }, crunch: false },
+-      false,
+-    );
+-    expect(steps).toEqual([]);
+-    expect(handled.eras).toEqual(['quantum']);
+-  });
+-
+-  it('recombination clears the fog and titles the milestone without bursts', () => {
+-    const { steps, handled } = liveEffects(
+-      {
+-        prev: nucleosynthesis(false),
+-        next: nucleosynthesis(true),
+-        events: { eras: [], milestones: ['lastScattering'] },
+-        crunch: false,
+-      },
+-      false,
+-    );
+-    expect(steps.flatMap((s) => s.visuals)).toContainEqual({ type: 'fog' });
+-    expect(steps.flatMap((s) => s.visuals).some((v) => v.type === 'bursts')).toBe(false);
+-    expect(handled.milestones).toEqual(['lastScattering']);
+-  });
+-
+-  it('the supernova comes before an era without a sequence', () => {
+-    const { steps } = liveEffects(
+-      {
+-        prev: base,
+-        next: base,
+-        events: { eras: ['quantum'], milestones: ['stardust'] },
+-        crunch: false,
+-      },
+-      false,
+-    );
+-    const nova = steps.find((s) => s.visuals.some((v) => v.type === 'supernova'))!;
+-    const era = steps.find((s) => s.visuals.some((v) => v.type === 'dissolve'))!;
+-    expect(nova.delayMs).toBe(0);
+-    expect(nova.visuals).toContainEqual({ type: 'supernova', holdMs: SUPERNOVA_LEAD_MS });
+-    expect(era.delayMs).toBe(SUPERNOVA_LEAD_MS);
+-    expect(era.sound).toEqual({ kind: 'newEra', era: 'quantum' });
+-  });
+-
+-  it('a generic milestone bursts and flashes', () => {
+-    const { steps } = liveEffects(
+-      { prev: base, next: base, events: { eras: [], milestones: ['firstHadron'] }, crunch: false },
+-      false,
+-    );
+-    expect(steps[0]).toMatchObject({
+-      visuals: [{ type: 'bursts', count: 5, shake: 0.6 }],
+-      title: { key: 'fx.milestone', id: 'firstHadron' },
+-      flash: 'normal',
+-    });
+-  });
+-
+-  it('animates firstWorld but leaves it unhandled so the end-of-MVP modal is queued', () => {
+-    const { steps, handled } = liveEffects(
+-      { prev: base, next: base, events: { eras: [], milestones: ['firstWorld'] }, crunch: false },
+-      false,
+-    );
+-    expect(steps[0].title).toEqual({ key: 'fx.milestone', id: 'firstWorld' });
+-    expect(handled.milestones).toEqual([]);
+-  });
+-
+-  it('keeps handling the other milestones next to firstWorld', () => {
+-    const { handled } = liveEffects(
+-      {
+-        prev: base,
+-        next: base,
+-        events: { eras: [], milestones: ['firstWorld', 'stardust'] },
+-        crunch: false,
+-      },
+-      false,
+-    );
+-    expect(handled.milestones).toEqual(['stardust']);
+-  });
+-
+-  it('shows an era title and then its milestone title, not both at once', () => {
+-    const { steps } = liveEffects(
+-      {
+-        prev: base,
+-        next: base,
+-        events: { eras: ['quantum'], milestones: ['firstThreeMinutes'] },
+-        crunch: false,
+-      },
+-      false,
+-    );
+-    const titles = steps.filter((s) => s.title).map((s) => ({ t: s.title, at: s.delayMs }));
+-    // La era es la noticia principal: sale primero, junto a la disolución y al sonido.
+-    expect(titles).toEqual([
+-      { t: { key: 'fx.newEra', era: 'quantum' }, at: 0 },
+-      { t: { key: 'fx.milestone', id: 'firstThreeMinutes' }, at: TITLE_MS.era },
+-    ]);
+-  });
+-
+-  it('staggers three titles one after the other', () => {
+-    const { steps } = liveEffects(
+-      {
+-        prev: base,
+-        next: base,
+-        events: { eras: ['quantum'], milestones: ['darkAges', 'firstLight'] },
+-        crunch: false,
+-      },
+-      false,
+-    );
+-    const at = steps.filter((s) => s.title).map((s) => s.delayMs);
+-    expect(at).toEqual([0, TITLE_MS.era, TITLE_MS.era + TITLE_MS.milestone]);
+-  });
+-
+-  it('a staggered title keeps the sound and the visuals of its step on time', () => {
+-    const { steps } = liveEffects(
+-      {
+-        prev: base,
+-        next: base,
+-        events: { eras: ['quantum'], milestones: ['firstThreeMinutes'] },
+-        crunch: false,
+-      },
+-      false,
+-    );
+-    const era = steps.find((s) => s.sound?.kind === 'newEra')!;
+-    expect(era.delayMs).toBe(0);
+-    expect(era.visuals).toContainEqual({ type: 'dissolve' });
+-  });
+-
+-  it('maps each era to its transition sequence', () => {
+-    expect(eraTransition('quantum')).toBeNull();
+-    expect(eraTransition('nucleosynthesis')).toBe('cooling');
+-    expect(eraTransition('stellar')).toBe('darkAges');
+-    expect(eraTransition('planet')).toBe('disk');
+-    expect(eraTransition('galactic')).toBe('galaxy');
+-    expect(eraTransition('solar')).toBe('dawn');
+-    // Provisorio: Tierra viva abre con la disolución de siempre.
+-    expect(eraTransition('livingEarth')).toBeNull();
+-  });
+-
+-  describe('the dawn into the solar era', () => {
+-    it('starts one dawn sequence with the labels rolling from the galactic era', () => {
+-      const { steps } = liveEffects(
+-        { prev: base, next: base, events: { eras: ['solar'], milestones: [] }, crunch: false },
+-        false,
+-      );
+-      expect(steps).toHaveLength(1);
+-      expect(steps[0].sequence?.kind).toBe('dawn');
+-      expect(steps[0].sequence?.labels).toEqual(['galactic', 'solar']);
+-    });
+-
+-    it('titles the era while the sun ignites', () => {
+-      const cues = dawnSpec('solar', false).cues;
+-      expect(cues).toHaveLength(1);
+-      expect(cues[0].atMs).toBeGreaterThan(phaseStart('dawn', 'ignite'));
+-      expect(cues[0].atMs).toBeLessThan(phaseStart('dawn', 'rise'));
+-      expect(cues[0].title).toEqual({ key: 'fx.newEra', era: 'solar', subtitleEra: 'solar' });
+-      expect(dawnSpec('solar', true).cues[0].atMs).toBe(500);
+-    });
+-  });
+-
+-  describe('the great galaxy into the galactic era', () => {
+-    const buy = (reduce: boolean) =>
+-      liveEffects(
+-        {
+-          prev: base,
+-          next: base,
+-          events: { eras: ['galactic'], milestones: [] },
+-          crunch: false,
+-        },
+-        reduce,
+-      );
+-
+-    it('starts one galaxy sequence with the labels rolling from the stellar era', () => {
+-      const { steps, handled } = buy(false);
+-      expect(steps).toHaveLength(1);
+-      const [s] = steps;
+-      expect(s.title).toBeNull();
+-      expect(s.sound).toBeNull();
+-      expect(s.visuals).toEqual([]);
+-      expect(s.sequence?.kind).toBe('galaxy');
+-      expect(s.sequence?.era).toBe('galactic');
+-      expect(s.sequence?.labels).toEqual(['stellar', 'galactic']);
+-      expect(handled.eras).toEqual(['galactic']);
+-    });
+-
+-    it('titles the era when the point of light unfolds into the galaxy', () => {
+-      const cues = galaxySpec('galactic', false).cues;
+-      expect(cues).toHaveLength(1);
+-      expect(cues[0].atMs).toBe(phaseStart('galaxy', 'unfold'));
+-      expect(cues[0].title).toEqual({ key: 'fx.newEra', era: 'galactic', subtitleEra: 'galactic' });
+-      expect(cues[0].sound).toEqual({ kind: 'newEra', era: 'galactic' });
+-      expect(cues[0].rollLabel).toBe(true);
+-    });
+-
+-    it('with reduce motion it is a 500 ms fade titled at the end', () => {
+-      const spec = buy(true).steps[0].sequence!;
+-      expect(spec.cues).toHaveLength(1);
+-      expect(spec.cues[0].atMs).toBe(500);
+-      expect(spec.labels).toEqual(['galactic']);
+-    });
+-  });
+-
+-  describe('cooling into nucleosynthesis', () => {
+-    const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
+-      liveEffects(
+-        {
+-          prev: base,
+-          next: base,
+-          events: { eras: ['nucleosynthesis'], milestones },
+-          crunch: false,
+-        },
+-        reduce,
+-      );
+-
+-    it('starts one sequence step with the title as a cue, not as a delayed step', () => {
+-      const { steps, handled } = buy(false);
+-      expect(steps).toHaveLength(1);
+-      const [s] = steps;
+-      expect(s.delayMs).toBe(0);
+-      expect(s.title).toBeNull();
+-      expect(s.sound).toBeNull();
+-      expect(s.visuals).toEqual([]);
+-      expect(s.sequence).toEqual({
+-        kind: 'cooling',
+-        era: 'nucleosynthesis',
+-        labels: ['quantum', 'nucleosynthesis'],
+-        cues: [
+-          { atMs: 2295, sound: { kind: 'fusionHit', level: 1 }, skippable: true },
+-          { atMs: 3140, sound: { kind: 'fusionHit', level: 2 }, skippable: true },
+-          {
+-            atMs: 3620,
+-            title: { key: 'fx.newEra', era: 'nucleosynthesis', subtitleEra: 'nucleosynthesis' },
+-            sound: { kind: 'newEra', era: 'nucleosynthesis' },
+-            rollLabel: true,
+-          },
+-        ],
+-      });
+-      expect(handled.eras).toEqual(['nucleosynthesis']);
+-    });
+-
+-    it('with reduce motion there is a single cue at the end of the 500 ms fade, no hits', () => {
+-      const cues = buy(true).steps[0].sequence!.cues;
+-      expect(cues).toHaveLength(1);
+-      expect(cues[0].atMs).toBe(500);
+-    });
+-
+-    it('a milestone title does not wait for the sequence', () => {
+-      const { steps } = buy(false, ['firstThreeMinutes']);
+-      const milestone = steps.find((s) => s.title?.key === 'fx.milestone')!;
+-      expect(milestone.delayMs).toBe(0);
+-      expect(steps.filter((s) => s.sequence)).toHaveLength(1);
+-    });
+-
+-    it('delays a milestone title that would overlap the era title cue', () => {
+-      const cueAt = totalMs('cooling', false) - 900 + 120;
+-      const { steps } = buy(false, ['firstThreeMinutes']);
+-      const titles = steps.filter((s) => s.title);
+-      expect(titles).toHaveLength(1);
+-      // Sale a los 0 ms y termina antes de la cue: no se mueve.
+-      expect(titles[0].delayMs).toBe(0);
+-      expect(TITLE_MS.milestone).toBeLessThanOrEqual(cueAt);
+-      const two = liveEffects(
+-        {
+-          prev: base,
+-          next: base,
+-          events: { eras: ['nucleosynthesis'], milestones: ['firstThreeMinutes', 'firstHadron'] },
+-          crunch: false,
+-        },
+-        false,
+-      ).steps.filter((s) => s.title);
+-      // El segundo caería en [3000, 6000), encima de la cue: espera a que termine el título de era.
+-      expect(two.map((s) => s.delayMs).sort((a, b) => a - b)).toEqual([0, cueAt + TITLE_MS.era]);
+-    });
+-
+-    it('the sequence waits for the supernova when stardust comes with the era', () => {
+-      const { steps } = buy(false, ['stardust']);
+-      expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
+-    });
+-  });
+-  describe('dark ages into the stellar era', () => {
+-    const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
+-      liveEffects(
+-        {
+-          prev: base,
+-          next: base,
+-          events: { eras: ['stellar'], milestones },
+-          crunch: false,
+-        },
+-        reduce,
+-      );
+-
+-    it('starts one darkAges sequence with the labels rolling through the recombination', () => {
+-      const { steps, handled } = buy(false);
+-      expect(steps).toHaveLength(1);
+-      const [s] = steps;
+-      expect(s.delayMs).toBe(0);
+-      expect(s.title).toBeNull();
+-      expect(s.sound).toBeNull();
+-      expect(s.sequence?.kind).toBe('darkAges');
+-      expect(s.sequence?.era).toBe('stellar');
+-      expect(s.sequence?.labels).toEqual(['nucleosynthesis', 'recombination', 'stellar']);
+-      expect(handled.eras).toEqual(['stellar']);
+-    });
+-
+-    it('rolls the label when the web starts, and the era title comes with the first light', () => {
+-      const cues = darkAgesSpec('stellar', false).cues;
+-      expect(cues.filter((c) => c.rollLabel).map((c) => c.atMs)).toEqual([
+-        phaseStart('darkAges', 'web'),
+-        phaseStart('darkAges', 'light'),
+-      ]);
+-      const last = cues[cues.length - 1];
+-      expect(last.atMs).toBe(totalMs('darkAges', false) - 800);
+-      expect(last.title).toEqual({ key: 'fx.newEra', era: 'stellar', subtitleEra: 'stellar' });
+-      expect(last.sound).toEqual({ kind: 'newEra', era: 'stellar' });
+-      expect(cues.filter((c) => c.title)).toHaveLength(1);
+-    });
+-
+-    it('ignites the first six stars with sound, 150 ms apart, all skippable', () => {
+-      const ignites = darkAgesSpec('stellar', false).cues.filter((c) => c.sound?.kind === 'ignite');
+-      expect(ignites).toHaveLength(6);
+-      const start = phaseStart('darkAges', 'ignite');
+-      expect(ignites.map((c) => c.atMs)).toEqual([0, 1, 2, 3, 4, 5].map((k) => start + 150 * k));
+-      expect(ignites.every((c) => c.skippable === true)).toBe(true);
+-      // Nunca dos sonidos a menos de 60 ms.
+-      const times = darkAgesSpec('stellar', false)
+-        .cues.filter((c) => c.sound)
+-        .map((c) => c.atMs);
+-      for (let i = 1; i < times.length; i++)
+-        expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(60);
+-    });
+-
+-    it('with reduce motion there is a single title cue at the end of the 500 ms fade', () => {
+-      const cues = buy(true).steps[0].sequence!.cues;
+-      expect(cues).toHaveLength(1);
+-      expect(cues[0].atMs).toBe(500);
+-      expect(cues[0].title?.key).toBe('fx.newEra');
+-      expect(buy(true).steps[0].sequence!.labels).toEqual(['stellar']);
+-    });
+-
+-    it('the sequence waits for the supernova when stardust comes with the era', () => {
+-      const { steps } = buy(false, ['stardust']);
+-      expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
+-    });
+-  });
+-  describe('protoplanetary disk into the planet era', () => {
+-    const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
+-      liveEffects(
+-        {
+-          prev: base,
+-          next: base,
+-          events: { eras: ['planet'], milestones },
+-          crunch: false,
+-        },
+-        reduce,
+-      );
+-
+-    it('starts one disk sequence with the labels rolling from the solar era', () => {
+-      const { steps, handled } = buy(false);
+-      expect(steps).toHaveLength(1);
+-      const [s] = steps;
+-      expect(s.delayMs).toBe(0);
+-      expect(s.title).toBeNull();
+-      expect(s.sound).toBeNull();
+-      expect(s.visuals).toEqual([]);
+-      expect(s.sequence?.kind).toBe('disk');
+-      expect(s.sequence?.era).toBe('planet');
+-      expect(s.sequence?.labels).toEqual(['solar', 'planet']);
+-      expect(handled.eras).toEqual(['planet']);
+-    });
+-
+-    it('titles the era when the ember starts, with its time label, and rolls the label', () => {
+-      const cues = diskSpec('planet', false).cues;
+-      const last = cues[cues.length - 1];
+-      expect(last.atMs).toBe(phaseStart('disk', 'ember'));
+-      expect(last.title).toEqual({ key: 'fx.newEra', era: 'planet', subtitleEra: 'planet' });
+-      expect(last.sound).toEqual({ kind: 'newEra', era: 'planet' });
+-      expect(last.rollLabel).toBe(true);
+-      expect(cues.filter((c) => c.title)).toHaveLength(1);
+-      expect(cues.filter((c) => c.rollLabel)).toHaveLength(1);
+-    });
+-
+-    it('the four first fusions sound (medium, medium, medium, heavy) and are skippable', () => {
+-      const hits = diskSpec('planet', false).cues.filter((c) => c.sound?.kind === 'fusionHit');
+-      expect(hits).toHaveLength(DISK_MERGE_MS.length);
+-      expect(hits.map((c) => c.atMs)).toEqual(
+-        DISK_MERGE_MS.map((ms) => phaseStart('disk', 'clump') + ms),
+-      );
+-      expect(hits.map((c) => (c.sound as { level: number }).level)).toEqual([1, 1, 1, 2]);
+-      expect(hits.every((c) => c.skippable === true)).toBe(true);
+-    });
+-
+-    it('never schedules two sounds less than 60 ms apart', () => {
+-      const times = diskSpec('planet', false)
+-        .cues.filter((c) => c.sound)
+-        .map((c) => c.atMs)
+-        .sort((a, b) => a - b);
+-      for (let i = 1; i < times.length; i++)
+-        expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(60);
+-    });
+-
+-    it('with reduce motion there is a single title cue at the end of the 500 ms fade, no fusions', () => {
+-      const spec = buy(true).steps[0].sequence!;
+-      expect(spec.cues).toHaveLength(1);
+-      expect(spec.cues[0].atMs).toBe(500);
+-      expect(spec.cues[0].title?.key).toBe('fx.newEra');
+-      expect(spec.labels).toEqual(['planet']);
+-    });
+-
+-    it('the sequence waits for the supernova when stardust comes with the era', () => {
+-      const { steps, handled } = buy(false, ['stardust']);
+-      expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
+-      const nova = steps.find((s) => s.visuals.some((v) => v.type === 'supernova'))!;
+-      expect(nova.delayMs).toBe(0);
+-      expect(nova.visuals).toContainEqual({ type: 'supernova', holdMs: SUPERNOVA_LEAD_MS });
+-      // El hito sigue aparte: su título, su sonido y su modal no cambian.
+-      expect(nova.title).toEqual({ key: 'fx.milestone', id: 'stardust' });
+-      expect(handled.milestones).toEqual(['stardust']);
+-    });
+-
+-    it('a milestone title that would overlap the era title cue waits for it', () => {
+-      const cueAt = phaseStart('disk', 'ember');
+-      const two = liveEffects(
+-        {
+-          prev: base,
+-          next: base,
+-          events: { eras: ['planet'], milestones: ['firstThreeMinutes', 'firstHadron'] },
+-          crunch: false,
+-        },
+-        false,
+-      ).steps.filter((s) => s.title);
+-      // El segundo caería en [3000, 6000), encima del título de la cue: espera a que termine.
+-      expect(TITLE_MS.milestone).toBeLessThan(cueAt);
+-      expect(TITLE_MS.milestone * 2).toBeGreaterThan(cueAt);
+-      expect(two.map((s) => s.delayMs).sort((a, b) => a - b)).toEqual([0, cueAt + TITLE_MS.era]);
+-    });
+-  });
+-});
+-
+-describe('crunchSpec', () => {
+-  it('has no title, no label and no era: the prologue that follows is the screen', () => {
+-    for (const reduce of [false, true]) {
+-      const spec = crunchSpec(reduce);
+-      expect(spec.kind).toBe('crunch');
+-      expect(spec.era).toBeUndefined();
+-      expect(spec.labels).toEqual([]);
+-      for (const cue of spec.cues) expect(cue.title).toBeUndefined();
+-    }
+-  });
+-
+-  it('rumbles with every wave that reaches the center, ever stronger, all skippable', () => {
+-    const { cues } = crunchSpec(false);
+-    expect(cues).toHaveLength(CRUNCH_PULSES);
+-    const levels = cues.map((cue) => (cue.sound?.kind === 'rumble' ? cue.sound.level : 0));
+-    expect(levels.every((level) => level >= 1)).toBe(true);
+-    expect([...levels].sort()).toEqual(levels);
+-    expect(levels[0]).toBe(1);
+-    expect(levels[levels.length - 1]).toBe(3);
+-    for (const cue of cues) expect(cue.skippable).toBe(true);
+-    // El golpe final es justo al empezar el silencio; nada vibra dentro de él.
+-    expect(cues[cues.length - 1].atMs).toBeCloseTo(phaseStart('crunch', 'silence'), 5);
+-    for (let i = 1; i < cues.length; i++) expect(cues[i].atMs).toBeGreaterThan(cues[i - 1].atMs);
+-  });
+-
+-  it('cuts the sweep when the sequence closes (skip included), but only with the full version', () => {
+-    expect(crunchSpec(false).endSound).toEqual({ kind: 'stopCrunch' });
+-  });
+-
+-  it('is a plain fade with reduced motion: no rumble', () => {
+-    expect(crunchSpec(true).cues).toEqual([]);
+-    expect(totalMs('crunch', true)).toBe(500);
+-  });
+-});
++import { D, createInitialState, type GameState } from '@/engine';
++import { TITLE_MS } from './fx/title-timing';
++import {
++  SUPERNOVA_LEAD_MS,
++  crunchSpec,
++  darkAgesSpec,
++  diskSpec,
++  dawnSpec,
++  eraTransition,
++  galaxySpec,
++  oceanSpec,
++  liveEffects,
++} from './live-effects';
++import { CRUNCH_PULSES, DISK_MERGE_MS, phaseStart, totalMs } from './sequence/timeline';
++
++const base = createInitialState();
++const none = { eras: [], milestones: [] };
++
++function nucleosynthesis(recombined: boolean): GameState {
++  return {
++    ...base,
++    unlocked: { ...base.unlocked, eras: ['quantum', 'nucleosynthesis'] },
++    milestones: recombined ? ['lastScattering'] : [],
++    generators: { ...base.generators, recombination: D(recombined ? 1 : 0) },
++  };
++}
++
++describe('liveEffects', () => {
++  it('does nothing for a plain tick', () => {
++    expect(liveEffects({ prev: base, next: base, events: none, crunch: false }, false)).toEqual({
++      steps: [],
++      handled: none,
++    });
++  });
++
++  it('a crunch is a sequence plus the sound: the title and flash come with the detonation', () => {
++    for (const reduce of [false, true]) {
++      const { steps, handled } = liveEffects(
++        { prev: base, next: base, events: none, crunch: true },
++        reduce,
++      );
++      expect(steps).toHaveLength(1);
++      expect(steps[0]).toMatchObject({
++        delayMs: 0,
++        sequence: { kind: 'crunch' },
++        visuals: [{ type: 'crunch' }],
++        sound: reduce ? null : { kind: 'crunch' },
++        title: null,
++        flash: null,
++      });
++      expect(handled).toEqual(none);
++    }
++  });
++
++  it('igniting the Big Bang announces nothing: the detonation does', () => {
++    const next = {
++      ...base,
++      bigBangDone: true,
++      unlocked: { ...base.unlocked, eras: ['quantum' as const] },
++    };
++    const { steps, handled } = liveEffects(
++      { prev: base, next, events: { eras: ['quantum'], milestones: [] }, crunch: false },
++      false,
++    );
++    expect(steps).toEqual([]);
++    expect(handled.eras).toEqual(['quantum']);
++  });
++
++  it('recombination clears the fog and titles the milestone without bursts', () => {
++    const { steps, handled } = liveEffects(
++      {
++        prev: nucleosynthesis(false),
++        next: nucleosynthesis(true),
++        events: { eras: [], milestones: ['lastScattering'] },
++        crunch: false,
++      },
++      false,
++    );
++    expect(steps.flatMap((s) => s.visuals)).toContainEqual({ type: 'fog' });
++    expect(steps.flatMap((s) => s.visuals).some((v) => v.type === 'bursts')).toBe(false);
++    expect(handled.milestones).toEqual(['lastScattering']);
++  });
++
++  it('the supernova comes before an era without a sequence', () => {
++    const { steps } = liveEffects(
++      {
++        prev: base,
++        next: base,
++        events: { eras: ['quantum'], milestones: ['stardust'] },
++        crunch: false,
++      },
++      false,
++    );
++    const nova = steps.find((s) => s.visuals.some((v) => v.type === 'supernova'))!;
++    const era = steps.find((s) => s.visuals.some((v) => v.type === 'dissolve'))!;
++    expect(nova.delayMs).toBe(0);
++    expect(nova.visuals).toContainEqual({ type: 'supernova', holdMs: SUPERNOVA_LEAD_MS });
++    expect(era.delayMs).toBe(SUPERNOVA_LEAD_MS);
++    expect(era.sound).toEqual({ kind: 'newEra', era: 'quantum' });
++  });
++
++  it('a generic milestone bursts and flashes', () => {
++    const { steps } = liveEffects(
++      { prev: base, next: base, events: { eras: [], milestones: ['firstHadron'] }, crunch: false },
++      false,
++    );
++    expect(steps[0]).toMatchObject({
++      visuals: [{ type: 'bursts', count: 5, shake: 0.6 }],
++      title: { key: 'fx.milestone', id: 'firstHadron' },
++      flash: 'normal',
++    });
++  });
++
++  it('animates firstWorld but leaves it unhandled so the end-of-MVP modal is queued', () => {
++    const { steps, handled } = liveEffects(
++      { prev: base, next: base, events: { eras: [], milestones: ['firstWorld'] }, crunch: false },
++      false,
++    );
++    expect(steps[0].title).toEqual({ key: 'fx.milestone', id: 'firstWorld' });
++    expect(handled.milestones).toEqual([]);
++  });
++
++  it('keeps handling the other milestones next to firstWorld', () => {
++    const { handled } = liveEffects(
++      {
++        prev: base,
++        next: base,
++        events: { eras: [], milestones: ['firstWorld', 'stardust'] },
++        crunch: false,
++      },
++      false,
++    );
++    expect(handled.milestones).toEqual(['stardust']);
++  });
++
++  it('shows an era title and then its milestone title, not both at once', () => {
++    const { steps } = liveEffects(
++      {
++        prev: base,
++        next: base,
++        events: { eras: ['quantum'], milestones: ['firstThreeMinutes'] },
++        crunch: false,
++      },
++      false,
++    );
++    const titles = steps.filter((s) => s.title).map((s) => ({ t: s.title, at: s.delayMs }));
++    // La era es la noticia principal: sale primero, junto a la disolución y al sonido.
++    expect(titles).toEqual([
++      { t: { key: 'fx.newEra', era: 'quantum' }, at: 0 },
++      { t: { key: 'fx.milestone', id: 'firstThreeMinutes' }, at: TITLE_MS.era },
++    ]);
++  });
++
++  it('staggers three titles one after the other', () => {
++    const { steps } = liveEffects(
++      {
++        prev: base,
++        next: base,
++        events: { eras: ['quantum'], milestones: ['darkAges', 'firstLight'] },
++        crunch: false,
++      },
++      false,
++    );
++    const at = steps.filter((s) => s.title).map((s) => s.delayMs);
++    expect(at).toEqual([0, TITLE_MS.era, TITLE_MS.era + TITLE_MS.milestone]);
++  });
++
++  it('a staggered title keeps the sound and the visuals of its step on time', () => {
++    const { steps } = liveEffects(
++      {
++        prev: base,
++        next: base,
++        events: { eras: ['quantum'], milestones: ['firstThreeMinutes'] },
++        crunch: false,
++      },
++      false,
++    );
++    const era = steps.find((s) => s.sound?.kind === 'newEra')!;
++    expect(era.delayMs).toBe(0);
++    expect(era.visuals).toContainEqual({ type: 'dissolve' });
++  });
++
++  it('maps each era to its transition sequence', () => {
++    expect(eraTransition('quantum')).toBeNull();
++    expect(eraTransition('nucleosynthesis')).toBe('cooling');
++    expect(eraTransition('stellar')).toBe('darkAges');
++    expect(eraTransition('planet')).toBe('disk');
++    expect(eraTransition('galactic')).toBe('galaxy');
++    expect(eraTransition('solar')).toBe('dawn');
++    expect(eraTransition('livingEarth')).toBe('ocean');
++  });
++
++  describe('the first seas into the living Earth', () => {
++    it('starts one ocean sequence with the labels rolling from the planet era', () => {
++      const { steps } = liveEffects(
++        {
++          prev: base,
++          next: base,
++          events: { eras: ['livingEarth'], milestones: [] },
++          crunch: false,
++        },
++        false,
++      );
++      expect(steps).toHaveLength(1);
++      expect(steps[0].sequence?.kind).toBe('ocean');
++      expect(steps[0].sequence?.labels).toEqual(['planet', 'livingEarth']);
++    });
++
++    it('titles the era when the seas rise', () => {
++      const cues = oceanSpec('livingEarth', false).cues;
++      expect(cues).toHaveLength(1);
++      expect(cues[0].atMs).toBe(phaseStart('ocean', 'seas'));
++      expect(cues[0].title).toEqual({
++        key: 'fx.newEra',
++        era: 'livingEarth',
++        subtitleEra: 'livingEarth',
++      });
++      expect(oceanSpec('livingEarth', true).cues[0].atMs).toBe(500);
++    });
++  });
++
++  describe('the dawn into the solar era', () => {
++    it('starts one dawn sequence with the labels rolling from the galactic era', () => {
++      const { steps } = liveEffects(
++        { prev: base, next: base, events: { eras: ['solar'], milestones: [] }, crunch: false },
++        false,
++      );
++      expect(steps).toHaveLength(1);
++      expect(steps[0].sequence?.kind).toBe('dawn');
++      expect(steps[0].sequence?.labels).toEqual(['galactic', 'solar']);
++    });
++
++    it('titles the era while the sun ignites', () => {
++      const cues = dawnSpec('solar', false).cues;
++      expect(cues).toHaveLength(1);
++      expect(cues[0].atMs).toBeGreaterThan(phaseStart('dawn', 'ignite'));
++      expect(cues[0].atMs).toBeLessThan(phaseStart('dawn', 'rise'));
++      expect(cues[0].title).toEqual({ key: 'fx.newEra', era: 'solar', subtitleEra: 'solar' });
++      expect(dawnSpec('solar', true).cues[0].atMs).toBe(500);
++    });
++  });
++
++  describe('the great galaxy into the galactic era', () => {
++    const buy = (reduce: boolean) =>
++      liveEffects(
++        {
++          prev: base,
++          next: base,
++          events: { eras: ['galactic'], milestones: [] },
++          crunch: false,
++        },
++        reduce,
++      );
++
++    it('starts one galaxy sequence with the labels rolling from the stellar era', () => {
++      const { steps, handled } = buy(false);
++      expect(steps).toHaveLength(1);
++      const [s] = steps;
++      expect(s.title).toBeNull();
++      expect(s.sound).toBeNull();
++      expect(s.visuals).toEqual([]);
++      expect(s.sequence?.kind).toBe('galaxy');
++      expect(s.sequence?.era).toBe('galactic');
++      expect(s.sequence?.labels).toEqual(['stellar', 'galactic']);
++      expect(handled.eras).toEqual(['galactic']);
++    });
++
++    it('titles the era when the point of light unfolds into the galaxy', () => {
++      const cues = galaxySpec('galactic', false).cues;
++      expect(cues).toHaveLength(1);
++      expect(cues[0].atMs).toBe(phaseStart('galaxy', 'unfold'));
++      expect(cues[0].title).toEqual({ key: 'fx.newEra', era: 'galactic', subtitleEra: 'galactic' });
++      expect(cues[0].sound).toEqual({ kind: 'newEra', era: 'galactic' });
++      expect(cues[0].rollLabel).toBe(true);
++    });
++
++    it('with reduce motion it is a 500 ms fade titled at the end', () => {
++      const spec = buy(true).steps[0].sequence!;
++      expect(spec.cues).toHaveLength(1);
++      expect(spec.cues[0].atMs).toBe(500);
++      expect(spec.labels).toEqual(['galactic']);
++    });
++  });
++
++  describe('cooling into nucleosynthesis', () => {
++    const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
++      liveEffects(
++        {
++          prev: base,
++          next: base,
++          events: { eras: ['nucleosynthesis'], milestones },
++          crunch: false,
++        },
++        reduce,
++      );
++
++    it('starts one sequence step with the title as a cue, not as a delayed step', () => {
++      const { steps, handled } = buy(false);
++      expect(steps).toHaveLength(1);
++      const [s] = steps;
++      expect(s.delayMs).toBe(0);
++      expect(s.title).toBeNull();
++      expect(s.sound).toBeNull();
++      expect(s.visuals).toEqual([]);
++      expect(s.sequence).toEqual({
++        kind: 'cooling',
++        era: 'nucleosynthesis',
++        labels: ['quantum', 'nucleosynthesis'],
++        cues: [
++          { atMs: 2295, sound: { kind: 'fusionHit', level: 1 }, skippable: true },
++          { atMs: 3140, sound: { kind: 'fusionHit', level: 2 }, skippable: true },
++          {
++            atMs: 3620,
++            title: { key: 'fx.newEra', era: 'nucleosynthesis', subtitleEra: 'nucleosynthesis' },
++            sound: { kind: 'newEra', era: 'nucleosynthesis' },
++            rollLabel: true,
++          },
++        ],
++      });
++      expect(handled.eras).toEqual(['nucleosynthesis']);
++    });
++
++    it('with reduce motion there is a single cue at the end of the 500 ms fade, no hits', () => {
++      const cues = buy(true).steps[0].sequence!.cues;
++      expect(cues).toHaveLength(1);
++      expect(cues[0].atMs).toBe(500);
++    });
++
++    it('a milestone title does not wait for the sequence', () => {
++      const { steps } = buy(false, ['firstThreeMinutes']);
++      const milestone = steps.find((s) => s.title?.key === 'fx.milestone')!;
++      expect(milestone.delayMs).toBe(0);
++      expect(steps.filter((s) => s.sequence)).toHaveLength(1);
++    });
++
++    it('delays a milestone title that would overlap the era title cue', () => {
++      const cueAt = totalMs('cooling', false) - 900 + 120;
++      const { steps } = buy(false, ['firstThreeMinutes']);
++      const titles = steps.filter((s) => s.title);
++      expect(titles).toHaveLength(1);
++      // Sale a los 0 ms y termina antes de la cue: no se mueve.
++      expect(titles[0].delayMs).toBe(0);
++      expect(TITLE_MS.milestone).toBeLessThanOrEqual(cueAt);
++      const two = liveEffects(
++        {
++          prev: base,
++          next: base,
++          events: { eras: ['nucleosynthesis'], milestones: ['firstThreeMinutes', 'firstHadron'] },
++          crunch: false,
++        },
++        false,
++      ).steps.filter((s) => s.title);
++      // El segundo caería en [3000, 6000), encima de la cue: espera a que termine el título de era.
++      expect(two.map((s) => s.delayMs).sort((a, b) => a - b)).toEqual([0, cueAt + TITLE_MS.era]);
++    });
++
++    it('the sequence waits for the supernova when stardust comes with the era', () => {
++      const { steps } = buy(false, ['stardust']);
++      expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
++    });
++  });
++  describe('dark ages into the stellar era', () => {
++    const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
++      liveEffects(
++        {
++          prev: base,
++          next: base,
++          events: { eras: ['stellar'], milestones },
++          crunch: false,
++        },
++        reduce,
++      );
++
++    it('starts one darkAges sequence with the labels rolling through the recombination', () => {
++      const { steps, handled } = buy(false);
++      expect(steps).toHaveLength(1);
++      const [s] = steps;
++      expect(s.delayMs).toBe(0);
++      expect(s.title).toBeNull();
++      expect(s.sound).toBeNull();
++      expect(s.sequence?.kind).toBe('darkAges');
++      expect(s.sequence?.era).toBe('stellar');
++      expect(s.sequence?.labels).toEqual(['nucleosynthesis', 'recombination', 'stellar']);
++      expect(handled.eras).toEqual(['stellar']);
++    });
++
++    it('rolls the label when the web starts, and the era title comes with the first light', () => {
++      const cues = darkAgesSpec('stellar', false).cues;
++      expect(cues.filter((c) => c.rollLabel).map((c) => c.atMs)).toEqual([
++        phaseStart('darkAges', 'web'),
++        phaseStart('darkAges', 'light'),
++      ]);
++      const last = cues[cues.length - 1];
++      expect(last.atMs).toBe(totalMs('darkAges', false) - 800);
++      expect(last.title).toEqual({ key: 'fx.newEra', era: 'stellar', subtitleEra: 'stellar' });
++      expect(last.sound).toEqual({ kind: 'newEra', era: 'stellar' });
++      expect(cues.filter((c) => c.title)).toHaveLength(1);
++    });
++
++    it('ignites the first six stars with sound, 150 ms apart, all skippable', () => {
++      const ignites = darkAgesSpec('stellar', false).cues.filter((c) => c.sound?.kind === 'ignite');
++      expect(ignites).toHaveLength(6);
++      const start = phaseStart('darkAges', 'ignite');
++      expect(ignites.map((c) => c.atMs)).toEqual([0, 1, 2, 3, 4, 5].map((k) => start + 150 * k));
++      expect(ignites.every((c) => c.skippable === true)).toBe(true);
++      // Nunca dos sonidos a menos de 60 ms.
++      const times = darkAgesSpec('stellar', false)
++        .cues.filter((c) => c.sound)
++        .map((c) => c.atMs);
++      for (let i = 1; i < times.length; i++)
++        expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(60);
++    });
++
++    it('with reduce motion there is a single title cue at the end of the 500 ms fade', () => {
++      const cues = buy(true).steps[0].sequence!.cues;
++      expect(cues).toHaveLength(1);
++      expect(cues[0].atMs).toBe(500);
++      expect(cues[0].title?.key).toBe('fx.newEra');
++      expect(buy(true).steps[0].sequence!.labels).toEqual(['stellar']);
++    });
++
++    it('the sequence waits for the supernova when stardust comes with the era', () => {
++      const { steps } = buy(false, ['stardust']);
++      expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
++    });
++  });
++  describe('protoplanetary disk into the planet era', () => {
++    const buy = (reduce: boolean, milestones: ('stardust' | 'firstThreeMinutes')[] = []) =>
++      liveEffects(
++        {
++          prev: base,
++          next: base,
++          events: { eras: ['planet'], milestones },
++          crunch: false,
++        },
++        reduce,
++      );
++
++    it('starts one disk sequence with the labels rolling from the solar era', () => {
++      const { steps, handled } = buy(false);
++      expect(steps).toHaveLength(1);
++      const [s] = steps;
++      expect(s.delayMs).toBe(0);
++      expect(s.title).toBeNull();
++      expect(s.sound).toBeNull();
++      expect(s.visuals).toEqual([]);
++      expect(s.sequence?.kind).toBe('disk');
++      expect(s.sequence?.era).toBe('planet');
++      expect(s.sequence?.labels).toEqual(['solar', 'planet']);
++      expect(handled.eras).toEqual(['planet']);
++    });
++
++    it('titles the era when the ember starts, with its time label, and rolls the label', () => {
++      const cues = diskSpec('planet', false).cues;
++      const last = cues[cues.length - 1];
++      expect(last.atMs).toBe(phaseStart('disk', 'ember'));
++      expect(last.title).toEqual({ key: 'fx.newEra', era: 'planet', subtitleEra: 'planet' });
++      expect(last.sound).toEqual({ kind: 'newEra', era: 'planet' });
++      expect(last.rollLabel).toBe(true);
++      expect(cues.filter((c) => c.title)).toHaveLength(1);
++      expect(cues.filter((c) => c.rollLabel)).toHaveLength(1);
++    });
++
++    it('the four first fusions sound (medium, medium, medium, heavy) and are skippable', () => {
++      const hits = diskSpec('planet', false).cues.filter((c) => c.sound?.kind === 'fusionHit');
++      expect(hits).toHaveLength(DISK_MERGE_MS.length);
++      expect(hits.map((c) => c.atMs)).toEqual(
++        DISK_MERGE_MS.map((ms) => phaseStart('disk', 'clump') + ms),
++      );
++      expect(hits.map((c) => (c.sound as { level: number }).level)).toEqual([1, 1, 1, 2]);
++      expect(hits.every((c) => c.skippable === true)).toBe(true);
++    });
++
++    it('never schedules two sounds less than 60 ms apart', () => {
++      const times = diskSpec('planet', false)
++        .cues.filter((c) => c.sound)
++        .map((c) => c.atMs)
++        .sort((a, b) => a - b);
++      for (let i = 1; i < times.length; i++)
++        expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(60);
++    });
++
++    it('with reduce motion there is a single title cue at the end of the 500 ms fade, no fusions', () => {
++      const spec = buy(true).steps[0].sequence!;
++      expect(spec.cues).toHaveLength(1);
++      expect(spec.cues[0].atMs).toBe(500);
++      expect(spec.cues[0].title?.key).toBe('fx.newEra');
++      expect(spec.labels).toEqual(['planet']);
++    });
++
++    it('the sequence waits for the supernova when stardust comes with the era', () => {
++      const { steps, handled } = buy(false, ['stardust']);
++      expect(steps.find((s) => s.sequence)!.delayMs).toBe(SUPERNOVA_LEAD_MS);
++      const nova = steps.find((s) => s.visuals.some((v) => v.type === 'supernova'))!;
++      expect(nova.delayMs).toBe(0);
++      expect(nova.visuals).toContainEqual({ type: 'supernova', holdMs: SUPERNOVA_LEAD_MS });
++      // El hito sigue aparte: su título, su sonido y su modal no cambian.
++      expect(nova.title).toEqual({ key: 'fx.milestone', id: 'stardust' });
++      expect(handled.milestones).toEqual(['stardust']);
++    });
++
++    it('a milestone title that would overlap the era title cue waits for it', () => {
++      const cueAt = phaseStart('disk', 'ember');
++      const two = liveEffects(
++        {
++          prev: base,
++          next: base,
++          events: { eras: ['planet'], milestones: ['firstThreeMinutes', 'firstHadron'] },
++          crunch: false,
++        },
++        false,
++      ).steps.filter((s) => s.title);
++      // El segundo caería en [3000, 6000), encima del título de la cue: espera a que termine.
++      expect(TITLE_MS.milestone).toBeLessThan(cueAt);
++      expect(TITLE_MS.milestone * 2).toBeGreaterThan(cueAt);
++      expect(two.map((s) => s.delayMs).sort((a, b) => a - b)).toEqual([0, cueAt + TITLE_MS.era]);
++    });
++  });
++});
++
++describe('crunchSpec', () => {
++  it('has no title, no label and no era: the prologue that follows is the screen', () => {
++    for (const reduce of [false, true]) {
++      const spec = crunchSpec(reduce);
++      expect(spec.kind).toBe('crunch');
++      expect(spec.era).toBeUndefined();
++      expect(spec.labels).toEqual([]);
++      for (const cue of spec.cues) expect(cue.title).toBeUndefined();
++    }
++  });
++
++  it('rumbles with every wave that reaches the center, ever stronger, all skippable', () => {
++    const { cues } = crunchSpec(false);
++    expect(cues).toHaveLength(CRUNCH_PULSES);
++    const levels = cues.map((cue) => (cue.sound?.kind === 'rumble' ? cue.sound.level : 0));
++    expect(levels.every((level) => level >= 1)).toBe(true);
++    expect([...levels].sort()).toEqual(levels);
++    expect(levels[0]).toBe(1);
++    expect(levels[levels.length - 1]).toBe(3);
++    for (const cue of cues) expect(cue.skippable).toBe(true);
++    // El golpe final es justo al empezar el silencio; nada vibra dentro de él.
++    expect(cues[cues.length - 1].atMs).toBeCloseTo(phaseStart('crunch', 'silence'), 5);
++    for (let i = 1; i < cues.length; i++) expect(cues[i].atMs).toBeGreaterThan(cues[i - 1].atMs);
++  });
++
++  it('cuts the sweep when the sequence closes (skip included), but only with the full version', () => {
++    expect(crunchSpec(false).endSound).toEqual({ kind: 'stopCrunch' });
++  });
++
++  it('is a plain fade with reduced motion: no rumble', () => {
++    expect(crunchSpec(true).cues).toEqual([]);
++    expect(totalMs('crunch', true)).toBe(500);
++  });
++});
+diff --git a/src/visuals/palettes.test.ts b/src/visuals/palettes.test.ts
+index 1bf897d..7460390 100644
+--- a/src/visuals/palettes.test.ts
++++ b/src/visuals/palettes.test.ts
+@@ -16,7 +16,7 @@ describe('palettes', () => {
+       ['#040e12', '#fff2c7', '#ffe9b0'],
+       ['#0b0a0a', '#fff6d2', '#fff1c4'],
+       ['#07070b', '#ffe9a8', '#fff0c8'],
+-      ['#040b14', '#bfe3dc', '#d9a6ff'],
++      ['#050a14', '#fbfdf0', '#d9a6ff'],
+     ]);
+   });
+ 
+diff --git a/src/visuals/phenomenon-spot.test.ts b/src/visuals/phenomenon-spot.test.ts
+index 476cf6f..dcd307b 100644
+--- a/src/visuals/phenomenon-spot.test.ts
++++ b/src/visuals/phenomenon-spot.test.ts
+@@ -20,11 +20,9 @@ import {
+ describe('phenomenon-spot', () => {
+   it('every era has phenomena with a visual kind the shader draws', () => {
+     expect(PHENOMENON_ERAS).toEqual(ERA_IDS);
+-    for (const era of ERA_IDS) expect([0, 1, 2, 3, 4, 5]).toContain(PHENOMENON_KIND[era]);
+-    // La galáctica tiene el suyo, el cuásar; la solar, el cometa; la planetaria, el meteorito.
+-    expect(PHENOMENON_KIND.galactic).toBe(3);
+-    expect(PHENOMENON_KIND.solar).toBe(4);
+-    expect(PHENOMENON_KIND.planet).toBe(5);
++    // Cada era tiene el suyo: el cuásar, el cometa, el meteorito y la tormenta en las nuevas.
++    expect(ERA_IDS.map((era) => PHENOMENON_KIND[era])).toEqual([0, 1, 2, 3, 4, 5, 6]);
++    expect(phenomenonMoves(PHENOMENON_KIND.livingEarth)).toBe(false);
+     expect(new Set(ERA_IDS.slice(0, 3).map((era) => PHENOMENON_KIND[era])).size).toBe(3);
+   });
+ 
+@@ -145,6 +143,30 @@ describe('phenomenon-spot', () => {
+       }
+     });
+ 
++    it('on the living Earth all four fall on the planet, below the horizon, each in its quadrant', () => {
++      for (let seed = 0; seed < 600; seed++) {
++        const spots = Array.from({ length: PHENOMENON_SLOTS }, (_, slot) => ({
++          slot,
++          ...phenomenonSpot(phenomenonSeed(seed % 7, seed), slot, 'livingEarth'),
++        }));
++        for (const spot of spots) {
++          expect(spot.y).toBeGreaterThan(0.42);
++          expect(spot.y).toBeLessThan(0.8);
++          expect(spot.x < 0.5).toBe(spot.slot % 2 === 0);
++          expect(spot.y < 0.6).toBe(spot.slot < 2);
++          expect(spot.x * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
++          expect((1 - spot.x) * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
++        }
++        for (let a = 0; a < spots.length; a++) {
++          for (let b = a + 1; b < spots.length; b++) {
++            const dx = (spots[a].x - spots[b].x) * ZONE.width;
++            const dy = (spots[a].y - spots[b].y) * ZONE.height;
++            expect(Math.hypot(dx, dy)).toBeGreaterThan(PHENOMENON_BODY_RADIUS_DP);
++          }
++        }
++      }
++    });
++
+     it('other scenes keep the quadrants', () => {
+       expect(phenomenonSpot(42, 1, 'solar')).toEqual(phenomenonSpot(42, 1));
+     });
+diff --git a/src/visuals/scene-layers.test.ts b/src/visuals/scene-layers.test.ts
+index 4ad16a2..a031685 100644
+--- a/src/visuals/scene-layers.test.ts
++++ b/src/visuals/scene-layers.test.ts
+@@ -20,8 +20,8 @@ describe('SCENE_LAYERS', () => {
+   it('gives a layer to the upgrades that had one, in the era of its upgrade', () => {
+     expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
+     // 24 del frente 2, los 15 ×2 de las eras nuevas (el de kilonova ya tenía capa) y las 3 de
+-    // identidad de la galáctica, de la solar y de la planetaria.
+-    expect(LAYERED_UPGRADE_IDS).toHaveLength(48);
++    // identidad de cada era nueva.
++    expect(LAYERED_UPGRADE_IDS).toHaveLength(51);
+     for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
+   });
+ 
+diff --git a/src/visuals/sequence/timeline.test.ts b/src/visuals/sequence/timeline.test.ts
+index f72ebdc..f8fca7c 100644
+--- a/src/visuals/sequence/timeline.test.ts
++++ b/src/visuals/sequence/timeline.test.ts
+@@ -14,7 +14,7 @@ const KINDS = Object.keys(SEQUENCES) as SequenceKind[];
+ const sum = (kind: SequenceKind) => SEQUENCES[kind].reduce((acc, phase) => acc + phase.ms, 0);
+ 
+ describe('SEQUENCES', () => {
+-  it('defines the seven sequences', () => {
++  it('defines the eight sequences', () => {
+     expect([...KINDS].sort()).toEqual([
+       'cooling',
+       'crunch',
+@@ -23,6 +23,7 @@ describe('SEQUENCES', () => {
+       'detonation',
+       'disk',
+       'galaxy',
++      'ocean',
+     ]);
+   });
+ 
+@@ -33,6 +34,7 @@ describe('SEQUENCES', () => {
+     ['disk', 5000],
+     ['galaxy', 4400],
+     ['dawn', 4400],
++    ['ocean', 6600],
+     ['crunch', 3100],
+   ] as const)('%s lasts %i ms', (kind, ms) => {
+     expect(sum(kind)).toBe(ms);

@@ -1,0 +1,862 @@
+diff --git a/src/i18n/en.json b/src/i18n/en.json
+index 5552259..931b5ed 100644
+--- a/src/i18n/en.json
++++ b/src/i18n/en.json
+@@ -981,7 +981,8 @@
+       "upgrade": "Upgrade: {{name}}",
+       "galaxy": "The great galaxy",
+       "lens": "Gravitational lens",
+-      "dawn": "The dawn of the Sun"
++      "dawn": "The dawn of the Sun",
++      "ocean": "The first seas"
+     },
+     "devIntro": {
+       "prologue": "Intro: prologue (in a new universe)",
+diff --git a/src/i18n/es.json b/src/i18n/es.json
+index 41fc98c..7bb3a1b 100644
+--- a/src/i18n/es.json
++++ b/src/i18n/es.json
+@@ -981,7 +981,8 @@
+       "upgrade": "Mejora: {{name}}",
+       "galaxy": "La gran galaxia",
+       "lens": "Lente gravitatoria",
+-      "dawn": "El amanecer del Sol"
++      "dawn": "El amanecer del Sol",
++      "ocean": "Los primeros mares"
+     },
+     "devIntro": {
+       "prologue": "Intro: prólogo (en un universo nuevo)",
+diff --git a/src/persistence/settings.ts b/src/persistence/settings.ts
+index cdac0a3..8b2bb50 100644
+--- a/src/persistence/settings.ts
++++ b/src/persistence/settings.ts
+@@ -39,6 +39,7 @@ export const SEEN_ANIMATIONS = [
+   'galaxy',
+   'dawn',
+   'disk',
++  'ocean',
+   'crunch',
+ ] as const;
+ export type SeenAnimation = (typeof SEEN_ANIMATIONS)[number];
+diff --git a/src/visuals/cosmos-stage.ts b/src/visuals/cosmos-stage.ts
+index 86ff130..09849d3 100644
+--- a/src/visuals/cosmos-stage.ts
++++ b/src/visuals/cosmos-stage.ts
+@@ -1,6 +1,6 @@
+ import { D, ERAS, ERA_IDS, GENERATORS_BY_ERA, type EraId, type GameState } from '@/engine';
+ 
+-/** `planet`: la escena provisoria que comparten las cuatro últimas eras. */
++/** `planet`: las cuatro eras nuevas (cada una con su escena en el programa deep). */
+ export type Stage = 'plasma' | 'transparent' | 'nebula' | 'stellar' | 'planet';
+ 
+ export interface CosmosStage {
+diff --git a/src/visuals/cosmos/deep-shader.ts b/src/visuals/cosmos/deep-shader.ts
+index fd69d04..544a5af 100644
+--- a/src/visuals/cosmos/deep-shader.ts
++++ b/src/visuals/cosmos/deep-shader.ts
+@@ -13,9 +13,8 @@ export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
+  * Todo lo que se mueve usa `tw(m)`: m vueltas enteras por período del reloj (`deepA.y`, que da la
+  * vuelta cada `LAYER_TIME_PERIOD` s), así la vuelta no salta.
+  *
+- * Escenas: 3 la gran galaxia (`galactic`), 4 el disco solar (`solar`), 5 el globo de lava (`planet`);
+- * las eras que todavía no tienen la suya dibujan la interina
+- * (la nebulosa tenue con un núcleo, el aspecto de la vieja escena 3).
++ * Escenas: 3 la gran galaxia (`galactic`), 4 el disco solar (`solar`), 5 el globo de lava (`planet`) y
++ * 6 la Tierra con sus mares (`livingEarth`).
+  */
+ export const DEEP_SKSL = `${SKSL_UNIFORMS}uniform float4 deepA;
+ uniform float4 deepB;
+@@ -48,14 +47,6 @@ float2 rotm(float2 v, float a) {
+   return float2(c * v.x + s * v.y, c * v.y - s * v.x);
+ }
+ 
+-// Ruido de valor con el hash de la app (el de la maqueta con sin pierde precisión en el celular).
+-float vnoise(float2 p) {
+-  float2 i = floor(p);
+-  float2 f = p - i;
+-  f = f * f * (3.0 - 2.0 * f);
+-  return mix(mix(hash21(i), hash21(i + float2(1.0, 0.0)), f.x),
+-    mix(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), f.x), f.y);
+-}
+ 
+ // Una galaxia chica: bulbo y halo, aplastada por su inclinación.
+ float smallGal(float2 d, float a, float size, float incl) {
+@@ -617,10 +608,124 @@ float planet(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E
+   return v;
+ }
+ 
+-// Escena interina de las eras que todavía no tienen la suya: la nebulosa tenue con un núcleo.
+-float interimField(float2 cell) {
+-  float r = length(cell + 0.5 - center) / width;
+-  return nebula(cell, phase) * 0.45 + max(0.0, 0.5 - r * 2.2);
++// La nubosidad del planeta en el punto P (rainfall: más nubes con más lluvia).
++float cloudAt(float3 P, float more) {
++  float3 w = P * 2.6 + float3(0.8 * sin(tw(3.0)), 0.0, 0.8 * cos(tw(3.0)));
++  w += 0.55 * float3(n3(P * 3.1 + 9.0), n3(P * 2.7 + 21.0), n3(P * 3.3 + 2.0));
++  float lo = 0.6 - 0.08 * more;
++  return smoothstep(lo, lo + 0.15, n3(w * float3(1.0, 1.9, 1.0)) * 0.7 + n3(w * 3.1) * 0.3);
++}
++
++// Tierra viva (escena 6): el mismo planeta más cerca, con mares donde había lava, continentes y nubes.
++// La cámara se acerca y mira por encima del globo: el horizonte curvo queda arriba. q0: el punto en
++// unidades de la maqueta desde el centro; feat, boost, bp: rasgos (cantidad de nubes, brillos tibios en
++// el fondo del mar, verde tenue en las costas, destellos en el agua), ×2 y pulsos. E: la transición
++// "ocean" (0: el globo de lava de la era planetaria; la lava se apaga, salen las nubes, suben los mares
++// y la cámara se acerca hasta 1). copy: la autocopia (0..1); surge: el brote del caldo primordial.
++float earth(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
++    float copy, float surge) {
++  float sway = deepA.z;
++  float cool = smoothstep(0.0, 0.45, E);
++  float steam = smoothstep(0.3, 0.65, E);
++  float wet = smoothstep(0.45, 0.95, E);
++  float zoom = smoothstep(0.25, 0.95, E);
++  zoom = zoom * zoom * (3.0 - 2.0 * zoom);
++  float D = mix(36.9, 15.35, zoom);
++  float pitch = mix(0.0, 0.594, zoom);
++  float yaw = 0.05 * sin(tw(36.0)) * sway;
++  float3 ro = spinY(float3(0.0, 0.0, D), yaw);
++  float3 rd = normalize(float3(q0.x, q0.y, -142.0));
++  float cp = cos(pitch);
++  float sp = sin(pitch);
++  rd = spinY(float3(rd.x, rd.y * cp + rd.z * sp, -rd.y * sp + rd.z * cp), yaw);
++  float3 L = normalize(float3(-0.55, -0.6, 0.45));
++  // El giro del globo pasa del de la planetaria al de la órbita baja (más lento).
++  float spin = mix(tw(17.0), tw(4.0), zoom);
++  float scale = mix(1.0, 2.1, zoom);
++  float seas = ident.x;
++  float swirls = ident.y;
++  float pools = ident.z;
++  float v = 0.02 + 0.04 * vnoise(q0 * 0.05 + 3.0);
++  float tg = hitSphere(ro, rd, float3(0.0), 10.0);
++  if (tg > 0.0) {
++    float3 N = (ro + rd * tg) / 10.0;
++    // La normal vista desde la cámara (para la luz, el brillo del mar y el borde).
++    float3 Nv = spinY(N, -yaw);
++    Nv = float3(Nv.x, Nv.y * cp - Nv.z * sp, Nv.y * sp + Nv.z * cp);
++    float lit = smoothstep(-0.15, 0.9, dot(Nv, L));
++    float3 P = spinY(spinY(N, -yaw), spin) * scale;
++    float n = n3(P * 2.2) * 0.62 + n3(P * 6.0 + 5.0) * 0.38;
++    float lava = smoothstep(0.5, 0.6, n);
++    float crust = 0.1 + 0.34 * lit * (0.45 + n3(P * 13.0));
++    float3 flow = 0.6 * float3(sin(tw(23.0)), cos(tw(23.0)), 0.0);
++    v = mix(crust, 0.46 + 0.46 * n3(P * 5.0 + flow), lava * (1.0 - cool));
++    // cometWater: los mares ganan terreno y reflejan más luz.
++    float lv = 0.66 - 0.185 * wet - 0.035 * seas;
++    float sea = smoothstep(lv, lv + 0.012, n) * step(0.001, wet);
++    float deep = smoothstep(lv, lv + 0.14, n);
++    float3 Hh = normalize(L + float3(0.0, 0.0, 1.0));
++    float w = 0.13 + 0.4 * lit * (1.0 - 0.45 * deep) + 0.05 * vnoise(q0 * 0.6 + 3.0 * float2(cos(tw(40.0)), sin(tw(40.0)))) * lit;
++    w += 0.55 * pow(max(dot(Nv, Hh), 0.0), 38.0);
++    v = mix(v, w, sea);
++    float land = (1.0 - sea) * cool;
++    addTint(land * (0.35 + 0.65 * lit) * step(0.001, wet), float3(0.78, 0.52, 0.3));
++    if (sea > 0.5) {
++      tint = 0.0;
++      v += seas * 0.1 * lit * smoothstep(0.45, 0.7, n3(P * 9.0 + float3(0.0, 0.0, tw(2.0))));
++      // hydrothermalVent: brillos tibios en el fondo del mar.
++      float fy = min(1.2, feat.y + 0.3 * boost.y) + bp.y;
++      float vent = smoothstep(0.62, 0.7, n3(P * 7.0 + 61.0)) * smoothstep(0.03, 0.12, n - lv);
++      v += fy * vent * (0.18 + 0.08 * sin(tw(70.0) + n * 40.0));
++      addTint(min(1.0, fy) * vent * 0.9, float3(1.0, 0.66, 0.3));
++      // protocell: destellos mínimos que titilan en el agua.
++      float fw = min(1.2, feat.w + 0.3 * boost.w) + bp.w;
++      float sh = hash21(floor(px));
++      if (sh > 1.0 - 0.012 * fw) v += 0.35 * (0.5 + 0.5 * sin(tw(120.0 + floor(sh * 200.0)) + sh * 60.0)) * lit;
++      // selfCopy: remolinos esmeralda, más cuanto más creció la autocopia.
++      if (swirls > 0.0) {
++        float3 q = P * 2.4 + 1.5 * float3(n3(P * 2.0 + float3(tw(2.0))), n3(P * 2.2 + 31.0), n3(P * 1.8 + 53.0));
++        float f1 = n3(q * 2.3) - 0.5;
++        float f2 = n3(q * 4.1 + 8.0) - 0.5;
++        float area = smoothstep(0.66 - copy * 0.34, 0.78 - copy * 0.34, n3(P * 1.9 + 13.0));
++        float b = swirls * area * max(exp(-f1 * f1 / 0.0012), 0.75 * exp(-f2 * f2 / 0.001));
++        v += b * 0.26 * lit;
++        addTint(b * 1.1 * (0.5 + 0.5 * lit), float3(0.22, 0.86, 0.5));
++      }
++    } else {
++      // rnaWorld: verde tenue en las costas.
++      float fz = min(1.2, feat.z + 0.3 * boost.z) + bp.z;
++      float shore = exp(-pow((lv - n) / 0.03, 2.0)) * wet;
++      float green = min(1.0, fz * shore * 1.5);
++      if (green > 0.05 && tint > 0.0 && tcol.x >= 0.0) tcol = mix(tcol, float3(0.45, 0.8, 0.45), green);
++      // primordialSoup: charcas tibias rosas; brillan más en el brote.
++      if (pools > 0.0) {
++        float m = n3(P * 26.0 + 23.0);
++        float lim = 0.645 - 0.035 * surge;
++        float b = pools * smoothstep(lim, lim + 0.02, m) * wet;
++        v = mix(v, 0.5 + 0.45 * surge, b);
++        addTint(b * 1.2, float3(1.0, 0.52, 0.62));
++      }
++    }
++    float shoreLight = exp(-pow((n - lv) / 0.01, 2.0)) * wet;
++    v += 0.16 * shoreLight * lit;
++    float cl = cloudAt(P, min(1.2, feat.x + 0.3 * boost.x) + bp.x) * steam;
++    v = mix(v, 0.16 + 0.8 * lit, cl * 0.9);
++    tint *= 1.0 - cl;
++    v = v * (0.55 + 0.45 * smoothstep(0.0, 0.35, Nv.z)) + 0.26 * pow(1.0 - Nv.z, 3.0) * (0.35 + lit);
++  } else {
++    float dp = 4.0 * deepA.x;
++    float2 sh = float2(20.0 * cos(tw(1.0)), 6.0 * sin(tw(36.0))) * (4.0 / dp) * sway;
++    v += deepStars(px + floor(sh * 0.25), dp * dp / 16.0) * 0.8
++      + deepStars(px + 400.0 + floor(sh), dp * dp / 52.0) * 1.2;
++    // La atmósfera: el resplandor del borde, del lado del Sol.
++    float3 oc = ro;
++    float b0 = dot(oc, rd);
++    float miss = sqrt(max(0.0, dot(oc, oc) - b0 * b0)) - 10.0;
++    float rimUnits = miss * 142.0 / max(-b0, 1.0);
++    float3 toward = normalize(ro + rd * (-b0));
++    v += 0.55 * exp(-rimUnits / 4.5) * (0.5 + 0.5 * dot(normalize(float2(toward.x, toward.y) + 0.0001), normalize(L.xy)));
++  }
++  return v;
+ }
+ 
+ // El fondo de la escena id en la celda de mundo cell0 (puede tener fracción); px es el píxel deep.
+@@ -650,7 +755,7 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
+     v = planet(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.z,
+       current ? deepB.z : 0.0, deepB.w, own ? idB.w : 0.0);
+   } else {
+-    v = interimField(cell);
++    v = earth(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.w, own ? idB.z : 0.0);
+   }
+   v = v * (1.0 - crunch * 0.6) + heat * 0.12 + glow + ident.w;
+   if (abs(id - layerB.x) < 0.5) {
+@@ -673,6 +778,15 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
+           pcol = b.y > 4.5 ? float3(0.48, 0.92, 0.55) : float3(0.45, 0.78, 0.95);
+         }
+       }
++      // La tormenta es violeta: la nube y su luz.
++      if (a.z > 0.0 && b.y > 5.5) {
++        float3 s = stormParts(cell + 0.5, a, b, phenRadius(b));
++        float amount = a.z * max(s.x * 0.95, s.y * 0.8);
++        if (amount > ptint) {
++          ptint = amount;
++          pcol = float3(0.8, 0.66, 1.0);
++        }
++      }
+     }
+   }
+   v *= phenDark;
+@@ -703,9 +817,12 @@ half4 main(float2 coord) {
+   float level = floor(scaled);
+   if (fract(scaled) > threshold) level += 1.0;
+   level = min(level, 5.0);
+-  float3 color = old ? fromPalette[0] : palette[0];
++  // "ocean": mientras la Tierra todavía es el globo de lava, la paleta de la planetaria (en
++  // fromPalette) le cede el lugar a la del mar, celda por celda.
++  bool lava = old || (scene > 5.5 && deepA.w < 1.0 && smoothstep(0.2, 0.6, deepA.w) <= threshold);
++  float3 color = lava ? fromPalette[0] : palette[0];
+   for (int i = 1; i < 6; ++i) {
+-    if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
++    if (float(i) <= level) color = lava ? fromPalette[i] : palette[i];
+   }
+   // Las cunas rosas de los brazos (nunca sobre un fenómeno).
+   // El tinte de las mejoras y los rasgos (nunca sobre un fenómeno): el rosa de las cunas de los brazos
+diff --git a/src/visuals/cosmos/layers/deep.ts b/src/visuals/cosmos/layers/deep.ts
+index f8bfcc7..5613c81 100644
+--- a/src/visuals/cosmos/layers/deep.ts
++++ b/src/visuals/cosmos/layers/deep.ts
+@@ -62,6 +62,9 @@ export interface DeepTrack {
+   /** La presión que se ve (-1 = todavía ninguna lectura), la de la partida, la de la era anterior y cuándo se liberó. */
+   pressure: number;
+   pressureIn: number;
++  /** La autocopia que se ve (-1 = todavía ninguna lectura) y la de la era anterior. */
++  copy: number;
++  prevCopy: number;
+   prevPressure: number;
+   releaseAt: number;
+ }
+@@ -82,6 +85,8 @@ export function createDeepTrack(): DeepTrack {
+     prevOrbit: 0,
+     pressure: -1,
+     pressureIn: 0,
++    copy: -1,
++    prevCopy: 0,
+     prevPressure: 0,
+     releaseAt: -1e9,
+   };
+@@ -141,6 +146,8 @@ export function fillDeepUniforms(
+     k.orbit = -1;
+     k.prevPressure = Math.max(k.pressure, 0);
+     k.pressure = -1;
++    k.prevCopy = Math.max(k.copy, 0);
++    k.copy = -1;
+   }
+   // Fusionar: el satélite de turno cae sobre el núcleo. Una carga o un cambio de era no la dispara.
+   const merges = scene.mechanics.merges;
+@@ -181,6 +188,16 @@ export function fillDeepUniforms(
+   if (!rm && releaseAge >= 0 && releaseAge < RELEASE_SECONDS) {
+     d[DEEP_B_AT + 2] = Math.max(releaseAge, 0.001);
+   }
++  // Los remolinos siguen a la autocopia (una tormenta cazada la adelanta: crecen de a poco).
++  const copyTo = scene.mechanics.copy;
++  if (k.copy < 0 || rm) k.copy = copyTo;
++  else {
++    const step = dt / PRESSURE_EASE_SECONDS;
++    k.copy =
++      Math.abs(copyTo - k.copy) <= step ? copyTo : k.copy + Math.sign(copyTo - k.copy) * step;
++  }
++  d[MECH_A_AT + 3] = k.copy;
++  d[MECH_B_AT + 3] = k.prevCopy;
+   // La Tierra: segundos desde que se formó (el pulso), o una edad larga si ya estaba (solo el borde).
+   if (scene.planetFormed) {
+     const formedAge = t - r.clock.planetBorn;
+diff --git a/src/visuals/cosmos/layers/identity.ts b/src/visuals/cosmos/layers/identity.ts
+index b9480e5..46fcaa5 100644
+--- a/src/visuals/cosmos/layers/identity.ts
++++ b/src/visuals/cosmos/layers/identity.ts
+@@ -315,6 +315,7 @@ export function fillIdentityUniforms(
+       case 'satellites':
+       case 'jupiter':
+       case 'cracks':
++      case 'bigSeas':
+         slot = 0;
+         break;
+       case 'setMatter':
+@@ -323,6 +324,7 @@ export function fillIdentityUniforms(
+       case 'spiralArms':
+       case 'radioGrains':
+       case 'moon':
++      case 'swirls':
+         slot = 1;
+         break;
+       case 'vacuumPores':
+@@ -331,6 +333,7 @@ export function fillIdentityUniforms(
+       case 'jet':
+       case 'iceBelt':
+       case 'craters':
++      case 'warmPools':
+         slot = 2;
+         break;
+     }
+@@ -353,8 +356,8 @@ export function fillIdentityUniforms(
+       const n = Math.min(track.traces, def.cap, IDENTITY_LIGHTS);
+       u[at + 7] = n;
+       for (let e = 0; e < n; e++) writeCrater(u, lightsAt + e * 3, track, e);
+-    } else if (def.kind === 'starClusters' || def.kind === 'jet') {
+-      // El brote: los cúmulos se encienden y el chorro se alarga.
++    } else if (def.kind === 'starClusters' || def.kind === 'jet' || def.kind === 'warmPools') {
++      // El brote: los cúmulos se encienden, el chorro se alarga y las charcas tibias brillan.
+       u[at + 6] = surgeStrength(track, time, rm);
+     } else if (def.kind === 'vacuumPores') {
+       const age = time - track.waveAt;
+diff --git a/src/visuals/cosmos/renderer.ts b/src/visuals/cosmos/renderer.ts
+index 268998f..20c7686 100644
+--- a/src/visuals/cosmos/renderer.ts
++++ b/src/visuals/cosmos/renderer.ts
+@@ -117,6 +117,7 @@ import {
+   drawDisk,
+ } from './sequences/disk';
+ import { DAWN_DISSOLVE_SECONDS, DAWN_IGNITE_AT, dawnBackdrop, dawnEntry } from './sequences/dawn';
++import { OCEAN_DISSOLVE_SECONDS, OCEAN_SWAP_AT, oceanEntry } from './sequences/ocean';
+ import {
+   GALAXY_DISSOLVE_SECONDS,
+   GALAXY_UNFOLD_AT,
+@@ -883,7 +884,7 @@ function beginTransition(
+   }
+   if (kind === 'darkAges') {
+     buildWeb(r);
+-  } else if (kind !== 'galaxy' && kind !== 'dawn') {
++  } else if (kind !== 'galaxy' && kind !== 'dawn' && kind !== 'ocean') {
+     captureSeeds(r, r.frozen !== null ? r.frozen.actors : r.lastActors);
+   }
+ }
+@@ -933,7 +934,8 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
+   const cooling = seq.kind === 'cooling';
+   const galaxy = seq.kind === 'galaxy';
+   const dawn = seq.kind === 'dawn';
+-  if (!cooling && !disk && !galaxy && !dawn && seq.kind !== 'darkAges') return;
++  const ocean = seq.kind === 'ocean';
++  if (!cooling && !disk && !galaxy && !dawn && !ocean && seq.kind !== 'darkAges') return;
+   if ((seq.fired & FIRED_WARM) !== 0) return;
+   const warmMs = cooling
+     ? COOLING_WARM_MS
+@@ -943,7 +945,9 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
+         ? GALAXY_UNFOLD_AT
+         : dawn
+           ? DAWN_IGNITE_AT
+-          : DARK_AGES_WARM_MS;
++          : ocean
++            ? OCEAN_SWAP_AT
++            : DARK_AGES_WARM_MS;
+   if (seq.t * 1000 < warmMs) return;
+   seq.fired |= FIRED_WARM;
+   r.transitionWarmed = true;
+@@ -958,7 +962,9 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
+         ? GALAXY_DISSOLVE_SECONDS
+         : dawn
+           ? DAWN_DISSOLVE_SECONDS
+-          : DARK_AGES_WARM_SECONDS;
++          : ocean
++            ? OCEAN_DISSOLVE_SECONDS
++            : DARK_AGES_WARM_SECONDS;
+   r.fromPrologue = false;
+   r.drawnEra = input.era;
+   // La última fusión es el golpe más fuerte.
+@@ -1095,7 +1101,8 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
+         event.kind === 'darkAges' ||
+         event.kind === 'disk' ||
+         event.kind === 'galaxy' ||
+-        event.kind === 'dawn'
++        event.kind === 'dawn' ||
++        event.kind === 'ocean'
+       ) {
+         beginTransition(r, input, now, event.kind);
+       }
+@@ -1365,6 +1372,7 @@ function renderBackground(
+   crunchFadeAt: number,
+   galaxyMs: number,
+   dawnMs: number,
++  oceanMs: number,
+ ): void {
+   'worklet';
+   const c = r.clock;
+@@ -1429,7 +1437,11 @@ function renderBackground(
+   u[11] = scene.intensity * GLOW;
+   // El vacío es de la paleta cuántica aunque la escena (una vista previa) sea de otra era.
+   const palette = r.paletteUniforms[proMode ? 'quantum' : scene.era];
+-  const from = r.paletteUniforms[r.fromPrologue ? 'quantum' : c.fromEra];
++  // `ocean`: el globo de lava conserva la paleta de la planetaria mientras se apaga (ver `DEEP_SKSL`).
++  const from =
++    oceanMs >= 0
++      ? r.paletteUniforms.planet
++      : r.paletteUniforms[r.fromPrologue ? 'quantum' : c.fromEra];
+   for (let i = 0; i < 18; i++) {
+     u[12 + i] = palette[i];
+     u[30 + i] = from[i];
+@@ -1466,6 +1478,10 @@ function renderBackground(
+   if (galaxyMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = galaxyEntry(galaxyMs);
+   // `dawn`: la cámara entra en la galaxia y después sube desde adentro del disco solar.
+   if (dawnMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = dawnEntry(dawnMs);
++  // `ocean`: la lava se apaga, salen las nubes, suben los mares y la cámara se acerca.
++  if (oceanMs >= 0 && scene.era === 'livingEarth') {
++    r.deepUniforms[DEEP_A_AT + 3] = oceanEntry(oceanMs);
++  }
+   // `disk`: el globo de lava nace del tamaño de la brasa y crece (solo en su escena, no en la solar).
+   if (diskMs >= 0 && scene.era === 'planet') r.deepUniforms[DEEP_A_AT + 3] = diskEntry(diskMs);
+   r.underDim = galaxyMs >= GALAXY_UNFOLD_AT ? 1 : -1;
+@@ -1791,6 +1807,14 @@ function darkAgesElapsed(r: CosmosRenderer, rm: boolean): number {
+   return seq.t * 1000;
+ }
+ 
++/** Milisegundos de `ocean` en curso (con dibujo), o -1. */
++function oceanElapsed(r: CosmosRenderer, rm: boolean): number {
++  'worklet';
++  const seq = r.seq;
++  if (seq === null || seq.kind !== 'ocean' || seq.done || rm) return -1;
++  return seq.t * 1000;
++}
++
+ /** Milisegundos de `dawn` en curso (con dibujo), o -1. */
+ function dawnElapsed(r: CosmosRenderer, rm: boolean): number {
+   'worklet';
+@@ -1949,6 +1973,7 @@ export function renderCosmos(
+   const diskMs = diskElapsed(r, rm);
+   const galaxyMs = galaxyElapsed(r, rm);
+   const dawnMs = dawnElapsed(r, rm);
++  const oceanMs = oceanElapsed(r, rm);
+   const crunchMs = crunchElapsed(r, rm);
+   const crunchFadeAt = crunchFadeU(r, rm);
+   stepClock(r.clock, dt, {
+@@ -2004,6 +2029,7 @@ export function renderCosmos(
+     diskMs >= 0 ||
+     galaxyMs >= 0 ||
+     dawnMs >= 0 ||
++    oceanMs >= 0 ||
+     crunchMs >= 0 ||
+     crunchFadeAt >= 0 ||
+     r.rebirth < 1 ||
+@@ -2026,6 +2052,7 @@ export function renderCosmos(
+       crunchFadeAt,
+       galaxyMs,
+       dawnMs,
++      oceanMs,
+     );
+   }
+   stepDetonation(r, input);
+diff --git a/src/visuals/cosmos/scene-common.ts b/src/visuals/cosmos/scene-common.ts
+index d21b72d..5691f75 100644
+--- a/src/visuals/cosmos/scene-common.ts
++++ b/src/visuals/cosmos/scene-common.ts
+@@ -82,6 +82,15 @@ float hash21(float2 p) {
+   return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+ }
+ 
++// Ruido de valor con el hash de la app (el de la maqueta con sin pierde precisión en el celular).
++float vnoise(float2 p) {
++  float2 i = floor(p);
++  float2 f = p - i;
++  f = f * f * (3.0 - 2.0 * f);
++  return mix(mix(hash21(i), hash21(i + float2(1.0, 0.0)), f.x),
++    mix(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), f.x), f.y);
++}
++
+ // Punto (x, y) de 0..1 de la zona del cosmos, en celdas.
+ float2 zoneAt(float2 q) {
+   return float2(width * q.x, center.y + (q.y - 0.5) * idB.y);
+@@ -127,6 +136,10 @@ const float PHEN_DRIFT_SECONDS = ${PHENOMENON_DRIFT_SECONDS.toFixed(1)};
+ const float PHEN_SCALE_COMET = 1.3;
+ const float PHEN_COMET_UNITS = 10.0;
+ const float PHEN_GAIN_COMET = 1.0;
++// Tormenta (Tierra viva): las nubes en unidades de la maqueta (el radio del fenómeno son 12).
++const float PHEN_SCALE_STORM = 1.2;
++const float PHEN_STORM_UNITS = 12.0;
++const float PHEN_GAIN_STORM = 1.0;
+ // Dónde está ahora el fenómeno: los que se mueven caen hacia el centro con su edad.
+ float2 phenAt(float4 a, float4 b) {
+   if (b.y < 3.5 || b.y > 5.5) return a.xy;
+@@ -154,6 +167,33 @@ float3 cometParts(float2 p, float4 a, float4 b, float r) {
+   float tail = step(0.0, x) * exp(-x / 15.0) * exp(-y * y / (w * w)) * (0.8 + 0.2 * sin(x * 0.9 - b.w * 5.0 + y));
+   return float3(exp(-qq / 6.0), tail, exp(-qq / 14.0));
+ }
++// Una de las nubes de la tormenta: f su número, reach cuánto se aleja del centro, wob el borde irregular.
++// Devuelve (nube, luz de adentro).
++float2 stormBlob(float2 d, float f, float reach, float seed, float wob, float age) {
++  float ang = f * 1.047 + seed;
++  float2 e = d - float2(cos(ang) * 9.5, sin(ang) * 5.4) * reach;
++  e.y *= 1.2;
++  float q = length(e) / (6.2 + 2.4 * hash21(float2(f, seed))) + wob;
++  float k = 0.5 + 0.5 * sin(age * 1.5 + f * 2.4);
++  return float2(smoothstep(1.2, 0.65, q) * (0.75 + 0.25 * smoothstep(2.0, -4.0, e.y)),
++    k * k * k * exp(-dot(e, e) / 16.0));
++}
++// La tormenta en el punto p: (nube, luz de adentro, su halo). Seis nubes que se encienden por dentro,
++// de a una y despacio, sin rayos ni parpadeo; cada lugar tiene su propio dibujo.
++float3 stormParts(float2 p, float4 a, float4 b, float r) {
++  float2 d = (p - a.xy) * (PHEN_STORM_UNITS / r);
++  float seed = fract(a.x * 0.173 + a.y * 0.291) * 6.2832;
++  float wob = 0.3 * (vnoise(d * 0.5 + seed) - 0.5);
++  float2 s0 = stormBlob(d, 0.0, 1.0, seed, wob, b.w);
++  float2 s1 = stormBlob(d, 1.0, 1.0, seed, wob, b.w);
++  float2 s2 = stormBlob(d, 2.0, 1.0, seed, wob, b.w);
++  float2 s3 = stormBlob(d, 3.0, 1.0, seed, wob, b.w);
++  float2 s4 = stormBlob(d, 4.0, 1.0, seed, wob, b.w);
++  float2 s5 = stormBlob(d, 5.0, 0.1, seed, wob, b.w);
++  float m = max(max(max(s0.x, s1.x), max(s2.x, s3.x)), max(s4.x, s5.x));
++  float g = s0.y + s1.y + s2.y + s3.y + s4.y + s5.y;
++  return float3(m, min(g, 1.0), g * exp(-length(d) / 10.0));
++}
+ // Cuásar en unidades de la maqueta, girado como el de la maqueta (-0,25 rad).
+ float2 quasarAt(float2 d, float r) {
+   return float2(0.9689 * d.x - 0.2474 * d.y, 0.9689 * d.y + 0.2474 * d.x) * (PHEN_QUASAR_UNITS / r);
+@@ -165,7 +205,8 @@ float quasarHole(float2 q) {
+ // Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
+ float phenRadius(float4 b) {
+   float scale = b.y < 0.5 ? 1.0 : (b.y < 1.5 ? PHEN_SCALE_FUSION
+-    : (b.y < 2.5 ? PHEN_SCALE_CLOUD : (b.y < 3.5 ? PHEN_SCALE_QUASAR : PHEN_SCALE_COMET)));
++    : (b.y < 2.5 ? PHEN_SCALE_CLOUD : (b.y < 3.5 ? PHEN_SCALE_QUASAR
++    : (b.y < 5.5 ? PHEN_SCALE_COMET : PHEN_SCALE_STORM))));
+   return max(b.z, 1.0) * scale;
+ }
+ float phenLight(float2 p, float4 a, float4 b) {
+@@ -225,10 +266,14 @@ float phenLight(float2 p, float4 a, float4 b) {
+       float arc = exp(-(qr - 5.6) * (qr - 5.6)) * (q.y < 0.0 ? 1.0 : 0.45);
+       float open = 1.0 - quasarHole(q);
+       g = k * max(disk, 0.9 * arc) * open + 0.16 * k * exp(-qr / 7.0) * open;
+-    } else {
++    } else if (b.y < 5.5) {
+       // Cometa y meteorito: una cabeza y una cola que siempre apunta en contra del centro.
+       float3 c = cometParts(p, a, b, r);
+       g = PHEN_GAIN_COMET * (1.2 * c.x + 0.95 * c.y);
++    } else {
++      // Tormenta: las nubes se encienden por dentro.
++      float3 s = stormParts(p, a, b, r);
++      g = PHEN_GAIN_STORM * (s.x * 0.42 + s.y * s.x * 0.95 + 0.2 * s.z);
+     }
+   }
+   float glowV = a.z * g;
+diff --git a/src/visuals/cosmos/sequences/ocean.ts b/src/visuals/cosmos/sequences/ocean.ts
+new file mode 100644
+index 0000000..2e02d9f
+--- /dev/null
++++ b/src/visuals/cosmos/sequences/ocean.ts
+@@ -0,0 +1,32 @@
++/**
++ * `ocean`, "los primeros mares": el globo de lava de la era planetaria se apaga (`cool`), sale el vapor
++ * en nubes (`steam`) y suben los mares mientras la cámara se acerca hasta ver el horizonte (`seas`). Todo
++ * es la escena de Tierra viva con su entrada (`deepA.w`): en 0 es el mismo globo de lava, con la paleta
++ * de la planetaria, que le cede el lugar a la del mar a medida que la lava se apaga. El cambio de escena
++ * es una disolución corta al empezar, entre dos dibujos casi iguales. Las funciones son worklets.
++ */
++import { ease, phaseStart, totalMs } from '../../sequence/timeline';
++
++export type OceanPhase = 'cool' | 'steam' | 'seas';
++
++/** Cuándo (ms desde el inicio) se suelta la planetaria: el globo de lava pasa a ser la Tierra. */
++export const OCEAN_SWAP_AT = 60;
++/** El cambio de escena, entre el globo de lava y el mismo globo dibujado por Tierra viva. */
++export const OCEAN_DISSOLVE_SECONDS = 0.4;
++const STEAM_AT = phaseStart('ocean', 'steam');
++const SEAS_AT = phaseStart('ocean', 'seas');
++const TOTAL_MS = totalMs('ocean', false);
++
++/** Nombre de la fase para `ms` desde el inicio (la última pasado el final). */
++export function oceanPhaseAt(ms: number): OceanPhase {
++  'worklet';
++  if (ms < STEAM_AT) return 'cool';
++  if (ms < SEAS_AT) return 'steam';
++  return 'seas';
++}
++
++/** La entrada de la escena de Tierra viva: de 0 (el globo de lava) a 1 (los mares, de cerca). */
++export function oceanEntry(ms: number): number {
++  'worklet';
++  return ease.inOut(ms / TOTAL_MS);
++}
+diff --git a/src/visuals/deep-features.ts b/src/visuals/deep-features.ts
+index 8d6cf5c..d3093cc 100644
+--- a/src/visuals/deep-features.ts
++++ b/src/visuals/deep-features.ts
+@@ -63,6 +63,11 @@ export const FEATURE_SPOTS: Readonly<Partial<Record<GeneratorId, Point>>> = {
+   ironCore: { x: 0.2, y: 0.36 },
+   crust: { x: 0.6, y: 0.56 },
+   volcano: { x: 0.62, y: 0.4 },
++  // Tierra viva: las nubes, el fondo del mar, una costa, el agua.
++  rainfall: { x: 0.3, y: 0.62 },
++  hydrothermalVent: { x: 0.62, y: 0.7 },
++  rnaWorld: { x: 0.2, y: 0.78 },
++  protocell: { x: 0.55, y: 0.52 },
+ };
+ 
+ /** El punto del rasgo del generador (el centro de la zona si la era todavía no lo tiene). */
+diff --git a/src/visuals/dev-previews.ts b/src/visuals/dev-previews.ts
+index a10243e..8ba3b85 100644
+--- a/src/visuals/dev-previews.ts
++++ b/src/visuals/dev-previews.ts
+@@ -6,6 +6,7 @@ import {
+   dawnSpec,
+   diskSpec,
+   galaxySpec,
++  oceanSpec,
+   type SequenceSpec,
+ } from './live-effects';
+ import type { SequenceKind } from './visual-events';
+@@ -27,6 +28,7 @@ export const DEV_PREVIEWS: readonly DevPreview[] = [
+   { kind: 'galaxy', era: 'galactic', spec: galaxySpec },
+   { kind: 'dawn', era: 'solar', spec: dawnSpec },
+   { kind: 'disk', era: 'planet', spec: diskSpec },
++  { kind: 'ocean', era: 'livingEarth', spec: oceanSpec },
+   // Solo visual: no hay crunch en la partida, el universo vuelve a la vista al terminar.
+   { kind: 'crunch', era: 'quantum', spec: (_era, reduceMotion) => crunchSpec(reduceMotion) },
+ ];
+diff --git a/src/visuals/identity-preview.ts b/src/visuals/identity-preview.ts
+index 7b08ac1..577f7db 100644
+--- a/src/visuals/identity-preview.ts
++++ b/src/visuals/identity-preview.ts
+@@ -193,6 +193,13 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
+     at(PREVIEW_REACTION_END_MS, finish);
+     return;
+   }
++  if (effect.type === 'selfCopy') {
++    // La autocopia: crece hasta su techo (los remolinos se extienden) y vuelve a empezar.
++    at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, copy: 1 } }));
++    at(PREVIEW_CAUGHT_MS + 3000, () => patch({ mechanics: NO_MECHANICS }));
++    at(PREVIEW_REACTION_END_MS, finish);
++    return;
++  }
+   if (effect.type === 'pressure') {
+     // La presión: se llena, las grietas brillan cada vez más, y se libera en un estallido.
+     at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, pressure: 1 } }));
+diff --git a/src/visuals/live-effects.ts b/src/visuals/live-effects.ts
+index 1338401..e9fddae 100644
+--- a/src/visuals/live-effects.ts
++++ b/src/visuals/live-effects.ts
+@@ -76,8 +76,7 @@ export interface LiveStep {
+ }
+ 
+ /**
+- * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Tierra viva usa la
+- * disolución de siempre hasta tener la suya (parte 2 del frente 5).
++ * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang.
+  */
+ export function eraTransition(era: EraId): SequenceKind | null {
+   switch (era) {
+@@ -91,6 +90,8 @@ export function eraTransition(era: EraId): SequenceKind | null {
+       return 'galaxy';
+     case 'solar':
+       return 'dawn';
++    case 'livingEarth':
++      return 'ocean';
+     default:
+       return null;
+   }
+@@ -236,6 +237,14 @@ export function dawnSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+   return cameraSpec('dawn', era, 'galactic', titleAt, reduceMotion);
+ }
+ 
++/**
++ * "Los primeros mares": la lava se apaga, salen las nubes y, cuando suben los mares, el título de
++ * Tierra viva.
++ */
++export function oceanSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
++  return cameraSpec('ocean', era, 'planet', phaseStart('ocean', 'seas'), reduceMotion);
++}
++
+ /**
+  * "El universo se contrae": todo cae en espiral a un punto y llega el silencio. No trae título: el
+  * prólogo que sigue es la pantalla. La vibración es un crescendo que sigue a las ondas que llegan al
+@@ -387,7 +396,9 @@ export function liveEffects(
+               ? galaxySpec
+               : transition === 'dawn'
+                 ? dawnSpec
+-                : diskSpec;
++                : transition === 'ocean'
++                  ? oceanSpec
++                  : diskSpec;
+       steps.push(step({ delayMs: holdMs, sequence: spec(era, reduceMotion) }));
+       continue;
+     }
+diff --git a/src/visuals/palettes.ts b/src/visuals/palettes.ts
+index ba5f912..4d99201 100644
+--- a/src/visuals/palettes.ts
++++ b/src/visuals/palettes.ts
+@@ -31,14 +31,14 @@ export const PALETTES: Readonly<Record<EraId, Palette>> = {
+   solar: ['#0b0a0a', '#2a2019', '#5c4426', '#a07834', '#eabc4c', '#fff6d2', '#9ae4ff', '#fff1c4'],
+   // La de la maqueta planetaria: negro, rojo y naranja de lava; los acentos, el verde de los meteoritos.
+   planet: ['#07070b', '#1d1a22', '#54222a', '#b5361f', '#ff7d2c', '#ffe9a8', '#8fe3a0', '#fff0c8'],
+-  // Provisoria hasta su escena (parte 2 del frente 5).
++  // La del mar de la maqueta de Tierra viva; los acentos, el esmeralda de la vida y el violeta de las tormentas.
+   livingEarth: [
+-    '#040b14',
+-    '#0a1f33',
+-    '#123c52',
+-    '#3f4a3a',
+-    '#7a6a48',
+-    '#bfe3dc',
++    '#050a14',
++    '#0b2650',
++    '#15558f',
++    '#2f93c4',
++    '#9fdcd6',
++    '#fbfdf0',
+     '#52e08a',
+     '#d9a6ff',
+   ],
+diff --git a/src/visuals/phenomenon-spot.ts b/src/visuals/phenomenon-spot.ts
+index 9c782d7..6a4805f 100644
+--- a/src/visuals/phenomenon-spot.ts
++++ b/src/visuals/phenomenon-spot.ts
+@@ -6,7 +6,6 @@ export const PHENOMENON_ERAS: readonly EraId[] = ERA_IDS;
+ 
+ /**
+  * Tipo visual de cada fenómeno en el shader (`phenB.y`). Objeto plano: se lee en un worklet.
+- * Provisorio: los de Tierra viva se ven como la nube estelar hasta tener el suyo.
+  */
+ export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
+   quantum: 0,
+@@ -15,7 +14,7 @@ export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
+   galactic: 3,
+   solar: 4,
+   planet: 5,
+-  livingEarth: 2,
++  livingEarth: 6,
+ };
+ 
+ /**
+@@ -122,13 +121,22 @@ export const PLANET_SPOT_RADIUS = 40 / 108;
+ export const PLANET_SPOT_ASPECT = 360 / 560;
+ /** Cuánto se aparta (radianes) cada lugar de la diagonal de su cuadrante, a cada lado. */
+ const PLANET_SPOT_JITTER = 0.25;
++/**
++ * Tierra viva: los cuadrantes caen sobre el planeta, que llena la parte de abajo (su horizonte queda
++ * cerca de 0,35 del alto): filas más bajas y más juntas, siempre debajo del horizonte.
++ */
++const EARTH_ROWS: readonly (readonly [number, number])[] = [
++  [0.44, 0.54],
++  [0.66, 0.78],
++];
+ 
+ /**
+  * Lugar del fenómeno `seed` dentro del cuadrante `slot` de la zona del cosmos (0..1). Los
+  * cuadrantes se numeran de izquierda a derecha y de arriba a abajo; entre ellos queda un margen
+  * (`SLOT_GAP`), además de los márgenes exteriores. En la escena de la Era planetaria (`sceneEra`)
+  * los cuatro lugares rodean al globo, sobre su borde y cerca de la diagonal de su cuadrante: el
+- * meteorito que cae hacia el centro termina su recorrido sobre el planeta.
++ * meteorito que cae hacia el centro termina su recorrido sobre el planeta. En la de Tierra viva caen
++ * todos sobre el planeta, nunca en el cielo.
+  */
+ export function phenomenonSpot(seed: number, slot: number, sceneEra?: EraId): Point {
+   if (sceneEra === 'planet') {
+@@ -145,8 +153,9 @@ export function phenomenonSpot(seed: number, slot: number, sceneEra?: EraId): Po
+   const row = Math.floor(slot / 2) % 2;
+   const x0 = col === 0 ? MARGIN_X : 0.5 + SLOT_GAP_X / 2;
+   const x1 = col === 0 ? 0.5 - SLOT_GAP_X / 2 : 1 - MARGIN_X;
+-  const y0 = row === 0 ? MARGIN_Y : 0.5 + SLOT_GAP_Y / 2;
+-  const y1 = row === 0 ? 0.5 - SLOT_GAP_Y / 2 : 1 - MARGIN_Y;
++  const earth = sceneEra === 'livingEarth';
++  const y0 = earth ? EARTH_ROWS[row][0] : row === 0 ? MARGIN_Y : 0.5 + SLOT_GAP_Y / 2;
++  const y1 = earth ? EARTH_ROWS[row][1] : row === 0 ? 0.5 - SLOT_GAP_Y / 2 : 1 - MARGIN_Y;
+   return {
+     x: x0 + unit(seed) * (x1 - x0),
+     y: y0 + unit(seed ^ 0x9e3779b9) * (y1 - y0),
+diff --git a/src/visuals/scene-layers.ts b/src/visuals/scene-layers.ts
+index 5fdc4a2..383fbbf 100644
+--- a/src/visuals/scene-layers.ts
++++ b/src/visuals/scene-layers.ts
+@@ -50,6 +50,10 @@ export type LayerKind =
+   | 'cracks'
+   | 'moon'
+   | 'craters'
++  // Tierra viva
++  | 'bigSeas'
++  | 'swirls'
++  | 'warmPools'
+   // Eras nuevas: los ×2 refuerzan el rasgo de su generador (ver `slot`).
+   | 'boost';
+ 
+@@ -87,6 +91,9 @@ export const LAYER_KINDS: readonly LayerKind[] = [
+   'cracks',
+   'moon',
+   'craters',
++  'bigSeas',
++  'swirls',
++  'warmPools',
+   'boost',
+ ];
+ 
+@@ -162,6 +169,9 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
+   mineralCatalysis: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 1 },
+   ribozymes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 2 },
+   lipidMembranes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 3 },
++  cometWater: { kind: 'bigSeas', era: 'livingEarth', cap: 1 },
++  selfCopy: { kind: 'swirls', era: 'livingEarth', cap: 1 },
++  primordialSoup: { kind: 'warmPools', era: 'livingEarth', cap: 1 },
+ };
+ 
+ /** Las mejoras que tienen capa, en el orden de `UPGRADE_IDS`. */
+diff --git a/src/visuals/sequence/timeline.ts b/src/visuals/sequence/timeline.ts
+index 6aee580..b7db224 100644
+--- a/src/visuals/sequence/timeline.ts
++++ b/src/visuals/sequence/timeline.ts
+@@ -100,6 +100,13 @@ export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
+     { name: 'ignite', ms: 1000 },
+     { name: 'rise', ms: 2400 },
+   ],
++  // "Los primeros mares": la lava se apaga (cool), sale el vapor en nubes (steam) y suben los mares
++  // mientras la cámara se acerca hasta ver el horizonte (seas).
++  ocean: [
++    { name: 'cool', ms: 2000 },
++    { name: 'steam', ms: 2000 },
++    { name: 'seas', ms: 2600 },
++  ],
+   // "El universo se contrae": la tensión crece (pull), todo cae en espiral a un punto de luz (fall) y
+   // el silencio negro antes del prólogo (silence). Es el Big Bang al revés.
+   crunch: [
+diff --git a/src/visuals/visual-events.ts b/src/visuals/visual-events.ts
+index 9e06ac1..0c54d65 100644
+--- a/src/visuals/visual-events.ts
++++ b/src/visuals/visual-events.ts
+@@ -14,12 +14,14 @@ export type SequenceKind =
+   | 'cooling'
+   /** Nucleosíntesis → estelar. */
+   | 'darkAges'
+-  /** Estelar → planeta. */
++  /** Solar → planetaria: los grumos chocan y la brasa crece hasta ser el globo de lava. */
+   | 'disk'
+   /** Estelar → galáctica: las estrellas se juntan en un punto de luz, que es el núcleo de la galaxia. */
+   | 'galaxy'
+   /** Galáctica → solar: se entra al disco, el Sol se enciende y la cámara sube. */
+   | 'dawn'
++  /** Planetaria → Tierra viva: la lava se apaga, salen las nubes, suben los mares y la cámara se acerca. */
++  | 'ocean'
+   /** Big Crunch: el universo cae en espiral a un punto y queda el silencio. */
+   | 'crunch';
+ 

@@ -1,0 +1,708 @@
+diff --git a/src/visuals/cosmos/deep-shader-compile.test.ts b/src/visuals/cosmos/deep-shader-compile.test.ts
+new file mode 100644
+index 0000000..5992a49
+--- /dev/null
++++ b/src/visuals/cosmos/deep-shader-compile.test.ts
+@@ -0,0 +1,205 @@
++/**
++ * @jest-environment node
++ */
++// El programa de las eras nuevas compilado por Skia (CanvasKit), como el clásico en
++// `scene-shader-compile.test.ts`: sus uniformes, la escala del píxel y la disolución entre programas.
++import path from 'path';
++import type { CanvasKit, RuntimeEffect } from 'canvaskit-wasm';
++import { PALETTES } from '../palettes';
++import { DEEP_SKSL, DEEP_TURN } from './deep-shader';
++import {
++  CLEAR_OLD_SCENE,
++  COSMOS_SKSL,
++  DEEP_A_AT,
++  DEEP_UNIFORM_COUNT,
++  DEEP_UNIFORM_ORDER,
++  LAYER_TIME_PERIOD,
++  PHEN_LANES,
++  PHEN_UNIFORM_AT,
++  SCENE_IDS,
++  UNIFORM_COUNT,
++  UNIFORM_ORDER,
++} from './scene-shader';
++import type { EraId } from '@/engine';
++
++jest.setTimeout(60_000);
++
++let ck: CanvasKit;
++let deep: RuntimeEffect | null = null;
++let classic: RuntimeEffect | null = null;
++let compileError = '';
++
++beforeAll(async () => {
++  const bin = path.join(path.dirname(require.resolve('canvaskit-wasm/package.json')), 'bin');
++  // eslint-disable-next-line @typescript-eslint/no-require-imports
++  const init = require(path.join(bin, 'canvaskit.js')) as (opts: {
++    locateFile: (file: string) => string;
++  }) => Promise<CanvasKit>;
++  ck = await init({ locateFile: (file) => path.join(bin, file) });
++  deep = ck.RuntimeEffect.Make(DEEP_SKSL, (err) => {
++    compileError += err;
++  });
++  classic = ck.RuntimeEffect.Make(COSMOS_SKSL);
++});
++
++const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
++const paletteOf = (era: EraId) =>
++  (PALETTES[era] as readonly unknown[])
++    .slice(0, 6)
++    .flatMap((c) =>
++      typeof c === 'string' ? hex(c) : Array.from(c as ArrayLike<number>).slice(0, 3),
++    );
++
++/** Uniformes de una escena de `world` celdas de mundo de lado, con píxel deep de `scale` celdas. */
++function uniforms(era: EraId, world: number, scale: number, count = DEEP_UNIFORM_COUNT): number[] {
++  const u = new Array<number>(count).fill(0);
++  const palette = paletteOf(era);
++  u[0] = world;
++  u[1] = world / 2;
++  u[2] = world / 2;
++  u[3] = 1.3;
++  u[6] = SCENE_IDS[era];
++  u[7] = 0;
++  u[8] = u[6];
++  u[10] = 1;
++  for (let i = 0; i < 18; i++) {
++    u[12 + i] = palette[i];
++    u[30 + i] = palette[i];
++  }
++  for (let lane = 0; lane < PHEN_LANES; lane++) u[PHEN_UNIFORM_AT + 4 * PHEN_LANES + 4 * lane] = -9;
++  if (count === DEEP_UNIFORM_COUNT) {
++    u[DEEP_A_AT] = scale;
++    u[DEEP_A_AT + 1] = 7;
++  }
++  return u;
++}
++
++function draw(effect: RuntimeEffect, u: number[], size: number) {
++  const surface = ck.MakeSurface(size, size)!;
++  const paint = new ck.Paint();
++  const shader = effect.makeShader(u);
++  paint.setShader(shader);
++  surface.getCanvas().clear(ck.TRANSPARENT);
++  surface.getCanvas().drawPaint(paint);
++  const image = surface.makeImageSnapshot();
++  const pixels = Array.from(
++    image.readPixels(0, 0, {
++      width: size,
++      height: size,
++      colorType: ck.ColorType.RGBA_8888,
++      alphaType: ck.AlphaType.Unpremul,
++      colorSpace: ck.ColorSpace.SRGB,
++    }) as Uint8Array,
++  );
++  image.delete();
++  shader.delete();
++  paint.delete();
++  surface.delete();
++  return pixels;
++}
++
++/** Centro de la luz (promedio de las posiciones pesado por el brillo), en píxeles. */
++function lightCenter(px: number[], size: number) {
++  let sx = 0;
++  let sy = 0;
++  let sw = 0;
++  for (let i = 0; i < size * size; i++) {
++    const w = Math.max(0, px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] - 60);
++    sx += w * (i % size);
++    sy += w * Math.floor(i / size);
++    sw += w;
++  }
++  return { x: sx / sw, y: sy / sw };
++}
++
++describe('DEEP_SKSL compiled by Skia', () => {
++  it('compiles with the common uniforms followed by the deep block', () => {
++    expect(compileError).toBe('');
++    expect(deep).not.toBeNull();
++    expect(deep!.getUniformFloatCount()).toBe(DEEP_UNIFORM_COUNT);
++    const names: string[] = [];
++    for (let i = 0; i < deep!.getUniformCount(); i++) names.push(deep!.getUniformName(i));
++    expect(names).toEqual([...UNIFORM_ORDER, ...DEEP_UNIFORM_ORDER]);
++  });
++
++  it('turns tw(m) exactly m times per layer clock period', () => {
++    expect(DEEP_TURN * LAYER_TIME_PERIOD).toBeCloseTo(2 * Math.PI, 6);
++    expect(DEEP_SKSL).toContain(`deepA.y * ${DEEP_TURN.toFixed(7)} * m`);
++  });
++
++  it.each(['galactic', 'solar', 'planet', 'livingEarth'] as const)(
++    'draws the %s scene with its palette',
++    (era) => {
++      const px = draw(deep!, uniforms(era, 40, 1), 40);
++      const palette = paletteOf(era).map((c) => Math.round(c * 255));
++      for (let i = 0; i < 40 * 40; i += 37) {
++        const rgb = px.slice(i * 4, i * 4 + 3);
++        const found = [0, 1, 2, 3, 4, 5].some((k) =>
++          rgb.every((c, j) => Math.abs(c - palette[k * 3 + j]) <= 1),
++        );
++        expect(found).toBe(true);
++      }
++    },
++  );
++
++  it('maps its pixels to world cells with deepA.x (3 dp pixels over 4 dp cells)', () => {
++    // El mismo mundo de 40 celdas: con píxel de mundo (40 px) o con píxel de 3/4 de celda (53 px).
++    const coarse = lightCenter(draw(deep!, uniforms('galactic', 40, 1), 40), 40);
++    const fine = lightCenter(draw(deep!, uniforms('galactic', 40, 0.75), 53), 53);
++    // La luz queda en el mismo lugar del mundo: en píxeles finos, 4/3 más lejos del origen.
++    expect(Math.abs(fine.x * 0.75 - coarse.x)).toBeLessThan(1);
++    expect(Math.abs(fine.y * 0.75 - coarse.y)).toBeLessThan(1);
++    // Sin la escala, el mismo dibujo en 53 px quedaría corrido 1/3 (más de 4 celdas).
++    const unscaled = lightCenter(draw(deep!, uniforms('galactic', 40, 1), 53), 53);
++    expect(Math.abs(unscaled.x * 0.75 - coarse.x)).toBeGreaterThan(2);
++  });
++
++  it('dissolves between two deep scenes inside the program, each with its palette', () => {
++    const u = uniforms('solar', 40, 1);
++    u[8] = SCENE_IDS.galactic;
++    u[10] = 0.5;
++    const galactic = paletteOf('galactic');
++    for (let i = 0; i < 18; i++) u[30 + i] = galactic[i];
++    const both = draw(deep!, u, 40);
++    expect(both).not.toEqual(draw(deep!, uniforms('solar', 40, 1), 40));
++    expect(both).not.toEqual(draw(deep!, uniforms('galactic', 40, 1), 40));
++  });
++});
++
++describe('the dissolve between programs', () => {
++  /** Cuántas celdas salen transparentes y cuántas opacas. */
++  const alphas = (px: number[]) => {
++    let clear = 0;
++    let solid = 0;
++    for (let i = 3; i < px.length; i += 4) {
++      if (px[i] === 0) clear++;
++      else if (px[i] === 255) solid++;
++    }
++    return { clear, solid };
++  };
++
++  it('leaves the old cells transparent in the deep program with fromScene CLEAR_OLD_SCENE', () => {
++    const u = uniforms('galactic', 40, 1);
++    u[8] = CLEAR_OLD_SCENE;
++    u[10] = 0.5;
++    const { clear, solid } = alphas(draw(deep!, u, 40));
++    expect(clear).toBeGreaterThan(600);
++    expect(solid).toBeGreaterThan(600);
++    expect(clear + solid).toBe(1600);
++  });
++
++  it('leaves the old cells transparent in the classic program too', () => {
++    const u = uniforms('stellar', 40, 1, UNIFORM_COUNT);
++    u[8] = CLEAR_OLD_SCENE;
++    u[10] = 0.5;
++    const { clear, solid } = alphas(draw(classic!, u, 40));
++    expect(clear).toBeGreaterThan(600);
++    expect(solid).toBeGreaterThan(600);
++  });
++
++  it('is fully opaque once the dissolve ends', () => {
++    const u = uniforms('galactic', 40, 1);
++    u[8] = CLEAR_OLD_SCENE;
++    expect(alphas(draw(deep!, u, 40)).solid).toBe(1600);
++  });
++});
+diff --git a/src/visuals/cosmos/renderer-deep.test.ts b/src/visuals/cosmos/renderer-deep.test.ts
+new file mode 100644
+index 0000000..e1a58ce
+--- /dev/null
++++ b/src/visuals/cosmos/renderer-deep.test.ts
+@@ -0,0 +1,157 @@
++// El renderer con los dos programas del fondo: cuándo usa cada uno, cuándo compila el de las eras
++// nuevas y cómo resuelve la disolución entre los dos. Skia se reemplaza por un doble que acepta todo:
++// lo que se mira son los uniformes que el renderer le entrega a cada programa.
++jest.mock('@shopify/react-native-skia', () => {
++  const make = (): unknown =>
++    new Proxy(function () {}, {
++      get: (_t, key) => {
++        if (key === '__esModule') return true;
++        if (key === Symbol.toPrimitive) return () => 0;
++        return make();
++      },
++      apply: () => make(),
++      construct: () => ({}),
++    });
++  return make();
++});
++
++import type { EraId } from '@/engine';
++import {
++  CLEAR_OLD_SCENE,
++  DEEP_A_AT,
++  DEEP_UNIFORM_COUNT,
++  LAYER_TIME_PERIOD,
++  SCENE_IDS,
++  UNIFORM_COUNT,
++} from './scene-shader';
++import { INITIAL_SCENE_INPUT, type SceneInput } from './types';
++import { createCosmosRenderer, drewDeep, renderCosmos } from './renderer';
++
++const CONFIG = { surface: 0, pixelDp: 4, deepPixelDp: 3, bgFps: 60, particles: 8 } as never;
++const LAYOUT = {
++  width: 360,
++  height: 640,
++  density: 1,
++  zoneX: 0,
++  zoneY: 0,
++  zoneWidth: 360,
++  zoneHeight: 640,
++};
++
++const spy = (frames: number[][]) => ({
++  makeShader: (u: number[]) => {
++    frames.push([...u]);
++    return { dispose: () => {} };
++  },
++  dispose: () => {},
++});
++
++/** Un renderer con los dos programas espiados (`withDeep` en false deja el deep sin compilar). */
++function harness(withDeep = true) {
++  const r = createCosmosRenderer(8, 0);
++  const classic: number[][] = [];
++  const deep: number[][] = [];
++  (r as { effect: unknown }).effect = spy(classic);
++  if (withDeep) (r as { deepEffect: unknown }).deepEffect = spy(deep);
++  let now = 1000;
++  const frame = (era: EraId, extra: Partial<SceneInput> = {}) => {
++    now += 100;
++    classic.length = 0;
++    deep.length = 0;
++    renderCosmos(
++      r,
++      now,
++      CONFIG,
++      LAYOUT,
++      { ...INITIAL_SCENE_INPUT, era, stage: 'stellar', ...extra },
++      [],
++      { nextId: 1, items: [] },
++      16,
++    );
++    return { classic: [...classic], deep: [...deep] };
++  };
++  return { r, frame };
++}
++
++describe('the renderer with two background programs', () => {
++  it('draws the classic eras with the classic program only, and never compiles the deep one', () => {
++    const { r, frame } = harness(false);
++    for (const era of ['quantum', 'nucleosynthesis'] as const) {
++      const f = frame(era);
++      expect(f.classic).toHaveLength(1);
++      expect(f.classic[0]).toHaveLength(UNIFORM_COUNT);
++    }
++    expect(r.deepEffect).toBeNull();
++    expect(drewDeep(r)).toBe(false);
++  });
++
++  it('compiles the deep program ahead, on a quiet frame of the stellar era', () => {
++    const { r, frame } = harness(false);
++    frame('stellar');
++    expect(r.deepEffect).not.toBeNull();
++  });
++
++  it('draws the new eras with the deep program, its pixel scale and the wrapped clock', () => {
++    const { r, frame } = harness();
++    for (const era of ['galactic', 'solar', 'planet', 'livingEarth'] as const) {
++      const f = frame(era);
++      expect(f.classic).toHaveLength(0);
++      expect(f.deep).toHaveLength(1);
++      const u = f.deep[0];
++      expect(u).toHaveLength(DEEP_UNIFORM_COUNT);
++      expect(u[6]).toBe(SCENE_IDS[era]);
++      // 3 dp sobre celdas de 4 dp.
++      expect(u[DEEP_A_AT]).toBeCloseTo(0.75);
++      expect(u[DEEP_A_AT + 1]).toBeGreaterThanOrEqual(0);
++      expect(u[DEEP_A_AT + 1]).toBeLessThan(LAYER_TIME_PERIOD);
++    }
++    expect(drewDeep(r)).toBe(true);
++  });
++
++  it('uses the low quality pixel when the config asks for 4 dp', () => {
++    const { r, frame } = harness();
++    frame('galactic');
++    renderCosmos(
++      r,
++      5000,
++      { ...(CONFIG as object), deepPixelDp: 4 } as never,
++      LAYOUT,
++      { ...INITIAL_SCENE_INPUT, era: 'galactic', stage: 'stellar' },
++      [],
++      { nextId: 1, items: [] },
++      16,
++    );
++    expect(r.deepCell).toBe(4);
++  });
++
++  it('dissolves from a classic era to a new one with both programs: old scene whole below, new above with clear cells', () => {
++    const { r, frame } = harness();
++    frame('stellar');
++    r.dissolveUntil = Number.POSITIVE_INFINITY;
++    const f = frame('galactic');
++    expect(f.classic).toHaveLength(1);
++    expect(f.deep).toHaveLength(1);
++    // Abajo, la estelar entera (sin disolución) con su paleta.
++    expect(f.classic[0][6]).toBe(SCENE_IDS.stellar);
++    expect(f.classic[0][10]).toBe(1);
++    expect(f.classic[0].slice(12, 30)).toEqual(r.paletteUniforms.stellar);
++    // Arriba, la galáctica con las celdas viejas transparentes.
++    expect(f.deep[0][6]).toBe(SCENE_IDS.galactic);
++    expect(f.deep[0][8]).toBe(CLEAR_OLD_SCENE);
++    expect(f.deep[0][10]).toBeLessThan(1);
++    expect(f.deep[0].slice(12, 30)).toEqual(r.paletteUniforms.galactic);
++    expect(r.bgUnder).not.toBe(r.bgTop);
++  });
++
++  it('dissolves between two new eras inside the deep program', () => {
++    const { r, frame } = harness();
++    frame('galactic');
++    r.dissolveUntil = Number.POSITIVE_INFINITY;
++    const f = frame('solar');
++    expect(f.classic).toHaveLength(0);
++    expect(f.deep).toHaveLength(1);
++    expect(f.deep[0][8]).toBe(SCENE_IDS.galactic);
++    expect(f.deep[0][6]).toBe(SCENE_IDS.solar);
++    expect(f.deep[0][10]).toBeLessThan(1);
++  });
++});
+diff --git a/src/visuals/cosmos/scene-shader-golden.test.ts b/src/visuals/cosmos/scene-shader-golden.test.ts
+new file mode 100644
+index 0000000..e13aa9f
+--- /dev/null
++++ b/src/visuals/cosmos/scene-shader-golden.test.ts
+@@ -0,0 +1,243 @@
++/**
++ * @jest-environment node
++ */
++// Las escenas clásicas (prólogo, cuántica, nucleosíntesis, estelar) tienen que verse idénticas a las
++// de antes de separar el programa de las eras nuevas: cada caso dibuja un cuadrito con uniformes al
++// azar (semilla fija) que encienden todas las capas, identidades y transiciones, y compara la huella de
++// sus píxeles con la del shader de antes. Si un cambio a propósito las modifica, recalcular las huellas
++// con el shader viejo no sirve: hay que revisar en el celular y recién después actualizarlas.
++import path from 'path';
++import type { CanvasKit } from 'canvaskit-wasm';
++import {
++  BANG_UNIFORM_AT,
++  BANG_UNIFORM_FLOATS,
++  COSMOS_SKSL,
++  CRUNCH_UNIFORM_AT,
++  CRUNCH_UNIFORM_FLOATS,
++  DISK_UNIFORM_AT,
++  DISK_UNIFORM_FLOATS,
++  FRONT_UNIFORM_AT,
++  FX_UNIFORM_AT,
++  IDENTITY_UNIFORM_AT,
++  IDENTITY_UNIFORM_FLOATS,
++  LAYER_UNIFORM_AT,
++  PHEN_LANES,
++  PHEN_UNIFORM_AT,
++  UNIFORM_COUNT,
++  WEB_EDGES,
++  WEB_LIGHTS,
++} from './scene-shader';
++
++jest.setTimeout(60_000);
++
++const SIZE = 40;
++let ck: CanvasKit;
++
++beforeAll(async () => {
++  const bin = path.join(path.dirname(require.resolve('canvaskit-wasm/package.json')), 'bin');
++  // eslint-disable-next-line @typescript-eslint/no-require-imports
++  const init = require(path.join(bin, 'canvaskit.js')) as (opts: {
++    locateFile: (file: string) => string;
++  }) => Promise<CanvasKit>;
++  ck = await init({ locateFile: (file) => path.join(bin, file) });
++});
++
++/** Generador con semilla (mulberry32). */
++function rng(seed: number): () => number {
++  let a = seed >>> 0;
++  return () => {
++    a = (a + 0x6d2b79f5) >>> 0;
++    let t = a;
++    t = Math.imul(t ^ (t >>> 15), t | 1);
++    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
++    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
++  };
++}
++
++/**
++ * Uniformes de un caso: el bloque fijo (ancho, centro, escena) y todo lo demás al azar entre 0 y 1
++ * (las posiciones, en celdas del cuadrito). `blocks` elige qué bloques se encienden.
++ */
++function caseUniforms(seed: number, scene: number, fromScene: number, blocks: string): number[] {
++  const r = rng(seed);
++  const u = new Array<number>(UNIFORM_COUNT).fill(0);
++  u[0] = SIZE * 1.5;
++  u[1] = SIZE / 2;
++  u[2] = SIZE / 2;
++  u[3] = r() * 50;
++  u[4] = blocks.includes('heat') ? r() : 0;
++  u[5] = blocks.includes('crunch') ? r() * 0.6 : 0;
++  u[6] = scene;
++  u[7] = 0.3 + r() * 0.7;
++  u[8] = fromScene;
++  u[9] = 0.3 + r() * 0.7;
++  u[10] = blocks.includes('dissolve') ? 0.5 : 1;
++  u[11] = r() * 0.1;
++  for (let i = 12; i < 48; i++) u[i] = r();
++  if (blocks.includes('layers')) {
++    for (let i = 48; i < 64; i++) u[i] = r();
++    u[52] = scene;
++    u[53] = r() * 1200;
++    for (const at of [56, 60]) {
++      u[at] = r() * SIZE;
++      u[at + 1] = r() * SIZE;
++    }
++  }
++  return u;
++}
++
++function fnv(bytes: Uint8Array): string {
++  let h = 0x811c9dc5;
++  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193) >>> 0;
++  return h.toString(16).padStart(8, '0');
++}
++
++function draw(sksl: string, u: number[]): string {
++  const effect = ck.RuntimeEffect.Make(sksl)!;
++  const surface = ck.MakeSurface(SIZE, SIZE)!;
++  const paint = new ck.Paint();
++  const shader = effect.makeShader(u);
++  paint.setShader(shader);
++  surface.getCanvas().drawPaint(paint);
++  const image = surface.makeImageSnapshot();
++  const pixels = image.readPixels(0, 0, {
++    width: SIZE,
++    height: SIZE,
++    colorType: ck.ColorType.RGBA_8888,
++    alphaType: ck.AlphaType.Unpremul,
++    colorSpace: ck.ColorSpace.SRGB,
++  }) as Uint8Array;
++  const out = fnv(pixels);
++  image.delete();
++  shader.delete();
++  paint.delete();
++  surface.delete();
++  effect.delete();
++  return out;
++}
++
++/** Llena `count` floats desde `at`: las posiciones (`pos` dice cuáles) en celdas, el resto 0..1. */
++function fill(
++  u: number[],
++  r: () => number,
++  at: number,
++  count: number,
++  pos: (i: number) => boolean,
++) {
++  for (let i = 0; i < count; i++) u[at + i] = pos(i) ? r() * SIZE : r();
++}
++
++/** Enciende un bloque al azar, con las posiciones en celdas. */
++function withBlock(u: number[], seed: number, block: string, scene: number): number[] {
++  const r = rng(seed * 7 + 1);
++  if (block === 'phen') {
++    fill(u, r, PHEN_UNIFORM_AT, PHEN_LANES * 4, (i) => i % 4 < 2);
++    for (let lane = 0; lane < PHEN_LANES; lane++) {
++      const b = PHEN_UNIFORM_AT + PHEN_LANES * 4 + lane * 4;
++      u[b] = lane % 2 === 0 ? scene : -9;
++      u[b + 1] = lane % 3;
++      u[b + 2] = 3 + r() * 6;
++      u[b + 3] = r() * 5;
++    }
++  } else if (block === 'identity') {
++    fill(
++      u,
++      r,
++      IDENTITY_UNIFORM_AT,
++      IDENTITY_UNIFORM_FLOATS,
++      (i) => i >= 8 && (i < 12 || (i - 12) % 3 < 2),
++    );
++    u[IDENTITY_UNIFORM_AT + 5] = SIZE;
++    u[LAYER_UNIFORM_AT + 4] = scene;
++  } else if (block === 'fx') {
++    fill(u, r, FX_UNIFORM_AT, 8, (i) => i === 5 || i === 6);
++  } else if (block === 'web') {
++    fill(
++      u,
++      r,
++      FX_UNIFORM_AT + 8,
++      WEB_EDGES * 4 + WEB_LIGHTS * 3 + 2,
++      (i) => i < 48 || (i < 75 && (i - 48) % 3 < 2),
++    );
++  } else if (block === 'disk') {
++    fill(u, r, DISK_UNIFORM_AT, DISK_UNIFORM_FLOATS, () => false);
++  } else if (block === 'bang') {
++    fill(u, r, BANG_UNIFORM_AT, BANG_UNIFORM_FLOATS, () => false);
++    u[BANG_UNIFORM_AT + 2] = 0.2;
++    u[BANG_UNIFORM_AT + 4] = 1;
++    u[BANG_UNIFORM_AT + 5] = -2;
++  } else if (block === 'crunchA') {
++    fill(u, r, CRUNCH_UNIFORM_AT, CRUNCH_UNIFORM_FLOATS, () => false);
++  } else if (block === 'front') {
++    u[FRONT_UNIFORM_AT] = 0.2 + r() * 0.3;
++  }
++  return u;
++}
++
++// Los casos: escena, escena de la que viene, bloques encendidos.
++const CASES: [number, number, string][] = [
++  [-1, -1, ''],
++  [0, 0, ''],
++  [1, 1, ''],
++  [2, 2, ''],
++  [0, 0, 'layers heat'],
++  [1, 1, 'layers'],
++  [2, 2, 'layers crunch'],
++  [1, 0, 'dissolve'],
++  [2, 1, 'dissolve layers'],
++  [0, 2, 'dissolve crunch'],
++  [-1, -1, 'bang fx'],
++  [-1, -1, 'bang crunch'],
++  [0, 0, 'phen'],
++  [1, 1, 'phen'],
++  [2, 2, 'phen'],
++  [0, 0, 'identity'],
++  [1, 1, 'identity'],
++  [2, 2, 'identity'],
++  [1, 0, 'fx heat'],
++  [0, 0, 'front fx'],
++  [2, 1, 'web fx'],
++  [2, 2, 'disk fx'],
++  [1, 1, 'crunchA fx crunch'],
++  [2, 2, 'crunchA identity'],
++];
++
++/** Las huellas del shader de antes de separar los programas (frente 5, parte 2). */
++const GOLDEN: Record<string, string> = {
++  '-1/-1/': 'f8f3e6c5',
++  '0/0/': '9ab1c287',
++  '1/1/': '8792895b',
++  '2/2/': 'a1576391',
++  '0/0/layers heat': 'd213de45',
++  '1/1/layers': 'a2ebd2da',
++  '2/2/layers crunch': 'd0c777a1',
++  '1/0/dissolve': '1bd73218',
++  '2/1/dissolve layers': '6a416c74',
++  '0/2/dissolve crunch': '0d4f72ac',
++  '-1/-1/bang fx': '1be1ca6a',
++  '-1/-1/bang crunch': '56d89255',
++  '0/0/phen': 'b244c6eb',
++  '1/1/phen': 'de4ee67a',
++  '2/2/phen': '201c7a46',
++  '0/0/identity': 'b1010c89',
++  '1/1/identity': 'e59192e9',
++  '2/2/identity': 'a34dd88b',
++  '1/0/fx heat': 'f1c71502',
++  '0/0/front fx': 'f6ce32ff',
++  '2/1/web fx': '540dc7a5',
++  '2/2/disk fx': '5c49d9c3',
++  '1/1/crunchA fx crunch': '8eab895d',
++  '2/2/crunchA identity': '47ad73f6',
++};
++
++describe('the classic scenes are unchanged', () => {
++  it.each(CASES.map((c, i) => [i, ...c] as const))(
++    'case %i: scene %i from %i with %p',
++    (i, scene, from, blocks) => {
++      let u = caseUniforms(100 + i, scene, from, blocks);
++      for (const block of blocks.split(' ')) u = withBlock(u, 100 + i, block, scene);
++      const key = `${scene}/${from}/${blocks}`;
++      expect({ key, hash: draw(COSMOS_SKSL, u) }).toEqual({ key, hash: GOLDEN[key] });
++    },
++  );
++});
+diff --git a/src/visuals/cosmos/scene-shader.test.ts b/src/visuals/cosmos/scene-shader.test.ts
+index 6af3e5c..f07ffd7 100644
+--- a/src/visuals/cosmos/scene-shader.test.ts
++++ b/src/visuals/cosmos/scene-shader.test.ts
+@@ -1,4 +1,18 @@
+ import {
++  BOOST_A_AT,
++  BOOST_B_AT,
++  BOOST_P_AT,
++  CLEAR_OLD_SCENE,
++  DEEP_A_AT,
++  DEEP_B_AT,
++  DEEP_UNIFORM_AT,
++  DEEP_UNIFORM_COUNT,
++  FEAT_A_AT,
++  FEAT_B_AT,
++  MECH_A_AT,
++  MECH_B_AT,
++  SCENE_IDS,
++  isDeepScene,
+   BANG_UNIFORM_AT,
+   BANG_UNIFORM_FLOATS,
+   COSMOS_SKSL,
+@@ -20,6 +34,7 @@ import {
+   UNIFORM_COUNT,
+   UNIFORM_ORDER,
+ } from './scene-shader';
++import { SKSL_COMMON } from './scene-common';
+ 
+ const FLOATS: Record<string, number> = { float: 1, float2: 2, float3: 3, float4: 4 };
+ 
+@@ -140,10 +155,8 @@ describe('cosmos shader Big Bang void', () => {
+ });
+ 
+ describe('cosmos shader Big Crunch', () => {
+-  const crunch = COSMOS_SKSL.slice(
+-    COSMOS_SKSL.indexOf('float2 crunchWarp'),
+-    COSMOS_SKSL.indexOf('float sceneValue'),
+-  );
++  // El warp y la luz del crunch son de los dos programas: viven al final de lo común.
++  const crunch = SKSL_COMMON.slice(SKSL_COMMON.indexOf('float2 crunchWarp'));
+ 
+   it('uses no loops and no integers in the warp and the core light', () => {
+     expect(crunch).not.toMatch(/for \(|\bint\b/);
+@@ -214,9 +227,10 @@ describe('cosmos shader cooling front', () => {
+ });
+ 
+ describe('cosmos shader phenomenon', () => {
+-  const phen = COSMOS_SKSL.slice(
+-    COSMOS_SKSL.indexOf('// Fenómeno (frente 1)'),
+-    COSMOS_SKSL.indexOf('// Grietas del vacío'),
++  // El fenómeno es de los dos programas: vive en lo común, antes de clearOfPhenomena.
++  const phen = SKSL_COMMON.slice(
++    SKSL_COMMON.indexOf('// Fenómeno (frente 1)'),
++    SKSL_COMMON.indexOf('// 0 sobre un fenómeno'),
+   );
+   // Sin comentarios: el chequeo mira solo el código.
+   const code = phen.replace(/\/\/.*$/gm, '');
+@@ -311,3 +325,26 @@ describe('cosmos shader phenomenon', () => {
+     expect(code).toMatch(/rb \* \(1\.0 \+ 3\.0 \* k\)/);
+   });
+ });
++
++describe('scene ids and the deep program block', () => {
++  it('gives each new era its own scene, all of them in the deep program', () => {
++    expect([SCENE_IDS.galactic, SCENE_IDS.solar, SCENE_IDS.planet, SCENE_IDS.livingEarth]).toEqual([
++      3, 4, 5, 6,
++    ]);
++    for (const id of [3, 4, 5, 6]) expect(isDeepScene(id)).toBe(true);
++    for (const id of [-1, 0, 1, 2, CLEAR_OLD_SCENE]) expect(isDeepScene(id)).toBe(false);
++  });
++
++  it('puts the deep block, float4 by float4, right after the common uniforms', () => {
++    expect(DEEP_UNIFORM_AT).toBe(UNIFORM_COUNT);
++    expect(DEEP_UNIFORM_COUNT).toBe(UNIFORM_COUNT + 36);
++    expect([DEEP_A_AT, DEEP_B_AT, FEAT_A_AT, BOOST_A_AT, BOOST_P_AT, MECH_A_AT]).toEqual(
++      [0, 4, 8, 12, 16, 20].map((i) => UNIFORM_COUNT + i),
++    );
++    expect([FEAT_B_AT, BOOST_B_AT, MECH_B_AT]).toEqual([24, 28, 32].map((i) => UNIFORM_COUNT + i));
++  });
++
++  it('the classic program has no scene 3 left (kilonova and gold dust moved to the deep one)', () => {
++    expect(COSMOS_SKSL).not.toMatch(/kiloLight|goldLight/);
++  });
++});

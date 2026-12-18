@@ -1,0 +1,89 @@
+diff --git a/src/visuals/cosmos/renderer.ts b/src/visuals/cosmos/renderer.ts
+index 20c7686..f62ac7c 100644
+--- a/src/visuals/cosmos/renderer.ts
++++ b/src/visuals/cosmos/renderer.ts
+@@ -176,6 +176,14 @@ import {
+   isDeepScene,
+   CRUNCH_UNIFORM_AT,
+   DEEP_A_AT,
++  DEEP_B_AT,
++  FEAT_A_AT,
++  FEAT_B_AT,
++  BOOST_A_AT,
++  BOOST_B_AT,
++  BOOST_P_AT,
++  MECH_A_AT,
++  MECH_B_AT,
+   FRONT_UNIFORM_AT,
+   DISK_UNIFORM_AT,
+   FX_UNIFORM_AT,
+@@ -351,6 +359,8 @@ export interface CosmosRenderer {
+   lensAt: number;
+   /** Paleta guardada mientras se dibuja la escena vieja de una disolución entre programas. */
+   paletteSave: number[];
++  /** Lo que `swapDeepEras` saca del bloque deep para devolverlo después. */
++  deepKeep: number[];
+   /** Oscurecimiento (`fxA.w`) de la escena vieja de una disolución entre programas; -1: el de `u`. */
+   underDim: number;
+   recorder: SkPictureRecorder;
+@@ -519,6 +529,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
+     viewHeight: 0,
+     clearColor: Skia.Color('transparent'),
+     paletteSave: new Array<number>(18).fill(0),
++    deepKeep: new Array<number>(6).fill(0),
+     underDim: -1,
+     deepTrack: createDeepTrack(),
+     lensAt: -1e9,
+@@ -1296,6 +1307,41 @@ function paintScene(r: CosmosRenderer, u: number[], clear: boolean): number {
+   return BG_CLASSIC;
+ }
+ 
++/**
++ * El bloque deep habla de la era actual (A) y de la anterior (B). Abajo de una disolución hacia una
++ * era vieja se dibuja la que se va con el programa deep, como si fuera la actual: este cambio le da
++ * sus propios datos. Aplicarlo dos veces lo deshace; `keep` guarda lo que no tiene par.
++ */
++function swapDeepEras(d: number[], keep: number[], back: boolean): void {
++  'worklet';
++  for (let i = 0; i < 4; i++) {
++    for (const [a, b] of [
++      [FEAT_A_AT, FEAT_B_AT],
++      [BOOST_A_AT, BOOST_B_AT],
++      [MECH_A_AT, MECH_B_AT],
++    ]) {
++      const v = d[a + i];
++      d[a + i] = d[b + i];
++      d[b + i] = v;
++    }
++  }
++  if (back) {
++    for (let i = 0; i < 4; i++) d[BOOST_P_AT + i] = keep[i];
++    d[DEEP_A_AT + 3] = keep[4];
++    d[DEEP_B_AT + 2] = keep[5];
++    return;
++  }
++  // La que se va ya está completa: sin pulso de ×2, sin entrada y sin liberación en curso.
++  for (let i = 0; i < 4; i++) {
++    keep[i] = d[BOOST_P_AT + i];
++    d[BOOST_P_AT + i] = 0;
++  }
++  keep[4] = d[DEEP_A_AT + 3];
++  d[DEEP_A_AT + 3] = 1;
++  keep[5] = d[DEEP_B_AT + 2];
++  d[DEEP_B_AT + 2] = 0;
++}
++
+ /**
+  * Dibuja el fondo. Una disolución entre escenas del mismo programa la resuelve el shader; entre
+  * programas, la escena vieja se dibuja entera con el suyo (abajo) y la nueva con el suyo encima, con
+@@ -1323,7 +1369,10 @@ function paintBackground(r: CosmosRenderer, u: number[]): void {
+   u[10] = 1;
+   const dim = u[FX_UNIFORM_AT + 3];
+   if (r.underDim >= 0) u[FX_UNIFORM_AT + 3] = r.underDim;
++  const leaving = isDeepScene(from);
++  if (leaving) swapDeepEras(r.deepUniforms, r.deepKeep, false);
+   r.bgUnder = paintScene(r, u, false);
++  if (leaving) swapDeepEras(r.deepUniforms, r.deepKeep, true);
+   u[FX_UNIFORM_AT + 3] = dim;
+   for (let i = 0; i < 18; i++) u[12 + i] = s[i];
+   u[6] = to;

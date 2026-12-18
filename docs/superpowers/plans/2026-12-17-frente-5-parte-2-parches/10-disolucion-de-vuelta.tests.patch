@@ -1,0 +1,33 @@
+diff --git a/src/visuals/cosmos/renderer-deep.test.ts b/src/visuals/cosmos/renderer-deep.test.ts
+index cc1adce..30d1d53 100644
+--- a/src/visuals/cosmos/renderer-deep.test.ts
++++ b/src/visuals/cosmos/renderer-deep.test.ts
+@@ -171,6 +171,28 @@ describe('the renderer with two background programs', () => {
+     expect(f.deep[0][10]).toBeLessThan(1);
+   });
+ 
++  it('dissolves from a new era back to an old one with the features of the era that leaves', () => {
++    const { r, frame } = harness();
++    frame('galactic', { features: [100, 10, 0, 50] });
++    r.dissolveUntil = Number.POSITIVE_INFINITY;
++    const f = frame('stellar');
++    expect(f.deep).toHaveLength(1);
++    expect(f.classic).toHaveLength(1);
++    // Abajo, la galáctica entera con sus rasgos, completa: no los de la era que llega.
++    const under = f.deep[0];
++    expect(under[6]).toBe(SCENE_IDS.galactic);
++    expect(under.slice(FEAT_A_AT, FEAT_A_AT + 4).map((v) => +v.toFixed(2))).toEqual([
++      1, 0.4, 0, 0.8,
++    ]);
++    expect(under[DEEP_A_AT + 3]).toBe(1);
++    // Y el bloque queda como estaba para el cuadro siguiente.
++    const next = frame('stellar');
++    expect(next.deep).toHaveLength(1);
++    expect(next.deep[0].slice(FEAT_A_AT, FEAT_A_AT + 4)).toEqual(
++      under.slice(FEAT_A_AT, FEAT_A_AT + 4),
++    );
++  });
++
+   it('hands the features of the new era to the deep program', () => {
+     const { frame } = harness();
+     const f = frame('galactic', { features: [100, 10, 0, 50] });

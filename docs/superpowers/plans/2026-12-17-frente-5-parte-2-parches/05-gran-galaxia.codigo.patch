@@ -1,0 +1,742 @@
+diff --git a/src/i18n/en.json b/src/i18n/en.json
+index f359d70..3ef610e 100644
+--- a/src/i18n/en.json
++++ b/src/i18n/en.json
+@@ -978,7 +978,9 @@
+         "livingEarth": "Phenomenon: lightning storm"
+       },
+       "phenomenonSeveral": "Phenomena: several at once",
+-      "upgrade": "Upgrade: {{name}}"
++      "upgrade": "Upgrade: {{name}}",
++      "galaxy": "The great galaxy",
++      "lens": "Gravitational lens"
+     },
+     "devIntro": {
+       "prologue": "Intro: prologue (in a new universe)",
+diff --git a/src/i18n/es.json b/src/i18n/es.json
+index e95937a..d9af91c 100644
+--- a/src/i18n/es.json
++++ b/src/i18n/es.json
+@@ -978,7 +978,9 @@
+         "livingEarth": "Fenómeno: tormenta eléctrica"
+       },
+       "phenomenonSeveral": "Fenómenos: varios a la vez",
+-      "upgrade": "Mejora: {{name}}"
++      "upgrade": "Mejora: {{name}}",
++      "galaxy": "La gran galaxia",
++      "lens": "Lente gravitatoria"
+     },
+     "devIntro": {
+       "prologue": "Intro: prólogo (en un universo nuevo)",
+diff --git a/src/persistence/settings.ts b/src/persistence/settings.ts
+index 3e5ddf1..ed23ed1 100644
+--- a/src/persistence/settings.ts
++++ b/src/persistence/settings.ts
+@@ -36,6 +36,7 @@ export const SEEN_ANIMATIONS = [
+   'detonation',
+   'cooling',
+   'darkAges',
++  'galaxy',
+   'disk',
+   'crunch',
+ ] as const;
+diff --git a/src/screens/settings/index.tsx b/src/screens/settings/index.tsx
+index 2ee7acf..fd25a1e 100644
+--- a/src/screens/settings/index.tsx
++++ b/src/screens/settings/index.tsx
+@@ -193,6 +193,17 @@ function DevTools() {
+           </Text>
+         </Pressable>
+       ))}
++      <Pressable
++        key="lens"
++        accessibilityRole="button"
++        onPress={() => {
++          requestIdentityPreview('lens');
++          router.back();
++        }}
++        style={styles.testButton}
++      >
++        <Text style={[type.body, styles.testButtonText]}>{t('settings.devPreview.lens')}</Text>
++      </Pressable>
+       <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
+       {(['prologue', 'resume'] as const).map((profile) => (
+         <Pressable
+diff --git a/src/store/ui-store.ts b/src/store/ui-store.ts
+index fdd0f24..7b8ad27 100644
+--- a/src/store/ui-store.ts
++++ b/src/store/ui-store.ts
+@@ -7,6 +7,8 @@ import type { IntroProfile } from '@/screens/logo/intro-model';
+ 
+ /** Cuántas unidades compra cada botón de generador. */
+ export type BuyAmount = 1 | 10 | 'max';
++/** Lo que Ajustes puede pedir como vista previa de la escena: una mejora con identidad o la lente. */
++export type IdentityPreviewRequest = UpgradeId | 'lens';
+ export const BUY_AMOUNTS: readonly BuyAmount[] = [1, 10, 'max'];
+ 
+ /** Multiplicadores de tiempo del modo desarrollo (solo se ofrecen con __DEV__). */
+@@ -49,8 +51,8 @@ interface UiStore {
+   devPreview: SequenceKind | null;
+   /** Vista previa de un fenómeno pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
+   phenomenonPreview: PhenomenonPreviewRequest | null;
+-  /** Vista previa de una mejora con identidad pedida desde Ajustes (solo desarrollo). */
+-  identityPreview: UpgradeId | null;
++  /** Vista previa de una mejora con identidad (o de la lente gravitatoria) pedida desde Ajustes (solo desarrollo). */
++  identityPreview: IdentityPreviewRequest | null;
+   /** Vista previa del logo del estudio pedida desde Ajustes (solo desarrollo); no toca la puerta del arranque. */
+   logoPreview: IntroProfile | null;
+   selectEra: (era: EraId) => void;
+@@ -68,9 +70,9 @@ interface UiStore {
+   requestPhenomenonPreview: (request: PhenomenonPreviewRequest) => void;
+   /** Devuelve el fenómeno pedido y lo borra: se consume una sola vez. */
+   takePhenomenonPreview: () => PhenomenonPreviewRequest | null;
+-  requestIdentityPreview: (upgrade: UpgradeId) => void;
++  requestIdentityPreview: (request: IdentityPreviewRequest) => void;
+   /** Devuelve la mejora pedida y la borra: se consume una sola vez. */
+-  takeIdentityPreview: () => UpgradeId | null;
++  takeIdentityPreview: () => IdentityPreviewRequest | null;
+   setLogoPreview: (profile: IntroProfile | null) => void;
+ }
+ 
+diff --git a/src/visuals/cosmos/layers/deep.ts b/src/visuals/cosmos/layers/deep.ts
+index 0d8064f..d8bab4f 100644
+--- a/src/visuals/cosmos/layers/deep.ts
++++ b/src/visuals/cosmos/layers/deep.ts
+@@ -3,7 +3,8 @@
+  * sus pulsos y el estado de la escena de la que viene una disolución. Todo son worklets.
+  */
+ import { GENERATORS_BY_ERA, type EraId } from '@/engine';
+-import { featureId, featureLevel } from '../../deep-features';
++import { LENS_SECONDS, featureId, featureLevel } from '../../deep-features';
++export { LENS_SECONDS };
+ import { SCENE_LAYERS } from '../../scene-layers';
+ import {
+   DEEP_B_AT,
+@@ -28,8 +29,6 @@ export const FEATURE_PULSE_SECONDS = 0.8;
+ export const DEEP_SLOTS = 4;
+ /** Segundos que dura lo que se ve de una fusión (cae el satélite, se enciende el núcleo, reaparece). */
+ export const MERGE_SECONDS = 9;
+-/** Segundos de la lente gravitatoria del primer halo oscuro. */
+-export const LENS_SECONDS = 3.2;
+ /** Satélites que orbitan la galaxia (siempre tres: el que cae reaparece). */
+ export const SATELLITES = 3;
+ 
+diff --git a/src/visuals/cosmos/renderer.ts b/src/visuals/cosmos/renderer.ts
+index d0f7e47..520e903 100644
+--- a/src/visuals/cosmos/renderer.ts
++++ b/src/visuals/cosmos/renderer.ts
+@@ -115,6 +115,14 @@ import {
+   diskPhaseScale,
+   drawDisk,
+ } from './sequences/disk';
++import {
++  GALAXY_DISSOLVE_SECONDS,
++  GALAXY_UNFOLD_AT,
++  galaxyBackdrop,
++  galaxyEntry,
++  galaxyFall,
++  galaxyKeep,
++} from './sequences/galaxy';
+ import {
+   DETONATION_BLAST_AT,
+   DETONATION_DISSOLVE_SECONDS,
+@@ -159,6 +167,7 @@ import {
+   DEEP_UNIFORM_COUNT,
+   isDeepScene,
+   CRUNCH_UNIFORM_AT,
++  DEEP_A_AT,
+   FRONT_UNIFORM_AT,
+   DISK_UNIFORM_AT,
+   FX_UNIFORM_AT,
+@@ -335,6 +344,8 @@ export interface CosmosRenderer {
+   lensAt: number;
+   /** Paleta guardada mientras se dibuja la escena vieja de una disolución entre programas. */
+   paletteSave: number[];
++  /** Oscurecimiento (`fxA.w`) de la escena vieja de una disolución entre programas; -1: el de `u`. */
++  underDim: number;
+   recorder: SkPictureRecorder;
+   shaderPaint: SkPaint;
+   pointPaint: SkPaint;
+@@ -504,6 +515,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
+     viewHeight: 0,
+     clearColor: Skia.Color('transparent'),
+     paletteSave: new Array<number>(18).fill(0),
++    underDim: -1,
+     deepTrack: createDeepTrack(),
+     lensAt: -1e9,
+     recorder: Skia.PictureRecorder(),
+@@ -857,7 +869,7 @@ function buildWeb(r: CosmosRenderer): void {
+ }
+ 
+ /**
+- * Empieza `cooling`, `darkAges` o `disk`. El evento llega antes que el estado nuevo: lo dibujado en el frame
++ * Empieza `cooling`, `darkAges`, `galaxy` o `disk`. El evento llega antes que el estado nuevo: lo dibujado en el frame
+  * anterior es el universo viejo, que se congela hasta el último golpe / el destello (o hasta el fin
+  * de la secuencia si se saltea). Con movimiento reducido no hay secuencia que dibujar: la disolución
+  * corta de siempre.
+@@ -882,7 +894,7 @@ function beginTransition(
+   }
+   if (kind === 'darkAges') {
+     buildWeb(r);
+-  } else {
++  } else if (kind !== 'galaxy') {
+     captureSeeds(r, r.frozen !== null ? r.frozen.actors : r.lastActors);
+     if (kind === 'disk') captureSky(r);
+   }
+@@ -931,9 +943,16 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
+   if (seq === null || seq.done || !r.transition) return;
+   const disk = seq.kind === 'disk';
+   const cooling = seq.kind === 'cooling';
+-  if (!cooling && !disk && seq.kind !== 'darkAges') return;
++  const galaxy = seq.kind === 'galaxy';
++  if (!cooling && !disk && !galaxy && seq.kind !== 'darkAges') return;
+   if ((seq.fired & FIRED_WARM) !== 0) return;
+-  const warmMs = cooling ? COOLING_WARM_MS : disk ? DISK_WARM_MS : DARK_AGES_WARM_MS;
++  const warmMs = cooling
++    ? COOLING_WARM_MS
++    : disk
++      ? DISK_WARM_MS
++      : galaxy
++        ? GALAXY_UNFOLD_AT
++        : DARK_AGES_WARM_MS;
+   if (seq.t * 1000 < warmMs) return;
+   seq.fired |= FIRED_WARM;
+   r.transitionWarmed = true;
+@@ -944,7 +963,9 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
+     ? COOLING_WARM_SECONDS
+     : disk
+       ? DISK_WARM_SECONDS
+-      : DARK_AGES_WARM_SECONDS;
++      : galaxy
++        ? GALAXY_DISSOLVE_SECONDS
++        : DARK_AGES_WARM_SECONDS;
+   r.fromPrologue = false;
+   r.drawnEra = input.era;
+   // La última fusión es el golpe más fuerte.
+@@ -1076,7 +1097,12 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
+         r.crunchSkipped = false;
+         return;
+       }
+-      if (event.kind === 'cooling' || event.kind === 'darkAges' || event.kind === 'disk') {
++      if (
++        event.kind === 'cooling' ||
++        event.kind === 'darkAges' ||
++        event.kind === 'disk' ||
++        event.kind === 'galaxy'
++      ) {
+         beginTransition(r, input, now, event.kind);
+       }
+       return;
+@@ -1166,7 +1192,7 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
+ }
+ 
+ /** Cuánto de lo que sale de los actores (y de las capas) se ve en una transición: 1 si no hay. */
+-function actorKeep(coolingMs: number, darkMs: number, diskMs: number): number {
++function actorKeep(coolingMs: number, darkMs: number, diskMs: number, galaxyMs: number): number {
+   'worklet';
+   return coolingMs >= 0
+     ? coolingActorKeep(coolingMs)
+@@ -1174,7 +1200,9 @@ function actorKeep(coolingMs: number, darkMs: number, diskMs: number): number {
+       ? darkAgesActorKeep(darkMs)
+       : diskMs >= 0
+         ? diskActorKeep(diskMs)
+-        : 1;
++        : galaxyMs >= 0
++          ? galaxyKeep(galaxyMs)
++          : 1;
+ }
+ 
+ /** Los tramos en que no hay actores ni capas: el universo contiene el aliento. */
+@@ -1280,7 +1308,10 @@ function paintBackground(r: CosmosRenderer, u: number[]): void {
+   u[6] = from;
+   u[7] = u[9];
+   u[10] = 1;
++  const dim = u[FX_UNIFORM_AT + 3];
++  if (r.underDim >= 0) u[FX_UNIFORM_AT + 3] = r.underDim;
+   r.bgUnder = paintScene(r, u, false);
++  u[FX_UNIFORM_AT + 3] = dim;
+   for (let i = 0; i < 18; i++) u[12 + i] = s[i];
+   u[6] = to;
+   u[7] = fog;
+@@ -1326,12 +1357,13 @@ function renderBackground(
+   proProgress: number,
+   crunchMs: number,
+   crunchFadeAt: number,
++  galaxyMs: number,
+ ): void {
+   'worklet';
+   const c = r.clock;
+   const u = r.uniforms;
+   // Las capas del fondo se apagan y vuelven con los actores (y se van del todo en el apagón).
+-  const layerKeep = isQuiet(coolingMs, darkMs) ? 0 : actorKeep(coolingMs, darkMs, diskMs);
++  const layerKeep = isQuiet(coolingMs, darkMs) ? 0 : actorKeep(coolingMs, darkMs, diskMs, galaxyMs);
+   // El fondo vive la secuencia: calor, oscuridad y pulsos de `cooling`; apagón, telaraña y luz de
+   // `darkAges`; zoom, anillo de polvo, fusiones y brasa de `disk`.
+   let shakeX = 0;
+@@ -1358,6 +1390,8 @@ function renderBackground(
+       u[BANG_UNIFORM_AT + 3] = rebirthDim(r.rebirth);
+       if (!scene.reduceMotion) u[FX_UNIFORM_AT] += rebirthPulse(r.rebirth);
+     }
++  } else if (galaxyMs >= 0) {
++    galaxyBackdrop(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, galaxyMs, r.cx, r.cy);
+   } else if (diskMs >= 0) {
+     diskBackdrop(u, FX_UNIFORM_AT, DISK_UNIFORM_AT, diskMs, r.cx, r.cy, r.wCells);
+   } else if (darkMs >= 0) {
+@@ -1419,6 +1453,9 @@ function renderBackground(
+   );
+   fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, cast, scene.reduceMotion, layerKeep);
+   fillDeepUniforms(r.deepUniforms, r, scene, r.deepCell / r.cell, scene.reduceMotion, layerKeep);
++  // `galaxy`: la cámara se aleja del núcleo mientras el disco se despliega; el cielo viejo queda negro.
++  if (galaxyMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = galaxyEntry(galaxyMs);
++  r.underDim = galaxyMs >= GALAXY_UNFOLD_AT ? 1 : -1;
+   paintBackground(r, u);
+ }
+ 
+@@ -1758,6 +1795,14 @@ function darkAgesElapsed(r: CosmosRenderer, rm: boolean): number {
+   return seq.t * 1000;
+ }
+ 
++/** Milisegundos de `galaxy` en curso (con dibujo), o -1. */
++function galaxyElapsed(r: CosmosRenderer, rm: boolean): number {
++  'worklet';
++  const seq = r.seq;
++  if (seq === null || seq.kind !== 'galaxy' || seq.done || rm) return -1;
++  return seq.t * 1000;
++}
++
+ /** Milisegundos de `disk` en curso (con dibujo), o -1. */
+ function diskElapsed(r: CosmosRenderer, rm: boolean): number {
+   'worklet';
+@@ -1898,6 +1943,7 @@ export function renderCosmos(
+   const coolingMs = coolingElapsed(r, rm);
+   const darkMs = darkAgesElapsed(r, rm);
+   const diskMs = diskElapsed(r, rm);
++  const galaxyMs = galaxyElapsed(r, rm);
+   const crunchMs = crunchElapsed(r, rm);
+   const crunchFadeAt = crunchFadeU(r, rm);
+   stepClock(r.clock, dt, {
+@@ -1917,7 +1963,7 @@ export function renderCosmos(
+               : 1,
+   });
+   // La caída del crunch (con su giro) la marca la secuencia; fuera de ella no cae nada.
+-  r.k = crunchMs >= 0 ? crunchFall(crunchMs) : 0;
++  r.k = crunchMs >= 0 ? crunchFall(crunchMs) : galaxyMs >= 0 ? galaxyFall(galaxyMs) : 0;
+   r.twist = crunchMs >= 0 ? CRUNCH_TWIST * r.k : 0;
+   // Un toque acelera la reaparición (el tiempo corre REBIRTH_RUSH veces más rápido): nunca un corte seco.
+   if (r.rebirthRush && r.rebirthAt > -1e8) r.rebirthAt -= dt * (REBIRTH_RUSH - 1);
+@@ -1951,6 +1997,7 @@ export function renderCosmos(
+     coolingMs >= 0 ||
+     darkMs >= 0 ||
+     diskMs >= 0 ||
++    galaxyMs >= 0 ||
+     crunchMs >= 0 ||
+     crunchFadeAt >= 0 ||
+     r.rebirth < 1 ||
+@@ -1971,6 +2018,7 @@ export function renderCosmos(
+       proProgress,
+       crunchMs,
+       crunchFadeAt,
++      galaxyMs,
+     );
+   }
+   stepDetonation(r, input);
+@@ -2031,10 +2079,12 @@ export function renderCosmos(
+     } else if (quiet) drawStars(r, QUIET_STAR_ALPHA, t * QUIET_STAR_SPEED);
+     // En la detonación las estrellas del cielo son las despedidas (`drawFlungStars`): no se dibujan dos veces.
+     else if (diskMs < 0 && det < 0 && !deepScene) {
+-      drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
++      // En `galaxy` las estrellas caen al punto y se apagan con los actores.
++      const fade = galaxyMs >= 0 ? galaxyKeep(galaxyMs) : 1;
++      drawStars(r, starAlpha(scene.stage, r.clock.fog) * fade, t);
+     }
+     if (!input.dimmed && !quiet) {
+-      const keep = actorKeep(coolingMs, darkMs, diskMs);
++      const keep = actorKeep(coolingMs, darkMs, diskMs, galaxyMs);
+       const zoom = diskMs >= 0 ? diskActorScale(diskMs) : 1;
+       r.grey = kindFade(r, scene.layers, 'greyDrift', rm);
+       r.starHue = kindFade(r, scene.layers, 'starColors', rm);
+diff --git a/src/visuals/cosmos/sequences/galaxy.ts b/src/visuals/cosmos/sequences/galaxy.ts
+new file mode 100644
+index 0000000..d6e12b6
+--- /dev/null
++++ b/src/visuals/cosmos/sequences/galaxy.ts
+@@ -0,0 +1,112 @@
++/**
++ * Dibujo de `galaxy`, "la gran galaxia": la cámara se aleja de la era estelar y sus estrellas se juntan
++ * en el centro sin girar (`pull`), queda un punto de luz blanco sobre negro (`point`) y ese punto
++ * resulta ser el núcleo de la galaxia, cuyo disco se despliega a su alrededor mientras la cámara
++ * termina de alejarse (`unfold`). El fondo usa el estiramiento y la luz del Big Crunch (sin el giro ni
++ * el rojo); la galaxia, la entrada de la cámara del programa deep (`deepA.w`). Las funciones son
++ * worklets y solo llaman a lo importado con `'worklet'` o definido más arriba.
++ */
++import { ease, phaseStart, SEQUENCES } from '../../sequence/timeline';
++
++export type GalaxyPhase = 'pull' | 'point' | 'unfold';
++
++const POINT_AT = phaseStart('galaxy', 'point');
++/** Cuándo (ms desde el inicio) el punto pasa a ser el núcleo: se suelta el universo viejo. */
++export const GALAXY_UNFOLD_AT = phaseStart('galaxy', 'unfold');
++const POINT_MS = GALAXY_UNFOLD_AT - POINT_AT;
++const UNFOLD_MS = SEQUENCES.galaxy[SEQUENCES.galaxy.length - 1].ms;
++/** La disolución entre programas al desplegarse: corta, el resto del despliegue es la cámara. */
++export const GALAXY_DISSOLVE_SECONDS = 1;
++/** Entrada de la cámara al empezar el despliegue: el núcleo todavía es chico, como el punto. */
++export const GALAXY_ENTRY_FROM = 0.55;
++
++/** Hasta dónde cae (0..1) lo viejo al terminar `pull`; el resto lo cierra `point`. */
++const PULL_FALL = 0.94;
++/** Estiramiento del fondo viejo hacia el centro (el `pinch` del crunch) al final de `pull` y de `point`. */
++const PULL_PINCH = 2.2;
++const POINT_PINCH = 3;
++/** Oscurecimiento del fondo viejo al final de `pull`; `point` lo lleva a negro. */
++const PULL_DIM = 0.55;
++/** Luz del punto al final de `pull`; en `point` llega a 1. */
++const PULL_CORE = 0.75;
++
++function clamp01(u: number): number {
++  'worklet';
++  return u <= 0 ? 0 : u >= 1 ? 1 : u;
++}
++
++/** Nombre de la fase para `ms` desde el inicio (la última pasado el final). */
++export function galaxyPhaseAt(ms: number): GalaxyPhase {
++  'worklet';
++  if (ms < POINT_AT) return 'pull';
++  if (ms < GALAXY_UNFOLD_AT) return 'point';
++  return 'unfold';
++}
++
++/** Cuánto cayeron hacia el centro las estrellas y los actores viejos (sin giro); 0 al desplegarse. */
++export function galaxyFall(ms: number): number {
++  'worklet';
++  if (ms < POINT_AT) return PULL_FALL * ease.in2(ms / POINT_AT);
++  if (ms < GALAXY_UNFOLD_AT) return PULL_FALL + (1 - PULL_FALL) * ((ms - POINT_AT) / POINT_MS);
++  return 0;
++}
++
++/** Qué fracción de los actores y las capas se ve: los viejos se apagan en el punto, las capas vuelven. */
++export function galaxyKeep(ms: number): number {
++  'worklet';
++  if (ms < POINT_AT) return 1;
++  if (ms < GALAXY_UNFOLD_AT) return 1 - ease.inOut((ms - POINT_AT) / POINT_MS);
++  return ease.inOut((ms - GALAXY_UNFOLD_AT) / UNFOLD_MS);
++}
++
++/** Entrada de la cámara del programa deep: de un núcleo chico a la distancia de siempre. */
++export function galaxyEntry(ms: number): number {
++  'worklet';
++  const u = ease.inOut((ms - GALAXY_UNFOLD_AT) / UNFOLD_MS);
++  return u >= 1 ? 1 : GALAXY_ENTRY_FROM + (1 - GALAXY_ENTRY_FROM) * u;
++}
++
++/**
++ * El fondo de `galaxy` (shader): `out[fxAt..fxAt+7]` (`fxA`, `fxB`) y `out[crunchAt..crunchAt+3]`
++ * (`crunchA` = giro, estiramiento, rojo, luz del punto). Hasta el despliegue es la escena vieja que se
++ * achica y se apaga alrededor de un punto blanco; en el despliegue solo queda la luz, que se apaga
++ * sobre el núcleo nuevo (el renderer deja negro el fondo viejo de la disolución).
++ */
++export function galaxyBackdrop(
++  out: number[],
++  fxAt: number,
++  crunchAt: number,
++  ms: number,
++  cx: number,
++  cy: number,
++): void {
++  'worklet';
++  let dark = 0;
++  let pinch = 0;
++  let core = 0;
++  if (ms < POINT_AT) {
++    const q = ms / POINT_AT;
++    dark = PULL_DIM * ease.in2(q);
++    pinch = PULL_PINCH * ease.in2(q);
++    core = PULL_CORE * ease.in3(q);
++  } else if (ms < GALAXY_UNFOLD_AT) {
++    const q = ease.inOut((ms - POINT_AT) / POINT_MS);
++    dark = PULL_DIM + (1 - PULL_DIM) * q;
++    pinch = PULL_PINCH + (POINT_PINCH - PULL_PINCH) * q;
++    core = PULL_CORE + (1 - PULL_CORE) * q;
++  } else {
++    core = 1 - ease.inOut(clamp01((ms - GALAXY_UNFOLD_AT) / UNFOLD_MS));
++  }
++  out[fxAt] = 0;
++  out[fxAt + 1] = 0;
++  out[fxAt + 2] = 0;
++  out[fxAt + 3] = dark;
++  out[fxAt + 4] = 0;
++  out[fxAt + 5] = cx;
++  out[fxAt + 6] = cy;
++  out[fxAt + 7] = 0;
++  out[crunchAt] = 0;
++  out[crunchAt + 1] = pinch;
++  out[crunchAt + 2] = 0;
++  out[crunchAt + 3] = core;
++}
+diff --git a/src/visuals/deep-features.ts b/src/visuals/deep-features.ts
+index 319234e..6350fdf 100644
+--- a/src/visuals/deep-features.ts
++++ b/src/visuals/deep-features.ts
+@@ -34,6 +34,8 @@ export function featureLevel(count: number): number {
+ 
+ /** El generador cuya primera unidad del universo enciende la lente gravitatoria (Galáctica). */
+ export const LENS_GENERATOR: GeneratorId = 'darkHalo';
++/** Segundos de la lente gravitatoria del primer halo oscuro. */
++export const LENS_SECONDS = 3.2;
+ 
+ /** Lo que esconde una compra hasta que llega el proyectil: el rasgo no crece antes. */
+ export function featureId(generator: GeneratorId): string {
+diff --git a/src/visuals/dev-previews.ts b/src/visuals/dev-previews.ts
+index e2100f4..c4466ee 100644
+--- a/src/visuals/dev-previews.ts
++++ b/src/visuals/dev-previews.ts
+@@ -1,5 +1,12 @@
+ import type { EraId } from '@/engine';
+-import { coolingSpec, crunchSpec, darkAgesSpec, diskSpec, type SequenceSpec } from './live-effects';
++import {
++  coolingSpec,
++  crunchSpec,
++  darkAgesSpec,
++  diskSpec,
++  galaxySpec,
++  type SequenceSpec,
++} from './live-effects';
+ import type { SequenceKind } from './visual-events';
+ 
+ /** Una animación que Ajustes puede reproducir sin tocar la partida (solo desarrollo). */
+@@ -11,11 +18,12 @@ export interface DevPreview {
+   spec: ((era: EraId, reduceMotion: boolean) => SequenceSpec) | null;
+ }
+ 
+-/** Una línea por secuencia con vista previa: las tres transiciones de era, el Big Bang y el Big Crunch. */
++/** Una línea por secuencia con vista previa: las transiciones de era, el Big Bang y el Big Crunch. */
+ export const DEV_PREVIEWS: readonly DevPreview[] = [
+   { kind: 'detonation', era: 'quantum', spec: null },
+   { kind: 'cooling', era: 'nucleosynthesis', spec: coolingSpec },
+   { kind: 'darkAges', era: 'stellar', spec: darkAgesSpec },
++  { kind: 'galaxy', era: 'galactic', spec: galaxySpec },
+   { kind: 'disk', era: 'planet', spec: diskSpec },
+   // Solo visual: no hay crunch en la partida, el universo vuelve a la vista al terminar.
+   { kind: 'crunch', era: 'quantum', spec: (_era, reduceMotion) => crunchSpec(reduceMotion) },
+diff --git a/src/visuals/identity-preview-store.ts b/src/visuals/identity-preview-store.ts
+index 48d3724..5d20177 100644
+--- a/src/visuals/identity-preview-store.ts
++++ b/src/visuals/identity-preview-store.ts
+@@ -13,6 +13,8 @@ export type PreviewScene = Pick<
+   | 'traces'
+   | 'surge'
+   | 'prologue'
++  | 'features'
++  | 'mechanics'
+ >;
+ 
+ /**
+diff --git a/src/visuals/identity-preview.ts b/src/visuals/identity-preview.ts
+index 1a3a0ae..9713762 100644
+--- a/src/visuals/identity-preview.ts
++++ b/src/visuals/identity-preview.ts
+@@ -10,7 +10,8 @@ import {
+   type UpgradeId,
+ } from '@/engine';
+ import type { Actor } from './actors';
+-import type { ScenePhenomenon, SceneSurge } from './cosmos/types';
++import { LENS_SECONDS } from './deep-features';
++import { NO_MECHANICS, type ScenePhenomenon, type SceneSurge } from './cosmos/types';
+ import { useIdentityPreview, type PreviewScene } from './identity-preview-store';
+ import { PHENOMENON_PREVIEW_SECONDS, phenomenonSpot } from './phenomenon-spot';
+ import { sceneActorsFor } from './scene-input';
+@@ -48,8 +49,16 @@ const PREVIEW_ECHO_MS = 3000;
+ const PREVIEW_SURGE_SECONDS = 8;
+ /** Brasas que ya están juntas al empezar: se ven los grupos y la nueva que viaja. */
+ const PREVIEW_TRACES = 12;
+-/** Unidades de cada generador de la era en los actores de muestra. */
++/** Unidades de cada generador de la era en los actores de muestra (y en los rasgos de las eras nuevas). */
+ const PREVIEW_UNITS = 40;
++/** La lente: cuándo se curva la luz y cuándo vuelve la escena real (ms). */
++export const PREVIEW_LENS_AT_MS = 900;
++export const PREVIEW_LENS_END_MS = PREVIEW_LENS_AT_MS + LENS_SECONDS * 1000 + 800;
++
++/** Los rasgos de muestra de una era: unas cuantas unidades de cada generador. */
++function previewFeatures(era: EraId): number[] {
++  return GENERATORS_BY_ERA[era].map(() => PREVIEW_UNITS);
++}
+ 
+ const STAGES: Readonly<Record<EraId, PreviewScene['stage']>> = {
+   quantum: 'plasma',
+@@ -101,6 +110,36 @@ export function stopIdentityPreview(): void {
+   if (useIdentityPreview.getState().scene !== null) useIdentityPreview.setState({ scene: null });
+ }
+ 
++/**
++ * La lente gravitatoria del primer halo oscuro: la galaxia de muestra, la luz curvada unos segundos
++ * y de vuelta a la escena real. No toca la partida.
++ */
++export function startLensPreview(deps: IdentityPreviewDeps): void {
++  stopIdentityPreview();
++  const at = (ms: number, run: () => void) => timers.push(setTimeout(run, ms));
++  deps.emit({ type: 'dissolve' });
++  useIdentityPreview.setState({
++    scene: {
++      era: 'galactic',
++      stage: STAGES.galactic,
++      intensity: 0.5,
++      planetFormed: false,
++      layers: [],
++      phenomena: [],
++      traces: 0,
++      surge: null,
++      prologue: false,
++      features: previewFeatures('galactic'),
++      mechanics: NO_MECHANICS,
++    },
++  });
++  at(PREVIEW_LENS_AT_MS, () => deps.emit({ type: 'lens' }));
++  at(PREVIEW_LENS_END_MS, () => {
++    deps.emit({ type: 'dissolve' });
++    stopIdentityPreview();
++  });
++}
++
+ /**
+  * Muestra la escena de la era de la mejora con su capa naciendo y vuelve sola a la real. Si la mejora
+  * reacciona a los fenómenos, aparece uno y se caza: se ve la oleada y el eco, la brasa que viaja o el
+@@ -128,6 +167,8 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
+       traces: effect.type === 'phenomenonTrace' ? PREVIEW_TRACES : 0,
+       surge: null,
+       prologue: false,
++      features: previewFeatures(era),
++      mechanics: NO_MECHANICS,
+     },
+   });
+   at(PREVIEW_BORN_MS, () => {
+@@ -138,6 +179,12 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
+     effect.type === 'phenomenonEcho' ||
+     effect.type === 'phenomenonTrace' ||
+     effect.type === 'phenomenonSurge';
++  if (effect.type === 'merge') {
++    // Fusionar: un satélite cae sobre el núcleo, como al tocar la mecánica.
++    at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, merges: 1 } }));
++    at(PREVIEW_REACTION_END_MS, finish);
++    return;
++  }
+   if (!reacts) {
+     at(PREVIEW_STILL_END_MS, finish);
+     return;
+diff --git a/src/visuals/live-effects.ts b/src/visuals/live-effects.ts
+index 254f341..c24233c 100644
+--- a/src/visuals/live-effects.ts
++++ b/src/visuals/live-effects.ts
+@@ -76,8 +76,8 @@ export interface LiveStep {
+ }
+ 
+ /**
+- * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Galáctica, Solar y Tierra
+- * viva usan la disolución de siempre hasta tener la suya (parte 2 del frente 5).
++ * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Solar y Tierra viva usan la
++ * disolución de siempre hasta tener la suya (parte 2 del frente 5).
+  */
+ export function eraTransition(era: EraId): SequenceKind | null {
+   switch (era) {
+@@ -87,6 +87,8 @@ export function eraTransition(era: EraId): SequenceKind | null {
+       return 'darkAges';
+     case 'planet':
+       return 'disk';
++    case 'galactic':
++      return 'galaxy';
+     default:
+       return null;
+   }
+@@ -189,6 +191,23 @@ export function diskSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+   return { kind: 'disk', era, labels: ['solar', era], cues: [...fusions, title] };
+ }
+ 
++/**
++ * "La gran galaxia": las estrellas se juntan en un punto de luz y el punto resulta ser el núcleo de la
++ * galaxia. El título de la era (con su rótulo de tiempo) y su fanfarria entran cuando el punto se
++ * despliega en el disco.
++ */
++export function galaxySpec(era: EraId, reduceMotion: boolean): SequenceSpec {
++  const title: SequenceCue = {
++    atMs: reduceMotion ? totalMs('galaxy', true) : phaseStart('galaxy', 'unfold'),
++    title: { key: 'fx.newEra', era, subtitleEra: era },
++    sound: { kind: 'newEra', era },
++    rollLabel: true,
++  };
++  // Con movimiento reducido no hay recorrido: el rótulo es directamente el de la era nueva.
++  if (reduceMotion) return { kind: 'galaxy', era, labels: [era], cues: [title] };
++  return { kind: 'galaxy', era, labels: ['stellar', era], cues: [title] };
++}
++
+ /**
+  * "El universo se contrae": todo cae en espiral a un punto y llega el silencio. No trae título: el
+  * prólogo que sigue es la pantalla. La vibración es un crescendo que sigue a las ondas que llegan al
+@@ -336,7 +355,9 @@ export function liveEffects(
+           ? coolingSpec
+           : transition === 'darkAges'
+             ? darkAgesSpec
+-            : diskSpec;
++            : transition === 'galaxy'
++              ? galaxySpec
++              : diskSpec;
+       steps.push(step({ delayMs: holdMs, sequence: spec(era, reduceMotion) }));
+       continue;
+     }
+diff --git a/src/visuals/sequence/timeline.ts b/src/visuals/sequence/timeline.ts
+index 80e9805..772a876 100644
+--- a/src/visuals/sequence/timeline.ts
++++ b/src/visuals/sequence/timeline.ts
+@@ -86,6 +86,13 @@ export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
+     { name: 'clump', ms: 1500 },
+     { name: 'ember', ms: 1300 },
+   ],
++  // "La gran galaxia": la cámara se aleja y las estrellas se juntan (pull) en un punto de luz (point),
++  // que resulta ser el núcleo: el disco se despliega girando a su alrededor (unfold).
++  galaxy: [
++    { name: 'pull', ms: 1400 },
++    { name: 'point', ms: 600 },
++    { name: 'unfold', ms: 2400 },
++  ],
+   // "El universo se contrae": la tensión crece (pull), todo cae en espiral a un punto de luz (fall) y
+   // el silencio negro antes del prólogo (silence). Es el Big Bang al revés.
+   crunch: [
+diff --git a/src/visuals/use-identity-preview.ts b/src/visuals/use-identity-preview.ts
+index a425af0..54a39f2 100644
+--- a/src/visuals/use-identity-preview.ts
++++ b/src/visuals/use-identity-preview.ts
+@@ -1,7 +1,7 @@
+ import { useEffect } from 'react';
+ import { useGameStore } from '@/store/game-store';
+ import { useUiStore } from '@/store/ui-store';
+-import { startIdentityPreview, stopIdentityPreview } from './identity-preview';
++import { startIdentityPreview, startLensPreview, stopIdentityPreview } from './identity-preview';
+ import { zoneToCanvas } from './layout-registry';
+ import { emitVisual } from './visual-bus';
+ 
+@@ -15,9 +15,11 @@ export function useIdentityPreviewRequest(pathname: string): void {
+   const sequence = useUiStore((s) => s.sequence);
+   useEffect(() => {
+     if (!__DEV__ || requested === null || pathname !== '/') return;
+-    const upgrade = useUiStore.getState().takeIdentityPreview();
+-    if (upgrade === null || !useGameStore.getState().game.bigBangDone) return;
+-    startIdentityPreview(upgrade, { emit: emitVisual, zoneToCanvas });
++    const request = useUiStore.getState().takeIdentityPreview();
++    if (request === null || !useGameStore.getState().game.bigBangDone) return;
++    const deps = { emit: emitVisual, zoneToCanvas };
++    if (request === 'lens') startLensPreview(deps);
++    else startIdentityPreview(request, deps);
+   }, [requested, pathname]);
+   useEffect(() => {
+     if (sequence !== null) stopIdentityPreview();
+diff --git a/src/visuals/visual-events.ts b/src/visuals/visual-events.ts
+index 037b030..b7adbb6 100644
+--- a/src/visuals/visual-events.ts
++++ b/src/visuals/visual-events.ts
+@@ -16,6 +16,8 @@ export type SequenceKind =
+   | 'darkAges'
+   /** Estelar → planeta. */
+   | 'disk'
++  /** Estelar → galáctica: las estrellas se juntan en un punto de luz, que es el núcleo de la galaxia. */
++  | 'galaxy'
+   /** Big Crunch: el universo cae en espiral a un punto y queda el silencio. */
+   | 'crunch';
+ 

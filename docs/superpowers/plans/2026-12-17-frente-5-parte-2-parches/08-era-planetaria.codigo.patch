@@ -1,0 +1,1196 @@
+diff --git a/src/screens/universe/cosmos-zone.tsx b/src/screens/universe/cosmos-zone.tsx
+index eda61a2..675ceeb 100644
+--- a/src/screens/universe/cosmos-zone.tsx
++++ b/src/screens/universe/cosmos-zone.tsx
+@@ -16,7 +16,7 @@ import { markInteraction, useUiStore } from '@/store/ui-store';
+ import { useIdentityPreview } from '@/visuals/identity-preview-store';
+ import { cosmosZoneWindow, subscribeCosmosZone } from '@/visuals/layout-registry';
+ import { catchablePhenomena } from '@/visuals/phenomenon-catch';
+-import { PHENOMENON_HIT_DP, phenomenonSeed, phenomenonSpot } from '@/visuals/phenomenon-spot';
++import { PHENOMENON_HIT_DP, phenomenonSeed } from '@/visuals/phenomenon-spot';
+ import { currentTapGain } from '@/visuals/tap-gain';
+ import { catchPhenomenonById, tapCosmos } from '@/visuals/tap';
+ import { SurgeBadge } from './surge-badge';
+@@ -42,14 +42,14 @@ export function CosmosZone() {
+       setOrigin((current) => (current.x === x && current.y === y ? current : { x, y }));
+     });
+   };
+-  // Un solo selector de valor simple (un string "era:id:cuadrante:segundos" por fenómeno, separados
++  // Un solo selector de valor simple (un string "era:id:cuadrante:segundos:x:y" por fenómeno, separados
+   // por ";"): los que dibuja la escena y se pueden cazar (la misma lista que el toque). Cambia al aparecer o
+   // irse alguno, no con el paso del tiempo.
+   const sequence = useUiStore((s) => s.sequence);
+   const previewing = useIdentityPreview((s) => s.scene !== null);
+   const phenomenaKey = useGameStore((s) =>
+     catchablePhenomena(s.game, sequence, previewing)
+-      .map((p) => `${p.era}:${p.id}:${p.slot}:${p.reward ?? 0}`)
++      .map((p) => `${p.era}:${p.id}:${p.slot}:${p.reward ?? 0}:${p.x}:${p.y}`)
+       .join(';'),
+   );
+   const phenomena = useMemo(
+@@ -57,12 +57,14 @@ export function CosmosZone() {
+       phenomenaKey === ''
+         ? []
+         : phenomenaKey.split(';').map((item) => {
+-            const [era, id, slot, reward] = item.split(':');
++            const [era, id, slot, reward, x, y] = item.split(':');
+             return {
+               era: era as EraId,
+               id: Number(id),
+               slot: Number(slot),
+               reward: Number(reward),
++              x: Number(x),
++              y: Number(y),
+             };
+           }),
+     [phenomenaKey],
+@@ -105,7 +107,8 @@ export function CosmosZone() {
+     zone === null
+       ? null
+       : phenomena.map((p) => {
+-          const spot = phenomenonSpot(p.id, p.slot);
++          // El lugar con el que lo dibuja la escena (depende de su era).
++          const spot = { x: p.x, y: p.y };
+           return (
+             <Pressable
+               key={p.id}
+diff --git a/src/visuals/cosmos/deep-shader.ts b/src/visuals/cosmos/deep-shader.ts
+index 2d4dbe0..fd69d04 100644
+--- a/src/visuals/cosmos/deep-shader.ts
++++ b/src/visuals/cosmos/deep-shader.ts
+@@ -1,5 +1,5 @@
+ import { SKSL_COMMON, SKSL_UNIFORMS } from './scene-common';
+-import { CLEAR_OLD_SCENE, LAYER_TIME_PERIOD, PHEN_LANES } from './scene-uniforms';
++import { CLEAR_OLD_SCENE, IDENTITY_LIGHTS, LAYER_TIME_PERIOD, PHEN_LANES } from './scene-uniforms';
+ 
+ /** Radianes por segundo de un ciclo por período del reloj de las capas (ver `tw`). */
+ export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
+@@ -13,7 +13,8 @@ export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
+  * Todo lo que se mueve usa `tw(m)`: m vueltas enteras por período del reloj (`deepA.y`, que da la
+  * vuelta cada `LAYER_TIME_PERIOD` s), así la vuelta no salta.
+  *
+- * Escenas: 3 la gran galaxia (`galactic`); las eras que todavía no tienen la suya dibujan la interina
++ * Escenas: 3 la gran galaxia (`galactic`), 4 el disco solar (`solar`), 5 el globo de lava (`planet`);
++ * las eras que todavía no tienen la suya dibujan la interina
+  * (la nebulosa tenue con un núcleo, el aspecto de la vieja escena 3).
+  */
+ export const DEEP_SKSL = `${SKSL_UNIFORMS}uniform float4 deepA;
+@@ -439,6 +440,183 @@ float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
+   return v;
+ }
+ 
++// Ruido 3D barato (tres planos de ruido de valor) y el giro del globo alrededor de su eje.
++float n3(float3 q) {
++  return (vnoise(q.xy + 3.0) + vnoise(q.yz + 17.0) + vnoise(q.zx + 41.0)) / 3.0;
++}
++float3 spinY(float3 q, float a) {
++  float c = cos(a);
++  float s = sin(a);
++  return float3(q.x * c + q.z * s, q.y, q.z * c - q.x * s);
++}
++// Un punto de la esfera unidad por latitud y longitud.
++float3 spherePt(float la, float lo) {
++  return float3(cos(la) * sin(lo), sin(la), cos(la) * cos(lo));
++}
++// Distancia del rayo (ro, rd normalizado) a una esfera de centro c y radio R, o -1 si no la toca.
++float hitSphere(float3 ro, float3 rd, float3 c, float R) {
++  float3 oc = ro - c;
++  float b = dot(oc, rd);
++  float disc = b * b - dot(oc, oc) + R * R;
++  if (disc < 0.0) return -1.0;
++  return -b - sqrt(disc);
++}
++
++// La era planetaria (escena 5): el globo de lava entero, que gira, visto por una cámara con perspectiva.
++// Coordenadas de la maqueta: x a la derecha, y hacia abajo, z hacia la cámara. q0: el punto en unidades
++// de la maqueta desde el centro; feat, boost, bp: rasgos (cantidad de lava, resplandor del borde, placas
++// de corteza oscura, puntos de erupción), ×2 y pulsos. E: el tamaño del globo (la brasa de "disk" que
++// crece hasta 1). pressure: la presión (0..1); released: segundos desde que se liberó (0: nada);
++// formed: segundos desde La Tierra (0: todavía no; desde ahí, un borde azul fino). craters: cuántos.
++float planet(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
++    float pressure, float released, float formed, float craters) {
++  float sway = deepA.z;
++  float size = mix(0.1, 1.0, E);
++  float Rs = 10.0 * size;
++  float D = 36.9;
++  float yaw = 0.06 * sin(tw(36.0)) * sway;
++  float3 ro = spinY(float3(0.0, 0.0, D), yaw);
++  float3 rd = spinY(normalize(float3(q0.x, q0.y, -142.0)), yaw);
++  float3 L = normalize(float3(-0.55, -0.6, 0.45));
++  float spin = tw(17.0);
++  float tect = ident.x;
++  float moon = ident.y;
++  float crat = ident.z;
++  float er = released > 0.0 ? exp(-released * 1.3) : 0.0;
++  // Radio del globo en la pantalla (unidades de la maqueta) y el punto respecto de su centro.
++  float Rp = 142.0 * Rs / sqrt(D * D - Rs * Rs);
++  float r = length(q0) / Rp;
++  float2 e = q0 / Rp;
++  float v = 0.02 + 0.04 * vnoise(q0 * 0.05 + 3.0);
++  float tg = hitSphere(ro, rd, float3(0.0), Rs);
++  float glowK = 0.25 + 0.35 * min(1.2, feat.y + 0.3 * boost.y) + 0.4 * bp.y;
++  if (tg > 0.0) {
++    float3 N = (ro + rd * tg) / Rs;
++    N = spinY(N, -yaw);
++    float lit = smoothstep(-0.15, 0.9, dot(N, L));
++    float3 P = spinY(N, spin);
++    // bombardment: más lava; tectónica, un poco menos (la corteza se parte en placas).
++    float lavaLo = 0.52 - 0.08 * min(1.2, feat.x + 0.3 * boost.x) + 0.06 * tect;
++    float n = n3(P * 2.2) * 0.62 + n3(P * 6.0 + 5.0) * 0.38;
++    float lava = smoothstep(lavaLo, lavaLo + 0.1, n);
++    float crust = 0.1 + 0.34 * lit * (0.45 + n3(P * 13.0));
++    float3 flow = 0.6 * float3(sin(tw(23.0)), cos(tw(23.0)), 0.0);
++    v = mix(crust, 0.46 + 0.46 * n3(P * 5.0 + flow) + 0.25 * bp.x, lava);
++    // crust: placas de corteza oscura que tapan la lava.
++    float fz = min(1.0, feat.z + 0.3 * boost.z);
++    float plates = smoothstep(0.56, 0.6, n3(P * 1.6 + 31.0));
++    v = mix(v, 0.06 + 0.12 * lit + 0.3 * bp.z, fz * 0.6 * plates);
++    v *= 0.5 + 0.5 * smoothstep(0.0, 0.35, N.z);
++    // Chico (la brasa que crece en "disk"), todavía al rojo.
++    v = mix(v, 0.9, 0.75 * (1.0 - E));
++    // volcano: puntos de erupción con un anillo de humo oscuro.
++    for (int i = 0; i < 5; ++i) {
++      float fi = float(i);
++      float on = clamp((feat.w + 0.3 * boost.w) * 5.0 - fi, 0.0, 1.0);
++      if (on > 0.0) {
++        float3 Q = spherePt(hash21(float2(fi, 1.0)) * 1.5 - 0.75, fi * 1.3 + hash21(float2(fi, 2.0)));
++        float g = distance(P, Q);
++        float puff = 0.8 + 0.2 * sin(tw(90.0 + fi * 13.0));
++        v += on * (0.55 + 0.4 * bp.w) * puff * exp(-g * g / 0.004);
++        v *= 1.0 - on * 0.45 * exp(-pow((g - 0.13) / 0.04, 2.0));
++      }
++    }
++    // plateTectonics: grietas que brillan con la presión y estallan al liberarla.
++    if (tect > 0.0) {
++      float n1 = n3(P * 1.9 + 11.0) - 0.5;
++      float n2 = n3(P * 1.7 + float3(37.0, 5.0, 2.0)) - 0.5;
++      float wd = 0.016 + 0.012 * pressure + 0.03 * er;
++      float ln = max(exp(-n1 * n1 / (wd * wd)), exp(-n2 * n2 / (wd * wd)));
++      v = mix(v, 0.5 + 0.35 * pressure + 0.6 * er, tect * ln * (0.75 + 0.25 * N.z));
++    }
++    // lateBombardment: los cráteres de los meteoritos cazados, que giran con el planeta.
++    if (crat > 0.0) {
++      float3 Ls = spinY(L, spin);
++      for (int k = 0; k < ${IDENTITY_LIGHTS}; ++k) {
++        float fk = float(k);
++        if (fk >= craters) break;
++        float3 Q = spherePt(hash21(float2(fk, 11.0)) * 2.0 - 1.0, fk * 2.4);
++        float fresh = 0.0;
++        float3 c = idLights[k];
++        if (c.z >= 0.0) {
++          // Cazado en esta sesión: donde cayó el meteorito, con el giro que tenía el globo entonces.
++          float2 s = (c.xy + 0.5 - center) * (108.0 / width) / Rp;
++          float sl = length(s);
++          if (sl > 0.95) s *= 0.95 / sl;
++          float3 N0 = float3(s, sqrt(max(0.0, 1.0 - dot(s, s))));
++          Q = spinY(N0, c.z * ${DEEP_TURN.toFixed(7)} * 17.0);
++          float ago = deepA.y - c.z;
++          ago = ago < 0.0 ? ago + ${LAYER_TIME_PERIOD.toFixed(1)} : ago;
++          fresh = exp(-ago * 0.7);
++        }
++        float sz = 0.1 + 0.1 * hash21(float2(fk, 14.0));
++        float g = distance(P, Q) / sz;
++        if (g < 3.4) {
++          float bowl = smoothstep(1.0, 0.75, g);
++          float side = dot(normalize(P - Q + 0.0001), Ls);
++          v = mix(v, 0.1 + 0.16 * max(0.0, -side) + 1.1 * fresh, crat * bowl * 0.9);
++          v += crat * exp(-pow((g - 1.12) / 0.2, 2.0)) * (0.2 + 0.24 * side + 0.6 * fresh);
++        }
++      }
++    }
++    // ironCore: el resplandor del borde.
++    v += glowK * 0.6 * pow(1.0 - N.z, 3.0);
++    // La Tierra: un pulso al nacer y un borde azul fino desde entonces.
++    if (formed > 0.0) {
++      float pulse = exp(-formed * 1.5);
++      v += 0.5 * pulse * (0.4 + 0.6 * pow(1.0 - N.z, 2.0));
++      float rim = smoothstep(0.94, 0.995, r) * (0.6 + 0.4 * dot(normalize(e + 0.0001), normalize(L.xy)));
++      addTint(min(1.0, rim * 1.3 + pulse * 0.6), float3(0.3, 0.62, 0.98));
++    }
++  } else {
++    // Afuera: estrellas y el resplandor de la lava alrededor del globo.
++    float dp = 4.0 * deepA.x;
++    float2 sh = float2(30.0 * cos(tw(1.0)), 6.0 * sin(tw(36.0))) * (4.0 / dp) * sway;
++    v += deepStars(px + floor(sh * 0.25), dp * dp / 16.0) * 0.8
++      + deepStars(px + 400.0 + floor(sh), dp * dp / 52.0) * 1.2;
++    v += glowK * (1.2 + 2.0 * (1.0 - E)) * exp(-(r - 1.0) * Rp / 4.5) * (0.55 + 0.45 * dot(normalize(e), normalize(L.xy)));
++    if (formed > 0.0) {
++      float halo = exp(-(r - 1.0) * Rp / 0.8);
++      v += 0.2 * halo;
++      addTint(halo, float3(0.3, 0.62, 0.98));
++    }
++    // La liberación de la presión: chorros de lava que salen del borde.
++    if (tect > 0.0 && er > 0.02) {
++      for (int i = 0; i < 5; ++i) {
++        float fi = float(i);
++        float a = fi * 1.31 + 0.4;
++        float2 ax = float2(cos(a), sin(a));
++        float2 d = q0 - ax * Rp;
++        float x = dot(d, ax);
++        float y = dot(d, float2(-ax.y, ax.x));
++        float w = 1.3 + max(x, 0.0) * 0.38;
++        float front = released * 22.0;
++        v += tect * 1.5 * exp(-y * y / (w * w)) * step(-1.0, x) * exp(-max(x, 0.0) / 9.0)
++          * smoothstep(4.0 + front, front - 4.0, x) * (0.45 + 0.8 * vnoise(float2(x * 0.4 - released * 9.0, y * 0.5 + fi * 7.0)))
++          * min(1.0, er * 1.8);
++      }
++    }
++  }
++  // Theia: la Luna, en una órbita inclinada; pasa por delante y por detrás del globo.
++  if (moon > 0.0) {
++    float a = tw(67.0) + 2.2;
++    float Ro = 12.5 * size;
++    float2 xy = rotm(float2(cos(a) * Ro, sin(a) * Ro * 0.37), -0.32);
++    float3 M = float3(xy, sin(a) * Ro * 0.93);
++    float Rm = 1.75 * size;
++    float tm = hitSphere(ro, rd, M, Rm);
++    if (tm > 0.0 && (tg < 0.0 || tm < tg)) {
++      float3 Nm = spinY((ro + rd * tm - M) / Rm, -yaw);
++      float ml = smoothstep(-0.2, 0.9, dot(Nm, L));
++      float m = vnoise(Nm.xy * 2.3 + 4.0);
++      v = mix(v, 0.1 + 0.78 * ml * (0.62 + 0.55 * smoothstep(0.35, 0.6, m)), moon);
++      tint = 0.0;
++      addTint(moon, float3(0.72, 0.74, 0.82));
++    }
++  }
++  return v;
++}
++
+ // Escena interina de las eras que todavía no tienen la suya: la nebulosa tenue con un núcleo.
+ float interimField(float2 cell) {
+   float r = length(cell + 0.5 - center) / width;
+@@ -468,6 +646,9 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
+     v = galactic(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, own ? idB.z : 0.0);
+   } else if (id < 4.5) {
+     v = solar(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.y);
++  } else if (id < 5.5) {
++    v = planet(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.z,
++      current ? deepB.z : 0.0, deepB.w, own ? idB.w : 0.0);
+   } else {
+     v = interimField(cell);
+   }
+@@ -483,13 +664,13 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
+     if ((a.z > 0.0 || a.w > 0.0) && abs(id - b.x) < 0.5) {
+       phenDark *= phenShade(cell + 0.5, a, b);
+       phenGlow += phenLight(cell + 0.5, a, b);
+-      // El cometa es celeste: la cola y la cabeza.
+-      if (a.z > 0.0 && b.y > 3.5 && b.y < 4.5) {
++      // El cometa es celeste y el meteorito verdoso, como los bólidos: la cola y la cabeza.
++      if (a.z > 0.0 && b.y > 3.5 && b.y < 5.5) {
+         float3 c = cometParts(cell + 0.5, a, b, phenRadius(b));
+         float amount = a.z * min(1.0, 2.2 * c.y + 1.5 * c.z);
+         if (amount > ptint) {
+           ptint = amount;
+-          pcol = float3(0.45, 0.78, 0.95);
++          pcol = b.y > 4.5 ? float3(0.48, 0.92, 0.55) : float3(0.45, 0.78, 0.95);
+         }
+       }
+     }
+diff --git a/src/visuals/cosmos/layers/deep.ts b/src/visuals/cosmos/layers/deep.ts
+index 3223bbc..f8bfcc7 100644
+--- a/src/visuals/cosmos/layers/deep.ts
++++ b/src/visuals/cosmos/layers/deep.ts
+@@ -34,6 +34,14 @@ export const MERGE_SECONDS = 9;
+ export const SATELLITES = 3;
+ /** Segundos que tarda Júpiter en pasar de una órbita a la otra. */
+ export const ORBIT_TRAVEL_SECONDS = 2;
++/** Segundos que tardan las grietas en pasar de presión 0 a llena (siguen a la de la partida). */
++export const PRESSURE_EASE_SECONDS = 1;
++/** Segundos que se ve el estallido de las grietas al liberar la presión. */
++export const RELEASE_SECONDS = 3;
++/** Cuánto tiene que bajar la presión de golpe para que sea una liberación. */
++const RELEASE_DROP = 0.1;
++/** Edad que se escribe para La Tierra ya hecha sin pulso (una carga, movimiento reducido). */
++const FORMED_LONG_AGO = 99;
+ 
+ export interface DeepTrack {
+   era: EraId | null;
+@@ -51,6 +59,11 @@ export interface DeepTrack {
+   /** Dónde se ve Júpiter (0 adentro, 1 afuera; -1 = todavía ninguna lectura) y dónde estaba en la era anterior. */
+   orbit: number;
+   prevOrbit: number;
++  /** La presión que se ve (-1 = todavía ninguna lectura), la de la partida, la de la era anterior y cuándo se liberó. */
++  pressure: number;
++  pressureIn: number;
++  prevPressure: number;
++  releaseAt: number;
+ }
+ 
+ export function createDeepTrack(): DeepTrack {
+@@ -67,11 +80,17 @@ export function createDeepTrack(): DeepTrack {
+     mergeAt: -1e9,
+     orbit: -1,
+     prevOrbit: 0,
++    pressure: -1,
++    pressureIn: 0,
++    prevPressure: 0,
++    releaseAt: -1e9,
+   };
+ }
+ 
+ /** Lo que necesita del renderer: las capas, el reloj, lo escondido hasta que llega y lo que llegó. */
+ export interface DeepTarget extends LayerTarget {
++  /** El reloj de la escena, con el momento en que se formó La Tierra (-Infinity: en esta sesión no). */
++  clock: LayerTarget['clock'] & { planetBorn: number };
+   hidden: { id: string; until: number }[];
+   born: { id: string; at: number }[];
+   deepTrack: DeepTrack;
+@@ -120,6 +139,8 @@ export function fillDeepUniforms(
+     k.lastTime = t;
+     k.prevOrbit = Math.max(k.orbit, 0);
+     k.orbit = -1;
++    k.prevPressure = Math.max(k.pressure, 0);
++    k.pressure = -1;
+   }
+   // Fusionar: el satélite de turno cae sobre el núcleo. Una carga o un cambio de era no la dispara.
+   const merges = scene.mechanics.merges;
+@@ -142,6 +163,30 @@ export function fillDeepUniforms(
+   }
+   d[MECH_A_AT + 1] = k.orbit;
+   d[MECH_B_AT + 1] = k.prevOrbit;
++  // Las grietas siguen la presión; si baja de golpe, se liberó (una carga o un cambio de era, no).
++  const pressureTo = scene.mechanics.pressure;
++  if (k.pressure < 0 || rm) k.pressure = pressureTo;
++  else {
++    if (pressureTo < k.pressureIn - RELEASE_DROP) k.releaseAt = t;
++    const step = dt / PRESSURE_EASE_SECONDS;
++    k.pressure =
++      Math.abs(pressureTo - k.pressure) <= step
++        ? pressureTo
++        : k.pressure + Math.sign(pressureTo - k.pressure) * step;
++  }
++  k.pressureIn = pressureTo;
++  d[MECH_A_AT + 2] = k.pressure;
++  d[MECH_B_AT + 2] = k.prevPressure;
++  const releaseAge = t - k.releaseAt;
++  if (!rm && releaseAge >= 0 && releaseAge < RELEASE_SECONDS) {
++    d[DEEP_B_AT + 2] = Math.max(releaseAge, 0.001);
++  }
++  // La Tierra: segundos desde que se formó (el pulso), o una edad larga si ya estaba (solo el borde).
++  if (scene.planetFormed) {
++    const formedAge = t - r.clock.planetBorn;
++    d[DEEP_B_AT + 3] =
++      rm || !(formedAge < FORMED_LONG_AGO) ? FORMED_LONG_AGO : Math.max(formedAge, 0.001);
++  }
+   for (let i = 0; i < DEEP_SLOTS; i++) {
+     // Una compra en vuelo no hace crecer el rasgo hasta que el proyectil llega.
+     if (i < gens.length && !isHiddenId(r, featureId(gens[i]))) {
+diff --git a/src/visuals/cosmos/layers/identity.ts b/src/visuals/cosmos/layers/identity.ts
+index adbfb0a..b9480e5 100644
+--- a/src/visuals/cosmos/layers/identity.ts
++++ b/src/visuals/cosmos/layers/identity.ts
+@@ -6,7 +6,7 @@
+  */
+ import type { Actor } from '../../actors';
+ import { SCENE_LAYERS } from '../../scene-layers';
+-import { IDENTITY_LIGHTS, IDENTITY_UNIFORM_FLOATS } from '../scene-shader';
++import { IDENTITY_LIGHTS, IDENTITY_UNIFORM_FLOATS, LAYER_TIME_PERIOD } from '../scene-shader';
+ import { hash01 } from '../sequences/cooling';
+ import type { SceneInput, SceneSurge } from '../types';
+ import { layerFade, zoneSpot, type LayerTarget } from './common';
+@@ -48,6 +48,14 @@ const SURGE_FADE = 0.75;
+ const SURGE_END_SECONDS = 0.6;
+ const SURGE_REDUCED = 0.5;
+ 
++/** Un cráter cazado en esta sesión: su índice, cuándo y dónde cayó el meteorito (en celdas). */
++export interface CraterSpot {
++  index: number;
++  at: number;
++  x: number;
++  y: number;
++}
++
+ /** Una brasa en viaje: su índice, cuándo nació y dónde (el destello cazado). */
+ export interface EmberJourney {
+   index: number;
+@@ -70,6 +78,8 @@ export interface IdentityTrack {
+   /** Trazas ya vistas (-1: ninguna escena todavía) y las brasas en viaje (cada una con su origen). */
+   traces: number;
+   journeys: EmberJourney[];
++  /** Los cráteres cazados en esta sesión: conservan el lugar donde cayó su meteorito. */
++  craters: CraterSpot[];
+   /** Brote: el fin en tiempo de juego (lo identifica), lo último que quedaba y sus tiempos propios. */
+   surgeEndsAt: number;
+   surgeLeft: number;
+@@ -91,6 +101,7 @@ export function createIdentityTrack(): IdentityTrack {
+     caughtY: 0,
+     traces: -1,
+     journeys: [],
++    craters: [],
+     surgeEndsAt: 0,
+     surgeLeft: 0,
+     surgeFrom: -1e9,
+@@ -116,7 +127,7 @@ export function startPoreWave(
+   track.toY = toY;
+ }
+ 
+-/** Anota dónde se cazó un destello de fusión. */
++/** Anota dónde se cazó un fenómeno que deja traza (el destello de fusión, el meteorito). */
+ export function noteFusionCatch(track: IdentityTrack, time: number, x: number, y: number): void {
+   'worklet';
+   track.caughtAt = time;
+@@ -141,9 +152,12 @@ export function syncTraces(track: IdentityTrack, traces: number, time: number):
+     if (Math.abs(time - track.caughtAt) < EMBER_MATCH_SECONDS) {
+       journeys.push({ index: traces - 1, at: time, x: track.caughtX, y: track.caughtY });
+       if (journeys.length > EMBER_MAX_JOURNEYS) journeys.shift();
++      track.craters.push({ index: traces - 1, at: time, x: track.caughtX, y: track.caughtY });
++      if (track.craters.length > IDENTITY_LIGHTS) track.craters.shift();
+     }
+   } else {
+     journeys.length = 0;
++    track.craters.length = 0;
+   }
+   track.traces = traces;
+ }
+@@ -183,6 +197,22 @@ export function surgeStrength(track: IdentityTrack, time: number, rm: boolean):
+ }
+ 
+ /** Escribe en `u[at..at+2]` la brasa `i`: (x, y, fuerza). */
++/**
++ * El cráter `i` en la luz `at`: (x, y) donde cayó su meteorito y la hora de la caza en el reloj de las
++ * capas (el shader la usa para el giro del globo de entonces); z = -1 si no se cazó en esta sesión.
++ */
++function writeCrater(u: number[], at: number, track: IdentityTrack, i: number): void {
++  'worklet';
++  u[at + 2] = -1;
++  for (let k = 0; k < track.craters.length; k++) {
++    const c = track.craters[k];
++    if (c.index !== i) continue;
++    u[at] = c.x;
++    u[at + 1] = c.y;
++    u[at + 2] = c.at % LAYER_TIME_PERIOD;
++  }
++}
++
+ function writeEmber(u: number[], at: number, r: LayerTarget, i: number, rm: boolean): void {
+   'worklet';
+   const track = r.identity;
+@@ -284,6 +314,7 @@ export function fillIdentityUniforms(
+       case 'litGas':
+       case 'satellites':
+       case 'jupiter':
++      case 'cracks':
+         slot = 0;
+         break;
+       case 'setMatter':
+@@ -291,6 +322,7 @@ export function fillIdentityUniforms(
+       case 'remnants':
+       case 'spiralArms':
+       case 'radioGrains':
++      case 'moon':
+         slot = 1;
+         break;
+       case 'vacuumPores':
+@@ -298,6 +330,7 @@ export function fillIdentityUniforms(
+       case 'starClusters':
+       case 'jet':
+       case 'iceBelt':
++      case 'craters':
+         slot = 2;
+         break;
+     }
+@@ -315,6 +348,11 @@ export function fillIdentityUniforms(
+     else if (def.kind === 'embers') {
+       const n = Math.min(track.traces, def.cap, IDENTITY_LIGHTS);
+       for (let e = 0; e < n; e++) writeEmber(u, lightsAt + e * 3, r, e, rm);
++    } else if (def.kind === 'craters') {
++      // Los cráteres: cuántos y, en las luces, dónde cayó cada uno de esta sesión (z = -1: su lugar fijo).
++      const n = Math.min(track.traces, def.cap, IDENTITY_LIGHTS);
++      u[at + 7] = n;
++      for (let e = 0; e < n; e++) writeCrater(u, lightsAt + e * 3, track, e);
+     } else if (def.kind === 'starClusters' || def.kind === 'jet') {
+       // El brote: los cúmulos se encienden y el chorro se alarga.
+       u[at + 6] = surgeStrength(track, time, rm);
+diff --git a/src/visuals/cosmos/renderer.ts b/src/visuals/cosmos/renderer.ts
+index 540b42c..268998f 100644
+--- a/src/visuals/cosmos/renderer.ts
++++ b/src/visuals/cosmos/renderer.ts
+@@ -111,6 +111,7 @@ import {
+   diskActorKeep,
+   diskActorScale,
+   diskBackdrop,
++  diskEntry,
+   diskFusionAt,
+   diskPhaseScale,
+   drawDisk,
+@@ -190,7 +191,6 @@ const BG_DEEP = 1;
+ import {
+   FOG_WINDOW_SECONDS,
+   HITSTOP_SECONDS,
+-  PLANET_GROW_SECONDS,
+   createClock,
+   startDissolve,
+   stepClock,
+@@ -436,16 +436,13 @@ export interface CosmosRenderer {
+   /** Posiciones (x, y) del universo viejo de las que nacen los puntos de `cooling`. */
+   seeds: number[];
+   seedCount: number;
+-  /** Por semilla: índice de su estrella en `sky` (para `disk`), o -1 si viene de un actor. */
++  /** Por semilla: índice de su estrella del cielo, o -1 si viene de un actor. */
+   seedSky: number[];
+   /** La transición ya llegó al pico del destello: su disolución está en curso (o terminó). */
+   transitionWarmed: boolean;
+   /** Telaraña de `darkAges`: posición (x, y) de cada nudo y orden en que se enciende. */
+   web: number[];
+   webRank: number[];
+-  /** Cielo de `disk`: (x, y, fase, grande) de cada estrella en celdas, tal como estaba al empezar. */
+-  sky: number[];
+-  skyCount: number;
+   /** Capas por mejora: cuándo nació cada una (id -> `clock.time`; sin entrada = completa), ecos de toques y memoria de trabajo. */
+   layerAt: Record<string, number>;
+   echo: number[];
+@@ -592,8 +589,6 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
+     transitionWarmed: false,
+     web: new Array<number>(DARK_AGES_NODES * 2).fill(0),
+     webRank: new Array<number>(DARK_AGES_NODES).fill(0),
+-    sky: new Array<number>(STAR_COUNT * 4).fill(0),
+-    skyCount: 0,
+     layerAt: {},
+     echo: createEchoes(),
+     layerWaiting: false,
+@@ -852,18 +847,6 @@ function captureSeeds(r: CosmosRenderer, actors: Actor[]): void {
+   r.seedCount = n;
+ }
+ 
+-/** Guarda dónde estaba cada estrella del cielo: `disk` las acerca desde ahí y las devuelve al final. */
+-function captureSky(r: CosmosRenderer): void {
+-  'worklet';
+-  for (let i = 0; i < r.stars.length; i++) {
+-    r.sky[i * 4] = r.stars[i].x * r.wCells;
+-    r.sky[i * 4 + 1] = r.stars[i].y * r.hCells;
+-    r.sky[i * 4 + 2] = r.stars[i].p;
+-    r.sky[i * 4 + 3] = r.stars[i].big ? 1 : 0;
+-  }
+-  r.skyCount = r.stars.length;
+-}
+-
+ /** Arma la telaraña de `darkAges` sobre las estrellas reales del cielo (los nudos se pegan a las cercanas). */
+ function buildWeb(r: CosmosRenderer): void {
+   'worklet';
+@@ -902,7 +885,6 @@ function beginTransition(
+     buildWeb(r);
+   } else if (kind !== 'galaxy' && kind !== 'dawn') {
+     captureSeeds(r, r.frozen !== null ? r.frozen.actors : r.lastActors);
+-    if (kind === 'disk') captureSky(r);
+   }
+ }
+ 
+@@ -1182,7 +1164,9 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
+       if (event.echo !== undefined) {
+         startPoreWave(r.identity, r.clock.time, x, y, event.echo.x / r.cell, event.echo.y / r.cell);
+       }
+-      if (event.era === 'nucleosynthesis') noteFusionCatch(r.identity, r.clock.time, x, y);
++      if (event.era === 'nucleosynthesis' || event.era === 'planet') {
++        noteFusionCatch(r.identity, r.clock.time, x, y);
++      }
+       burst(r.pool, x, y, 30, 22, BURST_COLORS, 0.8);
+       r.clock.punch = Math.max(r.clock.punch, 0.5);
+       kick(r, input, 0.25);
+@@ -1482,6 +1466,8 @@ function renderBackground(
+   if (galaxyMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = galaxyEntry(galaxyMs);
+   // `dawn`: la cámara entra en la galaxia y después sube desde adentro del disco solar.
+   if (dawnMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = dawnEntry(dawnMs);
++  // `disk`: el globo de lava nace del tamaño de la brasa y crece (solo en su escena, no en la solar).
++  if (diskMs >= 0 && scene.era === 'planet') r.deepUniforms[DEEP_A_AT + 3] = diskEntry(diskMs);
+   r.underDim = galaxyMs >= GALAXY_UNFOLD_AT ? 1 : -1;
+   paintBackground(r, u);
+ }
+@@ -1687,23 +1673,6 @@ function drawActors(
+   }
+ }
+ 
+-function drawPlanet(r: CosmosRenderer, scene: SceneInput, t: number): void {
+-  'worklet';
+-  if ((scene.era !== 'planet' && scene.era !== 'livingEarth') || !scene.planetFormed) return;
+-  const grow = Math.min(1, (t - r.clock.planetBorn) / PLANET_GROW_SECONDS);
+-  const a = t * 0.35;
+-  const X = r.cx + Math.cos(a) * 17;
+-  const Y = r.cy + Math.sin(a) * 4.6;
+-  const radius = 1 + grow * 3.5;
+-  for (let yy = -4; yy <= 4; yy++) {
+-    for (let xx = -4; xx <= 4; xx++) {
+-      if (xx * xx + yy * yy > radius * radius) continue;
+-      const shade = xx + yy < -2 ? 5 : xx + yy < 2 ? 4 : 3;
+-      addPoint(r, shade, X + xx, Y + yy, false);
+-    }
+-  }
+-}
+-
+ function drawRings(r: CosmosRenderer, dt: number): void {
+   'worklet';
+   for (let i = r.rings.length - 1; i >= 0; i--) {
+@@ -1769,7 +1738,7 @@ function drawParticles(r: CosmosRenderer, t: number): void {
+ }
+ 
+ /** Despacha el dibujo de la secuencia activa. Las tareas 3.2 a 3.4 llenan sus casos. */
+-function drawSequence(r: CosmosRenderer, input: SceneInput, starsAlpha: number): void {
++function drawSequence(r: CosmosRenderer, input: SceneInput): void {
+   'worklet';
+   const seq = r.seq;
+   if (seq === null) return;
+@@ -1801,7 +1770,7 @@ function drawSequence(r: CosmosRenderer, input: SceneInput, starsAlpha: number):
+       break;
+     case 'disk':
+       if (seq.done || input.reduceMotion) break;
+-      drawDisk(r, seq.t * 1000, r.clock.time, starsAlpha);
++      drawDisk(r, seq.t * 1000);
+       break;
+   }
+ }
+@@ -2131,15 +2100,13 @@ export function renderCosmos(
+       drawSceneLayers(r, scene.era, scene.layers, cast, t, keep, zoom, rm);
+       drawParticles(r, t);
+     }
+-    drawPlanet(r, scene, t);
+     // Entre el corte y el último golpe no hay núcleo viejo: los núcleos que chocan son el centro.
+     const coreOut =
+       (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_WARM_MS) ||
+       (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS);
+-    // En `disk` el núcleo (cruz y, al final, el anillo de polvo) lo dibuja la secuencia.
+     if (!coreOut && diskMs < 0 && !deepScene) drawCore(r, scene.era, t, rm);
+   }
+-  drawSequence(r, input, starAlpha(scene.stage, r.clock.fog));
++  drawSequence(r, input);
+   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) {
+     // La vista previa del crunch que llegó al final antes que el director: igual vuelve del negro.
+     if (r.seq.kind === 'crunch' && r.clock.crunch < 0 && (r.seq.fired & FIRED_CRUNCH_LEFT) === 0) {
+diff --git a/src/visuals/cosmos/scene-clock.ts b/src/visuals/cosmos/scene-clock.ts
+index 7871d4f..b299e07 100644
+--- a/src/visuals/cosmos/scene-clock.ts
++++ b/src/visuals/cosmos/scene-clock.ts
+@@ -10,7 +10,6 @@ export const REDUCED_FOG_SECONDS = 0.1;
+ /** Cuánto dura la ventana en que la niebla se anima en vez de cortar. */
+ export const FOG_WINDOW_SECONDS = 5;
+ export const HITSTOP_SECONDS = 0.04;
+-export const PLANET_GROW_SECONDS = 2;
+ const REDUCED_SPEED = 0.15;
+ const DIMMED_SPEED = 0.5;
+ 
+@@ -51,7 +50,7 @@ export interface SceneClock {
+   crunch: number;
+   /** Segundos que le quedan a la pausa de impacto. */
+   hitstop: number;
+-  /** `time` en que empezó a formarse el planeta; -Infinity = formado de antes. */
++  /** `time` en que se formó La Tierra (su pulso en la escena planetaria); -Infinity = formada de antes. */
+   planetBorn: number;
+ }
+ 
+diff --git a/src/visuals/cosmos/scene-common.ts b/src/visuals/cosmos/scene-common.ts
+index d4a602c..d21b72d 100644
+--- a/src/visuals/cosmos/scene-common.ts
++++ b/src/visuals/cosmos/scene-common.ts
+@@ -134,8 +134,9 @@ float2 phenAt(float4 a, float4 b) {
+   float u = clamp(b.w / PHEN_DRIFT_SECONDS, 0.0, 1.0) - 0.5;
+   return a.xy + to / max(length(to), 0.001) * u * PHEN_DRIFT_RADII * max(b.z, 1.0);
+ }
+-// El cometa en el punto p: (cabeza, cola, halo de la cabeza), en unidades de la maqueta. La cola apunta
+-// en contra del centro de la escena (el Sol).
++// El cometa (tipo 4) o el meteorito (5) en el punto p: (cabeza, cola, halo de la cabeza), en unidades de
++// la maqueta. La cola apunta en contra del centro de la escena (el Sol, el planeta); la del meteorito es
++// más corta y ancha, y su cabeza es una roca de borde duro.
+ float3 cometParts(float2 p, float4 a, float4 b, float r) {
+   float2 c = phenAt(a, b);
+   float2 away = c - center;
+@@ -143,9 +144,14 @@ float3 cometParts(float2 p, float4 a, float4 b, float r) {
+   float2 q = (p - c) * (PHEN_COMET_UNITS / r);
+   float x = dot(q, ax);
+   float y = dot(q, float2(-ax.y, ax.x));
++  float qq = dot(q, q);
++  if (b.y > 4.5) {
++    float w = 2.6 * exp(-max(x, 0.0) / 9.0) + 0.4;
++    float trail = step(0.0, x) * exp(-x / 10.0) * exp(-y * y / (w * w)) * (0.75 + 0.25 * sin(x * 1.3 - b.w * 7.0 + y));
++    return float3(exp(-qq * qq / 168.0), trail, exp(-qq / 20.0));
++  }
+   float w = 1.3 + max(x, 0.0) * 0.15;
+   float tail = step(0.0, x) * exp(-x / 15.0) * exp(-y * y / (w * w)) * (0.8 + 0.2 * sin(x * 0.9 - b.w * 5.0 + y));
+-  float qq = dot(q, q);
+   return float3(exp(-qq / 6.0), tail, exp(-qq / 14.0));
+ }
+ // Cuásar en unidades de la maqueta, girado como el de la maqueta (-0,25 rad).
+@@ -173,8 +179,8 @@ float phenLight(float2 p, float4 a, float4 b) {
+   float rb = max(b.z, 1.0);
+   // Corte temprano: lo vivo llega a menos de 2 r (rayos de la fusión 1,3 r, cuerpo de la nube 1,1 r),
+   // el anillo del estallido a 4 rb, y sus colas son despreciables 12 celdas después.
+-  // La cola del cometa llega a 4,5 r.
+-  float reach = b.y > 3.5 && b.y < 4.5 ? r * 4.5 : r * 2.0;
++  // La cola del cometa y la estela del meteorito llegan a 4,5 r.
++  float reach = b.y > 3.5 && b.y < 5.5 ? r * 4.5 : r * 2.0;
+   if (min(dist - reach, burstDist - rb * 4.0) > 12.0) {
+     return 0.0;
+   }
+@@ -220,7 +226,7 @@ float phenLight(float2 p, float4 a, float4 b) {
+       float open = 1.0 - quasarHole(q);
+       g = k * max(disk, 0.9 * arc) * open + 0.16 * k * exp(-qr / 7.0) * open;
+     } else {
+-      // Cometa: una cabeza y una cola que siempre apunta en contra del Sol.
++      // Cometa y meteorito: una cabeza y una cola que siempre apunta en contra del centro.
+       float3 c = cometParts(p, a, b, r);
+       g = PHEN_GAIN_COMET * (1.2 * c.x + 0.95 * c.y);
+     }
+@@ -250,7 +256,7 @@ float phenShade(float2 p, float4 a, float4 b) {
+   float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);
+   float shade = 1.0 - depth * a.z * edge;
+   // El agujero del cuásar es negro.
+-  if (b.y > 2.5) shade *= 1.0 - PHEN_QUASAR_HOLE * a.z * quasarHole(quasarAt(p - a.xy, r));
++  if (b.y > 2.5 && b.y < 3.5) shade *= 1.0 - PHEN_QUASAR_HOLE * a.z * quasarHole(quasarAt(p - a.xy, r));
+   return shade;
+ }
+ 
+diff --git a/src/visuals/cosmos/sequences/disk.ts b/src/visuals/cosmos/sequences/disk.ts
+index a0fa372..4c22a05 100644
+--- a/src/visuals/cosmos/sequences/disk.ts
++++ b/src/visuals/cosmos/sequences/disk.ts
+@@ -1,15 +1,15 @@
+ /**
+- * Dibujo de la transición `disk` (estelar a planeta), "El disco": el propio cielo se acerca a una
+- * estrella joven (`zoom`: las estrellas se desplazan radialmente y el fondo se viñetea hacia el
+- * centro), los actores y estrellas del universo viejo son atraídos y entran en órbita como restos
+- * de supernova (`debris`, el fondo dibuja el anillo elíptico de polvo), el polvo se junta en seis
+- * grumos que se funden de a pares hasta quedar uno (`clump`: cada fusión pulsa el fondo con un
+- * destello y una onda) y la última fusión es el pico del destello: el fondo pasa de rojo vivo a la
+- * paleta fría de la era planeta mientras la brasa se enfría hasta un cuerpo oscuro en órbita
+- * (`ember`). El fondo (shader) hace casi todo (`diskBackdrop`); acá solo van los puntos que se
+- * repintan. Todo en celdas, con colores de la paleta (3..7) o blanco (8), sin alfa. Nada es
+- * aleatorio dentro del frame: todo sale de un hash por índice. Las funciones son worklets y solo
+- * llaman a lo importado con `'worklet'` o definido más arriba (sin recursión).
++ * Dibujo de la transición `disk` (Era solar a Era planetaria), "El disco": la cámara se acerca al
++ * disco del Sol (`zoom`: el fondo se viñetea hacia el centro), los actores y estrellas del universo
++ * viejo son atraídos y entran en órbita (`debris`, el fondo dibuja el anillo elíptico de polvo), el
++ * polvo se junta en seis grumos que se funden de a pares hasta quedar uno (`clump`: cada fusión pulsa
++ * el fondo con un destello y una onda) y la última fusión, en el centro, es el pico del destello: ahí
++ * empieza la escena planetaria, cuyo globo de lava nace del tamaño de la brasa y crece (`diskEntry`)
++ * mientras la brasa al rojo se funde en él (`ember`). El fondo (shader) hace casi todo
++ * (`diskBackdrop`); acá solo van los puntos que se repintan. El cielo y el Sol los dibuja la escena
++ * deep. Todo en celdas, con colores de la paleta (3..7) o blanco (8), sin alfa. Nada es aleatorio
++ * dentro del frame: todo sale de un hash por índice. Las funciones son worklets y solo llaman a lo
++ * importado con `'worklet'` o definido más arriba (sin recursión).
+  */
+ import {
+   DISK_MERGE_MS,
+@@ -38,17 +38,14 @@ export const DISK_B = 6.5;
+ 
+ export type DiskPhase = 'zoom' | 'debris' | 'clump' | 'ember';
+ 
+-/** Lo que el dibujo necesita además de los lotes: la zona del cosmos, el cielo y los restos. */
++/** Lo que el dibujo necesita además de los lotes: la zona del cosmos y los restos. */
+ export interface DiskTarget extends FlatTarget {
+   zw: number;
+   zh: number;
+   /** Posiciones (x, y, en celdas) de lo que había en el universo viejo; `seedCount` son válidas. */
+   seeds: number[];
+   seedCount: number;
+-  /** Cielo: (x, y, fase, grande) de cada estrella, en celdas; `skyCount` son válidas. */
+-  sky: number[];
+-  skyCount: number;
+-  /** Por semilla: índice de su estrella en `sky`, o -1 si viene de un actor. */
++  /** Por semilla: índice de su estrella del cielo, o -1 si viene de un actor. */
+   seedSky: number[];
+ }
+ 
+@@ -70,6 +67,9 @@ const SKY_ZOOM = 2.6;
+ const DIVE_MS = 260;
+ const FLASH_MS = 260;
+ const FLASH_WHITE_MS = 90;
++/** Radio de la brasa al nacer y al terminar de fundirse en el globo (celdas). */
++const EMBER_RADIUS = 3;
++const EMBER_GROWTH = 2;
+ 
+ function clamp01(u: number): number {
+   'worklet';
+@@ -108,6 +108,17 @@ export function diskPhaseScale(ms: number): number {
+   return 0.6 + 0.4 * ease.inOut((ms - EMBER_AT) / EMBER_MS);
+ }
+ 
++/**
++ * El tamaño del globo de la escena planetaria (`deepA.w`, 0 = la brasa, 1 = entero): nace en el pico
++ * del destello, cuando empieza la escena, y crece hasta el final. El renderer lo usa solo en esa escena.
++ */
++export function diskEntry(ms: number): number {
++  'worklet';
++  const from = EMBER_AT + DISK_SWAP_AFTER_MS;
++  if (ms < from) return 0;
++  return ease.out3((ms - from) / (EMBER_MS - DISK_SWAP_AFTER_MS));
++}
++
+ /** Qué fracción (0..1) de los actores viejos se dibuja: los traga el polvo; vuelven tras el pico. */
+ export function diskActorKeep(ms: number): number {
+   'worklet';
+@@ -155,13 +166,13 @@ function leafRho(n: number): number {
+   return 0.5 + 0.5 * hash01(n, 42);
+ }
+ 
+-/** Radio de la órbita (fracción de los semiejes). El cuerpo final orbita como el planeta de la era. */
++/** Radio de la órbita (fracción de los semiejes). El cuerpo final nace en el centro: es el planeta. */
+ function bodyRho(n: number): number {
+   'worklet';
+   if (n < 6) return leafRho(n);
+   if (n < 9) return (leafRho(2 * (n - 6)) + leafRho(2 * (n - 6) + 1)) / 2;
+   if (n === 9) return (leafRho(0) + leafRho(1) + leafRho(2) + leafRho(3)) / 4;
+-  return 0.71;
++  return 0;
+ }
+ 
+ function bodyPhi(n: number): number {
+@@ -216,46 +227,6 @@ export function diskFusionY(i: number, cy: number): number {
+   return orbitY(6 + i, diskFusionAt(i) / 1000, cy);
+ }
+ 
+-/** Cuánto se mueve la cámara (0..1): las estrellas dejan estela mientras se acercan o se alejan. */
+-function skyMotion(ms: number): number {
+-  'worklet';
+-  if (ms < DEBRIS_AT) return Math.sin((Math.PI * ms) / ZOOM_MS);
+-  if (ms >= EMBER_AT) return Math.sin((Math.PI * (ms - EMBER_AT)) / EMBER_MS);
+-  return 0;
+-}
+-
+-/**
+- * El cielo viene hacia nosotros: cada estrella (con su propia profundidad) se aleja del centro
+- * según el zoom y deja una estela corta; al retroceder la cámara vuelve a su lugar de siempre.
+- */
+-function drawSky(r: DiskTarget, ms: number, t: number, alpha: number): void {
+-  'worklet';
+-  const zoom = diskZoom(ms);
+-  const motion = skyMotion(ms);
+-  const outward = ms >= EMBER_AT ? 1 : -1;
+-  const tick = Math.floor(t * 12) * 0.618;
+-  for (let j = 0; j < r.skyCount; j++) {
+-    const x0 = r.sky[j * 4];
+-    const y0 = r.sky[j * 4 + 1];
+-    const p = r.sky[j * 4 + 2];
+-    const depth = 0.3 + 0.7 * hash01(j, 50);
+-    const scale = 1 + SKY_ZOOM * depth * zoom;
+-    const x = r.cx + (x0 - r.cx) * scale;
+-    const y = r.cy + (y0 - r.cy) * scale;
+-    if (x < 0 || x >= r.wCells || y < 0 || y >= r.hCells) continue;
+-    // El mismo titileo y tramado que el cielo de siempre (reloj visual), para no saltar al empezar ni al terminar.
+-    if ((p * 7.31 + tick) % 1 > alpha) continue;
+-    const twinkle = Math.sin(t * 1.5 + p);
+-    addPoint(r, twinkle > 0.2 ? 7 : 5, x, y, false);
+-    if (r.sky[j * 4 + 3] > 0 && twinkle > 0.8) addCross(r, 5, x, y, 1);
+-    const trail = Math.round(3 * depth * motion);
+-    for (let s = 1; s <= trail; s++) {
+-      const k = scale + outward * 0.12 * depth * s;
+-      addPoint(r, 5, r.cx + (x0 - r.cx) * k, r.cy + (y0 - r.cy) * k, false);
+-    }
+-  }
+-}
+-
+ /** Semilla `i` (del universo viejo, ya acercada por el zoom) o, si no hay, un punto del borde. */
+ function seedScale(r: DiskTarget, s: number): number {
+   'worklet';
+@@ -366,17 +337,17 @@ function drawFlashes(r: DiskTarget, ms: number): void {
+ }
+ 
+ /**
+- * La brasa: del pico del destello al cuerpo oscuro en órbita. Blanca, roja viva (colores 5 y 4 de
+- * la paleta planeta), más oscura (3) y, hacia el final, se deshace (tramado) en el disco de polvo.
++ * La brasa: nace blanca en el pico del destello, en el centro, y sigue al rojo vivo (colores 5 y 4)
++ * mientras crece; se funde (tramado) en el globo de lava de la escena, que nace de su tamaño.
+  */
+ function drawEmber(r: DiskTarget, ms: number): void {
+   'worklet';
+   if (ms < EMBER_AT) return;
+   const u = phaseProgress('disk', 'ember', ms);
+-  const radius = 3 - 1.5 * ease.out3(u);
+-  const inner = u < 0.12 ? WHITE : u < 0.35 ? 5 : u < 0.65 ? 4 : 3;
+-  const edge = u < 0.35 ? 4 : 3;
+-  const fade = clamp01((u - 0.7) / 0.3);
++  const radius = EMBER_RADIUS + EMBER_GROWTH * ease.out3(u);
++  const inner = u < 0.15 ? WHITE : 5;
++  const fade = clamp01((u - 0.3) / 0.4);
++  if (fade >= 1) return;
+   const x = bodyX(10, ms, r.cx);
+   const y = bodyY(10, ms, r.cy);
+   const reach = Math.ceil(radius);
+@@ -385,50 +356,19 @@ function drawEmber(r: DiskTarget, ms: number): void {
+     for (let xx = -reach; xx <= reach; xx++) {
+       const d2 = xx * xx + yy * yy;
+       if (d2 > radius * radius) continue;
+-      if (fade > 0 && hash01((yy + 3) * 7 + xx + 3, 52) < fade) continue;
+-      addPoint(r, d2 > core * core ? edge : inner, x + xx, y + yy, false);
+-    }
+-  }
+-}
+-
+-/** La estrella joven del centro: crece de cruz de 1 a disco de 3 celdas con el zoom y late. */
+-function drawCentralStar(r: DiskTarget, ms: number, t: number): void {
+-  'worklet';
+-  const growth = ms < DEBRIS_AT ? ease.out3(ms / ZOOM_MS) : 1;
+-  const radius = 1.5 * growth;
+-  const beat = ms >= DEBRIS_AT && ms < EMBER_AT && Math.sin((ms / 1000) * 6) > 0.6 ? 1 : 0;
+-  // Con la brasa el disco se deshace y queda la cruz de siempre del centro de la era planeta.
+-  const fade = ms >= EMBER_AT ? ease.inOut((ms - EMBER_AT) / EMBER_MS) : 0;
+-  for (let yy = -1; yy <= 1; yy++) {
+-    for (let xx = -1; xx <= 1; xx++) {
+-      if (xx * xx + yy * yy > radius * radius) continue;
+-      if (fade > 0 && hash01((yy + 1) * 3 + xx + 1, 51) < fade) continue;
+-      addPoint(r, 7, r.cx + xx, r.cy + yy, false);
+-    }
+-  }
+-  // La cruz arranca ya en su tamaño de siempre (brazo 2): es la del núcleo estelar que había.
+-  addCross(r, 7, r.cx, r.cy, 2 + beat);
+-  addPoint(r, WHITE, r.cx, r.cy, false);
+-  // El anillo de polvo del núcleo de la era planeta aparece con la brasa (tramado), igual al de siempre.
+-  if (ms >= EMBER_AT) {
+-    const born = ease.inOut((ms - EMBER_AT) / EMBER_MS);
+-    for (let j = 0; j < 40; j++) {
+-      if (hash01(j, 59) >= born) continue;
+-      const a = (j / 40) * TWO_PI + t * 0.1;
+-      addPoint(r, 3, r.cx + Math.cos(a) * 22, r.cy + Math.sin(a) * 6, false);
++      if (fade > 0 && hash01((yy + 6) * 13 + xx + 6, 52) < fade) continue;
++      addPoint(r, d2 > core * core ? 4 : inner, x + xx, y + yy, false);
+     }
+   }
+ }
+ 
+ /** Lo que se dibuja encima de la escena en `ms` desde el inicio. */
+-export function drawDisk(r: DiskTarget, ms: number, t: number, starsAlpha: number): void {
++export function drawDisk(r: DiskTarget, ms: number): void {
+   'worklet';
+-  drawSky(r, ms, t, starsAlpha);
+   drawGrains(r, ms);
+   drawBodies(r, ms);
+   drawEmber(r, ms);
+   drawFlashes(r, ms);
+-  drawCentralStar(r, ms, t);
+ }
+ 
+ /**
+diff --git a/src/visuals/deep-features.ts b/src/visuals/deep-features.ts
+index 21951dd..8d6cf5c 100644
+--- a/src/visuals/deep-features.ts
++++ b/src/visuals/deep-features.ts
+@@ -58,6 +58,11 @@ export const FEATURE_SPOTS: Readonly<Partial<Record<GeneratorId, Point>>> = {
+   accretion: { x: 0.7, y: 0.44 },
+   iceLine: { x: 0.15, y: 0.42 },
+   planetEmbryo: { x: 0.6, y: 0.36 },
++  // Planetaria: la lava del lado iluminado, el borde que brilla, una placa de corteza, un volcán.
++  bombardment: { x: 0.4, y: 0.45 },
++  ironCore: { x: 0.2, y: 0.36 },
++  crust: { x: 0.6, y: 0.56 },
++  volcano: { x: 0.62, y: 0.4 },
+ };
+ 
+ /** El punto del rasgo del generador (el centro de la zona si la era todavía no lo tiene). */
+diff --git a/src/visuals/identity-preview.ts b/src/visuals/identity-preview.ts
+index c80b0d0..7b08ac1 100644
+--- a/src/visuals/identity-preview.ts
++++ b/src/visuals/identity-preview.ts
+@@ -93,7 +93,7 @@ let lastSurge = 0;
+ 
+ function phenomenonAt(era: EraId, slot: number): ScenePhenomenon {
+   const id = --lastId;
+-  const spot = phenomenonSpot(id, slot);
++  const spot = phenomenonSpot(id, slot, era);
+   const seconds = PHENOMENON_PREVIEW_SECONDS;
+   return { era, slot, x: spot.x, y: spot.y, id, seconds, preview: true };
+ }
+@@ -161,7 +161,8 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
+       era,
+       stage: STAGES[era],
+       intensity: 0.5,
+-      planetFormed: era === 'planet' || era === 'livingEarth',
++      // En la planetaria, sin La Tierra: su borde azul taparía lo que se muestra.
++      planetFormed: era === 'livingEarth',
+       layers: [upgrade],
+       phenomena: [],
+       traces: effect.type === 'phenomenonTrace' ? PREVIEW_TRACES : 0,
+@@ -192,6 +193,13 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
+     at(PREVIEW_REACTION_END_MS, finish);
+     return;
+   }
++  if (effect.type === 'pressure') {
++    // La presión: se llena, las grietas brillan cada vez más, y se libera en un estallido.
++    at(PREVIEW_PHENOMENON_MS, () => patch({ mechanics: { ...NO_MECHANICS, pressure: 1 } }));
++    at(PREVIEW_CAUGHT_MS + 1000, () => patch({ mechanics: NO_MECHANICS }));
++    at(PREVIEW_REACTION_END_MS, finish);
++    return;
++  }
+   if (!reacts) {
+     at(PREVIEW_STILL_END_MS, finish);
+     return;
+diff --git a/src/visuals/palettes.ts b/src/visuals/palettes.ts
+index 727bdda..ba5f912 100644
+--- a/src/visuals/palettes.ts
++++ b/src/visuals/palettes.ts
+@@ -29,8 +29,9 @@ export const PALETTES: Readonly<Record<EraId, Palette>> = {
+   ],
+   // La de la maqueta solar: marrón y dorado.
+   solar: ['#0b0a0a', '#2a2019', '#5c4426', '#a07834', '#eabc4c', '#fff6d2', '#9ae4ff', '#fff1c4'],
+-  // Provisorias hasta sus escenas (parte 2 del frente 5).
+-  planet: ['#0a0604', '#1e0c0a', '#3a1610', '#64241a', '#a8402c', '#e5734f', '#3fe0d0', '#ffd23f'],
++  // La de la maqueta planetaria: negro, rojo y naranja de lava; los acentos, el verde de los meteoritos.
++  planet: ['#07070b', '#1d1a22', '#54222a', '#b5361f', '#ff7d2c', '#ffe9a8', '#8fe3a0', '#fff0c8'],
++  // Provisoria hasta su escena (parte 2 del frente 5).
+   livingEarth: [
+     '#040b14',
+     '#0a1f33',
+diff --git a/src/visuals/perf/scene-meter.ts b/src/visuals/perf/scene-meter.ts
+index 841c3ee..ee74ea1 100644
+--- a/src/visuals/perf/scene-meter.ts
++++ b/src/visuals/perf/scene-meter.ts
+@@ -34,7 +34,7 @@ export function meterScene(era: MeterEra): PreviewScene {
+   const phenomena = [];
+   for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
+     const id = -2_000_000 - slot;
+-    const spot = phenomenonSpot(id, slot);
++    const spot = phenomenonSpot(id, slot, era);
+     phenomena.push({
+       era: era as EraId,
+       slot,
+diff --git a/src/visuals/phenomenon-catch.ts b/src/visuals/phenomenon-catch.ts
+index 013cdb9..86eb052 100644
+--- a/src/visuals/phenomenon-catch.ts
++++ b/src/visuals/phenomenon-catch.ts
+@@ -3,6 +3,7 @@ import { useGameStore } from '@/store/game-store';
+ import { useUiStore } from '@/store/ui-store';
+ import { gainedResources } from './burst';
+ import type { ScenePhenomenon } from './cosmos/types';
++import { cosmosStage } from './cosmos-stage';
+ import { useIdentityPreview } from './identity-preview-store';
+ import { PHENOMENON_HIT_DP, phenomenonSeed, phenomenonSpot } from './phenomenon-spot';
+ import { scenePhenomena } from './scene-input';
+@@ -41,7 +42,7 @@ function echoSpot(before: GameState, after: GameState): Point | null {
+   // aparece otro fenómeno, cambia el punto pero no el cuadrante.
+   const place = after.stats.echoes.length - 1;
+   const seed = phenomenonSeed(after.prestige.crunches, after.stats.phenomenaSeen + place + 1);
+-  return phenomenonSpot(seed, slot);
++  return phenomenonSpot(seed, slot, cosmosStage(after).era);
+ }
+ 
+ /**
+diff --git a/src/visuals/phenomenon-preview.ts b/src/visuals/phenomenon-preview.ts
+index f92d989..99b085b 100644
+--- a/src/visuals/phenomenon-preview.ts
++++ b/src/visuals/phenomenon-preview.ts
+@@ -65,7 +65,8 @@ export function startPhenomenonPreview(request: PhenomenonPreviewRequest, deps:
+   const items = eras.map((era, i) => {
+     const slot = free[i];
+     const id = --lastId;
+-    const spot = phenomenonSpot(id, slot);
++    // Dev: el lugar de la escena de su propia era (el meteorito, alrededor del globo).
++    const spot = phenomenonSpot(id, slot, era);
+     const phenomenon: ScenePhenomenon = {
+       era,
+       slot,
+diff --git a/src/visuals/phenomenon-spot.ts b/src/visuals/phenomenon-spot.ts
+index b00f307..9c782d7 100644
+--- a/src/visuals/phenomenon-spot.ts
++++ b/src/visuals/phenomenon-spot.ts
+@@ -6,7 +6,7 @@ export const PHENOMENON_ERAS: readonly EraId[] = ERA_IDS;
+ 
+ /**
+  * Tipo visual de cada fenómeno en el shader (`phenB.y`). Objeto plano: se lee en un worklet.
+- * Provisorio: los de la Planetaria y Tierra viva se ven como la nube estelar hasta tener el suyo.
++ * Provisorio: los de Tierra viva se ven como la nube estelar hasta tener el suyo.
+  */
+ export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
+   quantum: 0,
+@@ -14,7 +14,7 @@ export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
+   stellar: 2,
+   galactic: 3,
+   solar: 4,
+-  planet: 2,
++  planet: 5,
+   livingEarth: 2,
+ };
+ 
+@@ -114,12 +114,33 @@ export function phenomenonSeed(crunches: number, n: number): number {
+   return (Math.imul(crunches + 1, 100003) + n) >>> 0;
+ }
+ 
++/**
++ * Radio del globo de la Era planetaria en anchos de la zona (40 de las 108 unidades de la maqueta) y la
++ * proporción de una zona típica (360 × 560 dp), para pasar del ancho al alto.
++ */
++export const PLANET_SPOT_RADIUS = 40 / 108;
++export const PLANET_SPOT_ASPECT = 360 / 560;
++/** Cuánto se aparta (radianes) cada lugar de la diagonal de su cuadrante, a cada lado. */
++const PLANET_SPOT_JITTER = 0.25;
++
+ /**
+  * Lugar del fenómeno `seed` dentro del cuadrante `slot` de la zona del cosmos (0..1). Los
+  * cuadrantes se numeran de izquierda a derecha y de arriba a abajo; entre ellos queda un margen
+- * (`SLOT_GAP`), además de los márgenes exteriores.
++ * (`SLOT_GAP`), además de los márgenes exteriores. En la escena de la Era planetaria (`sceneEra`)
++ * los cuatro lugares rodean al globo, sobre su borde y cerca de la diagonal de su cuadrante: el
++ * meteorito que cae hacia el centro termina su recorrido sobre el planeta.
+  */
+-export function phenomenonSpot(seed: number, slot: number): Point {
++export function phenomenonSpot(seed: number, slot: number, sceneEra?: EraId): Point {
++  if (sceneEra === 'planet') {
++    const right = slot % 2 === 1;
++    const below = Math.floor(slot / 2) % 2 === 1;
++    const diagonal = (right ? 0 : Math.PI) + (below ? 1 : -1) * (right ? 1 : -1) * (Math.PI / 4);
++    const a = diagonal + (unit(seed) * 2 - 1) * PLANET_SPOT_JITTER;
++    return {
++      x: 0.5 + Math.cos(a) * PLANET_SPOT_RADIUS,
++      y: 0.5 + Math.sin(a) * PLANET_SPOT_RADIUS * PLANET_SPOT_ASPECT,
++    };
++  }
+   const col = slot % 2;
+   const row = Math.floor(slot / 2) % 2;
+   const x0 = col === 0 ? MARGIN_X : 0.5 + SLOT_GAP_X / 2;
+diff --git a/src/visuals/scene-input.ts b/src/visuals/scene-input.ts
+index 59e0a30..6b3b81c 100644
+--- a/src/visuals/scene-input.ts
++++ b/src/visuals/scene-input.ts
+@@ -44,9 +44,9 @@ export function sceneActivePhenomena(
+ }
+ 
+ /** Un fenómeno de la partida como lo dibuja la escena: su era, su lugar, su id y cuánto lleva. */
+-function sceneOf(state: GameState, p: ActivePhenomenon): ScenePhenomenon {
++function sceneOf(state: GameState, p: ActivePhenomenon, sceneEra: EraId): ScenePhenomenon {
+   const id = phenomenonSeed(state.prestige.crunches, p.n);
+-  const spot = phenomenonSpot(id, p.slot);
++  const spot = phenomenonSpot(id, p.slot, sceneEra);
+   // Siempre finito y dentro de su vida: un reloj raro no rompe la escena.
+   const raw = state.stats.playTimeSeconds - p.appearedAt;
+   const elapsed = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), PHENOMENON.visibleSeconds) : 0;
+@@ -70,8 +70,9 @@ function sceneOf(state: GameState, p: ActivePhenomenon): ScenePhenomenon {
+  * anterior) y nunca en el prólogo; uno de una era posterior es invisible y tampoco se puede cazar.
+  */
+ export function scenePhenomena(state: GameState, sceneEra?: EraId): readonly ScenePhenomenon[] {
+-  const list = sceneActivePhenomena(state, sceneEra);
+-  return list.length === 0 ? NO_PHENOMENA : list.map((p) => sceneOf(state, p));
++  const era = sceneEra ?? cosmosStage(state).era;
++  const list = sceneActivePhenomena(state, era);
++  return list.length === 0 ? NO_PHENOMENA : list.map((p) => sceneOf(state, p, era));
+ }
+ 
+ const NO_PHENOMENA: readonly ScenePhenomenon[] = [];
+diff --git a/src/visuals/scene-layers.ts b/src/visuals/scene-layers.ts
+index b5af886..5fdc4a2 100644
+--- a/src/visuals/scene-layers.ts
++++ b/src/visuals/scene-layers.ts
+@@ -46,6 +46,10 @@ export type LayerKind =
+   | 'jupiter'
+   | 'radioGrains'
+   | 'iceBelt'
++  // Planetaria
++  | 'cracks'
++  | 'moon'
++  | 'craters'
+   // Eras nuevas: los ×2 refuerzan el rasgo de su generador (ver `slot`).
+   | 'boost';
+ 
+@@ -80,6 +84,9 @@ export const LAYER_KINDS: readonly LayerKind[] = [
+   'jupiter',
+   'radioGrains',
+   'iceBelt',
++  'cracks',
++  'moon',
++  'craters',
+   'boost',
+ ];
+ 
+@@ -148,6 +155,9 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
+   ironCatastrophe: { kind: 'boost', era: 'planet', cap: 1, slot: 1 },
+   graniteRoots: { kind: 'boost', era: 'planet', cap: 1, slot: 2 },
+   outgassing: { kind: 'boost', era: 'planet', cap: 1, slot: 3 },
++  plateTectonics: { kind: 'cracks', era: 'planet', cap: 1 },
++  theia: { kind: 'moon', era: 'planet', cap: 1 },
++  lateBombardment: { kind: 'craters', era: 'planet', cap: 25 },
+   waterCycle: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 0 },
+   mineralCatalysis: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 1 },
+   ribozymes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 2 },

@@ -1,0 +1,1317 @@
+diff --git a/src/visuals/cosmos-canvas.tsx b/src/visuals/cosmos-canvas.tsx
+index 24fc531..1bd85db 100644
+--- a/src/visuals/cosmos-canvas.tsx
++++ b/src/visuals/cosmos-canvas.tsx
+@@ -10,6 +10,7 @@ import { createAutoMeasure, stepAutoMeasure, type AutoMeasure } from './auto-qua
+ import {
+   commitPicture,
+   createCosmosRenderer,
++  drewDeep,
+   disposeRenderer,
+   renderCosmos,
+   type CosmosRenderer,
+@@ -124,7 +125,7 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
+           state.auto,
+           timestamp - state.lastDrawn,
+           !input.prologue && !input.dimmed && state.renderer.seq === null,
+-          false,
++          drewDeep(state.renderer),
+         );
+         if (p95 !== null) scheduleOnRN(applyAutoMeasure, p95);
+       }
+diff --git a/src/visuals/cosmos/deep-shader.ts b/src/visuals/cosmos/deep-shader.ts
+new file mode 100644
+index 0000000..9aa0b80
+--- /dev/null
++++ b/src/visuals/cosmos/deep-shader.ts
+@@ -0,0 +1,110 @@
++import { SKSL_COMMON, SKSL_UNIFORMS } from './scene-common';
++import { CLEAR_OLD_SCENE, LAYER_TIME_PERIOD, PHEN_LANES, cycles } from './scene-uniforms';
++
++/** Radianes por segundo de un ciclo por período del reloj de las capas (ver `tw`). */
++export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
++
++/**
++ * El programa de las eras nuevas (galáctica, solar, planetaria, Tierra viva): los mismos uniformes que
++ * `COSMOS_SKSL` más el bloque deep (`DEEP_UNIFORM_ORDER`). Dibuja en su propia superficie, con el píxel
++ * de la calidad gráfica: `deepA.x` convierte el píxel de la superficie a celdas de mundo (las de 4 dp
++ * en que el renderer escribe todas las posiciones).
++ *
++ * Todo lo que se mueve usa `tw(m)`: m vueltas enteras por período del reloj (`deepA.y`, que da la
++ * vuelta cada `LAYER_TIME_PERIOD` s), así la vuelta no salta.
++ *
++ * Mientras una era no tiene su escena, se dibuja la interina: la nebulosa tenue con un núcleo, el polvo
++ * dorado y los destellos de kilonova (el aspecto de la vieja escena 3).
++ */
++export const DEEP_SKSL = `${SKSL_UNIFORMS}uniform float4 deepA;
++uniform float4 deepB;
++uniform float4 featA;
++uniform float4 boostA;
++uniform float4 boostP;
++uniform float4 mechA;
++uniform float4 featB;
++uniform float4 boostB;
++uniform float4 mechB;
++${SKSL_COMMON}
++// Ángulo de m vueltas por período del reloj de las capas.
++float tw(float m) {
++  return deepA.y * ${DEEP_TURN.toFixed(7)} * m;
++}
++
++// Capa kilonovaFlashes (galáctica): un destello lejano, un halo y un anillo que se apagan.
++float kiloLight(float2 p, float4 e) {
++  if (e.w <= 0.0) return 0.0;
++  float d = length(p - e.xy);
++  float x = (d - (3.0 + 26.0 * e.z)) / 1.3;
++  return e.w * (0.7 * exp(-d * d / (14.0 + 60.0 * e.z)) + 0.45 * exp(-x * x));
++}
++
++// Capa goldDust (galáctica): el anillo de polvo del disco brilla dorado, girando.
++float goldLight(float2 p) {
++  float2 d = p - center;
++  float x = (length(float2(d.x, d.y / 0.27)) - 18.0) / 8.0;
++  float swirl = 0.7 + 0.3 * sin(atan(d.y, d.x + 0.0001) * 3.0 - layerB.y * ${cycles(115)});
++  return layerB.w * 0.1 * exp(-x * x) * swirl;
++}
++
++// Escena interina: la nebulosa tenue con un núcleo.
++float interimField(float2 cell) {
++  float r = length(cell + 0.5 - center) / width;
++  return nebula(cell, phase) * 0.45 + max(0.0, 0.5 - r * 2.2);
++}
++
++// El fondo de la escena id en la celda de mundo cell0 (puede tener fracción).
++float deepValue(float id, float f, float2 cell0) {
++  float2 cell = cell0;
++  if (crunchA.x > 0.0 || crunchA.y > 0.0) cell = crunchWarp(cell0);
++  float ring = fxA.z > 0.0 ? coolingRing(cell0) : 0.0;
++  float v = interimField(cell);
++  v = v * (1.0 - crunch * 0.6) + heat * 0.12 + glow;
++  if (abs(id - layerB.x) < 0.5) {
++    float g = kiloLight(cell + 0.5, pulseA) + kiloLight(cell + 0.5, pulseB);
++    if (layerB.w > 0.0) g += goldLight(cell + 0.5);
++    v += g * (1.0 - crunch);
++  }
++  float phenDark = 1.0;
++  float phenGlow = 0.0;
++  for (int i = 0; i < ${PHEN_LANES}; ++i) {
++    float4 a = phenA[i];
++    float4 b = phenB[i];
++    if ((a.z > 0.0 || a.w > 0.0) && abs(id - b.x) < 0.5) {
++      phenDark *= phenShade(cell + 0.5, a, b);
++      phenGlow += phenLight(cell + 0.5, a, b);
++    }
++  }
++  v *= phenDark;
++  v += phenGlow * (1.0 - crunch);
++  float sun = fxB.w > 0.0 ? fxB.w * max(0.0, 0.5 - length(cell + 0.5 - fxB.yz) / width * 1.7) : 0.0;
++  v = v * (1.0 - fxA.w) + fxA.x + ring + sun;
++  if (crunchA.w > 0.0) v += crunchCore(cell0 + 0.5);
++  if (diskA.x > 0.0) v *= 1.0 - 0.4 * diskA.x * min(1.0, length(cell + 0.5 - center) / width * 1.6);
++  if (diskA.x > 0.0 || diskA.y > 0.0 || diskA.w > 0.0) v += diskLight(cell + 0.5);
++  return clamp(v, 0.0, 0.999);
++}
++
++half4 main(float2 coord) {
++  float2 px = floor(coord);
++  float threshold = bayer2(0.5 * px) * 0.25 + bayer2(px) + 0.03125;
++  bool old = dissolve < 1.0 && threshold >= dissolve;
++  // Disolución entre programas: la escena vieja ya está dibujada debajo con el suyo.
++  if (old && fromScene < ${CLEAR_OLD_SCENE + 0.5}) return half4(0.0);
++  // La celda de mundo de este píxel (con el temblor del crunch, en celdas de mundo).
++  float2 cell = (px + 0.5) * deepA.x - 0.5 - bangB;
++  float v = old ? deepValue(fromScene, fromFog, cell) : deepValue(scene, fog, cell);
++  float scaled = v * 5.99;
++  float level = floor(scaled);
++  if (fract(scaled) > threshold) level += 1.0;
++  level = min(level, 5.0);
++  float3 color = old ? fromPalette[0] : palette[0];
++  for (int i = 1; i < 6; ++i) {
++    if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
++  }
++  if (crunchA.z > 0.0) {
++    color = mix(color, float3(1.0, 0.28, 0.14) * (0.2 + 0.8 * level / 5.0), crunchA.z * 0.45);
++  }
++  return half4(half3(color), 1.0);
++}
++`;
+diff --git a/src/visuals/cosmos/renderer.ts b/src/visuals/cosmos/renderer.ts
+index e57bda2..0def8d4 100644
+--- a/src/visuals/cosmos/renderer.ts
++++ b/src/visuals/cosmos/renderer.ts
+@@ -150,9 +150,15 @@ import {
+   type PhenomenonTrack,
+ } from './layers/phenomenon';
+ import { PHENOMENON_KIND } from '../phenomenon-spot';
++import { DEEP_SKSL } from './deep-shader';
+ import {
+   BANG_UNIFORM_AT,
++  CLEAR_OLD_SCENE,
+   COSMOS_SKSL,
++  DEEP_A_AT,
++  DEEP_UNIFORM_COUNT,
++  LAYER_TIME_PERIOD,
++  isDeepScene,
+   CRUNCH_UNIFORM_AT,
+   FRONT_UNIFORM_AT,
+   DISK_UNIFORM_AT,
+@@ -163,6 +169,10 @@ import {
+   SCENE_IDS,
+   UNIFORM_COUNT,
+ } from './scene-shader';
++/** Qué imagen del fondo se dibuja: ninguna, la del programa clásico o la del de las eras nuevas. */
++const BG_NONE = -1;
++const BG_CLASSIC = 0;
++const BG_DEEP = 1;
+ import {
+   FOG_WINDOW_SECONDS,
+   HITSTOP_SECONDS,
+@@ -302,6 +312,26 @@ export interface ActiveSequence {
+ 
+ export interface CosmosRenderer {
+   effect: SkRuntimeEffect;
++  /** Programa de las eras nuevas: se compila la primera vez que hace falta (ver `ensureDeep`). */
++  deepEffect: SkRuntimeEffect | null;
++  /** Uniformes del programa deep: los comunes (copiados de `uniforms`) más el bloque deep. */
++  deepUniforms: number[];
++  deepSurface: SkSurface | null;
++  deepCanvas: SkCanvas | null;
++  deepWidth: number;
++  deepHeight: number;
++  /** Píxel (dp) del programa deep, según la calidad gráfica; el clásico usa `cell`. */
++  deepCell: number;
++  deepImage: SkImage | null;
++  /** Imagen del fondo de arriba y la de abajo (disolución entre programas): `BG_*`. */
++  bgTop: number;
++  bgUnder: number;
++  /** Tamaño de la vista en dp (para la superficie deep). */
++  viewWidth: number;
++  viewHeight: number;
++  clearColor: SkColor;
++  /** Paleta guardada mientras se dibuja la escena vieja de una disolución entre programas. */
++  paletteSave: number[];
+   recorder: SkPictureRecorder;
+   shaderPaint: SkPaint;
+   pointPaint: SkPaint;
+@@ -453,8 +483,24 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
+   pointPaint.setStrokeCap(StrokeCap.Square);
+   const dimPaint = Skia.Paint();
+   dimPaint.setColor(Skia.Color(`rgba(0, 0, 0, ${DIM_ALPHA})`));
++  const deepUniforms: number[] = [];
++  for (let i = 0; i < DEEP_UNIFORM_COUNT; i++) deepUniforms.push(0);
+   return {
+     effect,
++    deepEffect: null,
++    deepUniforms,
++    deepSurface: null,
++    deepCanvas: null,
++    deepWidth: 0,
++    deepHeight: 0,
++    deepCell: 4,
++    deepImage: null,
++    bgTop: BG_CLASSIC,
++    bgUnder: BG_NONE,
++    viewWidth: 0,
++    viewHeight: 0,
++    clearColor: Skia.Color('transparent'),
++    paletteSave: new Array<number>(18).fill(0),
+     recorder: Skia.PictureRecorder(),
+     shaderPaint: Skia.Paint(),
+     pointPaint,
+@@ -540,6 +586,10 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
+ function ensureSurface(r: CosmosRenderer, config: SceneConfig, layout: CosmosLayout): void {
+   'worklet';
+   const cell = Math.max(1, Math.round(config.pixelDp * layout.density)) / layout.density;
++  const deepDp = config.deepPixelDp ?? config.pixelDp;
++  r.deepCell = Math.max(1, Math.round(deepDp * layout.density)) / layout.density;
++  r.viewWidth = layout.width;
++  r.viewHeight = layout.height;
+   const lowWidth = Math.ceil(layout.width / cell);
+   const lowHeight = Math.ceil(layout.height / cell);
+   if (r.surface && r.lowWidth === lowWidth && r.lowHeight === lowHeight && r.cell === cell) return;
+@@ -1128,6 +1178,143 @@ function isQuiet(coolingMs: number, darkMs: number): boolean {
+   );
+ }
+ 
++/** Compila el programa de las eras nuevas si todavía no está. */
++function ensureDeep(r: CosmosRenderer): SkRuntimeEffect {
++  'worklet';
++  if (r.deepEffect === null) {
++    const effect = Skia.RuntimeEffect.Make(DEEP_SKSL);
++    if (effect === null) throw new Error('deep SkSL failed to compile');
++    r.deepEffect = effect;
++  }
++  return r.deepEffect;
++}
++
++function ensureDeepSurface(r: CosmosRenderer): void {
++  'worklet';
++  const w = Math.ceil(r.viewWidth / r.deepCell);
++  const h = Math.ceil(r.viewHeight / r.deepCell);
++  if (r.deepSurface && r.deepWidth === w && r.deepHeight === h) return;
++  r.deepSurface?.dispose();
++  r.deepSurface = Skia.Surface.MakeOffscreen(w, h);
++  if (!r.deepSurface) throw new Error('Skia.Surface.MakeOffscreen returned null');
++  r.deepCanvas = r.deepSurface.getCanvas();
++  r.deepWidth = w;
++  r.deepHeight = h;
++}
++
++/** El bloque deep: la escala del píxel y el reloj que da la vuelta. */
++function fillDeepUniforms(r: CosmosRenderer, d: number[]): void {
++  'worklet';
++  for (let i = UNIFORM_COUNT; i < DEEP_UNIFORM_COUNT; i++) d[i] = 0;
++  d[DEEP_A_AT] = r.deepCell / r.cell;
++  d[DEEP_A_AT + 1] = r.clock.time % LAYER_TIME_PERIOD;
++}
++
++/** Dibuja `u` con el programa clásico; con `clear`, sobre la superficie vacía (celdas transparentes). */
++function paintClassic(r: CosmosRenderer, u: number[], clear: boolean): void {
++  'worklet';
++  const shader = r.effect.makeShader(u);
++  r.shaderPaint.setShader(shader);
++  if (clear) r.surfaceCanvas!.clear(r.clearColor);
++  r.surfaceCanvas!.drawPaint(r.shaderPaint);
++  r.shaderPaint.setShader(null);
++  shader.dispose();
++  r.surface!.flush();
++  const previous = r.image;
++  r.image = r.surface!.makeImageSnapshot();
++  // La picture anterior guarda su propia referencia: soltar la nuestra es seguro.
++  previous?.dispose();
++}
++
++/** Dibuja `u` (más el bloque deep) con el programa de las eras nuevas, en su superficie. */
++function paintDeep(r: CosmosRenderer, u: number[], clear: boolean): void {
++  'worklet';
++  const effect = ensureDeep(r);
++  ensureDeepSurface(r);
++  const d = r.deepUniforms;
++  for (let i = 0; i < UNIFORM_COUNT; i++) d[i] = u[i];
++  fillDeepUniforms(r, d);
++  const shader = effect.makeShader(d);
++  r.shaderPaint.setShader(shader);
++  if (clear) r.deepCanvas!.clear(r.clearColor);
++  r.deepCanvas!.drawPaint(r.shaderPaint);
++  r.shaderPaint.setShader(null);
++  shader.dispose();
++  r.deepSurface!.flush();
++  const previous = r.deepImage;
++  r.deepImage = r.deepSurface!.makeImageSnapshot();
++  previous?.dispose();
++}
++
++function paintScene(r: CosmosRenderer, u: number[], clear: boolean): number {
++  'worklet';
++  if (isDeepScene(u[6])) {
++    paintDeep(r, u, clear);
++    return BG_DEEP;
++  }
++  paintClassic(r, u, clear);
++  return BG_CLASSIC;
++}
++
++/**
++ * Dibuja el fondo. Una disolución entre escenas del mismo programa la resuelve el shader; entre
++ * programas, la escena vieja se dibuja entera con el suyo (abajo) y la nueva con el suyo encima, con
++ * las celdas viejas transparentes (`CLEAR_OLD_SCENE`).
++ */
++function paintBackground(r: CosmosRenderer, u: number[]): void {
++  'worklet';
++  const to = u[6];
++  const from = u[8];
++  const crossing = u[10] < 1 && u[FRONT_UNIFORM_AT] <= 0 && isDeepScene(to) !== isDeepScene(from);
++  if (!crossing) {
++    r.bgTop = paintScene(r, u, false);
++    r.bgUnder = BG_NONE;
++    return;
++  }
++  const fog = u[7];
++  const dissolve = u[10];
++  const s = r.paletteSave;
++  for (let i = 0; i < 18; i++) {
++    s[i] = u[12 + i];
++    u[12 + i] = u[30 + i];
++  }
++  u[6] = from;
++  u[7] = u[9];
++  u[10] = 1;
++  r.bgUnder = paintScene(r, u, false);
++  for (let i = 0; i < 18; i++) u[12 + i] = s[i];
++  u[6] = to;
++  u[7] = fog;
++  u[10] = dissolve;
++  u[8] = CLEAR_OLD_SCENE;
++  r.bgTop = paintScene(r, u, true);
++  u[8] = from;
++}
++
++/** Estira una imagen del fondo (la de `which`) a la vista, sin suavizar. */
++function drawBackdrop(r: CosmosRenderer, canvas: SkCanvas, which: number): void {
++  'worklet';
++  const deep = which === BG_DEEP;
++  const image = deep ? r.deepImage : r.image;
++  if (image === null) return;
++  const w = deep ? r.deepWidth : r.lowWidth;
++  const h = deep ? r.deepHeight : r.lowHeight;
++  const cell = deep ? r.deepCell : r.cell;
++  canvas.drawImageRectOptions(
++    image,
++    { x: 0, y: 0, width: w, height: h },
++    { x: 0, y: 0, width: w * cell, height: h * cell },
++    FilterMode.Nearest,
++    MipmapMode.None,
++  );
++}
++
++/** El último fondo dibujado usó el programa de las eras nuevas (para la medición automática). */
++export function drewDeep(r: CosmosRenderer): boolean {
++  'worklet';
++  return r.bgTop === BG_DEEP || r.bgUnder === BG_DEEP;
++}
++
+ function renderBackground(
+   r: CosmosRenderer,
+   scene: SceneInput,
+@@ -1232,16 +1419,7 @@ function renderBackground(
+     r.livePhens,
+   );
+   fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, cast, scene.reduceMotion, layerKeep);
+-  const shader = r.effect.makeShader(u);
+-  r.shaderPaint.setShader(shader);
+-  r.surfaceCanvas!.drawPaint(r.shaderPaint);
+-  r.shaderPaint.setShader(null);
+-  shader.dispose();
+-  r.surface!.flush();
+-  const previous = r.image;
+-  r.image = r.surface!.makeImageSnapshot();
+-  // La picture anterior guarda su propia referencia: soltar la nuestra es seguro.
+-  previous?.dispose();
++  paintBackground(r, u);
+ }
+ 
+ function starAlpha(stage: Stage, fog: number): number {
+@@ -1679,6 +1857,16 @@ export function renderCosmos(
+     for (const id in r.layerAt) if (r.layerAt[id] === Infinity) r.layerAt[id] = r.clock.time;
+   }
+   const cast = r.frozen ? r.frozen.actors : actors;
++  // El programa de las eras nuevas se compila de antemano en la estelar, en un cuadro tranquilo (sin
++  // secuencia ni disolución): así la primera escena galáctica no espera la compilación.
++  if (
++    r.deepEffect === null &&
++    SCENE_IDS[scene.era] >= SCENE_IDS.stellar &&
++    r.seq === null &&
++    r.clock.dissolve >= 1
++  ) {
++    ensureDeep(r);
++  }
+   if (r.drawnEra !== scene.era) {
+     if (r.drawnEra !== null && now < r.dissolveUntil) {
+       startDissolve(r.clock, r.drawnEra, r.clock.fog);
+@@ -1794,13 +1982,8 @@ export function renderCosmos(
+ 
+   const t = r.clock.time;
+   const canvas = r.recorder.beginRecording();
+-  canvas.drawImageRectOptions(
+-    r.image!,
+-    { x: 0, y: 0, width: r.lowWidth, height: r.lowHeight },
+-    { x: 0, y: 0, width: r.lowWidth * r.cell, height: r.lowHeight * r.cell },
+-    FilterMode.Nearest,
+-    MipmapMode.None,
+-  );
++  if (r.bgUnder !== BG_NONE) drawBackdrop(r, canvas, r.bgUnder);
++  drawBackdrop(r, canvas, r.bgTop);
+   if (input.dimmed) {
+     canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
+   }
+@@ -1904,6 +2087,13 @@ export function disposeRenderer(r: CosmosRenderer): void {
+   'worklet';
+   r.image?.dispose();
+   r.surface?.dispose();
++  r.deepImage?.dispose();
++  r.deepSurface?.dispose();
++  r.deepEffect?.dispose();
++  r.deepImage = null;
++  r.deepSurface = null;
++  r.deepCanvas = null;
++  r.deepEffect = null;
+   r.shaderPaint?.dispose();
+   r.pointPaint?.dispose();
+   r.dimPaint?.dispose();
+diff --git a/src/visuals/cosmos/scene-common.ts b/src/visuals/cosmos/scene-common.ts
+new file mode 100644
+index 0000000..7e99627
+--- /dev/null
++++ b/src/visuals/cosmos/scene-common.ts
+@@ -0,0 +1,221 @@
++import { IDENTITY_LIGHTS, PHEN_LANES } from './scene-uniforms';
++
++/**
++ * Lo que comparten los dos programas del cosmos (`COSMOS_SKSL` y `DEEP_SKSL`): los uniformes, en el
++ * orden de `UNIFORM_ORDER`, y las funciones que usan los dos (tramado, transiciones, fenómenos, Big
++ * Crunch). Cada programa los antepone a lo suyo.
++ */
++export const SKSL_UNIFORMS = `
++uniform float width;
++uniform float2 center;
++uniform float phase;
++uniform float heat;
++uniform float crunch;
++uniform float scene;
++uniform float fog;
++uniform float fromScene;
++uniform float fromFog;
++uniform float dissolve;
++uniform float glow;
++uniform float3 palette[6];
++uniform float3 fromPalette[6];
++uniform float4 layerA;
++uniform float4 layerB;
++uniform float4 pulseA;
++uniform float4 pulseB;
++uniform float4 phenA[${PHEN_LANES}];
++uniform float4 phenB[${PHEN_LANES}];
++uniform float4 idA;
++uniform float4 idB;
++uniform float4 idC;
++uniform float3 idLights[${IDENTITY_LIGHTS}];
++uniform float4 fxA;
++uniform float4 fxB;
++uniform float4 webEdges[12];
++uniform float3 webLit[9];
++uniform float2 webA;
++uniform float4 diskA;
++uniform float4 bangA;
++uniform float2 bangB;
++uniform float4 crunchA;
++uniform float front;
++`;
++
++export const SKSL_COMMON = `
++float bayer2(float2 p) {
++  p = floor(p);
++  return fract(p.x * 0.5 + p.y * p.y * 0.75);
++}
++
++float nebula(float2 cell, float p) {
++  float n = sin(cell.x * 0.09 + p * 0.3)
++    + sin(cell.y * 0.12 - p * 0.2 + sin(cell.x * 0.05) * 2.0)
++    + sin((cell.x + cell.y) * 0.06 + p * 0.16);
++  float v = (n + 3.0) / 6.0;
++  return v * v;
++}
++
++// Onda de un golpe de cooling: un anillo que se expande desde el impacto.
++float coolingRing(float2 cell) {
++  float x = (length(cell + 0.5 - fxB.yz) / width - fxA.y) / 0.07;
++  return fxA.z * exp(-x * x);
++}
++
++// Luz de la transición disk en la celda p: el zoom enciende el centro, el anillo de polvo es una
++// elipse que gira, y la brasa es un resplandor que se enfría.
++float diskLight(float2 p) {
++  float2 d = p - center;
++  float r = length(d) / width;
++  float g = diskA.x * max(0.0, 0.45 - r * 1.5);
++  if (diskA.y > 0.0) {
++    float q = length(float2(d.x, d.y / 0.27)) / width;
++    float x = (q - diskA.z) / 0.07;
++    float swirl = 0.65 + 0.35 * sin(atan(d.y, d.x + 0.0001) * 3.0 - phase * 2.0);
++    g += diskA.y * exp(-x * x) * swirl;
++  }
++  g += diskA.w * 0.3 * max(0.0, 1.0 - r * 1.4);
++  return g;
++}
++
++float hash21(float2 p) {
++  return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
++}
++
++// Punto (x, y) de 0..1 de la zona del cosmos, en celdas.
++float2 zoneAt(float2 q) {
++  return float2(width * q.x, center.y + (q.y - 0.5) * idB.y);
++}
++
++// Fenómeno (frente 1): una zona del propio fondo que respira y brilla, y estalla al cazarlo. b.y
++// elige el tipo: 0 burbuja de espuma, 1 destello de fusión, 2 nube que colapsa. Sin bucles ni enteros: cada carril le pasa sus dos float4.
++// Cada tipo tiene su silueta y su movimiento: la burbuja un anillo que late (PHEN_GAIN_RING, solo ella),
++// la fusión dos núcleos que chocan y destellan en estrella y la nube dos brazos en espiral.
++// Para afinar en el celular: ganancias de luz (PHEN_GAIN_*), ritmos (PHEN_*_RATE), tamaños por tipo
++// (PHEN_SCALE_*) y el foso oscuro que recorta al fenómeno contra el fondo (fuerza por tipo, borde
++// parejo hasta INNER y suave hasta REACH, ambos en radios). El fondo se recorta a 0.999: el contraste
++// sale de foso oscuro más luz.
++const float PHEN_GAIN_RING = 1.4;
++const float PHEN_RING_WIDTH = 0.9;
++const float PHEN_GAIN_VEIL = 0.3;
++const float PHEN_GAIN_SPARK = 1.8;
++const float PHEN_GAIN_HALO = 0.6;
++const float PHEN_GAIN_SWIRL = 1.0;
++const float PHEN_GAIN_RAYS = 1.6;
++const float PHEN_FUSION_RATE = 2.2;
++const float PHEN_CLOUD_RATE = 3.5;
++const float PHEN_GAIN_CORE = 1.0;
++const float PHEN_MOAT_QUANTUM = 0.6;
++const float PHEN_MOAT_OTHER = 0.75;
++const float PHEN_MOAT_INNER = 0.5;
++const float PHEN_MOAT_REACH = 1.6;
++const float PHEN_SCALE_FUSION = 1.5;
++const float PHEN_SCALE_CLOUD = 1.6;
++const float PHEN_BREATH_BASE = 0.8;
++const float PHEN_BREATH_AMP = 0.2;
++// Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
++float phenRadius(float4 b) {
++  float scale = b.y < 0.5 ? 1.0 : (b.y < 1.5 ? PHEN_SCALE_FUSION : PHEN_SCALE_CLOUD);
++  return max(b.z, 1.0) * scale;
++}
++float phenLight(float2 p, float4 a, float4 b) {
++  float2 d = p - a.xy;
++  float r = phenRadius(b);
++  float dist = length(d);
++  // El estallido usa el radio base (sin escalar por tipo): con la escala de la nube ocuparía media
++  // pantalla.
++  float rb = max(b.z, 1.0);
++  // Corte temprano: lo vivo llega a menos de 2 r (rayos de la fusión 1,3 r, cuerpo de la nube 1,1 r),
++  // el anillo del estallido a 4 rb, y sus colas son despreciables 12 celdas después.
++  if (dist > max(r * 2.0, rb * 4.0) + 12.0) {
++    return 0.0;
++  }
++  float t = b.w;
++  float breath = PHEN_BREATH_BASE + PHEN_BREATH_AMP * sin(t * 4.0);
++  float g = 0.0;
++  if (a.z <= 0.0) {
++    // Solo el estallido: no hace falta calcular el brillo vivo.
++    g = 0.0;
++  } else {
++    if (b.y < 0.5) {
++      // Burbuja: un anillo fino que late y un velo adentro.
++      float xr = (dist - r * breath) / PHEN_RING_WIDTH;
++      g = PHEN_GAIN_RING * exp(-xr * xr) + PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
++    } else if (b.y < 1.5) {
++      // Fusión: dos núcleos que giran, caen uno sobre el otro y destellan en una estrella de cuatro puntas.
++      float apart = abs(cos(t * PHEN_FUSION_RATE));
++      float flash = smoothstep(0.25, 0.85, 1.0 - apart);
++      float a = t * 1.7;
++      float2 o = float2(cos(a), sin(a)) * r * 0.7 * apart;
++      float2 s1 = d - o;
++      float2 s2 = d + o;
++      g = PHEN_GAIN_SPARK * (exp(-dot(s1, s1) / 10.0) + exp(-dot(s2, s2) / 10.0));
++      float2 q = abs(d);
++      float reach = r * (0.3 + 1.0 * flash);
++      float rays = max(0.0, 1.0 - q.x / reach) * exp(-q.y * q.y / 4.0)
++        + max(0.0, 1.0 - q.y / reach) * exp(-q.x * q.x / 4.0);
++      g += PHEN_GAIN_RAYS * flash * rays + PHEN_GAIN_HALO * flash * exp(-dist * dist / (r * r * 0.12));
++    } else {
++      // Nube: dos brazos de gas en espiral, con huecos oscuros, que giran y caen hacia un núcleo chico.
++      float ang = atan(d.y, d.x + 0.0001);
++      float turn = ang * 2.0 + 4.2 * log(dist / r + 0.12) + t * PHEN_CLOUD_RATE;
++      float arms = smoothstep(0.1, 0.85, 0.5 + 0.5 * cos(turn));
++      float body = 1.0 - smoothstep(r * 0.45, r * 1.1, dist);
++      g = PHEN_GAIN_SWIRL * arms * body + PHEN_GAIN_CORE * exp(-dist * dist / (r * r * 0.02));
++    }
++  }
++  float glowV = a.z * g;
++  // Estallido: un anillo que se expande y un destello que se apaga.
++  float burst = 0.0;
++  if (a.w > 0.0) {
++    float k = 1.0 - a.w;
++    float x = (dist - rb * (1.0 + 3.0 * k)) / (1.5 + 2.0 * k);
++    burst = a.w * (0.9 * exp(-x * x) + 0.8 * a.w * exp(-dist * dist / (rb * rb)));
++  }
++  return glowV + burst;
++}
++
++// Foso oscuro de los tres tipos: el fondo se recorta a 0.999 y sumar luz sola no se ve, así que un
++// disco más oscuro (parejo hasta INNER radios, suave hasta REACH) separa al fenómeno del fondo. Más
++// fuerte en la burbuja cuántica, cuyo campo ya llega al tope. 1.0 es "sin cambio": sin vida visible
++// (el estallido no oscurece) o fuera del foso.
++float phenShade(float2 p, float4 a, float4 b) {
++  if (a.z <= 0.0) {
++    return 1.0;
++  }
++  float r = phenRadius(b);
++  float dist = length(p - a.xy);
++  float depth = b.y < 0.5 ? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER;
++  float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);
++  return 1.0 - depth * a.z * edge;
++}
++
++// 0 sobre un fenómeno, 1 lejos: las mejoras nunca lo tiñen.
++float clearOfPhenomena(float2 p) {
++  float k = 1.0;
++  for (int i = 0; i < ${PHEN_LANES}; ++i) {
++    float4 a = phenA[i];
++    float4 b = phenB[i];
++    if (a.z > 0.0) k *= phenShade(p, a, b);
++  }
++  return smoothstep(0.55, 0.95, k);
++}
++
++// Big Crunch: el punto de la escena que se ve en la celda p es uno girado y más lejano al centro (más giro
++// cerca del centro), así todo parece caer en espiral hacia él.
++float2 crunchWarp(float2 p) {
++  float2 d = p + 0.5 - center;
++  float rr = length(d) / width;
++  float ang = crunchA.x * (1.0 + 1.5 * max(0.0, 1.0 - rr));
++  float cs = cos(ang);
++  float sn = sin(ang);
++  float2 q = float2(d.x * cs + d.y * sn, d.y * cs - d.x * sn);
++  return center + q * (1.0 + crunchA.y) - 0.5;
++}
++
++// Big Crunch: la luz que se concentra en el centro; cuanto más avanza, más chica y más brillante.
++float crunchCore(float2 p) {
++  float2 d = p - center;
++  float s = width * (0.3 - 0.26 * crunchA.w);
++  return crunchA.w * 1.1 * exp(-dot(d, d) / (s * s));
++}
++`;
+diff --git a/src/visuals/cosmos/scene-shader.ts b/src/visuals/cosmos/scene-shader.ts
+index 9cbc8fc..c3f4b34 100644
+--- a/src/visuals/cosmos/scene-shader.ts
++++ b/src/visuals/cosmos/scene-shader.ts
+@@ -1,137 +1,18 @@
+-import { PHENOMENON_SLOTS, type EraId } from '@/engine';
++import { SKSL_COMMON, SKSL_UNIFORMS } from './scene-common';
++import {
++  BAND_DX,
++  BAND_DY,
++  CLEAR_OLD_SCENE,
++  IDENTITY_LIGHTS,
++  LAYER_TIME_PERIOD,
++  PHEN_LANES,
++  cycles,
++} from './scene-uniforms';
++
++export * from './scene-uniforms';
+ 
+ /**
+- * Escena de cada era en el shader. Provisorio: las cuatro últimas comparten la 3 (cada una con su
+- * paleta) hasta tener sus escenas propias (parte 2 del frente 5).
+- */
+-export const SCENE_IDS: Readonly<Record<EraId, number>> = {
+-  quantum: 0,
+-  nucleosynthesis: 1,
+-  stellar: 2,
+-  galactic: 3,
+-  solar: 3,
+-  planet: 3,
+-  livingEarth: 3,
+-};
+-
+-/** Aristas, luces de estrellas y floats de la telaraña de `darkAges` (ver `webEdges`, `webLit`, `webA`). */
+-export const WEB_EDGES = 12;
+-export const WEB_LIGHTS = 9;
+-/** Floats de `diskA`, el último bloque de uniformes (la transición `disk`). */
+-export const DISK_UNIFORM_FLOATS = 4;
+-/** Floats de `bangA` y `bangB`, el último bloque (el vacío agrietado, el destello y el temblor del Big Bang). */
+-export const BANG_UNIFORM_FLOATS = 6;
+-/** Floats de `crunchA`, el último bloque (el remolino, el rojo y la luz del Big Crunch). */
+-export const CRUNCH_UNIFORM_FLOATS = 4;
+-/** Floats del bloque de capas por mejora (`layerA`, `layerB`, `pulseA`, `pulseB`: 4 float4). */
+-export const LAYER_UNIFORM_FLOATS = 16;
+-/**
+- * Carriles del fenómeno en el shader: uno vivo por cuadrante y, aparte, uno de estallido por
+- * cuadrante (los primeros `PHENOMENON_SLOTS` son los vivos; los siguientes, los estallidos). Separar
+- * los estallidos deja que uno que dura 0,9 s y un fenómeno nuevo del mismo cuadrante se vean a la vez.
+- */
+-export const PHEN_LANES = PHENOMENON_SLOTS * 2;
+-/** Floats del bloque del fenómeno (`phenA[]`, `phenB[]`): va entre las capas y las transiciones. */
+-export const PHEN_UNIFORM_FLOATS = PHEN_LANES * 8;
+-/** Puntos de luz del bloque de identidad: brasas (nucleosíntesis) o estrellas que encienden el gas (estelar). */
+-export const IDENTITY_LIGHTS = 25;
+-/** Floats del bloque de las mejoras con identidad (`idA`, `idB`, `idC`, `idLights[]`): va después del fenómeno. */
+-export const IDENTITY_UNIFORM_FLOATS = 12 + IDENTITY_LIGHTS * 3;
+-/** Float de `front`, el último uniforme (el frente de onda cuántica a nucleosíntesis de `cooling`). */
+-export const FRONT_UNIFORM_FLOATS = 1;
+-export const UNIFORM_COUNT =
+-  12 +
+-  18 +
+-  18 +
+-  LAYER_UNIFORM_FLOATS +
+-  PHEN_UNIFORM_FLOATS +
+-  IDENTITY_UNIFORM_FLOATS +
+-  8 +
+-  WEB_EDGES * 4 +
+-  WEB_LIGHTS * 3 +
+-  2 +
+-  DISK_UNIFORM_FLOATS +
+-  BANG_UNIFORM_FLOATS +
+-  CRUNCH_UNIFORM_FLOATS +
+-  FRONT_UNIFORM_FLOATS;
+-
+-/**
+- * Las capas usan un reloj que da la vuelta cada `LAYER_TIME_PERIOD` segundos (el tiempo sin límite
+- * hace perder precisión a `sin(dot())` en las GPU móviles). Las frecuencias de los senos son
+- * múltiplos exactos de 2π / período, así que la vuelta no se nota; las de `fract`/`floor` (espuma y
+- * rayos) dividen al período.
+- */
+-export const LAYER_TIME_PERIOD = 1200;
+-/** Frecuencia (rad/s) de `m` ciclos por período, como texto para el SkSL. */
+-const cycles = (m: number): string => ((2 * Math.PI * m) / LAYER_TIME_PERIOD).toFixed(5);
+-
+-/** Dirección de la banda de galaxias (estelar): la comparten el shader y los puntos de la capa. */
+-export const BAND_ANGLE = -0.6;
+-export const BAND_DX = Math.cos(BAND_ANGLE);
+-export const BAND_DY = Math.sin(BAND_ANGLE);
+-
+-/** Los uniformes en orden, para el test que lo verifica contra el SkSL. */
+-export const UNIFORM_ORDER = [
+-  'width',
+-  'center',
+-  'phase',
+-  'heat',
+-  'crunch',
+-  'scene',
+-  'fog',
+-  'fromScene',
+-  'fromFog',
+-  'dissolve',
+-  'glow',
+-  'palette',
+-  'fromPalette',
+-  'layerA',
+-  'layerB',
+-  'pulseA',
+-  'pulseB',
+-  'phenA',
+-  'phenB',
+-  'idA',
+-  'idB',
+-  'idC',
+-  'idLights',
+-  'fxA',
+-  'fxB',
+-  'webEdges',
+-  'webLit',
+-  'webA',
+-  'diskA',
+-  'bangA',
+-  'bangB',
+-  'crunchA',
+-  'front',
+-] as const;
+-
+-/** Índice del primer float de `layerA`: las capas van antes de las transiciones, que se limpian en cada frame. */
+-export const LAYER_UNIFORM_AT = 12 + 18 + 18;
+-/** Índice del primer float de `phenA`: lo escribe el renderer en cada frame (todo en 0, nada). */
+-export const PHEN_UNIFORM_AT = LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS;
+-/** Índice del primer float de `idA`: lo escribe el renderer en cada frame (todo en 0, nada). */
+-export const IDENTITY_UNIFORM_AT = PHEN_UNIFORM_AT + PHEN_UNIFORM_FLOATS;
+-/** Índice del primer float de `fxA` en el arreglo de uniformes. */
+-export const FX_UNIFORM_AT = IDENTITY_UNIFORM_AT + IDENTITY_UNIFORM_FLOATS;
+-/** Índice del primer float de `diskA`. */
+-export const DISK_UNIFORM_AT =
+-  UNIFORM_COUNT -
+-  DISK_UNIFORM_FLOATS -
+-  BANG_UNIFORM_FLOATS -
+-  CRUNCH_UNIFORM_FLOATS -
+-  FRONT_UNIFORM_FLOATS;
+-/** Índice del primer float de `bangA`. */
+-export const BANG_UNIFORM_AT =
+-  UNIFORM_COUNT - BANG_UNIFORM_FLOATS - CRUNCH_UNIFORM_FLOATS - FRONT_UNIFORM_FLOATS;
+-/** Índice del primer float de `crunchA`. */
+-export const CRUNCH_UNIFORM_AT = UNIFORM_COUNT - CRUNCH_UNIFORM_FLOATS - FRONT_UNIFORM_FLOATS;
+-/** Índice de `front`, el último float. */
+-export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
+-
+-/**
+- * Las cuatro escenas del prototipo en SkSL, con tramado Bayer 4×4 sobre 6 niveles de la paleta
++ * Las escenas clásicas (prólogo, cuántica, nucleosíntesis, estelar) en SkSL, con tramado Bayer 4×4 sobre 6 niveles de la paleta
+  * de la era. Cada fragmento es un píxel gordo de la superficie chica. Durante una disolución, las
+  * celdas cuyo umbral Bayer supera el avance siguen mostrando la escena vieja con su paleta.
+  * SkSL no deja indexar un array con un valor calculado: de ahí el bucle para elegir el color.
+@@ -194,60 +75,7 @@ export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
+  * `palette`); el borde es un anillo brillante tramado. El renderer deja `scene` en 0 y `dissolve` en 1
+  * mientras dura. Con `front` en 0 la escena es la de siempre.
+  */
+-export const COSMOS_SKSL = `
+-uniform float width;
+-uniform float2 center;
+-uniform float phase;
+-uniform float heat;
+-uniform float crunch;
+-uniform float scene;
+-uniform float fog;
+-uniform float fromScene;
+-uniform float fromFog;
+-uniform float dissolve;
+-uniform float glow;
+-uniform float3 palette[6];
+-uniform float3 fromPalette[6];
+-uniform float4 layerA;
+-uniform float4 layerB;
+-uniform float4 pulseA;
+-uniform float4 pulseB;
+-uniform float4 phenA[${PHEN_LANES}];
+-uniform float4 phenB[${PHEN_LANES}];
+-uniform float4 idA;
+-uniform float4 idB;
+-uniform float4 idC;
+-uniform float3 idLights[${IDENTITY_LIGHTS}];
+-uniform float4 fxA;
+-uniform float4 fxB;
+-uniform float4 webEdges[12];
+-uniform float3 webLit[9];
+-uniform float2 webA;
+-uniform float4 diskA;
+-uniform float4 bangA;
+-uniform float2 bangB;
+-uniform float4 crunchA;
+-uniform float front;
+-
+-float bayer2(float2 p) {
+-  p = floor(p);
+-  return fract(p.x * 0.5 + p.y * p.y * 0.75);
+-}
+-
+-float nebula(float2 cell, float p) {
+-  float n = sin(cell.x * 0.09 + p * 0.3)
+-    + sin(cell.y * 0.12 - p * 0.2 + sin(cell.x * 0.05) * 2.0)
+-    + sin((cell.x + cell.y) * 0.06 + p * 0.16);
+-  float v = (n + 3.0) / 6.0;
+-  return v * v;
+-}
+-
+-// Onda de un golpe de cooling: un anillo que se expande desde el impacto.
+-float coolingRing(float2 cell) {
+-  float x = (length(cell + 0.5 - fxB.yz) / width - fxA.y) / 0.07;
+-  return fxA.z * exp(-x * x);
+-}
+-
++export const COSMOS_SKSL = `${SKSL_UNIFORMS}${SKSL_COMMON}
+ // Telaraña de darkAges: cuánto ilumina el filamento (arco que crece desde sus nudos) a la celda p.
+ float webGlow(float2 p) {
+   float g = 0.0;
+@@ -288,26 +116,6 @@ float starLight(float2 p) {
+   return s;
+ }
+ 
+-// Luz de la transición disk en la celda p: el zoom enciende el centro, el anillo de polvo es una
+-// elipse que gira, y la brasa es un resplandor que se enfría.
+-float diskLight(float2 p) {
+-  float2 d = p - center;
+-  float r = length(d) / width;
+-  float g = diskA.x * max(0.0, 0.45 - r * 1.5);
+-  if (diskA.y > 0.0) {
+-    float q = length(float2(d.x, d.y / 0.27)) / width;
+-    float x = (q - diskA.z) / 0.07;
+-    float swirl = 0.65 + 0.35 * sin(atan(d.y, d.x + 0.0001) * 3.0 - phase * 2.0);
+-    g += diskA.y * exp(-x * x) * swirl;
+-  }
+-  g += diskA.w * 0.3 * max(0.0, 1.0 - r * 1.4);
+-  return g;
+-}
+-
+-float hash21(float2 p) {
+-  return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+-}
+-
+ // Capa foam (cuántica): burbujas en una grilla de 14 celdas, cada una nace, crece y estalla.
+ float foamLight(float2 p) {
+   float2 g = floor(p / 14.0);
+@@ -383,28 +191,8 @@ float bandLight(float2 p) {
+   return layerA.w * 0.2 * exp(-perp * perp / (w * w)) * body * (0.65 + 0.35 * sin(along * 0.11 + layerB.y * ${cycles(10)}));
+ }
+ 
+-// Capa kilonovaFlashes (planeta): un destello lejano, un halo y un anillo que se apagan.
+-float kiloLight(float2 p, float4 e) {
+-  if (e.w <= 0.0) return 0.0;
+-  float d = length(p - e.xy);
+-  float x = (d - (3.0 + 26.0 * e.z)) / 1.3;
+-  return e.w * (0.7 * exp(-d * d / (14.0 + 60.0 * e.z)) + 0.45 * exp(-x * x));
+-}
+-
+-// Capa goldDust (planeta): el anillo de polvo del disco brilla dorado, girando.
+-float goldLight(float2 p) {
+-  float2 d = p - center;
+-  float x = (length(float2(d.x, d.y / 0.27)) - 18.0) / 8.0;
+-  float swirl = 0.7 + 0.3 * sin(atan(d.y, d.x + 0.0001) * 3.0 - layerB.y * ${cycles(115)});
+-  return layerB.w * 0.1 * exp(-x * x) * swirl;
+-}
+-
+ // Mejoras con identidad (frente 2). Nunca un anillo brillante, una estrella de cuatro puntas ni una
+ // espiral: esas siluetas son de los fenómenos.
+-// Punto (x, y) de 0..1 de la zona del cosmos, en celdas.
+-float2 zoneAt(float2 q) {
+-  return float2(width * q.x, center.y + (q.y - 0.5) * idB.y);
+-}
+ 
+ // Espuma en cascada: la oleada sale de la burbuja cazada y llega en 1,05 s a donde brota el eco.
+ // Detrás del frente los poros quedan abiertos un momento.
+@@ -577,109 +365,6 @@ float identityLight(float id, float2 p, float v) {
+   return v + idA.w;
+ }
+ 
+-// Fenómeno (frente 1): una zona del propio fondo que respira y brilla, y estalla al cazarlo. b.y
+-// elige el tipo: 0 burbuja de espuma, 1 destello de fusión, 2 nube que colapsa. Sin bucles ni enteros: cada carril le pasa sus dos float4.
+-// Cada tipo tiene su silueta y su movimiento: la burbuja un anillo que late (PHEN_GAIN_RING, solo ella),
+-// la fusión dos núcleos que chocan y destellan en estrella y la nube dos brazos en espiral.
+-// Para afinar en el celular: ganancias de luz (PHEN_GAIN_*), ritmos (PHEN_*_RATE), tamaños por tipo
+-// (PHEN_SCALE_*) y el foso oscuro que recorta al fenómeno contra el fondo (fuerza por tipo, borde
+-// parejo hasta INNER y suave hasta REACH, ambos en radios). El fondo se recorta a 0.999: el contraste
+-// sale de foso oscuro más luz.
+-const float PHEN_GAIN_RING = 1.4;
+-const float PHEN_RING_WIDTH = 0.9;
+-const float PHEN_GAIN_VEIL = 0.3;
+-const float PHEN_GAIN_SPARK = 1.8;
+-const float PHEN_GAIN_HALO = 0.6;
+-const float PHEN_GAIN_SWIRL = 1.0;
+-const float PHEN_GAIN_RAYS = 1.6;
+-const float PHEN_FUSION_RATE = 2.2;
+-const float PHEN_CLOUD_RATE = 3.5;
+-const float PHEN_GAIN_CORE = 1.0;
+-const float PHEN_MOAT_QUANTUM = 0.6;
+-const float PHEN_MOAT_OTHER = 0.75;
+-const float PHEN_MOAT_INNER = 0.5;
+-const float PHEN_MOAT_REACH = 1.6;
+-const float PHEN_SCALE_FUSION = 1.5;
+-const float PHEN_SCALE_CLOUD = 1.6;
+-const float PHEN_BREATH_BASE = 0.8;
+-const float PHEN_BREATH_AMP = 0.2;
+-// Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
+-float phenRadius(float4 b) {
+-  float scale = b.y < 0.5 ? 1.0 : (b.y < 1.5 ? PHEN_SCALE_FUSION : PHEN_SCALE_CLOUD);
+-  return max(b.z, 1.0) * scale;
+-}
+-float phenLight(float2 p, float4 a, float4 b) {
+-  float2 d = p - a.xy;
+-  float r = phenRadius(b);
+-  float dist = length(d);
+-  // El estallido usa el radio base (sin escalar por tipo): con la escala de la nube ocuparía media
+-  // pantalla.
+-  float rb = max(b.z, 1.0);
+-  // Corte temprano: lo vivo llega a menos de 2 r (rayos de la fusión 1,3 r, cuerpo de la nube 1,1 r),
+-  // el anillo del estallido a 4 rb, y sus colas son despreciables 12 celdas después.
+-  if (dist > max(r * 2.0, rb * 4.0) + 12.0) {
+-    return 0.0;
+-  }
+-  float t = b.w;
+-  float breath = PHEN_BREATH_BASE + PHEN_BREATH_AMP * sin(t * 4.0);
+-  float g = 0.0;
+-  if (a.z <= 0.0) {
+-    // Solo el estallido: no hace falta calcular el brillo vivo.
+-    g = 0.0;
+-  } else {
+-    if (b.y < 0.5) {
+-      // Burbuja: un anillo fino que late y un velo adentro.
+-      float xr = (dist - r * breath) / PHEN_RING_WIDTH;
+-      g = PHEN_GAIN_RING * exp(-xr * xr) + PHEN_GAIN_VEIL * max(0.0, 1.0 - dist / (r * breath));
+-    } else if (b.y < 1.5) {
+-      // Fusión: dos núcleos que giran, caen uno sobre el otro y destellan en una estrella de cuatro puntas.
+-      float apart = abs(cos(t * PHEN_FUSION_RATE));
+-      float flash = smoothstep(0.25, 0.85, 1.0 - apart);
+-      float a = t * 1.7;
+-      float2 o = float2(cos(a), sin(a)) * r * 0.7 * apart;
+-      float2 s1 = d - o;
+-      float2 s2 = d + o;
+-      g = PHEN_GAIN_SPARK * (exp(-dot(s1, s1) / 10.0) + exp(-dot(s2, s2) / 10.0));
+-      float2 q = abs(d);
+-      float reach = r * (0.3 + 1.0 * flash);
+-      float rays = max(0.0, 1.0 - q.x / reach) * exp(-q.y * q.y / 4.0)
+-        + max(0.0, 1.0 - q.y / reach) * exp(-q.x * q.x / 4.0);
+-      g += PHEN_GAIN_RAYS * flash * rays + PHEN_GAIN_HALO * flash * exp(-dist * dist / (r * r * 0.12));
+-    } else {
+-      // Nube: dos brazos de gas en espiral, con huecos oscuros, que giran y caen hacia un núcleo chico.
+-      float ang = atan(d.y, d.x + 0.0001);
+-      float turn = ang * 2.0 + 4.2 * log(dist / r + 0.12) + t * PHEN_CLOUD_RATE;
+-      float arms = smoothstep(0.1, 0.85, 0.5 + 0.5 * cos(turn));
+-      float body = 1.0 - smoothstep(r * 0.45, r * 1.1, dist);
+-      g = PHEN_GAIN_SWIRL * arms * body + PHEN_GAIN_CORE * exp(-dist * dist / (r * r * 0.02));
+-    }
+-  }
+-  float glowV = a.z * g;
+-  // Estallido: un anillo que se expande y un destello que se apaga.
+-  float burst = 0.0;
+-  if (a.w > 0.0) {
+-    float k = 1.0 - a.w;
+-    float x = (dist - rb * (1.0 + 3.0 * k)) / (1.5 + 2.0 * k);
+-    burst = a.w * (0.9 * exp(-x * x) + 0.8 * a.w * exp(-dist * dist / (rb * rb)));
+-  }
+-  return glowV + burst;
+-}
+-
+-// Foso oscuro de los tres tipos: el fondo se recorta a 0.999 y sumar luz sola no se ve, así que un
+-// disco más oscuro (parejo hasta INNER radios, suave hasta REACH) separa al fenómeno del fondo. Más
+-// fuerte en la burbuja cuántica, cuyo campo ya llega al tope. 1.0 es "sin cambio": sin vida visible
+-// (el estallido no oscurece) o fuera del foso.
+-float phenShade(float2 p, float4 a, float4 b) {
+-  if (a.z <= 0.0) {
+-    return 1.0;
+-  }
+-  float r = phenRadius(b);
+-  float dist = length(p - a.xy);
+-  float depth = b.y < 0.5 ? PHEN_MOAT_QUANTUM : PHEN_MOAT_OTHER;
+-  float edge = 1.0 - smoothstep(r * PHEN_MOAT_INNER, r * PHEN_MOAT_REACH, dist);
+-  return 1.0 - depth * a.z * edge;
+-}
+-
+ // Grietas del vacío del prólogo: los bordes de una red de celdas de Voronoi (18 celdas de lado) brillan
+ // y crecen desde el punto con bangA.x; cada celda nace un poco antes o después. r es la distancia al
+ // punto en anchos.
+@@ -718,27 +403,13 @@ float layerLight(float id, float2 p) {
+   } else if (id < 1.5) {
+     g += layerA.y * 0.06;
+     if (layerB.z > 0.0) g += raysLight(p);
+-  } else if (id < 2.5) {
++  } else {
+     if (layerA.z > 0.0) g += gasLight(p);
+     if (layerA.w > 0.0) g += bandLight(p);
+-  } else {
+-    g += kiloLight(p, pulseA) + kiloLight(p, pulseB);
+-    if (layerB.w > 0.0) g += goldLight(p);
+   }
+   return g;
+ }
+ 
+-// 0 sobre un fenómeno, 1 lejos: las mejoras nunca lo tiñen.
+-float clearOfPhenomena(float2 p) {
+-  float k = 1.0;
+-  for (int i = 0; i < ${PHEN_LANES}; ++i) {
+-    float4 a = phenA[i];
+-    float4 b = phenB[i];
+-    if (a.z > 0.0) k *= phenShade(p, a, b);
+-  }
+-  return smoothstep(0.55, 0.95, k);
+-}
+-
+ // Rampas de los tintes, por nivel de brillo del fondo.
+ float3 carmine(float level) {
+   return level < 1.5 ? float3(0.36, 0.04, 0.2) : (level < 2.5 ? float3(0.64, 0.07, 0.3)
+@@ -779,25 +450,6 @@ float3 identityTint(float id, float3 color, float level, float2 p, float th) {
+   return color;
+ }
+ 
+-// Big Crunch: el punto de la escena que se ve en la celda p es uno girado y más lejano al centro (más giro
+-// cerca del centro), así todo parece caer en espiral hacia él.
+-float2 crunchWarp(float2 p) {
+-  float2 d = p + 0.5 - center;
+-  float rr = length(d) / width;
+-  float ang = crunchA.x * (1.0 + 1.5 * max(0.0, 1.0 - rr));
+-  float cs = cos(ang);
+-  float sn = sin(ang);
+-  float2 q = float2(d.x * cs + d.y * sn, d.y * cs - d.x * sn);
+-  return center + q * (1.0 + crunchA.y) - 0.5;
+-}
+-
+-// Big Crunch: la luz que se concentra en el centro; cuanto más avanza, más chica y más brillante.
+-float crunchCore(float2 p) {
+-  float2 d = p - center;
+-  float s = width * (0.3 - 0.26 * crunchA.w);
+-  return crunchA.w * 1.1 * exp(-dot(d, d) / (s * s));
+-}
+-
+ // Cuántica, la era más ardiente: plasma turbulento de alta frecuencia que hierve, con grano fino y
+ // nervioso, un núcleo casi blanco y destellos cortos que crepitan (bloques de 2 x 2 que saltan unas
+ // seis veces por segundo). Sin estructura: energía pura.
+@@ -871,11 +523,8 @@ float sceneValue(float id, float f, float2 cell0) {
+   } else if (id < 1.5) {
+     float mist = 0.1 + 0.05 * sin(cell.x * 0.4 + cell.y * 0.3 + phase * 0.3);
+     v = furnaceField(cell, phase * 1.0 + ring * 2.5) * f + mist * (1.0 - f);
+-  } else if (id < 2.5) {
+-    v = nebula(cell, phase) * 1.1;
+   } else {
+-    float r = length(cell + 0.5 - center) / width;
+-    v = nebula(cell, phase) * 0.45 + max(0.0, 0.5 - r * 2.2);
++    v = nebula(cell, phase) * 1.1;
+   }
+   // Mejoras con identidad: cambian el propio fondo de su escena, antes del calor y de los fenómenos.
+   if (idA.x + idA.y + idA.z > 0.0 && abs(id - layerB.x) < 0.5) {
+@@ -923,6 +572,8 @@ half4 main(float2 coord) {
+   float2 tc = fxB.x > 0.3 + 0.4 * bayer2(block) ? block : cell;
+   float threshold = bayer2(0.5 * tc) * 0.25 + bayer2(tc) + 0.03125;
+   bool old = dissolve < 1.0 && threshold >= dissolve;
++  // Disolución entre programas: la escena vieja ya está dibujada debajo con el suyo.
++  if (old && fromScene < ${CLEAR_OLD_SCENE + 0.5}) return half4(0.0);
+   float2 shaken = cell - bangB;
+   float eraId = old ? fromScene : scene;
+   float v;
+diff --git a/src/visuals/cosmos/scene-uniforms.ts b/src/visuals/cosmos/scene-uniforms.ts
+new file mode 100644
+index 0000000..b9cc395
+--- /dev/null
++++ b/src/visuals/cosmos/scene-uniforms.ts
+@@ -0,0 +1,184 @@
++import { PHENOMENON_SLOTS, type EraId } from '@/engine';
++
++/**
++ * Escena de cada era en el shader. Las clásicas (0 a 2, y -1 el vacío del prólogo) las dibuja
++ * `COSMOS_SKSL` con píxel de 4 dp; las de las eras nuevas (desde `DEEP_SCENE_MIN`), `DEEP_SKSL`, con el
++ * píxel de la calidad gráfica.
++ */
++export const SCENE_IDS: Readonly<Record<EraId, number>> = {
++  quantum: 0,
++  nucleosynthesis: 1,
++  stellar: 2,
++  galactic: 3,
++  solar: 4,
++  planet: 5,
++  livingEarth: 6,
++};
++
++/** Primera escena del programa de las eras nuevas (`DEEP_SKSL`). */
++export const DEEP_SCENE_MIN = 3;
++
++/** La escena `id` es del programa de las eras nuevas. */
++export function isDeepScene(id: number): boolean {
++  'worklet';
++  return id > DEEP_SCENE_MIN - 0.5;
++}
++
++/**
++ * `fromScene` con este valor: las celdas que todavía muestran la escena vieja salen transparentes. Es
++ * la disolución entre programas: la escena vieja ya se dibujó entera con el suyo, debajo.
++ */
++export const CLEAR_OLD_SCENE = -9;
++
++/** Aristas, luces de estrellas y floats de la telaraña de `darkAges` (ver `webEdges`, `webLit`, `webA`). */
++export const WEB_EDGES = 12;
++export const WEB_LIGHTS = 9;
++/** Floats de `diskA`, el último bloque de uniformes (la transición `disk`). */
++export const DISK_UNIFORM_FLOATS = 4;
++/** Floats de `bangA` y `bangB`, el último bloque (el vacío agrietado, el destello y el temblor del Big Bang). */
++export const BANG_UNIFORM_FLOATS = 6;
++/** Floats de `crunchA`, el último bloque (el remolino, el rojo y la luz del Big Crunch). */
++export const CRUNCH_UNIFORM_FLOATS = 4;
++/** Floats del bloque de capas por mejora (`layerA`, `layerB`, `pulseA`, `pulseB`: 4 float4). */
++export const LAYER_UNIFORM_FLOATS = 16;
++/**
++ * Carriles del fenómeno en el shader: uno vivo por cuadrante y, aparte, uno de estallido por
++ * cuadrante (los primeros `PHENOMENON_SLOTS` son los vivos; los siguientes, los estallidos). Separar
++ * los estallidos deja que uno que dura 0,9 s y un fenómeno nuevo del mismo cuadrante se vean a la vez.
++ */
++export const PHEN_LANES = PHENOMENON_SLOTS * 2;
++/** Floats del bloque del fenómeno (`phenA[]`, `phenB[]`): va entre las capas y las transiciones. */
++export const PHEN_UNIFORM_FLOATS = PHEN_LANES * 8;
++/** Puntos de luz del bloque de identidad: brasas (nucleosíntesis) o estrellas que encienden el gas (estelar). */
++export const IDENTITY_LIGHTS = 25;
++/** Floats del bloque de las mejoras con identidad (`idA`, `idB`, `idC`, `idLights[]`): va después del fenómeno. */
++export const IDENTITY_UNIFORM_FLOATS = 12 + IDENTITY_LIGHTS * 3;
++/** Float de `front`, el último uniforme (el frente de onda cuántica a nucleosíntesis de `cooling`). */
++export const FRONT_UNIFORM_FLOATS = 1;
++export const UNIFORM_COUNT =
++  12 +
++  18 +
++  18 +
++  LAYER_UNIFORM_FLOATS +
++  PHEN_UNIFORM_FLOATS +
++  IDENTITY_UNIFORM_FLOATS +
++  8 +
++  WEB_EDGES * 4 +
++  WEB_LIGHTS * 3 +
++  2 +
++  DISK_UNIFORM_FLOATS +
++  BANG_UNIFORM_FLOATS +
++  CRUNCH_UNIFORM_FLOATS +
++  FRONT_UNIFORM_FLOATS;
++
++/**
++ * Las capas usan un reloj que da la vuelta cada `LAYER_TIME_PERIOD` segundos (el tiempo sin límite
++ * hace perder precisión a `sin(dot())` en las GPU móviles). Las frecuencias de los senos son
++ * múltiplos exactos de 2π / período, así que la vuelta no se nota; las de `fract`/`floor` (espuma y
++ * rayos) dividen al período.
++ */
++export const LAYER_TIME_PERIOD = 1200;
++/** Frecuencia (rad/s) de `m` ciclos por período, como texto para el SkSL. */
++export const cycles = (m: number): string => ((2 * Math.PI * m) / LAYER_TIME_PERIOD).toFixed(5);
++
++/** Dirección de la banda de galaxias (estelar): la comparten el shader y los puntos de la capa. */
++export const BAND_ANGLE = -0.6;
++export const BAND_DX = Math.cos(BAND_ANGLE);
++export const BAND_DY = Math.sin(BAND_ANGLE);
++
++/** Los uniformes en orden, para el test que lo verifica contra el SkSL. */
++export const UNIFORM_ORDER = [
++  'width',
++  'center',
++  'phase',
++  'heat',
++  'crunch',
++  'scene',
++  'fog',
++  'fromScene',
++  'fromFog',
++  'dissolve',
++  'glow',
++  'palette',
++  'fromPalette',
++  'layerA',
++  'layerB',
++  'pulseA',
++  'pulseB',
++  'phenA',
++  'phenB',
++  'idA',
++  'idB',
++  'idC',
++  'idLights',
++  'fxA',
++  'fxB',
++  'webEdges',
++  'webLit',
++  'webA',
++  'diskA',
++  'bangA',
++  'bangB',
++  'crunchA',
++  'front',
++] as const;
++
++/** Índice del primer float de `layerA`: las capas van antes de las transiciones, que se limpian en cada frame. */
++export const LAYER_UNIFORM_AT = 12 + 18 + 18;
++/** Índice del primer float de `phenA`: lo escribe el renderer en cada frame (todo en 0, nada). */
++export const PHEN_UNIFORM_AT = LAYER_UNIFORM_AT + LAYER_UNIFORM_FLOATS;
++/** Índice del primer float de `idA`: lo escribe el renderer en cada frame (todo en 0, nada). */
++export const IDENTITY_UNIFORM_AT = PHEN_UNIFORM_AT + PHEN_UNIFORM_FLOATS;
++/** Índice del primer float de `fxA` en el arreglo de uniformes. */
++export const FX_UNIFORM_AT = IDENTITY_UNIFORM_AT + IDENTITY_UNIFORM_FLOATS;
++/** Índice del primer float de `diskA`. */
++export const DISK_UNIFORM_AT =
++  UNIFORM_COUNT -
++  DISK_UNIFORM_FLOATS -
++  BANG_UNIFORM_FLOATS -
++  CRUNCH_UNIFORM_FLOATS -
++  FRONT_UNIFORM_FLOATS;
++/** Índice del primer float de `bangA`. */
++export const BANG_UNIFORM_AT =
++  UNIFORM_COUNT - BANG_UNIFORM_FLOATS - CRUNCH_UNIFORM_FLOATS - FRONT_UNIFORM_FLOATS;
++/** Índice del primer float de `crunchA`. */
++export const CRUNCH_UNIFORM_AT = UNIFORM_COUNT - CRUNCH_UNIFORM_FLOATS - FRONT_UNIFORM_FLOATS;
++/** Índice de `front`, el último float. */
++export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
++
++/**
++ * El bloque del programa de las eras nuevas, después de todos los uniformes comunes (el arreglo del
++ * programa deep es el clásico más este bloque):
++ * - deepA = (escala del píxel: celdas de mundo por píxel, reloj que da la vuelta cada
++ *   `LAYER_TIME_PERIOD`, vaivén de cámara 0..1, entrada de la escena 0..1).
++ * - deepB = (edades en segundos de cuatro eventos: lente, fusión, liberación de presión, planeta
++ *   rocoso; 0 = no hay).
++ * - featA, boostA, boostP, mechA: generadores, mejoras ×2, sus pulsos de compra y mecánica de la
++ *   escena actual; featB, boostB, mechB: los mismos de la escena de la que viene una disolución.
++ */
++export const DEEP_UNIFORM_ORDER = [
++  'deepA',
++  'deepB',
++  'featA',
++  'boostA',
++  'boostP',
++  'mechA',
++  'featB',
++  'boostB',
++  'mechB',
++] as const;
++export const DEEP_UNIFORM_FLOATS = DEEP_UNIFORM_ORDER.length * 4;
++/** El bloque deep empieza donde terminan los uniformes comunes. */
++export const DEEP_UNIFORM_AT = UNIFORM_COUNT;
++export const DEEP_UNIFORM_COUNT = UNIFORM_COUNT + DEEP_UNIFORM_FLOATS;
++const deepAt = (name: (typeof DEEP_UNIFORM_ORDER)[number]): number =>
++  DEEP_UNIFORM_AT + 4 * DEEP_UNIFORM_ORDER.indexOf(name);
++export const DEEP_A_AT = deepAt('deepA');
++export const DEEP_B_AT = deepAt('deepB');
++export const FEAT_A_AT = deepAt('featA');
++export const BOOST_A_AT = deepAt('boostA');
++export const BOOST_P_AT = deepAt('boostP');
++export const MECH_A_AT = deepAt('mechA');
++export const FEAT_B_AT = deepAt('featB');
++export const BOOST_B_AT = deepAt('boostB');
++export const MECH_B_AT = deepAt('mechB');

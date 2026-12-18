@@ -1,0 +1,895 @@
+diff --git a/src/visuals/cosmos/deep-shader-compile.test.ts b/src/visuals/cosmos/deep-shader-compile.test.ts
+index 1d01071..eafa86b 100644
+--- a/src/visuals/cosmos/deep-shader-compile.test.ts
++++ b/src/visuals/cosmos/deep-shader-compile.test.ts
+@@ -557,3 +557,270 @@ describe('the solar scene', () => {
+     expect(outward).toBeGreaterThan(inward);
+   });
+ });
++
++describe('the comet spot', () => {
++  it('a comet that already moved leaves no dark hole where it started', () => {
++    const W = 60;
++    const draw1 = (lit: boolean) => {
++      const u = uniforms('solar', W, 1);
++      u[DEEP_A_AT + 1] = 30;
++      u[LAYER_UNIFORM_AT + 4] = -9;
++      if (lit) {
++        const a = PHEN_UNIFORM_AT;
++        const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
++        u[a] = 12;
++        u[a + 1] = 12;
++        u[a + 2] = 1;
++        u[b] = SCENE_IDS.solar;
++        u[b + 1] = 4;
++        u[b + 2] = 4;
++        u[b + 3] = 10;
++      }
++      return draw(deep!, u, W);
++    };
++    const plain = draw1(false);
++    const moved = draw1(true);
++    // Alrededor del lugar de origen (el cometa ya bajó hacia el Sol) el fondo queda como estaba.
++    let darker = 0;
++    for (let y = 9; y <= 15; y++) {
++      for (let x = 9; x <= 15; x++) {
++        const i = (y * W + x) * 4;
++        if (moved[i] + moved[i + 1] + moved[i + 2] < plain[i] + plain[i + 1] + plain[i + 2] - 30)
++          darker++;
++      }
++    }
++    expect(darker).toBeLessThan(4);
++  });
++});
++
++describe('the planet scene', () => {
++  const W = 60;
++  const at = (time: number, set: (u: number[]) => void = () => {}) => {
++    const u = uniforms('planet', W, 1);
++    u[DEEP_A_AT + 1] = time;
++    u[LAYER_UNIFORM_AT + 4] = -9;
++    set(u);
++    return draw(deep!, u, W);
++  };
++  const differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
++  const count = (px: number[], rgb: number[]) => {
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) {
++      if (rgb.every((c, k) => Math.abs(px[i + k] - c) <= 1)) n++;
++    }
++    return n;
++  };
++  const level = (k: number) =>
++    paletteOf('planet')
++      .slice(k * 3, k * 3 + 3)
++      .map((c) => Math.round(c * 255));
++  const tinted = (px: number[]) => {
++    const pal = [0, 1, 2, 3, 4, 5].map(level);
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) {
++      if (!pal.some((p) => p.every((c, k) => Math.abs(px[i + k] - c) <= 1))) n++;
++    }
++    return n;
++  };
++  /** Brillo (suma de canales) del píxel (x, y). */
++  const lum = (px: number[], x: number, y: number) => {
++    const i = (y * W + x) * 4;
++    return px[i] + px[i + 1] + px[i + 2];
++  };
++  /** Con las mejoras con identidad (x tectónica, y Theia, z cráteres). */
++  const own = (u: number[], x: number, y: number, z: number) => {
++    u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.planet;
++    u[IDENTITY_UNIFORM_AT] = x;
++    u[IDENTITY_UNIFORM_AT + 1] = y;
++    u[IDENTITY_UNIFORM_AT + 2] = z;
++  };
++  /** n cráteres en sus lugares fijos (ninguno cazado en esta sesión). */
++  const craters = (u: number[], n: number) => {
++    u[IDENTITY_UNIFORM_AT + 7] = n;
++    for (let k = 0; k < 25; k++) u[IDENTITY_UNIFORM_AT + 12 + 3 * k + 2] = -1;
++  };
++
++  it('is complete with nothing bought: a round lava globe in the middle, stars around', () => {
++    const px = at(30);
++    // El globo: el centro brilla más que las esquinas y llena buena parte de la escena.
++    let lit = 0;
++    for (let y = 0; y < W; y++) {
++      for (let x = 0; x < W; x++) {
++        if (Math.hypot(x + 0.5 - W / 2, y + 0.5 - W / 2) < W * 0.3 && lum(px, x, y) > 120) lit++;
++      }
++    }
++    expect(lit).toBeGreaterThan(W * W * 0.05);
++    expect(lum(px, 1, 1)).toBeLessThan(100);
++    expect(count(px, level(4)) + count(px, level(5))).toBeGreaterThan(10);
++    expect(tinted(px)).toBe(0);
++  });
++
++  it('turns: the lava moves', () => {
++    expect(differ(at(30), at(40))).toBeGreaterThan(200);
++  });
++
++  it('each generator grows its own feature', () => {
++    const none = at(30);
++    for (const k of [0, 1, 2, 3]) {
++      expect(
++        differ(
++          none,
++          at(30, (u) => (u[FEAT_A_AT + k] = 1)),
++        ),
++      ).toBeGreaterThan(15);
++    }
++  });
++
++  it('the cracks of plate tectonics glow brighter with the pressure and burst when released', () => {
++    const calm = at(30, (u) => own(u, 1, 0, 0));
++    const full = at(30, (u) => {
++      own(u, 1, 0, 0);
++      u[MECH_A_AT + 2] = 1;
++    });
++    const burst = at(30, (u) => {
++      own(u, 1, 0, 0);
++      u[DEEP_B_AT + 2] = 0.6;
++    });
++    expect(differ(at(30), calm)).toBeGreaterThan(60);
++    const sum = (px: number[]) => px.reduce((s, v, i) => (i % 4 === 3 ? s : s + v), 0);
++    expect(sum(full)).toBeGreaterThan(sum(calm));
++    // Al liberarla salen chorros por fuera del globo.
++    let outside = 0;
++    for (let y = 0; y < W; y++) {
++      for (let x = 0; x < W; x++) {
++        const d = Math.hypot(x + 0.5 - W / 2, y + 0.5 - W / 2);
++        if (d > W * 0.4 && lum(burst, x, y) > lum(calm, x, y) + 60) outside++;
++      }
++    }
++    expect(outside).toBeGreaterThan(3);
++  });
++
++  it('the Moon of Theia goes in front of the globe and behind it', () => {
++    // Con el reloj, la Luna da la vuelta: en algún momento tapa al globo (grises sobre el disco) y en
++    // otro el globo la tapa (no se ve ningún gris).
++    const grey = (px: number[]) => {
++      let n = 0;
++      for (let i = 0; i < px.length; i += 4) {
++        const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
++        if (Math.abs(r - g) < 25 && Math.abs(g - b) < 30 && r > 60) n++;
++      }
++      return n;
++    };
++    const turn = LAYER_TIME_PERIOD / 67;
++    let front = 0;
++    let hidden = 0;
++    for (let k = 0; k < 16; k++) {
++      const n = grey(at(5 + (turn * k) / 16, (u) => own(u, 0, 1, 0)));
++      if (n > 6) front++;
++      if (n === 0) hidden++;
++    }
++    expect(front).toBeGreaterThan(0);
++    expect(hidden).toBeGreaterThan(0);
++  });
++
++  it('the craters of the late bombardment grow with the meteorites caught', () => {
++    const few = at(30, (u) => {
++      own(u, 0, 0, 1);
++      craters(u, 3);
++    });
++    const many = at(30, (u) => {
++      own(u, 0, 0, 1);
++      craters(u, 25);
++    });
++    expect(differ(at(30), few)).toBeGreaterThan(5);
++    expect(differ(few, many)).toBeGreaterThan(differ(at(30), few));
++  });
++
++  it('a crater caught in this session is born where the meteorite fell', () => {
++    const fallAt = (x: number) =>
++      at(30, (u) => {
++        own(u, 0, 0, 1);
++        craters(u, 1);
++        u[IDENTITY_UNIFORM_AT + 12] = x;
++        u[IDENTITY_UNIFORM_AT + 13] = 26;
++        u[IDENTITY_UNIFORM_AT + 14] = 29.5;
++      });
++    const left = fallAt(20);
++    const right = fallAt(40);
++    const changedNear = (px: number[], x0: number) => {
++      const base = at(30, (u) => own(u, 0, 0, 1));
++      let n = 0;
++      for (let y = 20; y <= 32; y++) {
++        for (let x = x0 - 6; x <= x0 + 6; x++) if (lum(px, x, y) !== lum(base, x, y)) n++;
++      }
++      return n;
++    };
++    expect(changedNear(left, 20)).toBeGreaterThan(changedNear(left, 40));
++    expect(changedNear(right, 40)).toBeGreaterThan(changedNear(right, 20));
++  });
++
++  it('the identity of another scene does not touch the planet', () => {
++    const other = at(30, (u) => {
++      own(u, 1, 1, 1);
++      craters(u, 10);
++      u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar;
++    });
++    expect(other).toEqual(at(30, (u) => (u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar)));
++  });
++
++  it('the Earth pulses when it is formed and keeps a thin blue rim', () => {
++    const born = at(30, (u) => (u[DEEP_B_AT + 3] = 0.2));
++    const later = at(30, (u) => (u[DEEP_B_AT + 3] = 60));
++    expect(tinted(later)).toBeGreaterThan(20);
++    expect(tinted(later)).toBeLessThan((W * W) / 6);
++    const sum = (px: number[]) => px.reduce((s, v, i) => (i % 4 === 3 ? s : s + v), 0);
++    expect(sum(born)).toBeGreaterThan(sum(later));
++  });
++
++  it('starts as a small hot ember that grows into the globe', () => {
++    const ember = at(30, (u) => (u[DEEP_A_AT + 3] = 0));
++    // Lo brillante está en el centro (afuera solo quedan estrellas sueltas).
++    let inside = 0;
++    let outside = 0;
++    for (let y = 0; y < W; y++) {
++      for (let x = 0; x < W; x++) {
++        if (lum(ember, x, y) <= 200) continue;
++        if (Math.hypot(x + 0.5 - W / 2, y + 0.5 - W / 2) < W * 0.12) inside++;
++        else outside++;
++      }
++    }
++    expect(inside).toBeGreaterThan(3);
++    expect(outside).toBeLessThan(inside);
++    expect(differ(ember, at(30))).toBeGreaterThan(300);
++  });
++
++  /** Un meteorito en (x, y) con `age` segundos de vida. */
++  const meteor = (x: number, y: number, age: number) => (u: number[]) => {
++    const a = PHEN_UNIFORM_AT;
++    const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
++    u[a] = x;
++    u[a + 1] = y;
++    u[a + 2] = 1;
++    u[b] = SCENE_IDS.planet;
++    u[b + 1] = 5;
++    u[b + 2] = 4;
++    u[b + 3] = age;
++  };
++
++  it('draws the meteorite in green, falling towards the planet', () => {
++    const green = (px: number[]) => {
++      let sx = 0;
++      let sy = 0;
++      let n = 0;
++      for (let i = 0; i < px.length; i += 4) {
++        if (px[i + 1] > px[i] + 30 && px[i + 1] > px[i + 2] + 20) {
++          sx += (i / 4) % W;
++          sy += Math.floor(i / 4 / W);
++          n++;
++        }
++      }
++      return { x: sx / n, y: sy / n, n };
++    };
++    const a = green(at(30, meteor(10, 10, 0)));
++    const b = green(at(30, meteor(10, 10, 10)));
++    expect(a.n).toBeGreaterThan(5);
++    expect(Math.hypot(b.x - W / 2, b.y - W / 2)).toBeLessThan(
++      Math.hypot(a.x - W / 2, a.y - W / 2) - 3,
++    );
++  });
++});
+diff --git a/src/visuals/cosmos/layers/deep.test.ts b/src/visuals/cosmos/layers/deep.test.ts
+index 8ef2239..22a4b92 100644
+--- a/src/visuals/cosmos/layers/deep.test.ts
++++ b/src/visuals/cosmos/layers/deep.test.ts
+@@ -21,6 +21,8 @@ import {
+   LENS_SECONDS,
+   MERGE_SECONDS,
+   ORBIT_TRAVEL_SECONDS,
++  PRESSURE_EASE_SECONDS,
++  RELEASE_SECONDS,
+   createDeepTrack,
+   fillDeepUniforms,
+   type DeepTarget,
+@@ -37,7 +39,7 @@ function target(): DeepTarget {
+     cx: 45,
+     cy: 70,
+     cell: 4,
+-    clock: { time: 10, spin: 0 },
++    clock: { time: 10, spin: 0, planetBorn: -Infinity },
+     layerAt: {},
+     scratch: new Array<number>(SCRATCH_SIZE).fill(0),
+     echo: createEchoes(),
+@@ -215,6 +217,57 @@ describe('the deep block mechanics', () => {
+     expect(fill(r, orbiting(true), true)[MECH_A_AT + 1]).toBe(1);
+   });
+ 
++  const pressing = (pressure: number, planetFormed = false): SceneInput => ({
++    ...INITIAL_SCENE_INPUT,
++    era: 'planet',
++    features: [0, 0, 0, 0],
++    planetFormed,
++    mechanics: { merges: 0, orbitOuter: false, pressure, copy: 0 },
++  });
++
++  it('the cracks start at the pressure of the game and follow it slowly', () => {
++    const r = target();
++    expect(fill(r, pressing(0.5))[MECH_A_AT + 2]).toBe(0.5);
++    r.clock.time += PRESSURE_EASE_SECONDS / 8;
++    const d = fill(r, pressing(0.75))[MECH_A_AT + 2];
++    expect(d).toBeGreaterThan(0.5);
++    expect(d).toBeLessThan(0.75);
++    r.clock.time += PRESSURE_EASE_SECONDS;
++    expect(fill(r, pressing(0.75))[MECH_A_AT + 2]).toBe(0.75);
++  });
++
++  it('releasing the pressure bursts the cracks for a while, once', () => {
++    const r = target();
++    fill(r, pressing(0.9));
++    r.clock.time += 0.1;
++    const d = fill(r, pressing(0));
++    expect(d[DEEP_B_AT + 2]).toBeGreaterThan(0);
++    r.clock.time += RELEASE_SECONDS / 2;
++    expect(fill(r, pressing(0))[DEEP_B_AT + 2]).toBeGreaterThan(RELEASE_SECONDS / 3);
++    r.clock.time += RELEASE_SECONDS;
++    expect(fill(r, pressing(0))[DEEP_B_AT + 2]).toBe(0);
++  });
++
++  it('a loaded game, a new era or reduced motion do not burst the cracks', () => {
++    expect(fill(target(), pressing(0))[DEEP_B_AT + 2]).toBe(0);
++    const r = target();
++    fill(r, pressing(0.9), true);
++    r.clock.time += 0.1;
++    expect(fill(r, pressing(0), true)[DEEP_B_AT + 2]).toBe(0);
++  });
++
++  it('the Earth pulses when it is formed and keeps its rim afterwards', () => {
++    const r = target();
++    expect(fill(r, pressing(0))[DEEP_B_AT + 3]).toBe(0);
++    r.clock.planetBorn = r.clock.time;
++    r.clock.time += 0.3;
++    expect(fill(r, pressing(0, true))[DEEP_B_AT + 3]).toBeCloseTo(0.3);
++    // Una partida cargada con La Tierra: el borde, sin pulso.
++    expect(fill(target(), pressing(0, true))[DEEP_B_AT + 3]).toBeGreaterThan(30);
++    // Con movimiento reducido, sin pulso.
++    expect(fill(r, pressing(0, true), true)[DEEP_B_AT + 3]).toBeGreaterThan(30);
++  });
++
+   it('with reduced motion neither the merge fall nor the lens play', () => {
+     const r = target();
+     fill(r, merged(1), true);
+diff --git a/src/visuals/cosmos/layers/identity.test.ts b/src/visuals/cosmos/layers/identity.test.ts
+index 84f016c..98fecdf 100644
+--- a/src/visuals/cosmos/layers/identity.test.ts
++++ b/src/visuals/cosmos/layers/identity.test.ts
+@@ -5,7 +5,12 @@ import type { UpgradeId } from '@/engine';
+ import type { Actor } from '../../actors';
+ import { SCENE_LAYERS } from '../../scene-layers';
+ import { createBatches } from '../points';
+-import { COSMOS_SKSL, IDENTITY_LIGHTS, IDENTITY_UNIFORM_FLOATS } from '../scene-shader';
++import {
++  COSMOS_SKSL,
++  IDENTITY_LIGHTS,
++  IDENTITY_UNIFORM_FLOATS,
++  LAYER_TIME_PERIOD,
++} from '../scene-shader';
+ import { INITIAL_SCENE_INPUT, type SceneInput } from '../types';
+ import { SCRATCH_SIZE, createEchoes, drawSceneLayers, type LayerTarget } from './index';
+ import {
+@@ -332,3 +337,45 @@ describe('galactic identity uniforms', () => {
+     expect(fill(target(100), scene('relativisticJet'))[6]).toBe(0);
+   });
+ });
++
++describe('planet identity uniforms', () => {
++  const bombed = (traces: number) => scene('lateBombardment', { traces });
++
++  it('puts the cracks, the Moon and the craters in the three identity slots', () => {
++    const u = fill(target(), {
++      ...scene('plateTectonics'),
++      layers: ['plateTectonics', 'theia', 'lateBombardment'],
++    });
++    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
++  });
++
++  it('the craters after loading: as many as the meteorites caught, each in its own fixed place', () => {
++    const u = fill(target(), bombed(6));
++    expect(u[7]).toBe(6);
++    for (let i = 0; i < 6; i++) expect(light(u, i)[2]).toBe(-1);
++    expect(fill(target(), bombed(40))[7]).toBe(25);
++  });
++
++  it('a crater caught now keeps the place where its meteorite fell, also after later catches', () => {
++    const r = target(100);
++    fill(r, bombed(2));
++    noteFusionCatch(r.identity, r.clock.time, 30, 90);
++    fill(r, bombed(3));
++    r.clock.time += 20;
++    noteFusionCatch(r.identity, r.clock.time, 60, 110);
++    const u = fill(r, bombed(4));
++    expect(light(u, 2)).toEqual([30, 90, 100 % LAYER_TIME_PERIOD]);
++    expect(light(u, 3)).toEqual([60, 110, 120 % LAYER_TIME_PERIOD]);
++    expect(light(u, 1)[2]).toBe(-1);
++  });
++
++  it('forgets the places of the craters when the count goes down (Big Crunch)', () => {
++    const r = target(100);
++    fill(r, bombed(2));
++    noteFusionCatch(r.identity, r.clock.time, 30, 90);
++    fill(r, bombed(3));
++    fill(r, bombed(0));
++    r.clock.time += 30;
++    expect(light(fill(r, bombed(3)), 2)[2]).toBe(-1);
++  });
++});
+diff --git a/src/visuals/cosmos/renderer-deep.test.ts b/src/visuals/cosmos/renderer-deep.test.ts
+index 63b9d35..6fd2293 100644
+--- a/src/visuals/cosmos/renderer-deep.test.ts
++++ b/src/visuals/cosmos/renderer-deep.test.ts
+@@ -32,6 +32,7 @@ import { INITIAL_SCENE_INPUT, type SceneInput } from './types';
+ import { createCosmosRenderer, drewDeep, renderCosmos } from './renderer';
+ import { GALAXY_ENTRY_FROM } from './sequences/galaxy';
+ import type { EventQueue } from '../visual-events';
++import { totalMs } from '../sequence/timeline';
+ 
+ const CONFIG = { surface: 0, pixelDp: 4, deepPixelDp: 3, bgFps: 60, particles: 8 } as never;
+ const LAYOUT = {
+@@ -78,10 +79,10 @@ function harness(withDeep = true) {
+     return { classic: [...classic], deep: [...deep] };
+   };
+   /** Encola una secuencia como lo hace el director (el evento llega antes que la era nueva). */
+-  const start = (kind: 'galaxy' | 'dawn') => {
++  const start = (kind: 'galaxy' | 'dawn' | 'disk') => {
+     queue.items.push({
+       id: queue.nextId++,
+-      event: { type: 'sequence', kind, durationMs: 4400 },
++      event: { type: 'sequence', kind, durationMs: totalMs(kind, false) },
+     });
+   };
+   const startGalaxy = () => start('galaxy');
+@@ -289,6 +290,28 @@ describe('the renderer with two background programs', () => {
+     });
+   });
+ 
++  describe('the disk transition into the planet era', () => {
++    it('keeps the camera of the solar scene and grows the lava globe from the ember', () => {
++      const h = harness();
++      h.frame('solar');
++      h.start('disk');
++      let f = h.frame('planet');
++      const solarEntries: number[] = [];
++      const planetEntries: number[] = [];
++      while (h.r.seq !== null) {
++        const u = f.deep[0];
++        if (u[6] === SCENE_IDS.solar) solarEntries.push(u[DEEP_A_AT + 3]);
++        else planetEntries.push(u[DEEP_A_AT + 3]);
++        f = h.frame('planet');
++      }
++      expect(solarEntries.length).toBeGreaterThan(10);
++      for (const e of solarEntries) expect(e).toBe(1);
++      expect(planetEntries[0]).toBeLessThan(0.2);
++      expect(planetEntries[planetEntries.length - 1]).toBeGreaterThan(0.9);
++      expect(h.frame('planet').deep[0][DEEP_A_AT + 3]).toBe(1);
++    });
++  });
++
+   it('the lens event lights the lens of the deep scene', () => {
+     const { r, frame } = harness();
+     frame('galactic');
+diff --git a/src/visuals/cosmos/scene-shader.test.ts b/src/visuals/cosmos/scene-shader.test.ts
+index 4109815..38647ac 100644
+--- a/src/visuals/cosmos/scene-shader.test.ts
++++ b/src/visuals/cosmos/scene-shader.test.ts
+@@ -322,7 +322,7 @@ describe('cosmos shader phenomenon', () => {
+ 
+   it('skips far pixels before any work, beyond the widest burst ring (4 rb) and the live shapes', () => {
+     // Lo vivo llega a 2 r (la cola del cometa, a 4,5 r); el estallido, a 4 rb de donde se lo cazó.
+-    expect(code).toMatch(/float reach = b\.y > 3\.5 && b\.y < 4\.5 \? r \* 4\.5 : r \* 2\.0;/);
++    expect(code).toMatch(/float reach = b\.y > 3\.5 && b\.y < 5\.5 \? r \* 4\.5 : r \* 2\.0;/);
+     expect(code).toMatch(
+       /if \(min\(dist - reach, burstDist - rb \* 4\.0\) > 12\.0\) \{\s+return 0\.0;/,
+     );
+diff --git a/src/visuals/cosmos/sequences/disk.test.ts b/src/visuals/cosmos/sequences/disk.test.ts
+index 7d204cf..787bc18 100644
+--- a/src/visuals/cosmos/sequences/disk.test.ts
++++ b/src/visuals/cosmos/sequences/disk.test.ts
+@@ -30,6 +30,7 @@ import {
+   bodyY,
+   diskActorKeep,
+   diskBackdrop,
++  diskEntry,
+   diskFusionAt,
+   diskFusionX,
+   diskFusionY,
+@@ -48,10 +49,7 @@ const TOTAL = totalMs('disk', false);
+ const CX = 45;
+ const CY = 60;
+ 
+-function target(seeds: number[] = [], stars = 30): DiskTarget {
+-  const sky: number[] = [];
+-  for (let i = 0; i < stars; i++)
+-    sky.push(((i * 37) % 90) + 0.5, ((i * 53) % 200) + 0.5, i * 0.7, i % 4 === 0 ? 1 : 0);
++function target(seeds: number[] = []): DiskTarget {
+   return {
+     pointPaint: {} as never,
+     batches: createBatches(),
+@@ -65,8 +63,6 @@ function target(seeds: number[] = [], stars = 30): DiskTarget {
+     zh: 120,
+     seeds: seeds.length > 0 ? seeds : new Array<number>(32).fill(0),
+     seedCount: seeds.length / 2,
+-    sky,
+-    skyCount: stars,
+     seedSky: new Array<number>(16).fill(-1),
+   };
+ }
+@@ -204,57 +200,31 @@ describe('disk drawing', () => {
+     let peak = 0;
+     for (const ms of times()) {
+       const r = fresh(base);
+-      drawDisk(r, ms, ms / 1000, 1);
++      drawDisk(r, ms);
+       peak = Math.max(peak, used(r));
+       expect(used(r)).toBeLessThanOrEqual(DISK_MAX_POINTS);
+     }
+     expect(peak).toBeGreaterThan(100);
+   });
+ 
+-  it('is within the cap even with the whole sky and no seeds', () => {
+-    const base = target([], 46);
+-    for (const ms of times()) {
+-      const r = fresh(base);
+-      drawDisk(r, ms, ms / 1000, 1);
+-      expect(used(r)).toBeLessThanOrEqual(DISK_MAX_POINTS);
+-    }
+-  });
+-
+   it('draws the same frame twice (no randomness)', () => {
+     const base = target(seeds16());
+     for (const ms of times()) {
+       const a = fresh(base);
+       const b = fresh(base);
+-      drawDisk(a, ms, ms / 1000, 1);
+-      drawDisk(b, ms, ms / 1000, 1);
++      drawDisk(a, ms);
++      drawDisk(b, ms);
+       expect(snapshot(a)).toEqual(snapshot(b));
+     }
+   });
+ 
+-  it('the starfield moves radially away from the star while the camera comes in', () => {
+-    // Una sola estrella del cielo, a (8, 4) celdas del centro: es el punto más lejano del frame.
+-    const base = target([], 0);
+-    base.sky = [CX + 8, CY + 4, 0, 0];
+-    base.skyCount = 1;
+-    const farthest = (ms: number) => {
+-      const r = fresh(base);
+-      drawDisk(r, ms, ms / 1000, 1);
+-      const pts = r.batches.slice(0, 9).flatMap((b) => b.pool.slice(0, b.used));
+-      return Math.max(...pts.map((p) => Math.hypot(p.x / 4 - 0.5 - CX, p.y / 4 - 0.5 - CY)));
+-    };
+-    expect(farthest(1)).toBeCloseTo(Math.hypot(8, 4), 0);
+-    expect(farthest(ZOOM_END - 1)).toBeGreaterThan(Math.hypot(8, 4) * 1.7);
+-    // Al terminar la cámara retrocedió: el cielo vuelve a su lugar de siempre.
+-    expect(farthest(TOTAL - 1)).toBeLessThan(farthest(ZOOM_END - 1));
+-  });
+-
+   it('the debris is born from the real seeds when the debris phase starts', () => {
+     const list = seeds16();
+     const base = target(list);
+     const before = fresh(base);
+-    drawDisk(before, DEBRIS - 1, (DEBRIS - 1) / 1000, 1);
++    drawDisk(before, DEBRIS - 1);
+     const after = fresh(base);
+-    drawDisk(after, DEBRIS + 1, (DEBRIS + 1) / 1000, 1);
++    drawDisk(after, DEBRIS + 1);
+     expect(used(after) - used(before)).toBeGreaterThanOrEqual(DISK_GRAINS / 2);
+     const cell = 4;
+     const pts = after.batches.slice(0, 9).flatMap((b) => b.pool.slice(0, b.used));
+@@ -274,66 +244,75 @@ describe('disk drawing', () => {
+     const base = target(seeds16());
+     const big = (ms: number) => {
+       const r = fresh(base);
+-      drawDisk(r, ms, ms / 1000, 1);
++      drawDisk(r, ms);
+       return r.batches.slice(9).reduce((n, b) => n + b.used, 0);
+     };
+     expect(big(CLUMP - 1)).toBe(0);
+     expect(big(CLUMP + 150)).toBeGreaterThanOrEqual(6);
+   });
+ 
+-  it('the final body cools: white-hot, the reds of the planet palette, then dark', () => {
+-    // Sin cielo, el único dibujo de colores 3 y 4 es la brasa.
+-    const base = target(seeds16(), 0);
+-    const used3and4 = (u: number) => {
+-      const r = fresh(base);
+-      drawDisk(r, EMBER + SEQUENCES.disk[3].ms * u, (EMBER + SEQUENCES.disk[3].ms * u) / 1000, 1);
+-      return [r.batches[3].used, r.batches[4].used];
+-    };
+-    expect(used3and4(0.25)[1]).toBeGreaterThan(0);
+-    expect(used3and4(0.5)[0]).toBeGreaterThan(0);
+-    expect(used3and4(0.5)[1]).toBeGreaterThan(0);
+-    expect(used3and4(0.8)[0]).toBeGreaterThan(0);
+-    expect(used3and4(0.8)[1]).toBe(0);
+-  });
+-
+   it('draws white flash crosses at each fusion', () => {
+     const base = target(seeds16());
+     for (let i = 0; i < DISK_FUSIONS; i++) {
+       const quiet = fresh(base);
+-      drawDisk(quiet, diskFusionAt(i) - 40, 0, 1);
++      drawDisk(quiet, diskFusionAt(i) - 40);
+       const hit = fresh(base);
+-      drawDisk(hit, diskFusionAt(i) + 10, 0, 1);
++      drawDisk(hit, diskFusionAt(i) + 10);
+       expect(hit.batches[8].used).toBeGreaterThan(quiet.batches[8].used);
+     }
+   });
+ });
+ 
+-describe('disk continuity with the normal scene', () => {
+-  it('starts with the stellar core cross at its normal size', () => {
+-    const r = fresh(target([], 0));
+-    drawDisk(r, 1, 0, 1);
+-    // Cruz de brazo 2 (9 puntos de color 7) y el punto blanco, como `drawCore`.
+-    expect(r.batches[7].used).toBeGreaterThanOrEqual(9);
+-    expect(r.batches[8].used).toBe(1);
++describe('disk continuity with the solar and planet scenes', () => {
++  it('draws nothing of its own while the camera comes in: the solar scene keeps its sky and its sun', () => {
++    for (const ms of [1, ZOOM_END / 2, ZOOM_END - 1]) {
++      const r = fresh(target(seeds16()));
++      drawDisk(r, ms);
++      expect(used(r)).toBe(0);
++    }
++  });
++
++  it('the last fusion happens in the middle, where the sun was and the planet will be', () => {
++    expect(diskFusionX(DISK_FUSIONS - 1, CX)).toBeCloseTo(CX, 6);
++    expect(diskFusionY(DISK_FUSIONS - 1, CY)).toBeCloseTo(CY, 6);
+   });
+ 
+-  it('the planet dust ring of the core fades in with the ember and is whole at the end', () => {
+-    const ring = (ms: number) => {
+-      const r = fresh(target([], 0));
+-      drawDisk(r, ms, 0, 1);
+-      return r.batches[3].used;
++  it('the ember is born white in the middle, stays red-hot while it grows and melts into the globe', () => {
++    const ember = (u: number) => {
++      const r = fresh(target(seeds16()));
++      drawDisk(r, EMBER + SEQUENCES.disk[3].ms * u);
++      return r;
+     };
+-    expect(ring(EMBER - 1)).toBe(0);
+-    expect(ring(TOTAL - 1)).toBeGreaterThanOrEqual(36);
+-    expect(ring(EMBER + 300)).toBeLessThan(ring(TOTAL - 1));
++    const born = ember(0.05);
++    expect(born.batches[8].used).toBeGreaterThan(0);
++    const white = born.batches[8].pool.slice(0, born.batches[8].used);
++    expect(
++      white.some((p) => Math.round(p.x / 4 - 0.5) === CX && Math.round(p.y / 4 - 0.5) === CY),
++    ).toBe(true);
++    const hot = ember(0.3);
++    expect(hot.batches[4].used).toBeGreaterThan(0);
++    expect(hot.batches[5].used).toBeGreaterThan(0);
++    expect(hot.batches[3].used).toBe(0);
++    expect(used(ember(0.9))).toBe(0);
++  });
++
++  it('the globe of the planet scene is born as small as the ember at the flash peak and grows', () => {
++    expect(diskEntry(EMBER)).toBe(0);
++    expect(diskEntry(EMBER + DISK_SWAP_AFTER_MS)).toBe(0);
++    let last = 0;
++    for (let ms = EMBER + DISK_SWAP_AFTER_MS; ms <= TOTAL; ms += 50) {
++      const e = diskEntry(ms);
++      expect(e).toBeGreaterThanOrEqual(last);
++      last = e;
++    }
++    expect(diskEntry(TOTAL)).toBe(1);
+   });
+ 
+-  it('seeds that come from a sky star start where that star is drawn', () => {
+-    const base = target([CX + 6, CY + 2], 1);
+-    base.sky = [CX + 6, CY + 2, 0, 0];
++  it('seeds that come from a sky star start where the camera pushed that star', () => {
++    const base = target([CX + 6, CY + 2]);
+     base.seedSky = [0];
+     const r = fresh(base);
+-    drawDisk(r, DEBRIS + 1, (DEBRIS + 1) / 1000, 1);
++    drawDisk(r, DEBRIS + 1);
+     const scale = 1 + 2.6 * (0.3 + 0.7 * hash01(0, 50));
+     const sx = Math.round(CX + 6 * scale);
+     const pts = r.batches.slice(0, 9).flatMap((b) => b.pool.slice(0, b.used));
+diff --git a/src/visuals/deep-features.test.ts b/src/visuals/deep-features.test.ts
+index 7a60002..c29cf38 100644
+--- a/src/visuals/deep-features.test.ts
++++ b/src/visuals/deep-features.test.ts
+@@ -26,8 +26,12 @@ describe('features of the new eras', () => {
+     expect(featureId('darkHalo')).toBe('feature:darkHalo');
+   });
+ 
+-  it('gives every galactic generator a spot inside the cosmos zone', () => {
+-    for (const id of GENERATORS_BY_ERA.galactic) {
++  it('gives every generator of the eras with a scene a spot inside the cosmos zone', () => {
++    for (const id of [
++      ...GENERATORS_BY_ERA.galactic,
++      ...GENERATORS_BY_ERA.solar,
++      ...GENERATORS_BY_ERA.planet,
++    ]) {
+       const spot = FEATURE_SPOTS[id]!;
+       expect(spot.x).toBeGreaterThan(0.05);
+       expect(spot.x).toBeLessThan(0.95);
+diff --git a/src/visuals/identity-preview.test.ts b/src/visuals/identity-preview.test.ts
+index f6140fb..cdb707a 100644
+--- a/src/visuals/identity-preview.test.ts
++++ b/src/visuals/identity-preview.test.ts
+@@ -40,8 +40,8 @@ describe('identity preview', () => {
+   });
+ 
+   it('there is one per upgrade with identity, and all of them have a layer', () => {
+-    // Las nueve de las eras viejas y las tres de la galáctica y de la solar.
+-    expect(IDENTITY_UPGRADE_IDS).toHaveLength(15);
++    // Las nueve de las eras viejas y las tres de la galáctica, de la solar y de la planetaria.
++    expect(IDENTITY_UPGRADE_IDS).toHaveLength(18);
+     for (const id of IDENTITY_UPGRADE_IDS) expect(SCENE_LAYERS[id]?.era).toBe(UPGRADES[id].era);
+   });
+ 
+@@ -80,6 +80,18 @@ describe('identity preview', () => {
+     expect(scene()).toBeNull();
+   });
+ 
++  it('plate tectonics fills the pressure and then releases it', () => {
++    startIdentityPreview('plateTectonics', makeDeps());
++    expect(scene()?.planetFormed).toBe(false);
++    expect(scene()?.mechanics.pressure).toBe(0);
++    jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
++    expect(scene()?.mechanics.pressure).toBe(1);
++    jest.advanceTimersByTime(PREVIEW_CAUGHT_MS);
++    expect(scene()?.mechanics.pressure).toBe(0);
++    jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
++    expect(scene()).toBeNull();
++  });
++
+   it('Jupiter migration moves the orbit out and back in while it runs', () => {
+     startIdentityPreview('jupiterMigration', makeDeps());
+     expect(scene()?.mechanics.orbitOuter).toBe(false);
+diff --git a/src/visuals/palettes.test.ts b/src/visuals/palettes.test.ts
+index b7e820a..1bf897d 100644
+--- a/src/visuals/palettes.test.ts
++++ b/src/visuals/palettes.test.ts
+@@ -15,7 +15,7 @@ describe('palettes', () => {
+       ['#0c0618', '#ff7ab0', '#ffd23f'],
+       ['#040e12', '#fff2c7', '#ffe9b0'],
+       ['#0b0a0a', '#fff6d2', '#fff1c4'],
+-      ['#0a0604', '#e5734f', '#ffd23f'],
++      ['#07070b', '#ffe9a8', '#fff0c8'],
+       ['#040b14', '#bfe3dc', '#d9a6ff'],
+     ]);
+   });
+diff --git a/src/visuals/phenomenon-spot.test.ts b/src/visuals/phenomenon-spot.test.ts
+index 5c777eb..476cf6f 100644
+--- a/src/visuals/phenomenon-spot.test.ts
++++ b/src/visuals/phenomenon-spot.test.ts
+@@ -9,6 +9,7 @@ import {
+   PHENOMENON_KIND,
+   PHENOMENON_RADIUS_DP,
+   PHENOMENON_DRIFT_SECONDS,
++  PLANET_SPOT_RADIUS,
+   phenomenonDrift,
+   phenomenonMoves,
+   phenomenonOnScene,
+@@ -19,10 +20,11 @@ import {
+ describe('phenomenon-spot', () => {
+   it('every era has phenomena with a visual kind the shader draws', () => {
+     expect(PHENOMENON_ERAS).toEqual(ERA_IDS);
+-    for (const era of ERA_IDS) expect([0, 1, 2, 3, 4]).toContain(PHENOMENON_KIND[era]);
+-    // La galáctica tiene el suyo, el cuásar; la solar, el cometa.
++    for (const era of ERA_IDS) expect([0, 1, 2, 3, 4, 5]).toContain(PHENOMENON_KIND[era]);
++    // La galáctica tiene el suyo, el cuásar; la solar, el cometa; la planetaria, el meteorito.
+     expect(PHENOMENON_KIND.galactic).toBe(3);
+     expect(PHENOMENON_KIND.solar).toBe(4);
++    expect(PHENOMENON_KIND.planet).toBe(5);
+     expect(new Set(ERA_IDS.slice(0, 3).map((era) => PHENOMENON_KIND[era])).size).toBe(3);
+   });
+ 
+@@ -40,6 +42,13 @@ describe('phenomenon-spot', () => {
+     expect(phenomenonDrift(comet, 99)).toBe(phenomenonDrift(comet, PHENOMENON_DRIFT_SECONDS));
+   });
+ 
++  it('the meteorite also falls, along the same path as the comet', () => {
++    expect(phenomenonMoves(PHENOMENON_KIND.planet)).toBe(true);
++    expect(phenomenonDrift(PHENOMENON_KIND.planet, 0)).toBe(
++      phenomenonDrift(PHENOMENON_KIND.solar, 0),
++    );
++  });
++
+   it('touches generously: the hit radius is at least 48 dp and wider than the drawn glow', () => {
+     expect(PHENOMENON_HIT_DP).toBeGreaterThanOrEqual(48);
+     expect(PHENOMENON_HIT_DP).toBeGreaterThan(PHENOMENON_RADIUS_DP);
+@@ -89,6 +98,58 @@ describe('phenomenon-spot', () => {
+     expect(phenomenonSpot(42, 1)).not.toEqual(phenomenonSpot(42, 2));
+   });
+ 
++  describe('on the planet scene', () => {
++    const planetSpots = (seed: number) =>
++      Array.from({ length: PHENOMENON_SLOTS }, (_, slot) => ({
++        slot,
++        ...phenomenonSpot(phenomenonSeed(seed % 7, seed), slot, 'planet'),
++      }));
++    /** Del centro de la zona, en dp. */
++    const offset = (s: { x: number; y: number }) => ({
++      x: (s.x - 0.5) * ZONE.width,
++      y: (s.y - 0.5) * ZONE.height,
++    });
++
++    it('the four spots sit on the rim of the globe, so the meteorite ends its fall over it', () => {
++      const rim = PLANET_SPOT_RADIUS * ZONE.width;
++      for (let seed = 0; seed < 400; seed++) {
++        for (const spot of planetSpots(seed)) {
++          const o = offset(spot);
++          expect(Math.hypot(o.x, o.y)).toBeCloseTo(rim, 6);
++          const end =
++            Math.hypot(o.x, o.y) -
++            phenomenonDrift(PHENOMENON_KIND.planet, 99) * PHENOMENON_RADIUS_DP;
++          expect(end).toBeLessThan(rim - 30);
++        }
++      }
++    });
++
++    it('each spot stays in its own quadrant, apart from the others and away from the edges', () => {
++      for (let seed = 0; seed < 600; seed++) {
++        const spots = planetSpots(seed);
++        for (const spot of spots) {
++          const o = offset(spot);
++          expect(o.x < 0).toBe(spot.slot % 2 === 0);
++          expect(o.y < 0).toBe(spot.slot < 2);
++          expect(spot.x * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
++          expect((1 - spot.x) * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
++          expect(spot.y).toBeGreaterThanOrEqual(0.25);
++        }
++        for (let a = 0; a < spots.length; a++) {
++          for (let b = a + 1; b < spots.length; b++) {
++            const oa = offset(spots[a]);
++            const ob = offset(spots[b]);
++            expect(Math.hypot(oa.x - ob.x, oa.y - ob.y)).toBeGreaterThan(PHENOMENON_BODY_RADIUS_DP);
++          }
++        }
++      }
++    });
++
++    it('other scenes keep the quadrants', () => {
++      expect(phenomenonSpot(42, 1, 'solar')).toEqual(phenomenonSpot(42, 1));
++    });
++  });
++
+   it('the body size used for the layout is the cloud body of the shader', () => {
+     const scale = Number(COSMOS_SKSL.match(/PHEN_SCALE_CLOUD = ([\d.]+);/)![1]);
+     const body = Number(COSMOS_SKSL.match(/smoothstep\(r \* 0\.45, r \* ([\d.]+), dist\)/)![1]);
+diff --git a/src/visuals/scene-layers.test.ts b/src/visuals/scene-layers.test.ts
+index 1eb8628..4ad16a2 100644
+--- a/src/visuals/scene-layers.test.ts
++++ b/src/visuals/scene-layers.test.ts
+@@ -20,8 +20,8 @@ describe('SCENE_LAYERS', () => {
+   it('gives a layer to the upgrades that had one, in the era of its upgrade', () => {
+     expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
+     // 24 del frente 2, los 15 ×2 de las eras nuevas (el de kilonova ya tenía capa) y las 3 de
+-    // identidad de la galáctica y de la solar.
+-    expect(LAYERED_UPGRADE_IDS).toHaveLength(45);
++    // identidad de la galáctica, de la solar y de la planetaria.
++    expect(LAYERED_UPGRADE_IDS).toHaveLength(48);
+     for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
+   });
+ 
+@@ -112,6 +112,19 @@ describe('the ×2 of the new eras', () => {
+     },
+   );
+ 
++  it('the planet draws plate tectonics as cracks, Theia as the Moon and one crater per meteorite', () => {
++    expect(SCENE_LAYERS.plateTectonics).toMatchObject({ kind: 'cracks', era: 'planet' });
++    expect(SCENE_LAYERS.theia).toMatchObject({ kind: 'moon', era: 'planet' });
++    const { effect } = UPGRADES.lateBombardment;
++    expect(effect.type).toBe('phenomenonTrace');
++    if (effect.type !== 'phenomenonTrace') return;
++    expect(SCENE_LAYERS.lateBombardment).toMatchObject({
++      kind: 'craters',
++      era: 'planet',
++      cap: effect.maxCatches,
++    });
++  });
++
+   it('rProcess keeps its gold dust and kilonova its flashes, now in the galactic era', () => {
+     expect(SCENE_LAYERS.rProcess).toMatchObject({ kind: 'goldDust', era: 'galactic' });
+     expect(SCENE_LAYERS.kilonova).toMatchObject({

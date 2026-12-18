@@ -1,0 +1,569 @@
+diff --git a/src/visuals/cosmos/deep-shader-compile.test.ts b/src/visuals/cosmos/deep-shader-compile.test.ts
+index a3f0b74..1d01071 100644
+--- a/src/visuals/cosmos/deep-shader-compile.test.ts
++++ b/src/visuals/cosmos/deep-shader-compile.test.ts
+@@ -400,3 +400,160 @@ describe('the galactic scene', () => {
+     ]);
+   });
+ });
++
++describe('the solar scene', () => {
++  const W = 60;
++  const at = (time: number, set: (u: number[]) => void = () => {}) => {
++    const u = uniforms('solar', W, 1);
++    u[DEEP_A_AT + 1] = time;
++    u[LAYER_UNIFORM_AT + 4] = -9;
++    set(u);
++    return draw(deep!, u, W);
++  };
++  const differ = (a: number[], b: number[]) => a.filter((v, i) => v !== b[i]).length;
++  /** Píxeles de un color (con 1 de margen por canal). */
++  const count = (px: number[], rgb: number[]) => {
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) {
++      if (rgb.every((c, k) => Math.abs(px[i + k] - c) <= 1)) n++;
++    }
++    return n;
++  };
++  const level = (k: number) =>
++    paletteOf('solar')
++      .slice(k * 3, k * 3 + 3)
++      .map((c) => Math.round(c * 255));
++  /** Píxeles que no son de la paleta: los de algún tinte. */
++  const tinted = (px: number[]) => {
++    const pal = [0, 1, 2, 3, 4, 5].map(level);
++    let n = 0;
++    for (let i = 0; i < px.length; i += 4) {
++      if (!pal.some((p) => p.every((c, k) => Math.abs(px[i + k] - c) <= 1))) n++;
++    }
++    return n;
++  };
++  /** Con las mejoras con identidad (x Júpiter, y granos, z cinturón) y la órbita de Júpiter. */
++  const own = (u: number[], x: number, y: number, z: number, orbit = 0) => {
++    u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.solar;
++    u[IDENTITY_UNIFORM_AT] = x;
++    u[IDENTITY_UNIFORM_AT + 1] = y;
++    u[IDENTITY_UNIFORM_AT + 2] = z;
++    u[MECH_A_AT + 1] = orbit;
++  };
++
++  it('is complete with nothing bought: the sun lit in the middle of its rings', () => {
++    const px = at(30);
++    const white = count(px, level(5));
++    expect(white).toBeGreaterThan(8);
++    expect(white).toBeLessThan((W * W) / 8);
++    // El Sol en el centro.
++    const c = lightCenter(px, W);
++    expect(Math.abs(c.x - W / 2)).toBeLessThan(3);
++    expect(Math.abs(c.y - W / 2)).toBeLessThan(3);
++    const levels = new Set<string>();
++    for (let i = 0; i < px.length; i += 4) levels.add(px.slice(i, i + 3).join());
++    expect(levels.size).toBeGreaterThanOrEqual(5);
++    expect(tinted(px)).toBe(0);
++  });
++
++  it('each generator grows its own feature', () => {
++    const none = at(30);
++    for (const k of [0, 1, 3]) {
++      expect(
++        differ(
++          none,
++          at(30, (u) => (u[FEAT_A_AT + k] = 1)),
++        ),
++      ).toBeGreaterThan(15);
++    }
++    // iceLine: escarcha clara con tinte frío en la mitad de afuera.
++    expect(tinted(at(30, (u) => (u[FEAT_A_AT + 2] = 1)))).toBeGreaterThan(5);
++  });
++
++  it('Jupiter clears its groove and moves to the outer orbit', () => {
++    const inner = at(30, (u) => own(u, 1, 0, 0, 0));
++    const outer = at(30, (u) => own(u, 1, 0, 0, 1));
++    expect(differ(at(30), inner)).toBeGreaterThan(60);
++    expect(differ(inner, outer)).toBeGreaterThan(60);
++    // Sus bandas naranjas.
++    expect(tinted(outer)).toBeGreaterThan(3);
++  });
++
++  it('the nearby supernova seeds violet grains and the split comet an icy belt', () => {
++    const grains = at(30, (u) => own(u, 0, 1, 0));
++    const belt = at(30, (u) => own(u, 0, 0, 1));
++    expect(tinted(grains)).toBeGreaterThan(10);
++    expect(tinted(belt)).toBeGreaterThan(10);
++    expect(differ(grains, belt)).toBeGreaterThan(20);
++  });
++
++  it('the identity of another scene does not touch the solar system', () => {
++    const other = at(30, (u) => {
++      own(u, 1, 1, 1, 1);
++      u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.galactic;
++    });
++    expect(other).toEqual(at(30, (u) => (u[LAYER_UNIFORM_AT + 4] = SCENE_IDS.galactic)));
++  });
++
++  it('the camera starts inside the disk with the sun off and rises to see it from above', () => {
++    const dark = at(30, (u) => (u[DEEP_A_AT + 3] = -1));
++    const inside = at(30, (u) => (u[DEEP_A_AT + 3] = 0));
++    expect(count(dark, level(5))).toBe(0);
++    expect(count(inside, level(5))).toBeGreaterThan(5);
++    expect(differ(inside, at(30))).toBeGreaterThan(500);
++  });
++
++  /** Un cometa en (x, y) con `age` segundos de vida. */
++  const comet = (x: number, y: number, age: number) => (u: number[]) => {
++    const a = PHEN_UNIFORM_AT;
++    const b = PHEN_UNIFORM_AT + 4 * PHEN_LANES;
++    u[a] = x;
++    u[a + 1] = y;
++    u[a + 2] = 1;
++    u[b] = SCENE_IDS.solar;
++    u[b + 1] = 4;
++    u[b + 2] = 4;
++    u[b + 3] = age;
++  };
++
++  it('draws the comet in light blue, falling towards the sun as it ages', () => {
++    const early = at(30, comet(12, 12, 0));
++    const late = at(30, comet(12, 12, 10));
++    expect(tinted(early)).toBeGreaterThan(5);
++    const blue = (px: number[]) => {
++      let sx = 0;
++      let sy = 0;
++      let n = 0;
++      for (let i = 0; i < px.length; i += 4) {
++        if (px[i + 2] > px[i] + 30) {
++          sx += (i / 4) % W;
++          sy += Math.floor(i / 4 / W);
++          n++;
++        }
++      }
++      return { x: sx / n, y: sy / n };
++    };
++    const a = blue(early);
++    const b = blue(late);
++    // Más cerca del Sol (el centro) al final.
++    expect(Math.hypot(b.x - W / 2, b.y - W / 2)).toBeLessThan(
++      Math.hypot(a.x - W / 2, a.y - W / 2) - 3,
++    );
++  });
++
++  it('the comet tail points away from the sun', () => {
++    const px = at(30, comet(15, 15, 5));
++    // La cola queda del lado de afuera (arriba a la izquierda), no hacia el Sol.
++    const blueAt = (x: number, y: number) => {
++      const i = (y * W + x) * 4;
++      return px[i + 2] > px[i] + 30;
++    };
++    let outward = 0;
++    let inward = 0;
++    for (let k = 3; k <= 8; k++) {
++      if (blueAt(15 - k, 15 - k)) outward++;
++      if (blueAt(15 + k, 15 + k)) inward++;
++    }
++    expect(outward).toBeGreaterThan(inward);
++  });
++});
+diff --git a/src/visuals/cosmos/layers/deep.test.ts b/src/visuals/cosmos/layers/deep.test.ts
+index bac9ab3..8ef2239 100644
+--- a/src/visuals/cosmos/layers/deep.test.ts
++++ b/src/visuals/cosmos/layers/deep.test.ts
+@@ -20,6 +20,7 @@ import {
+   FEATURE_PULSE_SECONDS,
+   LENS_SECONDS,
+   MERGE_SECONDS,
++  ORBIT_TRAVEL_SECONDS,
+   createDeepTrack,
+   fillDeepUniforms,
+   type DeepTarget,
+@@ -182,6 +183,38 @@ describe('the deep block mechanics', () => {
+     expect(fill(r, galactic([1, 0, 0, 0]))[DEEP_B_AT]).toBe(0);
+   });
+ 
++  const orbiting = (orbitOuter: boolean): SceneInput => ({
++    ...INITIAL_SCENE_INPUT,
++    era: 'solar',
++    features: [0, 0, 0, 0],
++    mechanics: { merges: 0, orbitOuter, pressure: 0, copy: 0 },
++  });
++
++  it('Jupiter starts where the game has it, without travelling', () => {
++    expect(fill(target(), orbiting(true))[MECH_A_AT + 1]).toBe(1);
++    expect(fill(target(), orbiting(false))[MECH_A_AT + 1]).toBe(0);
++  });
++
++  it('Jupiter travels to the other orbit in about two seconds', () => {
++    const r = target();
++    fill(r, orbiting(false));
++    r.clock.time += ORBIT_TRAVEL_SECONDS / 2;
++    const half = fill(r, orbiting(true))[MECH_A_AT + 1];
++    expect(half).toBeGreaterThan(0.2);
++    expect(half).toBeLessThan(0.8);
++    r.clock.time += ORBIT_TRAVEL_SECONDS;
++    expect(fill(r, orbiting(true))[MECH_A_AT + 1]).toBe(1);
++    expect(ORBIT_TRAVEL_SECONDS).toBeGreaterThanOrEqual(1.5);
++    expect(ORBIT_TRAVEL_SECONDS).toBeLessThanOrEqual(2.5);
++  });
++
++  it('with reduced motion Jupiter jumps to its orbit', () => {
++    const r = target();
++    fill(r, orbiting(false), true);
++    r.clock.time += 0.1;
++    expect(fill(r, orbiting(true), true)[MECH_A_AT + 1]).toBe(1);
++  });
++
+   it('with reduced motion neither the merge fall nor the lens play', () => {
+     const r = target();
+     fill(r, merged(1), true);
+diff --git a/src/visuals/cosmos/renderer-deep.test.ts b/src/visuals/cosmos/renderer-deep.test.ts
+index 29c0e1d..63b9d35 100644
+--- a/src/visuals/cosmos/renderer-deep.test.ts
++++ b/src/visuals/cosmos/renderer-deep.test.ts
+@@ -77,14 +77,15 @@ function harness(withDeep = true) {
+     );
+     return { classic: [...classic], deep: [...deep] };
+   };
+-  /** Encola la secuencia `galaxy` como lo hace el director (el evento llega antes que la era nueva). */
+-  const startGalaxy = () => {
++  /** Encola una secuencia como lo hace el director (el evento llega antes que la era nueva). */
++  const start = (kind: 'galaxy' | 'dawn') => {
+     queue.items.push({
+       id: queue.nextId++,
+-      event: { type: 'sequence', kind: 'galaxy', durationMs: 4400 },
++      event: { type: 'sequence', kind, durationMs: 4400 },
+     });
+   };
+-  return { r, frame, startGalaxy };
++  const startGalaxy = () => start('galaxy');
++  return { r, frame, start, startGalaxy };
+ }
+ 
+ describe('the renderer with two background programs', () => {
+@@ -246,6 +247,48 @@ describe('the renderer with two background programs', () => {
+     });
+   });
+ 
++  describe('the dawn transition', () => {
++    const until = (h: ReturnType<typeof harness>, ms: number) => {
++      let f = h.frame('solar');
++      while (h.r.seq !== null && h.r.seq.t * 1000 < ms) f = h.frame('solar');
++      return f;
++    };
++
++    it('dives into the frozen galaxy and goes dark', () => {
++      const h = harness();
++      h.frame('galactic');
++      h.start('dawn');
++      const f = until(h, 900);
++      expect(f.classic).toHaveLength(0);
++      const u = f.deep[0];
++      expect(u[6]).toBe(SCENE_IDS.galactic);
++      expect(u[DEEP_A_AT + 3]).toBeLessThan(0.6);
++      expect(u[FX_UNIFORM_AT + 3]).toBeGreaterThan(0.5);
++    });
++
++    it('then shows the solar disk from inside with the sun off, in the dark', () => {
++      const h = harness();
++      h.frame('galactic');
++      h.start('dawn');
++      const u = until(h, 1050).deep[0];
++      expect(u[6]).toBe(SCENE_IDS.solar);
++      expect(u[DEEP_A_AT + 3]).toBeLessThan(0);
++      expect(u[FX_UNIFORM_AT + 3]).toBe(1);
++    });
++
++    it('ends on the solar disk seen from above, with nothing of the transition left', () => {
++      const h = harness();
++      h.frame('galactic');
++      h.start('dawn');
++      until(h, 4400);
++      const u = h.frame('solar').deep[0];
++      expect(u[6]).toBe(SCENE_IDS.solar);
++      expect(u[DEEP_A_AT + 3]).toBe(1);
++      expect(u[FX_UNIFORM_AT + 3]).toBe(0);
++      expect(u[10]).toBe(1);
++    });
++  });
++
+   it('the lens event lights the lens of the deep scene', () => {
+     const { r, frame } = harness();
+     frame('galactic');
+diff --git a/src/visuals/cosmos/scene-shader.test.ts b/src/visuals/cosmos/scene-shader.test.ts
+index f07ffd7..4109815 100644
+--- a/src/visuals/cosmos/scene-shader.test.ts
++++ b/src/visuals/cosmos/scene-shader.test.ts
+@@ -321,7 +321,11 @@ describe('cosmos shader phenomenon', () => {
+   });
+ 
+   it('skips far pixels before any work, beyond the widest burst ring (4 rb) and the live shapes', () => {
+-    expect(code).toMatch(/if \(dist > max\(r \* 2\.0, rb \* 4\.0\) \+ 12\.0\) \{\s+return 0\.0;/);
++    // Lo vivo llega a 2 r (la cola del cometa, a 4,5 r); el estallido, a 4 rb de donde se lo cazó.
++    expect(code).toMatch(/float reach = b\.y > 3\.5 && b\.y < 4\.5 \? r \* 4\.5 : r \* 2\.0;/);
++    expect(code).toMatch(
++      /if \(min\(dist - reach, burstDist - rb \* 4\.0\) > 12\.0\) \{\s+return 0\.0;/,
++    );
+     expect(code).toMatch(/rb \* \(1\.0 \+ 3\.0 \* k\)/);
+   });
+ });
+diff --git a/src/visuals/cosmos/sequences/dawn.test.ts b/src/visuals/cosmos/sequences/dawn.test.ts
+new file mode 100644
+index 0000000..58a07c5
+--- /dev/null
++++ b/src/visuals/cosmos/sequences/dawn.test.ts
+@@ -0,0 +1,55 @@
++import { SEQUENCES, phaseStart, totalMs } from '../../sequence/timeline';
++import { CRUNCH_UNIFORM_AT, FX_UNIFORM_AT, UNIFORM_COUNT } from '../scene-shader';
++import {
++  DAWN_DISSOLVE_SECONDS,
++  DAWN_IGNITE_AT,
++  dawnBackdrop,
++  dawnEntry,
++  dawnPhaseAt,
++} from './dawn';
++
++const dark = (ms: number) => {
++  const u = new Array<number>(UNIFORM_COUNT).fill(0);
++  dawnBackdrop(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, ms, 40, 60);
++  expect(u.slice(CRUNCH_UNIFORM_AT, CRUNCH_UNIFORM_AT + 4)).toEqual([0, 0, 0, 0]);
++  return u[FX_UNIFORM_AT + 3];
++};
++
++describe('dawn sequence', () => {
++  it('dives, ignites the sun and rises, as long as the galaxy', () => {
++    expect(SEQUENCES.dawn.map((p) => p.name)).toEqual(['dive', 'ignite', 'rise']);
++    expect(totalMs('dawn', false)).toBe(4400);
++    expect(totalMs('dawn', true)).toBe(500);
++    expect(DAWN_IGNITE_AT).toBe(phaseStart('dawn', 'ignite'));
++    expect(dawnPhaseAt(0)).toBe('dive');
++    expect(dawnPhaseAt(DAWN_IGNITE_AT)).toBe('ignite');
++    expect(dawnPhaseAt(9000)).toBe('rise');
++  });
++
++  it('the camera dives into the galaxy, then rises from inside the solar disk with the sun off', () => {
++    expect(dawnEntry(0)).toBe(1);
++    expect(dawnEntry(DAWN_IGNITE_AT - 1)).toBeLessThan(0.5);
++    // En la escena solar: -1 es el Sol apagado y la cámara adentro del disco.
++    expect(dawnEntry(DAWN_IGNITE_AT)).toBe(-1);
++    expect(dawnEntry(phaseStart('dawn', 'rise'))).toBe(0);
++    const mid = dawnEntry(phaseStart('dawn', 'rise') + 1200);
++    expect(mid).toBeGreaterThan(0);
++    expect(mid).toBeLessThan(1);
++    expect(dawnEntry(4400)).toBe(1);
++  });
++
++  it('goes dark at the end of the dive and comes back while the sun ignites', () => {
++    expect(dark(0)).toBe(0);
++    expect(dark(DAWN_IGNITE_AT - 1)).toBeGreaterThan(0.95);
++    expect(dark(DAWN_IGNITE_AT + 100)).toBeGreaterThan(0.5);
++    expect(dark(phaseStart('dawn', 'rise'))).toBe(0);
++    expect(dark(4400)).toBe(0);
++  });
++
++  it('swaps the scenes while it is dark', () => {
++    expect(DAWN_DISSOLVE_SECONDS * 1000).toBeLessThan(SEQUENCES.dawn[1].ms / 2);
++    for (let ms = DAWN_IGNITE_AT; ms <= DAWN_IGNITE_AT + DAWN_DISSOLVE_SECONDS * 1000; ms += 50) {
++      expect(dark(ms)).toBe(1);
++    }
++  });
++});
+diff --git a/src/visuals/dev-previews.test.ts b/src/visuals/dev-previews.test.ts
+index b356bff..a098430 100644
+--- a/src/visuals/dev-previews.test.ts
++++ b/src/visuals/dev-previews.test.ts
+@@ -1,9 +1,17 @@
+ import { DEV_PREVIEWS, previewSpec } from './dev-previews';
+ 
+ describe('dev previews', () => {
+-  it('lists the Big Bang, cooling, the dark ages, the galaxy, the disk and the Big Crunch', () => {
++  it('lists the Big Bang, the era transitions and the Big Crunch', () => {
+     expect(DEV_PREVIEWS.map((p) => p.kind)).toEqual(
+-      expect.arrayContaining(['detonation', 'cooling', 'darkAges', 'galaxy', 'disk', 'crunch']),
++      expect.arrayContaining([
++        'detonation',
++        'cooling',
++        'darkAges',
++        'galaxy',
++        'dawn',
++        'disk',
++        'crunch',
++      ]),
+     );
+   });
+ 
+diff --git a/src/visuals/identity-preview.test.ts b/src/visuals/identity-preview.test.ts
+index 1473c23..f6140fb 100644
+--- a/src/visuals/identity-preview.test.ts
++++ b/src/visuals/identity-preview.test.ts
+@@ -40,8 +40,8 @@ describe('identity preview', () => {
+   });
+ 
+   it('there is one per upgrade with identity, and all of them have a layer', () => {
+-    // Las nueve de las eras viejas y las tres de la galáctica.
+-    expect(IDENTITY_UPGRADE_IDS).toHaveLength(12);
++    // Las nueve de las eras viejas y las tres de la galáctica y de la solar.
++    expect(IDENTITY_UPGRADE_IDS).toHaveLength(15);
+     for (const id of IDENTITY_UPGRADE_IDS) expect(SCENE_LAYERS[id]?.era).toBe(UPGRADES[id].era);
+   });
+ 
+@@ -80,6 +80,17 @@ describe('identity preview', () => {
+     expect(scene()).toBeNull();
+   });
+ 
++  it('Jupiter migration moves the orbit out and back in while it runs', () => {
++    startIdentityPreview('jupiterMigration', makeDeps());
++    expect(scene()?.mechanics.orbitOuter).toBe(false);
++    jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
++    expect(scene()?.mechanics.orbitOuter).toBe(true);
++    jest.advanceTimersByTime(PREVIEW_CAUGHT_MS);
++    expect(scene()?.mechanics.orbitOuter).toBe(false);
++    jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
++    expect(scene()).toBeNull();
++  });
++
+   it('the lens preview shows the galaxy, bends its light once and goes back', () => {
+     const deps = makeDeps();
+     startLensPreview(deps);
+diff --git a/src/visuals/live-effects.test.ts b/src/visuals/live-effects.test.ts
+index 77b2292..942e976 100644
+--- a/src/visuals/live-effects.test.ts
++++ b/src/visuals/live-effects.test.ts
+@@ -5,6 +5,7 @@ import {
+   crunchSpec,
+   darkAgesSpec,
+   diskSpec,
++  dawnSpec,
+   eraTransition,
+   galaxySpec,
+   liveEffects,
+@@ -184,10 +185,30 @@ describe('liveEffects', () => {
+     expect(eraTransition('stellar')).toBe('darkAges');
+     expect(eraTransition('planet')).toBe('disk');
+     expect(eraTransition('galactic')).toBe('galaxy');
+-    // Provisorio: Solar y Tierra viva abren con la disolución de siempre.
+-    for (const era of ['solar', 'livingEarth'] as const) {
+-      expect(eraTransition(era)).toBeNull();
+-    }
++    expect(eraTransition('solar')).toBe('dawn');
++    // Provisorio: Tierra viva abre con la disolución de siempre.
++    expect(eraTransition('livingEarth')).toBeNull();
++  });
++
++  describe('the dawn into the solar era', () => {
++    it('starts one dawn sequence with the labels rolling from the galactic era', () => {
++      const { steps } = liveEffects(
++        { prev: base, next: base, events: { eras: ['solar'], milestones: [] }, crunch: false },
++        false,
++      );
++      expect(steps).toHaveLength(1);
++      expect(steps[0].sequence?.kind).toBe('dawn');
++      expect(steps[0].sequence?.labels).toEqual(['galactic', 'solar']);
++    });
++
++    it('titles the era while the sun ignites', () => {
++      const cues = dawnSpec('solar', false).cues;
++      expect(cues).toHaveLength(1);
++      expect(cues[0].atMs).toBeGreaterThan(phaseStart('dawn', 'ignite'));
++      expect(cues[0].atMs).toBeLessThan(phaseStart('dawn', 'rise'));
++      expect(cues[0].title).toEqual({ key: 'fx.newEra', era: 'solar', subtitleEra: 'solar' });
++      expect(dawnSpec('solar', true).cues[0].atMs).toBe(500);
++    });
+   });
+ 
+   describe('the great galaxy into the galactic era', () => {
+diff --git a/src/visuals/palettes.test.ts b/src/visuals/palettes.test.ts
+index e5ba0ec..b7e820a 100644
+--- a/src/visuals/palettes.test.ts
++++ b/src/visuals/palettes.test.ts
+@@ -14,7 +14,7 @@ describe('palettes', () => {
+       ['#160a10', '#ffcc94', '#fff2d0'],
+       ['#0c0618', '#ff7ab0', '#ffd23f'],
+       ['#040e12', '#fff2c7', '#ffe9b0'],
+-      ['#0b0705', '#ffd98a', '#fff1c4'],
++      ['#0b0a0a', '#fff6d2', '#fff1c4'],
+       ['#0a0604', '#e5734f', '#ffd23f'],
+       ['#040b14', '#bfe3dc', '#d9a6ff'],
+     ]);
+diff --git a/src/visuals/phenomenon-spot.test.ts b/src/visuals/phenomenon-spot.test.ts
+index 79ff12f..5c777eb 100644
+--- a/src/visuals/phenomenon-spot.test.ts
++++ b/src/visuals/phenomenon-spot.test.ts
+@@ -8,6 +8,9 @@ import {
+   PHENOMENON_HIT_DP,
+   PHENOMENON_KIND,
+   PHENOMENON_RADIUS_DP,
++  PHENOMENON_DRIFT_SECONDS,
++  phenomenonDrift,
++  phenomenonMoves,
+   phenomenonOnScene,
+   phenomenonSeed,
+   phenomenonSpot,
+@@ -16,12 +19,27 @@ import {
+ describe('phenomenon-spot', () => {
+   it('every era has phenomena with a visual kind the shader draws', () => {
+     expect(PHENOMENON_ERAS).toEqual(ERA_IDS);
+-    for (const era of ERA_IDS) expect([0, 1, 2, 3]).toContain(PHENOMENON_KIND[era]);
+-    // La galáctica tiene el suyo: el cuásar.
++    for (const era of ERA_IDS) expect([0, 1, 2, 3, 4]).toContain(PHENOMENON_KIND[era]);
++    // La galáctica tiene el suyo, el cuásar; la solar, el cometa.
+     expect(PHENOMENON_KIND.galactic).toBe(3);
++    expect(PHENOMENON_KIND.solar).toBe(4);
+     expect(new Set(ERA_IDS.slice(0, 3).map((era) => PHENOMENON_KIND[era])).size).toBe(3);
+   });
+ 
++  it('the comet falls towards the centre along at most 90 dp, centred on its spot, inside the touch radius', () => {
++    expect(phenomenonMoves(PHENOMENON_KIND.solar)).toBe(true);
++    expect(phenomenonMoves(PHENOMENON_KIND.galactic)).toBe(false);
++    expect(phenomenonDrift(PHENOMENON_KIND.galactic, 3)).toBe(0);
++    const comet = PHENOMENON_KIND.solar;
++    const start = phenomenonDrift(comet, 0) * PHENOMENON_RADIUS_DP;
++    const end = phenomenonDrift(comet, PHENOMENON_DRIFT_SECONDS) * PHENOMENON_RADIUS_DP;
++    expect(end - start).toBeLessThanOrEqual(90);
++    expect(start).toBeCloseTo(-end);
++    expect(Math.max(-start, end)).toBeLessThan(PHENOMENON_HIT_DP);
++    expect(phenomenonDrift(comet, PHENOMENON_DRIFT_SECONDS / 2)).toBe(0);
++    expect(phenomenonDrift(comet, 99)).toBe(phenomenonDrift(comet, PHENOMENON_DRIFT_SECONDS));
++  });
++
+   it('touches generously: the hit radius is at least 48 dp and wider than the drawn glow', () => {
+     expect(PHENOMENON_HIT_DP).toBeGreaterThanOrEqual(48);
+     expect(PHENOMENON_HIT_DP).toBeGreaterThan(PHENOMENON_RADIUS_DP);
+diff --git a/src/visuals/scene-layers.test.ts b/src/visuals/scene-layers.test.ts
+index 12c07e4..1eb8628 100644
+--- a/src/visuals/scene-layers.test.ts
++++ b/src/visuals/scene-layers.test.ts
+@@ -20,8 +20,8 @@ describe('SCENE_LAYERS', () => {
+   it('gives a layer to the upgrades that had one, in the era of its upgrade', () => {
+     expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
+     // 24 del frente 2, los 15 ×2 de las eras nuevas (el de kilonova ya tenía capa) y las 3 de
+-    // identidad de la galáctica.
+-    expect(LAYERED_UPGRADE_IDS).toHaveLength(42);
++    // identidad de la galáctica y de la solar.
++    expect(LAYERED_UPGRADE_IDS).toHaveLength(45);
+     for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
+   });
+ 
+diff --git a/src/visuals/sequence/timeline.test.ts b/src/visuals/sequence/timeline.test.ts
+index c8520b4..f72ebdc 100644
+--- a/src/visuals/sequence/timeline.test.ts
++++ b/src/visuals/sequence/timeline.test.ts
+@@ -14,11 +14,12 @@ const KINDS = Object.keys(SEQUENCES) as SequenceKind[];
+ const sum = (kind: SequenceKind) => SEQUENCES[kind].reduce((acc, phase) => acc + phase.ms, 0);
+ 
+ describe('SEQUENCES', () => {
+-  it('defines the six sequences', () => {
++  it('defines the seven sequences', () => {
+     expect([...KINDS].sort()).toEqual([
+       'cooling',
+       'crunch',
+       'darkAges',
++      'dawn',
+       'detonation',
+       'disk',
+       'galaxy',
+@@ -31,6 +32,7 @@ describe('SEQUENCES', () => {
+     ['darkAges', 5000],
+     ['disk', 5000],
+     ['galaxy', 4400],
++    ['dawn', 4400],
+     ['crunch', 3100],
+   ] as const)('%s lasts %i ms', (kind, ms) => {
+     expect(sum(kind)).toBe(ms);

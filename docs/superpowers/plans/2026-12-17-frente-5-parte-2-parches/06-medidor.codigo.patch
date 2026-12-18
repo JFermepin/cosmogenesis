@@ -1,0 +1,496 @@
+diff --git a/src/i18n/en.json b/src/i18n/en.json
+index 3ef610e..a248d9f 100644
+--- a/src/i18n/en.json
++++ b/src/i18n/en.json
+@@ -1002,7 +1002,8 @@
+       "medium": "Medium",
+       "low": "Low"
+     },
+-    "qualityHint": "On automatic, the game measures a few seconds at the start and lowers the quality if it runs slow."
++    "qualityHint": "On automatic, the game measures a few seconds at the start and lowers the quality if it runs slow.",
++    "sceneMeter": "Measure scenes"
+   },
+   "tutorial": {
+     "tap": "Tap the universe to generate energy",
+@@ -1037,7 +1038,18 @@
+     "close": "Exit",
+     "tapArea": "Tap the cosmos",
+     "cardAmount": "x{{value}}",
+-    "buy": "Buy"
++    "buy": "Buy",
++    "meter": {
++      "eraA11y": "Scene to measure",
++      "qualityA11y": "Quality to measure",
++      "result": "p95 {{p95}} ms · slow {{percent}} % · {{frames}} frames",
++      "waiting": "Measuring…",
++      "program": {
++        "deep": "New eras program",
++        "classic": "Classic program"
++      },
++      "close": "End the measurement"
++    }
+   },
+   "errorBoundary": {
+     "title": "Something went wrong",
+diff --git a/src/i18n/es.json b/src/i18n/es.json
+index d9af91c..dc74527 100644
+--- a/src/i18n/es.json
++++ b/src/i18n/es.json
+@@ -1002,7 +1002,8 @@
+       "medium": "Media",
+       "low": "Baja"
+     },
+-    "qualityHint": "En automática, el juego mide unos segundos al empezar y baja la calidad si nota que va lento."
++    "qualityHint": "En automática, el juego mide unos segundos al empezar y baja la calidad si nota que va lento.",
++    "sceneMeter": "Medir escenas"
+   },
+   "tutorial": {
+     "tap": "Tocá el universo para generar energía",
+@@ -1037,7 +1038,18 @@
+     "close": "Salir",
+     "tapArea": "Tocar el cosmos",
+     "cardAmount": "x{{value}}",
+-    "buy": "Comprar"
++    "buy": "Comprar",
++    "meter": {
++      "eraA11y": "Escena a medir",
++      "qualityA11y": "Calidad a medir",
++      "result": "p95 {{p95}} ms · lentos {{percent}} % · {{frames}} cuadros",
++      "waiting": "Midiendo…",
++      "program": {
++        "deep": "Programa de las eras nuevas",
++        "classic": "Programa clásico"
++      },
++      "close": "Terminar la medición"
++    }
+   },
+   "errorBoundary": {
+     "title": "Algo salió mal",
+diff --git a/src/screens/main/index.tsx b/src/screens/main/index.tsx
+index c274496..52a6904 100644
+--- a/src/screens/main/index.tsx
++++ b/src/screens/main/index.tsx
+@@ -44,6 +44,8 @@ import type { LiveDeps } from '@/visuals/live-dispatch';
+ import { createScheduler } from '@/visuals/live-schedule';
+ import { createDirector } from '@/visuals/sequence/director';
+ import { getDirector, setDirector } from '@/visuals/sequence/instance';
++import { PERF_ENABLED } from '@/visuals/perf/enabled';
++import { SceneMeterHud } from '@/visuals/perf/scene-meter-hud';
+ import { useCosmosHost } from '@/visuals/use-cosmos-host';
+ import { useIdentityPreviewRequest } from '@/visuals/use-identity-preview';
+ import { usePhenomenonPreview } from '@/visuals/use-phenomenon-preview';
+@@ -297,6 +299,8 @@ export function MainScreen() {
+       )}
+       <FxLayer />
+       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
++      {/* Solo en el build `perf`: el medidor de escenas, encima de todo. */}
++      {PERF_ENABLED && pathname === '/' && <SceneMeterHud />}
+       {/* Solo desarrollo: vista previa del logo (no toca la puerta del arranque en frío). */}
+       {__DEV__ && logoPreview !== null && pathname === '/' && (
+         <StudioLogo
+diff --git a/src/screens/settings/index.tsx b/src/screens/settings/index.tsx
+index fd25a1e..769b3ac 100644
+--- a/src/screens/settings/index.tsx
++++ b/src/screens/settings/index.tsx
+@@ -16,6 +16,7 @@ import { DEV_PREVIEWS } from '@/visuals/dev-previews';
+ import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
+ import { PHENOMENON_ERAS } from '@/visuals/phenomenon-spot';
+ import { PERF_ENABLED } from '@/visuals/perf/enabled';
++import { startSceneMeter } from '@/visuals/perf/scene-meter-store';
+ import { QUALITY_SETTINGS } from '@/visuals/quality';
+ 
+ const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
+@@ -50,6 +51,18 @@ export function SettingsScreen() {
+           <Text style={[type.body, styles.testButtonText]}>{t('settings.perfTest')}</Text>
+         </Pressable>
+       )}
++      {PERF_ENABLED && (
++        <Pressable
++          accessibilityRole="button"
++          onPress={() => {
++            startSceneMeter();
++            router.back();
++          }}
++          style={styles.testButton}
++        >
++          <Text style={[type.body, styles.testButtonText]}>{t('settings.sceneMeter')}</Text>
++        </Pressable>
++      )}
+       {__DEV__ && <DevSpeedSetting />}
+     </ScrollView>
+   );
+diff --git a/src/visuals/cosmos-canvas.tsx b/src/visuals/cosmos-canvas.tsx
+index 1bd85db..12d6e16 100644
+--- a/src/visuals/cosmos-canvas.tsx
++++ b/src/visuals/cosmos-canvas.tsx
+@@ -16,6 +16,8 @@ import {
+   type CosmosRenderer,
+ } from './cosmos/renderer';
+ import { displayPeriod } from './perf/frame-stats';
++import { createMeter, stepMeter, type Meter } from './perf/scene-meter';
++import { setMeterReport, useSceneMeter } from './perf/scene-meter-store';
+ import { PERF_BUDGET } from './perf-budget';
+ import { useRenderQuality } from './use-render-quality';
+ import type { EventQueue } from './visual-events';
+@@ -42,6 +44,8 @@ interface Loop {
+   /** Último cuadro dibujado (para medir el intervalo entre dibujos) y la medición del automático. */
+   lastDrawn: number;
+   auto: AutoMeasure;
++  /** El medidor de escenas (build `perf`). */
++  meter: Meter;
+ }
+ 
+ function lastQueuedId(queue: EventQueue): number {
+@@ -73,6 +77,12 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
+   const picture = useSharedValue<SkPicture>(empty);
+   const loop = useSharedValue<Loop | null>(null);
+   const stopped = useSharedValue(false);
++  // Clave del medidor de escenas: 0 = apagado. La escribe el store, la lee el bucle.
++  const meterKey = useSharedValue(0);
++  useEffect(() => {
++    meterKey.set(useSceneMeter.getState().key);
++    return useSceneMeter.subscribe((s) => meterKey.set(s.key));
++  }, [meterKey]);
+ 
+   const frame = useFrameCallback(({ timestamp }) => {
+     'worklet';
+@@ -89,6 +99,7 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
+         shaking: false,
+         lastDrawn: 0,
+         auto: createAutoMeasure(),
++        meter: createMeter(),
+       };
+       loop.set(state);
+     }
+@@ -119,15 +130,28 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
+         introGate.get(),
+       );
+       if (next === null) return;
+-      // El automático mide los intervalos entre cuadros dibujados de la escena de verdad.
++      // El automático mide los intervalos entre cuadros dibujados de la escena de verdad (con el
++      // medidor de escenas andando, la escena y el nivel son los del medidor: no cuenta).
++      const metering = meterKey.get();
+       if (state.lastDrawn > 0) {
++        const interval = timestamp - state.lastDrawn;
+         const p95 = stepAutoMeasure(
+           state.auto,
+-          timestamp - state.lastDrawn,
+-          !input.prologue && !input.dimmed && state.renderer.seq === null,
++          interval,
++          metering === 0 && !input.prologue && !input.dimmed && state.renderer.seq === null,
+           drewDeep(state.renderer),
+         );
+         if (p95 !== null) scheduleOnRN(applyAutoMeasure, p95);
++        if (metering !== 0) {
++          const report = stepMeter(
++            state.meter,
++            metering,
++            timestamp,
++            interval,
++            drewDeep(state.renderer),
++          );
++          if (report !== null) scheduleOnRN(setMeterReport, report);
++        }
+       }
+       state.lastDrawn = timestamp;
+       const reveal = revealState.get();
+diff --git a/src/visuals/perf/scene-meter-hud.tsx b/src/visuals/perf/scene-meter-hud.tsx
+new file mode 100644
+index 0000000..dac1ad7
+--- /dev/null
++++ b/src/visuals/perf/scene-meter-hud.tsx
+@@ -0,0 +1,80 @@
++import { Pressable, StyleSheet, Text, View } from 'react-native';
++import { useTranslation } from 'react-i18next';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
++import { ChipGroup } from '@/components/chip-group';
++import { QUALITY_LEVELS, type QualityLevel } from '../quality';
++import { METER_ERAS, type MeterEra } from './scene-meter';
++import {
++  chooseMeterEra,
++  chooseMeterQuality,
++  stopSceneMeter,
++  useSceneMeter,
++} from './scene-meter-store';
++
++/**
++ * El medidor de escenas sobre el cosmos (build `perf`): elegir la escena y la calidad, y leer el p95 y
++ * los cuadros lentos acumulados desde la última elección.
++ */
++export function SceneMeterHud() {
++  const { t } = useTranslation();
++  const insets = useSafeAreaInsets();
++  const { active, era, quality, report } = useSceneMeter();
++  if (!active) return null;
++  return (
++    <View style={[styles.box, { top: insets.top + 8 }]}>
++      <ChipGroup<MeterEra>
++        options={METER_ERAS.map((id) => ({ key: id, label: t(`era.${id}.name`) }))}
++        selected={era}
++        accessibilityLabel={t('perf.meter.eraA11y')}
++        onSelect={chooseMeterEra}
++      />
++      <ChipGroup<QualityLevel>
++        options={QUALITY_LEVELS.map((id) => ({
++          key: id,
++          label: t(`settings.qualityOptions.${id}`),
++        }))}
++        selected={quality}
++        accessibilityLabel={t('perf.meter.qualityA11y')}
++        onSelect={chooseMeterQuality}
++      />
++      <Text style={styles.text}>
++        {report.frames === 0
++          ? t('perf.meter.waiting')
++          : t('perf.meter.result', {
++              p95: report.p95.toFixed(1),
++              percent: report.slowPercent.toFixed(2),
++              frames: report.frames,
++            })}
++      </Text>
++      {report.frames > 0 && (
++        <Text style={styles.text}>
++          {t(report.deep ? 'perf.meter.program.deep' : 'perf.meter.program.classic')}
++        </Text>
++      )}
++      <Pressable accessibilityRole="button" onPress={stopSceneMeter} style={styles.close}>
++        <Text style={styles.closeText}>{t('perf.meter.close')}</Text>
++      </Pressable>
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  box: {
++    position: 'absolute',
++    left: 8,
++    right: 8,
++    gap: 6,
++    padding: 8,
++    borderRadius: 6,
++    backgroundColor: '#000000b3',
++  },
++  text: { color: '#ffffff', fontSize: 12, fontVariant: ['tabular-nums'] },
++  close: {
++    minHeight: 44,
++    alignItems: 'center',
++    justifyContent: 'center',
++    borderRadius: 7,
++    backgroundColor: '#4f2a6e',
++  },
++  closeText: { color: '#ffffff', fontWeight: '700' },
++});
+diff --git a/src/visuals/perf/scene-meter-store.ts b/src/visuals/perf/scene-meter-store.ts
+new file mode 100644
+index 0000000..2305b38
+--- /dev/null
++++ b/src/visuals/perf/scene-meter-store.ts
+@@ -0,0 +1,58 @@
++import { create } from 'zustand';
++import { useIdentityPreview } from '../identity-preview-store';
++import type { QualityLevel } from '../quality';
++import { EMPTY_METER_REPORT, meterScene, type MeterEra, type MeterReport } from './scene-meter';
++
++interface SceneMeterState {
++  active: boolean;
++  era: MeterEra;
++  /** El nivel que usa el canvas mientras mide (reemplaza al de Ajustes). */
++  quality: QualityLevel;
++  report: MeterReport;
++  /** Cambia con cada escena o calidad elegida (el canvas reinicia la medición); 0 = apagado. */
++  key: number;
++}
++
++/** El medidor de escenas (build `perf`): qué se mide y el último resultado. */
++export const useSceneMeter = create<SceneMeterState>(() => ({
++  active: false,
++  era: 'galactic',
++  quality: 'medium',
++  report: EMPTY_METER_REPORT,
++  key: 0,
++}));
++
++let lastKey = 0;
++
++/** Muestra la escena elegida y reinicia la medición (otra clave para el canvas). */
++function apply(): void {
++  const { active, era } = useSceneMeter.getState();
++  useIdentityPreview.setState({ scene: active ? meterScene(era) : null });
++  useSceneMeter.setState({ key: active ? ++lastKey : 0 });
++}
++
++export function startSceneMeter(): void {
++  useSceneMeter.setState({ active: true, report: EMPTY_METER_REPORT });
++  apply();
++}
++
++export function stopSceneMeter(): void {
++  if (!useSceneMeter.getState().active) return;
++  useSceneMeter.setState({ active: false, report: EMPTY_METER_REPORT });
++  apply();
++}
++
++export function chooseMeterEra(era: MeterEra): void {
++  useSceneMeter.setState({ era, report: EMPTY_METER_REPORT });
++  apply();
++}
++
++export function chooseMeterQuality(quality: QualityLevel): void {
++  useSceneMeter.setState({ quality, report: EMPTY_METER_REPORT });
++  apply();
++}
++
++/** Lo publica el canvas (una vez por segundo) desde el hilo de UI. */
++export function setMeterReport(report: MeterReport): void {
++  if (useSceneMeter.getState().active) useSceneMeter.setState({ report });
++}
+diff --git a/src/visuals/perf/scene-meter.ts b/src/visuals/perf/scene-meter.ts
+new file mode 100644
+index 0000000..841c3ee
+--- /dev/null
++++ b/src/visuals/perf/scene-meter.ts
+@@ -0,0 +1,115 @@
++/**
++ * Medidor de escenas (solo en el build `perf`): muestra la era estelar completa o una era nueva con
++ * todo activo (todas sus capas, rasgos al máximo, sus mecánicas, un fenómeno en cada cuadrante, un
++ * brote y brasas) y mide los intervalos entre cuadros dibujados, en el nivel de calidad elegido. Es
++ * la medición del celular que pide la spec del frente 5 antes de seguir con las otras eras.
++ * Las funciones de medición son worklets: solo llaman a lo importado con `'worklet'` o definido más arriba.
++ */
++import { GENERATORS_BY_ERA, PHENOMENON_SLOTS, type EraId, type UpgradeId } from '@/engine';
++import type { PreviewScene } from '../identity-preview-store';
++import { phenomenonSpot } from '../phenomenon-spot';
++import { SCENE_LAYERS } from '../scene-layers';
++import { addFrame, createStats, percentile, slowPercent, type FrameStats } from './frame-stats';
++
++/** La era estelar completa (la referencia) y las cuatro nuevas. */
++export const METER_ERAS = ['stellar', 'galactic', 'solar', 'planet', 'livingEarth'] as const;
++export type MeterEra = (typeof METER_ERAS)[number];
++
++/** Tras cambiar de escena o de calidad no se mide la disolución ni la compilación. */
++export const METER_WARMUP_MS = 1500;
++/** Cada cuánto se publica el resultado acumulado. */
++export const METER_REPORT_MS = 1000;
++/** Lo que dura "para siempre" un fenómeno o un brote del medidor (s). */
++const FOREVER_SECONDS = 1e6;
++/** Lo que se muestra de cada cosa con cantidad: generadores al tope de los rasgos, brasas, mecánicas. */
++const FULL_FEATURE = 100;
++const METER_TRACES = 12;
++const METER_MECHANICS = { merges: 3, orbitOuter: true, pressure: 0.8, copy: 3 };
++
++/** La escena de `era` con todo activo; no toca la partida y nada se puede cazar. */
++export function meterScene(era: MeterEra): PreviewScene {
++  const layers = (Object.keys(SCENE_LAYERS) as UpgradeId[]).filter(
++    (id) => SCENE_LAYERS[id]?.era === era,
++  );
++  const phenomena = [];
++  for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
++    const id = -2_000_000 - slot;
++    const spot = phenomenonSpot(id, slot);
++    phenomena.push({
++      era: era as EraId,
++      slot,
++      x: spot.x,
++      y: spot.y,
++      id,
++      seconds: FOREVER_SECONDS,
++      preview: true,
++    });
++  }
++  return {
++    era,
++    stage: era === 'stellar' ? 'stellar' : 'planet',
++    intensity: 1,
++    planetFormed: era === 'planet' || era === 'livingEarth',
++    layers,
++    phenomena,
++    traces: METER_TRACES,
++    surge: { endsAt: -1, left: FOREVER_SECONDS, total: FOREVER_SECONDS },
++    prologue: false,
++    features: GENERATORS_BY_ERA[era].map(() => FULL_FEATURE),
++    mechanics: METER_MECHANICS,
++  };
++}
++
++export interface MeterReport {
++  p95: number;
++  slowPercent: number;
++  frames: number;
++  /** El último cuadro lo dibujó el programa de las eras nuevas. */
++  deep: boolean;
++}
++
++export const EMPTY_METER_REPORT: MeterReport = { p95: 0, slowPercent: 0, frames: 0, deep: false };
++
++export interface Meter {
++  stats: FrameStats;
++  /** Qué escena y calidad se mide (lo cambia el medidor en cada elección); 0: apagado. */
++  key: number;
++  since: number;
++  lastReport: number;
++}
++
++export function createMeter(): Meter {
++  'worklet';
++  return { stats: createStats(), key: 0, since: 0, lastReport: 0 };
++}
++
++/**
++ * Un cuadro dibujado (`intervalMs` desde el anterior) en el instante `now`. Devuelve el acumulado una
++ * vez por segundo, pasado el calentamiento, o null.
++ */
++export function stepMeter(
++  m: Meter,
++  key: number,
++  now: number,
++  intervalMs: number,
++  deep: boolean,
++): MeterReport | null {
++  'worklet';
++  if (key !== m.key) {
++    m.key = key;
++    m.stats = createStats();
++    m.since = now;
++    m.lastReport = now + METER_WARMUP_MS;
++    return null;
++  }
++  if (now - m.since < METER_WARMUP_MS) return null;
++  addFrame(m.stats, intervalMs);
++  if (now - m.lastReport < METER_REPORT_MS) return null;
++  m.lastReport = now;
++  return {
++    p95: percentile(m.stats, 95),
++    slowPercent: slowPercent(m.stats),
++    frames: m.stats.frames,
++    deep,
++  };
++}
+diff --git a/src/visuals/use-render-quality.ts b/src/visuals/use-render-quality.ts
+index 17fa4a6..421c2ce 100644
+--- a/src/visuals/use-render-quality.ts
++++ b/src/visuals/use-render-quality.ts
+@@ -1,16 +1,21 @@
+ import { useEffect } from 'react';
+ import { useSettingsStore } from '@/store/settings-store';
++import { useSceneMeter } from './perf/scene-meter-store';
+ import { effectiveLevel, sceneConfigFor } from './quality';
+ import { renderConfig } from './visual-bus';
+ 
+ /**
+  * Lleva la calidad gráfica de los ajustes al canvas: cada vez que cambia el nivel elegido o el que
+- * midió el automático, escribe la configuración nueva. El canvas la lee en cada cuadro.
++ * midió el automático, escribe la configuración nueva. El canvas la lee en cada cuadro. Mientras
++ * corre el medidor de escenas manda el nivel que se mide.
+  */
+ export function useRenderQuality(): void {
+   const quality = useSettingsStore((s) => s.quality);
+   const autoQuality = useSettingsStore((s) => s.autoQuality);
++  const metering = useSceneMeter((s) => s.active);
++  const meterQuality = useSceneMeter((s) => s.quality);
+   useEffect(() => {
+-    renderConfig.set(sceneConfigFor(effectiveLevel(quality, autoQuality)));
+-  }, [quality, autoQuality]);
++    const level = metering ? meterQuality : effectiveLevel(quality, autoQuality);
++    renderConfig.set(sceneConfigFor(level));
++  }, [quality, autoQuality, metering, meterQuality]);
+ }

@@ -1,0 +1,530 @@
+diff --git a/src/i18n/en.json b/src/i18n/en.json
+index ad3a8b4..f359d70 100644
+--- a/src/i18n/en.json
++++ b/src/i18n/en.json
+@@ -992,7 +992,15 @@
+     "sentryTest": "Send test error",
+     "sentryTestSent": "Test error sent.",
+     "sentryDisabled": "Sentry is not configured (EXPO_PUBLIC_SENTRY_DSN is missing).",
+-    "perfTest": "Performance test"
++    "perfTest": "Performance test",
++    "quality": "Graphics quality",
++    "qualityOptions": {
++      "auto": "Automatic",
++      "high": "High",
++      "medium": "Medium",
++      "low": "Low"
++    },
++    "qualityHint": "On automatic, the game measures a few seconds at the start and lowers the quality if it runs slow."
+   },
+   "tutorial": {
+     "tap": "Tap the universe to generate energy",
+diff --git a/src/i18n/es.json b/src/i18n/es.json
+index f3f3912..e95937a 100644
+--- a/src/i18n/es.json
++++ b/src/i18n/es.json
+@@ -992,7 +992,15 @@
+     "sentryTest": "Enviar error de prueba",
+     "sentryTestSent": "Error de prueba enviado.",
+     "sentryDisabled": "Sentry no está configurado (falta EXPO_PUBLIC_SENTRY_DSN).",
+-    "perfTest": "Prueba de rendimiento"
++    "perfTest": "Prueba de rendimiento",
++    "quality": "Calidad gráfica",
++    "qualityOptions": {
++      "auto": "Automática",
++      "high": "Alta",
++      "medium": "Media",
++      "low": "Baja"
++    },
++    "qualityHint": "En automática, el juego mide unos segundos al empezar y baja la calidad si nota que va lento."
+   },
+   "tutorial": {
+     "tap": "Tocá el universo para generar energía",
+diff --git a/src/persistence/settings.ts b/src/persistence/settings.ts
+index 2b241db..3e5ddf1 100644
+--- a/src/persistence/settings.ts
++++ b/src/persistence/settings.ts
+@@ -1,5 +1,11 @@
+ import { DEFAULT_SOUND_SETTINGS } from '@/audio/sound-policy';
+ import { isLanguage, type Language } from '@/i18n/languages';
++import {
++  isQualityLevel,
++  isQualitySetting,
++  type QualityLevel,
++  type QualitySetting,
++} from '@/visuals/quality';
+ import { isRecord } from './serialize';
+ import type { KeyValueStorage } from './storage';
+ 
+@@ -48,6 +54,10 @@ export interface Settings extends Toggles {
+   tutorialStep?: number;
+   /** Animaciones que el jugador ya vio completas: desde entonces se pueden saltear. */
+   seenAnimations?: SeenAnimation[];
++  /** Calidad gráfica elegida; sin guardar: automática. */
++  quality?: QualitySetting;
++  /** Último nivel bueno que midió el automático en este dispositivo; arranca ahí. */
++  autoQuality?: QualityLevel;
+ }
+ 
+ function isTutorialStep(value: unknown): value is number {
+@@ -73,6 +83,8 @@ export function loadSettings(storage: KeyValueStorage): Settings {
+       ...(Array.isArray(parsed.seenAnimations)
+         ? { seenAnimations: seenList(parsed.seenAnimations) }
+         : {}),
++      ...(isQualitySetting(parsed.quality) ? { quality: parsed.quality } : {}),
++      ...(isQualityLevel(parsed.autoQuality) ? { autoQuality: parsed.autoQuality } : {}),
+       sfx: toggle('sfx'),
+       music: toggle('music'),
+       haptics: toggle('haptics'),
+diff --git a/src/screens/settings/index.tsx b/src/screens/settings/index.tsx
+index df5d856..2ee7acf 100644
+--- a/src/screens/settings/index.tsx
++++ b/src/screens/settings/index.tsx
+@@ -7,7 +7,7 @@ import { SUPPORTED_LANGUAGES, currentLanguage } from '@/i18n';
+ import type { ToggleKey } from '@/persistence';
+ import { isSentryEnabled, sendTestError } from '@/services/sentry';
+ import { resetProgress } from '@/store/dev-reset';
+-import { persistLanguage, persistToggle } from '@/store/persistence';
++import { persistLanguage, persistQuality, persistToggle } from '@/store/persistence';
+ import { useSettingsStore } from '@/store/settings-store';
+ import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
+ import { colors, radius, spacing, type } from '@/theme';
+@@ -16,6 +16,7 @@ import { DEV_PREVIEWS } from '@/visuals/dev-previews';
+ import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
+ import { PHENOMENON_ERAS } from '@/visuals/phenomenon-spot';
+ import { PERF_ENABLED } from '@/visuals/perf/enabled';
++import { QUALITY_SETTINGS } from '@/visuals/quality';
+ 
+ const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
+ 
+@@ -39,6 +40,7 @@ export function SettingsScreen() {
+       {TOGGLES.map((key) => (
+         <ToggleRow key={key} setting={key} />
+       ))}
++      <QualitySetting />
+       {PERF_ENABLED && (
+         <Pressable
+           accessibilityRole="button"
+@@ -53,6 +55,26 @@ export function SettingsScreen() {
+   );
+ }
+ 
++function QualitySetting() {
++  const { t } = useTranslation();
++  const quality = useSettingsStore((s) => s.quality);
++  return (
++    <>
++      <Text style={[type.heading, styles.section]}>{t('settings.quality')}</Text>
++      <ChipGroup
++        options={QUALITY_SETTINGS.map((key) => ({
++          key,
++          label: t(`settings.qualityOptions.${key}`),
++        }))}
++        selected={quality}
++        accessibilityLabel={t('settings.quality')}
++        onSelect={persistQuality}
++      />
++      <Text style={[type.muted, styles.hint]}>{t('settings.qualityHint')}</Text>
++    </>
++  );
++}
++
+ function ToggleRow({ setting }: { setting: ToggleKey }) {
+   const { t } = useTranslation();
+   const value = useSettingsStore((s) => s[setting]);
+diff --git a/src/store/persistence.ts b/src/store/persistence.ts
+index bace307..49bc168 100644
+--- a/src/store/persistence.ts
++++ b/src/store/persistence.ts
+@@ -15,7 +15,8 @@ import { reportError } from './report';
+ import { TUTORIAL_DONE, isLegacyProgress, shouldAutoComplete } from '@/tutorial/progress';
+ import { useTutorialStore } from '@/tutorial/tutorial-store';
+ import { useSeenStore } from './seen-store';
+-import { useSettingsStore } from './settings-store';
++import { DEFAULT_SETTINGS_STATE, useSettingsStore } from './settings-store';
++import { autoVerdict, type QualityLevel, type QualitySetting } from '@/visuals/quality';
+ 
+ const reported = new Set<string>();
+ /** Un solo reporte por sesión y causa: el autoguardado no debe inundar Sentry. */
+@@ -56,8 +57,13 @@ export function saveNow(now = Date.now()): void {
+ export function startGame(now = Date.now()): void {
+   try {
+     const storage = appStorage();
+-    const { language, tutorialStep, seenAnimations, ...toggles } = loadSettings(storage);
+-    useSettingsStore.setState(toggles);
++    const { language, tutorialStep, seenAnimations, quality, autoQuality, ...toggles } =
++      loadSettings(storage);
++    useSettingsStore.setState({
++      ...toggles,
++      quality: quality ?? DEFAULT_SETTINGS_STATE.quality,
++      autoQuality: autoQuality ?? DEFAULT_SETTINGS_STATE.autoQuality,
++    });
+     useTutorialStore.getState().setStep(tutorialStep ?? 0, now);
+     useSeenStore.getState().load(seenAnimations ?? []);
+     if (language) void setLanguage(language);
+@@ -110,6 +116,29 @@ export function persistToggle(key: ToggleKey, value: boolean): void {
+   storeSettings({ [key]: value });
+ }
+ 
++/** Cambia la calidad gráfica elegida y la guarda (con los ajustes, no con la partida). */
++export function persistQuality(quality: QualitySetting): void {
++  useSettingsStore.setState({ quality });
++  storeSettings({ quality });
++}
++
++/** Guarda el último nivel bueno que midió el automático: la próxima sesión arranca ahí. */
++export function persistAutoQuality(autoQuality: QualityLevel): void {
++  if (useSettingsStore.getState().autoQuality === autoQuality) return;
++  useSettingsStore.setState({ autoQuality });
++  storeSettings({ autoQuality });
++}
++
++/**
++ * Una medición del automático terminó con este p95: si el cuadro fue lento, baja un nivel y lo
++ * recuerda. Con un nivel elegido a mano no hace nada.
++ */
++export function applyAutoMeasure(p95: number): void {
++  const { quality, autoQuality } = useSettingsStore.getState();
++  if (quality !== 'auto') return;
++  persistAutoQuality(autoVerdict(autoQuality, p95));
++}
++
+ /** Marca una animación como vista (desde entonces se puede saltear) y lo guarda. */
+ export function persistSeenAnimation(id: SeenAnimation): void {
+   const { seen, mark } = useSeenStore.getState();
+diff --git a/src/store/settings-store.ts b/src/store/settings-store.ts
+index a319ae5..d48c214 100644
+--- a/src/store/settings-store.ts
++++ b/src/store/settings-store.ts
+@@ -1,8 +1,22 @@
+ import { create } from 'zustand';
+ import { DEFAULT_TOGGLES, type Toggles } from '@/persistence';
++import { DEFAULT_AUTO_LEVEL, type QualityLevel, type QualitySetting } from '@/visuals/quality';
++
++/** Lo que se lee reactivamente de los ajustes: encendido/apagado y calidad gráfica. */
++export interface SettingsState extends Toggles {
++  quality: QualitySetting;
++  /** El último nivel bueno que midió el automático en este dispositivo. */
++  autoQuality: QualityLevel;
++}
++
++export const DEFAULT_SETTINGS_STATE: Readonly<SettingsState> = {
++  ...DEFAULT_TOGGLES,
++  quality: 'auto',
++  autoQuality: DEFAULT_AUTO_LEVEL,
++};
+ 
+ /**
+- * Los ajustes de encendido/apagado, para leerlos reactivamente:
+- * `useSettingsStore((s) => s.shake)`. Para cambiarlos (y guardarlos): `persistToggle`.
++ * Los ajustes, para leerlos reactivamente: `useSettingsStore((s) => s.shake)`. Para cambiarlos (y
++ * guardarlos): `persistToggle`, `persistQuality` y `persistAutoQuality`.
+  */
+-export const useSettingsStore = create<Toggles>()(() => ({ ...DEFAULT_TOGGLES }));
++export const useSettingsStore = create<SettingsState>()(() => ({ ...DEFAULT_SETTINGS_STATE }));
+diff --git a/src/visuals/auto-quality.ts b/src/visuals/auto-quality.ts
+new file mode 100644
+index 0000000..b2766f1
+--- /dev/null
++++ b/src/visuals/auto-quality.ts
+@@ -0,0 +1,57 @@
++/**
++ * La medición del ajuste de calidad automático, en el hilo de UI (worklets). En cada sesión mide los
++ * primeros `AUTO_MEASURE_SECONDS` de escena y, aparte, los primeros con el programa de las eras nuevas
++ * (el caro): así un jugador que arranca la sesión en una era vieja también se mide al llegar a una
++ * nueva. Cada medición termina una sola vez por sesión y devuelve su p95.
++ * Ojo: un worklet solo puede llamar a funciones definidas MÁS ARRIBA en el archivo.
++ */
++import { addFrame, createStats, percentile, type FrameStats } from './perf/frame-stats';
++import { AUTO_MEASURE_SECONDS } from './quality';
++
++export interface AutoWindow {
++  stats: FrameStats;
++  done: boolean;
++}
++
++export interface AutoMeasure {
++  /** La escena de la sesión, sea del programa que sea. */
++  first: AutoWindow;
++  /** La primera escena de la sesión con el programa de las eras nuevas. */
++  deep: AutoWindow;
++}
++
++export function createAutoMeasure(): AutoMeasure {
++  'worklet';
++  return {
++    first: { stats: createStats(), done: false },
++    deep: { stats: createStats(), done: false },
++  };
++}
++
++/** Suma el intervalo a la ventana; si con él llega a los segundos pedidos, la cierra y da su p95. */
++function stepWindow(w: AutoWindow, intervalMs: number): number | null {
++  'worklet';
++  if (w.done) return null;
++  addFrame(w.stats, intervalMs);
++  if (w.stats.totalMs < AUTO_MEASURE_SECONDS * 1000) return null;
++  w.done = true;
++  return percentile(w.stats, 95);
++}
++
++/**
++ * Un cuadro dibujado de la escena. `counting`: hay escena de verdad (ni prólogo, ni secuencia, ni
++ * vista previa); `deep`: la dibuja el programa de las eras nuevas. Devuelve un p95 cuando una
++ * medición termina (como mucho dos veces por sesión), o null.
++ */
++export function stepAutoMeasure(
++  m: AutoMeasure,
++  intervalMs: number,
++  counting: boolean,
++  deep: boolean,
++): number | null {
++  'worklet';
++  if (!counting) return null;
++  const first = stepWindow(m.first, intervalMs);
++  if (first !== null) return first;
++  return deep ? stepWindow(m.deep, intervalMs) : null;
++}
+diff --git a/src/visuals/cosmos-canvas.tsx b/src/visuals/cosmos-canvas.tsx
+index 6fe28d4..24fc531 100644
+--- a/src/visuals/cosmos-canvas.tsx
++++ b/src/visuals/cosmos-canvas.tsx
+@@ -5,6 +5,8 @@ import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
+ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+ import { colors } from '@/theme';
+ import { reportError } from '@/store/report';
++import { applyAutoMeasure } from '@/store/persistence';
++import { createAutoMeasure, stepAutoMeasure, type AutoMeasure } from './auto-quality';
+ import {
+   commitPicture,
+   createCosmosRenderer,
+@@ -14,10 +16,12 @@ import {
+ } from './cosmos/renderer';
+ import { displayPeriod } from './perf/frame-stats';
+ import { PERF_BUDGET } from './perf-budget';
++import { useRenderQuality } from './use-render-quality';
+ import type { EventQueue } from './visual-events';
+ import {
+   cosmosLayout,
+   introGate,
++  renderConfig,
+   revealState,
+   sceneActors,
+   sceneInput,
+@@ -34,6 +38,9 @@ interface Loop {
+   last: number;
+   failed: boolean;
+   shaking: boolean;
++  /** Último cuadro dibujado (para medir el intervalo entre dibujos) y la medición del automático. */
++  lastDrawn: number;
++  auto: AutoMeasure;
+ }
+ 
+ function lastQueuedId(queue: EventQueue): number {
+@@ -52,6 +59,7 @@ function reportFailure(message: string): void {
+  * renderer falla, deja de dibujar (queda el último frame) y reporta una vez: nunca cierra la app.
+  */
+ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boolean }) {
++  useRenderQuality();
+   const [empty] = useState<SkPicture>(() => {
+     const recorder = Skia.PictureRecorder();
+     const canvas = recorder.beginRecording();
+@@ -78,6 +86,8 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
+         last: 0,
+         failed: false,
+         shaking: false,
++        lastDrawn: 0,
++        auto: createAutoMeasure(),
+       };
+       loop.set(state);
+     }
+@@ -92,23 +102,33 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
+     }
+     state.last = timestamp;
+     try {
++      const config = renderConfig.get();
+       if (state.renderer === null)
+-        state.renderer = createCosmosRenderer(
+-          PERF_BUDGET.particles,
+-          lastQueuedId(visualQueue.get()),
+-        );
++        state.renderer = createCosmosRenderer(config.particles, lastQueuedId(visualQueue.get()));
++      const input = sceneInput.get();
+       const next = renderCosmos(
+         state.renderer,
+         timestamp,
+-        PERF_BUDGET,
++        config,
+         layout,
+-        sceneInput.get(),
++        input,
+         sceneActors.get(),
+         visualQueue.get(),
+         state.displayMs,
+         introGate.get(),
+       );
+       if (next === null) return;
++      // El automático mide los intervalos entre cuadros dibujados de la escena de verdad.
++      if (state.lastDrawn > 0) {
++        const p95 = stepAutoMeasure(
++          state.auto,
++          timestamp - state.lastDrawn,
++          !input.prologue && !input.dimmed && state.renderer.seq === null,
++          false,
++        );
++        if (p95 !== null) scheduleOnRN(applyAutoMeasure, p95);
++      }
++      state.lastDrawn = timestamp;
+       const reveal = revealState.get();
+       if (
+         reveal.revealing !== state.renderer.revealing ||
+diff --git a/src/visuals/perf-budget.ts b/src/visuals/perf-budget.ts
+index ff77bff..946028f 100644
+--- a/src/visuals/perf-budget.ts
++++ b/src/visuals/perf-budget.ts
+@@ -1,14 +1,15 @@
+ import type { SceneConfig } from './perf/perf-renderer';
+ 
+ /**
+- * Configuración de rendimiento de todo lo visual. PROVISORIA desde el 2026-12-08: es la que aprobó
+- * el S24 Ultra (gama alta; no se anotaron los números). Falta medir el Galaxy A55 (tarea 1 de la
+- * Fase 5). Si no aprueba, se cambia solo este archivo, en el orden de la tarea 1: píxel de 6 dp,
+- * fondo a 30 fps y tope de partículas 200 y después 120.
++ * Punto de partida de la configuración de todo lo visual: el nivel de calidad gráfica (ver
++ * `quality.ts`) elige encima el píxel de las eras nuevas y el ritmo del fondo. `pixelDp` es el de las
++ * eras viejas, que siguen en 4 dp hasta el pulido final. La aprobó el S24 Ultra; el Galaxy A55 decide
++ * el nivel por defecto (spec del frente 5, sección 5).
+  */
+ export const PERF_BUDGET: Readonly<SceneConfig> = {
+   surface: 'TextureView',
+   pixelDp: 4,
++  deepPixelDp: 3,
+   bgFps: 60,
+   particles: 300,
+ };
+diff --git a/src/visuals/perf/perf-renderer.ts b/src/visuals/perf/perf-renderer.ts
+index e23e80f..fda8fab 100644
+--- a/src/visuals/perf/perf-renderer.ts
++++ b/src/visuals/perf/perf-renderer.ts
+@@ -33,6 +33,8 @@ export interface SceneConfig {
+   /** Vista de Android que respalda el canvas de fondo. */
+   surface: SurfaceType;
+   pixelDp: number;
++  /** Píxel (dp) del programa de las eras nuevas; sin el campo, el mismo que `pixelDp`. */
++  deepPixelDp?: number;
+   bgFps: number;
+   particles: number;
+ }
+diff --git a/src/visuals/quality.ts b/src/visuals/quality.ts
+new file mode 100644
+index 0000000..aecab98
+--- /dev/null
++++ b/src/visuals/quality.ts
+@@ -0,0 +1,63 @@
++import type { SceneConfig } from './perf/perf-renderer';
++import { SLOW_FRAME_MS } from './perf/frame-stats';
++import { PERF_BUDGET } from './perf-budget';
++
++/**
++ * Calidad gráfica (spec del frente 5, sección 5, "Ajuste de calidad gráfica"). El nivel elige el
++ * píxel del programa de las eras nuevas y el ritmo del fondo; las eras viejas siguen en 4 dp hasta
++ * el pulido final. Partículas, toques e interfaz van siempre a 60 fps.
++ */
++export type QualityLevel = 'high' | 'medium' | 'low';
++/** Lo que elige el jugador en Ajustes: un nivel fijo o el automático. */
++export type QualitySetting = 'auto' | QualityLevel;
++
++export const QUALITY_LEVELS: readonly QualityLevel[] = ['high', 'medium', 'low'];
++export const QUALITY_SETTINGS: readonly QualitySetting[] = ['auto', ...QUALITY_LEVELS];
++
++/** Píxel (dp) de las eras nuevas y fps del fondo de cada nivel. */
++export const QUALITY: Readonly<Record<QualityLevel, { deepPixelDp: number; bgFps: number }>> = {
++  high: { deepPixelDp: 3, bgFps: 60 },
++  medium: { deepPixelDp: 3, bgFps: 30 },
++  low: { deepPixelDp: 4, bgFps: 30 },
++};
++
++/** El automático arranca acá en un dispositivo que todavía no midió nada. */
++export const DEFAULT_AUTO_LEVEL: QualityLevel = 'high';
++/** Segundos de escena que mide el automático en cada sesión. */
++export const AUTO_MEASURE_SECONDS = 10;
++/** Si el p95 del cuadro supera esto (el mismo criterio que el medidor), baja un nivel. */
++export const AUTO_SLOW_P95_MS = SLOW_FRAME_MS;
++
++export function isQualityLevel(value: unknown): value is QualityLevel {
++  return QUALITY_LEVELS.includes(value as QualityLevel);
++}
++
++export function isQualitySetting(value: unknown): value is QualitySetting {
++  return QUALITY_SETTINGS.includes(value as QualitySetting);
++}
++
++/** Un nivel menos; Baja es el piso. */
++export function lowerLevel(level: QualityLevel): QualityLevel {
++  return level === 'high' ? 'medium' : 'low';
++}
++
++/** El nivel que se usa: el elegido o, en automático, el último bueno del dispositivo. */
++export function effectiveLevel(setting: QualitySetting, autoLevel: QualityLevel): QualityLevel {
++  return setting === 'auto' ? autoLevel : setting;
++}
++
++/** La configuración del canvas para un nivel: `PERF_BUDGET` es el punto de partida. */
++export function sceneConfigFor(
++  level: QualityLevel,
++  base: Readonly<SceneConfig> = PERF_BUDGET,
++): SceneConfig {
++  return { ...base, ...QUALITY[level] };
++}
++
++/**
++ * Lo que decide el automático con el p95 de una medición: baja un nivel si el cuadro va lento y,
++ * si no, se queda. Nunca sube solo.
++ */
++export function autoVerdict(level: QualityLevel, p95: number): QualityLevel {
++  return Number.isFinite(p95) && p95 > AUTO_SLOW_P95_MS ? lowerLevel(level) : level;
++}
+diff --git a/src/visuals/use-render-quality.ts b/src/visuals/use-render-quality.ts
+new file mode 100644
+index 0000000..17fa4a6
+--- /dev/null
++++ b/src/visuals/use-render-quality.ts
+@@ -0,0 +1,16 @@
++import { useEffect } from 'react';
++import { useSettingsStore } from '@/store/settings-store';
++import { effectiveLevel, sceneConfigFor } from './quality';
++import { renderConfig } from './visual-bus';
++
++/**
++ * Lleva la calidad gráfica de los ajustes al canvas: cada vez que cambia el nivel elegido o el que
++ * midió el automático, escribe la configuración nueva. El canvas la lee en cada cuadro.
++ */
++export function useRenderQuality(): void {
++  const quality = useSettingsStore((s) => s.quality);
++  const autoQuality = useSettingsStore((s) => s.autoQuality);
++  useEffect(() => {
++    renderConfig.set(sceneConfigFor(effectiveLevel(quality, autoQuality)));
++  }, [quality, autoQuality]);
++}
+diff --git a/src/visuals/visual-bus.ts b/src/visuals/visual-bus.ts
+index 35ad1a7..fd98784 100644
+--- a/src/visuals/visual-bus.ts
++++ b/src/visuals/visual-bus.ts
+@@ -10,6 +10,8 @@ import {
+   type SceneInput,
+   type UiShake,
+ } from './cosmos/types';
++import type { SceneConfig } from './perf/perf-renderer';
++import { sceneConfigFor, DEFAULT_AUTO_LEVEL } from './quality';
+ import { EMPTY_QUEUE, pushEvent, type EventQueue, type VisualEvent } from './visual-events';
+ 
+ /**
+@@ -31,6 +33,8 @@ export interface RevealState {
+ }
+ export const revealState = makeMutable<RevealState>({ revealing: false, hintReady: false });
+ export const visualQueue = makeMutable<EventQueue>(EMPTY_QUEUE);
++/** La configuración del canvas según la calidad gráfica: la escribe `useRenderQuality`. */
++export const renderConfig = makeMutable<SceneConfig>(sceneConfigFor(DEFAULT_AUTO_LEVEL));
+ /** Lo escribe el canvas; lo lee la vista que sacude la interfaz. */
+ export const uiShake = makeMutable<UiShake>({ x: 0, y: 0, r: 0 });
+ 

@@ -1,0 +1,278 @@
+diff --git a/src/persistence/settings.test.ts b/src/persistence/settings.test.ts
+index 0a1486d..8e4dc91 100644
+--- a/src/persistence/settings.test.ts
++++ b/src/persistence/settings.test.ts
+@@ -87,3 +87,20 @@ describe('seenAnimations', () => {
+     expect(loadSettings(storage).seenAnimations).toBeUndefined();
+   });
+ });
++
++describe('graphics quality settings', () => {
++  it('round-trips the chosen quality and the automatic level', () => {
++    const storage = createMemoryStorage();
++    saveSettings(storage, { ...DEFAULT_TOGGLES, quality: 'medium', autoQuality: 'low' });
++    expect(loadSettings(storage)).toMatchObject({ quality: 'medium', autoQuality: 'low' });
++  });
++
++  it.each([
++    ['{"quality":"ultra"}'],
++    ['{"quality":2}'],
++    ['{"autoQuality":"auto"}'],
++    ['{"autoQuality":null}'],
++  ])('drops an invalid quality value %p and keeps the defaults', (raw) => {
++    expect(loadSettings(stored(raw))).toEqual(DEFAULT_TOGGLES);
++  });
++});
+diff --git a/src/screens/settings/index.test.tsx b/src/screens/settings/index.test.tsx
+index 4297f34..a452fc0 100644
+--- a/src/screens/settings/index.test.tsx
++++ b/src/screens/settings/index.test.tsx
+@@ -2,11 +2,20 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
+ import { router } from 'expo-router';
+ import { setLanguage } from '@/i18n';
+ import es from '@/i18n/es.json';
++import { useSettingsStore } from '@/store/settings-store';
+ import { resetUiStore, useUiStore } from '@/store/ui-store';
+ import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
+ import { SettingsScreen } from '.';
+ 
+ jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() } }));
++jest.mock('@/store/persistence', () => {
++  const actual = jest.requireActual('@/store/persistence');
++  return {
++    ...actual,
++    persistQuality: (quality: 'auto' | 'high' | 'medium' | 'low') =>
++      jest.requireActual('@/store/settings-store').useSettingsStore.setState({ quality }),
++  };
++});
+ 
+ jest.setTimeout(30_000);
+ 
+@@ -43,3 +52,20 @@ describe('Settings dev previews of the upgrades with identity', () => {
+     expect(router.back).toHaveBeenCalledTimes(IDENTITY_UPGRADE_IDS.length);
+   });
+ });
++
++describe('Settings graphics quality', () => {
++  it('shows automatic and the three levels, with automatic chosen by default', async () => {
++    await render(<SettingsScreen />);
++    expect(screen.getByText(es.settings.quality)).toBeTruthy();
++    for (const key of ['auto', 'high', 'medium', 'low'] as const)
++      expect(screen.getByText(es.settings.qualityOptions[key])).toBeTruthy();
++    expect(screen.getByText(es.settings.qualityHint)).toBeTruthy();
++    expect(useSettingsStore.getState().quality).toBe('auto');
++  });
++
++  it('choosing a level stores it', async () => {
++    await render(<SettingsScreen />);
++    await fireEvent.press(screen.getByText(es.settings.qualityOptions.low));
++    expect(useSettingsStore.getState().quality).toBe('low');
++  });
++});
+diff --git a/src/store/persistence.test.ts b/src/store/persistence.test.ts
+index b478543..78e46ff 100644
+--- a/src/store/persistence.test.ts
++++ b/src/store/persistence.test.ts
+@@ -8,6 +8,7 @@ import {
+   saveGame,
+ } from '@/persistence';
+ import type { KeyValueStorage } from '@/persistence';
++import { DEFAULT_SETTINGS_STATE } from './settings-store';
+ 
+ const mockSetLanguage = jest.fn(() => Promise.resolve());
+ const mockReportError = jest.fn();
+@@ -264,7 +265,7 @@ describe('startGame', () => {
+     const { startGame, useSettingsStore } = load();
+     startGame(1);
+     expect(useSettingsStore.getState()).toEqual({
+-      ...DEFAULT_TOGGLES,
++      ...DEFAULT_SETTINGS_STATE,
+       music: true,
+       shake: false,
+     });
+@@ -275,7 +276,7 @@ describe('startGame', () => {
+     const { startGame, useTutorialStore, useSettingsStore } = load();
+     startGame(1);
+     expect(useTutorialStore.getState().step).toBe(4);
+-    expect(useSettingsStore.getState()).toEqual(DEFAULT_TOGGLES);
++    expect(useSettingsStore.getState()).toEqual(DEFAULT_SETTINGS_STATE);
+   });
+ 
+   it('marks the tutorial done for a save with an upgrade or a crunch, and persists it', () => {
+@@ -410,3 +411,52 @@ describe('persistToggle', () => {
+     expect(mockReportError).toHaveBeenCalledTimes(1);
+   });
+ });
++
++describe('graphics quality', () => {
++  it('loads the chosen quality and the last good automatic level', () => {
++    mockStorage.set(SETTINGS_KEY, JSON.stringify({ quality: 'medium', autoQuality: 'low' }));
++    const { startGame, useSettingsStore } = load();
++    startGame(1);
++    expect(useSettingsStore.getState()).toMatchObject({ quality: 'medium', autoQuality: 'low' });
++  });
++
++  it('starts on automatic and high on a device that never measured', () => {
++    const { startGame, useSettingsStore } = load();
++    startGame(1);
++    expect(useSettingsStore.getState()).toMatchObject({ quality: 'auto', autoQuality: 'high' });
++  });
++
++  it('stores the chosen quality with the settings, keeping the rest', () => {
++    mockStorage.set(SETTINGS_KEY, JSON.stringify({ music: true, tutorialStep: 2 }));
++    const { persistQuality, useSettingsStore } = load();
++    persistQuality('low');
++    expect(useSettingsStore.getState().quality).toBe('low');
++    expect(loadSettings(mockStorage)).toMatchObject({ quality: 'low', music: true, tutorialStep: 2 });
++  });
++
++  it('a slow measurement on automatic lowers one level and remembers it', () => {
++    const { applyAutoMeasure, useSettingsStore } = load();
++    applyAutoMeasure(25);
++    expect(useSettingsStore.getState().autoQuality).toBe('medium');
++    expect(loadSettings(mockStorage).autoQuality).toBe('medium');
++    applyAutoMeasure(25);
++    applyAutoMeasure(25);
++    expect(useSettingsStore.getState().autoQuality).toBe('low');
++  });
++
++  it('a smooth measurement never raises the level', () => {
++    mockStorage.set(SETTINGS_KEY, JSON.stringify({ autoQuality: 'low' }));
++    const { startGame, applyAutoMeasure, useSettingsStore } = load();
++    startGame(1);
++    applyAutoMeasure(8);
++    expect(useSettingsStore.getState().autoQuality).toBe('low');
++  });
++
++  it('a measurement does nothing with a level chosen by hand', () => {
++    const { persistQuality, applyAutoMeasure, useSettingsStore } = load();
++    persistQuality('high');
++    applyAutoMeasure(40);
++    expect(useSettingsStore.getState().autoQuality).toBe('high');
++    expect(loadSettings(mockStorage).autoQuality).toBeUndefined();
++  });
++});
+diff --git a/src/visuals/auto-quality.test.ts b/src/visuals/auto-quality.test.ts
+new file mode 100644
+index 0000000..9fc31a7
+--- /dev/null
++++ b/src/visuals/auto-quality.test.ts
+@@ -0,0 +1,53 @@
++import { createAutoMeasure, stepAutoMeasure } from './auto-quality';
++import { AUTO_MEASURE_SECONDS } from './quality';
++
++/** Pasa `seconds` de cuadros de `ms` y devuelve los p95 que salieron. */
++function run(
++  m: ReturnType<typeof createAutoMeasure>,
++  seconds: number,
++  ms: number,
++  counting = true,
++  deep = false,
++): number[] {
++  const out: number[] = [];
++  for (let t = 0; t < seconds * 1000; t += ms) {
++    const p95 = stepAutoMeasure(m, ms, counting, deep);
++    if (p95 !== null) out.push(p95);
++  }
++  return out;
++}
++
++describe('the automatic measurement', () => {
++  it('reports once, after the first seconds of scene, with their p95', () => {
++    const m = createAutoMeasure();
++    expect(run(m, AUTO_MEASURE_SECONDS - 0.5, 16.6)).toEqual([]);
++    const out = run(m, 1, 25);
++    expect(out).toHaveLength(1);
++    expect(out[0]).toBeGreaterThan(16);
++    expect(run(m, 60, 25)).toEqual([]);
++  });
++
++  it('does not count frames without a real scene (prologue, sequences, other tabs)', () => {
++    const m = createAutoMeasure();
++    expect(run(m, 60, 16.6, false)).toEqual([]);
++    expect(run(m, AUTO_MEASURE_SECONDS + 1, 16.6)).toHaveLength(1);
++  });
++
++  it('measures again the first seconds drawn by the program of the new eras', () => {
++    const m = createAutoMeasure();
++    expect(run(m, AUTO_MEASURE_SECONDS + 1, 16.6)).toHaveLength(1);
++    expect(run(m, 30, 16.6)).toEqual([]);
++    const deep = run(m, AUTO_MEASURE_SECONDS + 1, 30, true, true);
++    expect(deep).toHaveLength(1);
++    expect(deep[0]).toBeGreaterThan(29);
++    expect(run(m, 30, 30, true, true)).toEqual([]);
++  });
++
++  it('skips a pause (app in the background) instead of counting it as a slow frame', () => {
++    const m = createAutoMeasure();
++    stepAutoMeasure(m, 5000, true, false);
++    const out = run(m, AUTO_MEASURE_SECONDS + 1, 16.6);
++    expect(out).toHaveLength(1);
++    expect(out[0]).toBeLessThan(17);
++  });
++});
+diff --git a/src/visuals/quality.test.ts b/src/visuals/quality.test.ts
+new file mode 100644
+index 0000000..9a345fa
+--- /dev/null
++++ b/src/visuals/quality.test.ts
+@@ -0,0 +1,59 @@
++import { PERF_BUDGET } from './perf-budget';
++import {
++  AUTO_SLOW_P95_MS,
++  QUALITY_SETTINGS,
++  autoVerdict,
++  effectiveLevel,
++  lowerLevel,
++  sceneConfigFor,
++} from './quality';
++
++describe('graphics quality levels', () => {
++  it('high is 3 dp at 60 fps, medium 3 dp at 30 fps and low 4 dp at 30 fps', () => {
++    expect(sceneConfigFor('high')).toMatchObject({ deepPixelDp: 3, bgFps: 60 });
++    expect(sceneConfigFor('medium')).toMatchObject({ deepPixelDp: 3, bgFps: 30 });
++    expect(sceneConfigFor('low')).toMatchObject({ deepPixelDp: 4, bgFps: 30 });
++  });
++
++  it('starts from PERF_BUDGET: the old eras stay at 4 dp and particles never change', () => {
++    for (const level of ['high', 'medium', 'low'] as const) {
++      const config = sceneConfigFor(level);
++      expect(config.pixelDp).toBe(4);
++      expect(config.particles).toBe(PERF_BUDGET.particles);
++      expect(config.surface).toBe(PERF_BUDGET.surface);
++    }
++  });
++
++  it('offers automatic first, then the three levels', () => {
++    expect(QUALITY_SETTINGS).toEqual(['auto', 'high', 'medium', 'low']);
++  });
++
++  it('goes down one level at a time and stops at low', () => {
++    expect(lowerLevel('high')).toBe('medium');
++    expect(lowerLevel('medium')).toBe('low');
++    expect(lowerLevel('low')).toBe('low');
++  });
++
++  it('uses the chosen level, or the measured one on automatic', () => {
++    expect(effectiveLevel('auto', 'medium')).toBe('medium');
++    expect(effectiveLevel('low', 'high')).toBe('low');
++  });
++});
++
++describe('the automatic verdict', () => {
++  it('lowers one level when the p95 goes over 18.2 ms, and not at 18.2', () => {
++    expect(AUTO_SLOW_P95_MS).toBeCloseTo(18.2);
++    expect(autoVerdict('high', 18.3)).toBe('medium');
++    expect(autoVerdict('high', 18.2)).toBe('high');
++  });
++
++  it('never raises the level by itself', () => {
++    expect(autoVerdict('low', 4)).toBe('low');
++    expect(autoVerdict('medium', 4)).toBe('medium');
++  });
++
++  it('ignores a broken measurement', () => {
++    expect(autoVerdict('high', Number.NaN)).toBe('high');
++    expect(autoVerdict('high', Infinity)).toBe('high');
++  });
++});
