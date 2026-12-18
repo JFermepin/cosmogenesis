@@ -20,8 +20,8 @@ describe('SCENE_LAYERS', () => {
   it('gives a layer to the upgrades that had one, in the era of its upgrade', () => {
     expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
     // 24 del frente 2, los 15 ×2 de las eras nuevas (el de kilonova ya tenía capa) y las 3 de
-    // identidad de la galáctica, de la solar y de la planetaria.
-    expect(LAYERED_UPGRADE_IDS).toHaveLength(48);
+    // identidad de cada era nueva.
+    expect(LAYERED_UPGRADE_IDS).toHaveLength(51);
     for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
   });
 

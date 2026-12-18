@@ -20,11 +20,9 @@ import {
 describe('phenomenon-spot', () => {
   it('every era has phenomena with a visual kind the shader draws', () => {
     expect(PHENOMENON_ERAS).toEqual(ERA_IDS);
-    for (const era of ERA_IDS) expect([0, 1, 2, 3, 4, 5]).toContain(PHENOMENON_KIND[era]);
-    // La galáctica tiene el suyo, el cuásar; la solar, el cometa; la planetaria, el meteorito.
-    expect(PHENOMENON_KIND.galactic).toBe(3);
-    expect(PHENOMENON_KIND.solar).toBe(4);
-    expect(PHENOMENON_KIND.planet).toBe(5);
+    // Cada era tiene el suyo: el cuásar, el cometa, el meteorito y la tormenta en las nuevas.
+    expect(ERA_IDS.map((era) => PHENOMENON_KIND[era])).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(phenomenonMoves(PHENOMENON_KIND.livingEarth)).toBe(false);
     expect(new Set(ERA_IDS.slice(0, 3).map((era) => PHENOMENON_KIND[era])).size).toBe(3);
   });
 
@@ -140,6 +138,30 @@ describe('phenomenon-spot', () => {
             const oa = offset(spots[a]);
             const ob = offset(spots[b]);
             expect(Math.hypot(oa.x - ob.x, oa.y - ob.y)).toBeGreaterThan(PHENOMENON_BODY_RADIUS_DP);
+          }
+        }
+      }
+    });
+
+    it('on the living Earth all four fall on the planet, below the horizon, each in its quadrant', () => {
+      for (let seed = 0; seed < 600; seed++) {
+        const spots = Array.from({ length: PHENOMENON_SLOTS }, (_, slot) => ({
+          slot,
+          ...phenomenonSpot(phenomenonSeed(seed % 7, seed), slot, 'livingEarth'),
+        }));
+        for (const spot of spots) {
+          expect(spot.y).toBeGreaterThan(0.42);
+          expect(spot.y).toBeLessThan(0.8);
+          expect(spot.x < 0.5).toBe(spot.slot % 2 === 0);
+          expect(spot.y < 0.6).toBe(spot.slot < 2);
+          expect(spot.x * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
+          expect((1 - spot.x) * ZONE.width).toBeGreaterThanOrEqual(PHENOMENON_BODY_RADIUS_DP);
+        }
+        for (let a = 0; a < spots.length; a++) {
+          for (let b = a + 1; b < spots.length; b++) {
+            const dx = (spots[a].x - spots[b].x) * ZONE.width;
+            const dy = (spots[a].y - spots[b].y) * ZONE.height;
+            expect(Math.hypot(dx, dy)).toBeGreaterThan(PHENOMENON_BODY_RADIUS_DP);
           }
         }
       }

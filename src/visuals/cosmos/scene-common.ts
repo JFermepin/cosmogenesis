@@ -82,6 +82,15 @@ float hash21(float2 p) {
   return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
 }
 
+// Ruido de valor con el hash de la app (el de la maqueta con sin pierde precisión en el celular).
+float vnoise(float2 p) {
+  float2 i = floor(p);
+  float2 f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + float2(1.0, 0.0)), f.x),
+    mix(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
 // Punto (x, y) de 0..1 de la zona del cosmos, en celdas.
 float2 zoneAt(float2 q) {
   return float2(width * q.x, center.y + (q.y - 0.5) * idB.y);
@@ -127,6 +136,10 @@ const float PHEN_DRIFT_SECONDS = ${PHENOMENON_DRIFT_SECONDS.toFixed(1)};
 const float PHEN_SCALE_COMET = 1.3;
 const float PHEN_COMET_UNITS = 10.0;
 const float PHEN_GAIN_COMET = 1.0;
+// Tormenta (Tierra viva): las nubes en unidades de la maqueta (el radio del fenómeno son 12).
+const float PHEN_SCALE_STORM = 1.2;
+const float PHEN_STORM_UNITS = 12.0;
+const float PHEN_GAIN_STORM = 1.0;
 // Dónde está ahora el fenómeno: los que se mueven caen hacia el centro con su edad.
 float2 phenAt(float4 a, float4 b) {
   if (b.y < 3.5 || b.y > 5.5) return a.xy;
@@ -154,6 +167,33 @@ float3 cometParts(float2 p, float4 a, float4 b, float r) {
   float tail = step(0.0, x) * exp(-x / 15.0) * exp(-y * y / (w * w)) * (0.8 + 0.2 * sin(x * 0.9 - b.w * 5.0 + y));
   return float3(exp(-qq / 6.0), tail, exp(-qq / 14.0));
 }
+// Una de las nubes de la tormenta: f su número, reach cuánto se aleja del centro, wob el borde irregular.
+// Devuelve (nube, luz de adentro).
+float2 stormBlob(float2 d, float f, float reach, float seed, float wob, float age) {
+  float ang = f * 1.047 + seed;
+  float2 e = d - float2(cos(ang) * 9.5, sin(ang) * 5.4) * reach;
+  e.y *= 1.2;
+  float q = length(e) / (6.2 + 2.4 * hash21(float2(f, seed))) + wob;
+  float k = 0.5 + 0.5 * sin(age * 1.5 + f * 2.4);
+  return float2(smoothstep(1.2, 0.65, q) * (0.75 + 0.25 * smoothstep(2.0, -4.0, e.y)),
+    k * k * k * exp(-dot(e, e) / 16.0));
+}
+// La tormenta en el punto p: (nube, luz de adentro, su halo). Seis nubes que se encienden por dentro,
+// de a una y despacio, sin rayos ni parpadeo; cada lugar tiene su propio dibujo.
+float3 stormParts(float2 p, float4 a, float4 b, float r) {
+  float2 d = (p - a.xy) * (PHEN_STORM_UNITS / r);
+  float seed = fract(a.x * 0.173 + a.y * 0.291) * 6.2832;
+  float wob = 0.3 * (vnoise(d * 0.5 + seed) - 0.5);
+  float2 s0 = stormBlob(d, 0.0, 1.0, seed, wob, b.w);
+  float2 s1 = stormBlob(d, 1.0, 1.0, seed, wob, b.w);
+  float2 s2 = stormBlob(d, 2.0, 1.0, seed, wob, b.w);
+  float2 s3 = stormBlob(d, 3.0, 1.0, seed, wob, b.w);
+  float2 s4 = stormBlob(d, 4.0, 1.0, seed, wob, b.w);
+  float2 s5 = stormBlob(d, 5.0, 0.1, seed, wob, b.w);
+  float m = max(max(max(s0.x, s1.x), max(s2.x, s3.x)), max(s4.x, s5.x));
+  float g = s0.y + s1.y + s2.y + s3.y + s4.y + s5.y;
+  return float3(m, min(g, 1.0), g * exp(-length(d) / 10.0));
+}
 // Cuásar en unidades de la maqueta, girado como el de la maqueta (-0,25 rad).
 float2 quasarAt(float2 d, float r) {
   return float2(0.9689 * d.x - 0.2474 * d.y, 0.9689 * d.y + 0.2474 * d.x) * (PHEN_QUASAR_UNITS / r);
@@ -165,7 +205,8 @@ float quasarHole(float2 q) {
 // Radio visible del tipo, en celdas: fusión y nube son más grandes que la burbuja.
 float phenRadius(float4 b) {
   float scale = b.y < 0.5 ? 1.0 : (b.y < 1.5 ? PHEN_SCALE_FUSION
-    : (b.y < 2.5 ? PHEN_SCALE_CLOUD : (b.y < 3.5 ? PHEN_SCALE_QUASAR : PHEN_SCALE_COMET)));
+    : (b.y < 2.5 ? PHEN_SCALE_CLOUD : (b.y < 3.5 ? PHEN_SCALE_QUASAR
+    : (b.y < 5.5 ? PHEN_SCALE_COMET : PHEN_SCALE_STORM))));
   return max(b.z, 1.0) * scale;
 }
 float phenLight(float2 p, float4 a, float4 b) {
@@ -225,10 +266,14 @@ float phenLight(float2 p, float4 a, float4 b) {
       float arc = exp(-(qr - 5.6) * (qr - 5.6)) * (q.y < 0.0 ? 1.0 : 0.45);
       float open = 1.0 - quasarHole(q);
       g = k * max(disk, 0.9 * arc) * open + 0.16 * k * exp(-qr / 7.0) * open;
-    } else {
+    } else if (b.y < 5.5) {
       // Cometa y meteorito: una cabeza y una cola que siempre apunta en contra del centro.
       float3 c = cometParts(p, a, b, r);
       g = PHEN_GAIN_COMET * (1.2 * c.x + 0.95 * c.y);
+    } else {
+      // Tormenta: las nubes se encienden por dentro.
+      float3 s = stormParts(p, a, b, r);
+      g = PHEN_GAIN_STORM * (s.x * 0.42 + s.y * s.x * 0.95 + 0.2 * s.z);
     }
   }
   float glowV = a.z * g;

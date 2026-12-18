@@ -8,6 +8,7 @@ import {
   dawnSpec,
   eraTransition,
   galaxySpec,
+  oceanSpec,
   liveEffects,
 } from './live-effects';
 import { CRUNCH_PULSES, DISK_MERGE_MS, phaseStart, totalMs } from './sequence/timeline';
@@ -186,8 +187,36 @@ describe('liveEffects', () => {
     expect(eraTransition('planet')).toBe('disk');
     expect(eraTransition('galactic')).toBe('galaxy');
     expect(eraTransition('solar')).toBe('dawn');
-    // Provisorio: Tierra viva abre con la disolución de siempre.
-    expect(eraTransition('livingEarth')).toBeNull();
+    expect(eraTransition('livingEarth')).toBe('ocean');
+  });
+
+  describe('the first seas into the living Earth', () => {
+    it('starts one ocean sequence with the labels rolling from the planet era', () => {
+      const { steps } = liveEffects(
+        {
+          prev: base,
+          next: base,
+          events: { eras: ['livingEarth'], milestones: [] },
+          crunch: false,
+        },
+        false,
+      );
+      expect(steps).toHaveLength(1);
+      expect(steps[0].sequence?.kind).toBe('ocean');
+      expect(steps[0].sequence?.labels).toEqual(['planet', 'livingEarth']);
+    });
+
+    it('titles the era when the seas rise', () => {
+      const cues = oceanSpec('livingEarth', false).cues;
+      expect(cues).toHaveLength(1);
+      expect(cues[0].atMs).toBe(phaseStart('ocean', 'seas'));
+      expect(cues[0].title).toEqual({
+        key: 'fx.newEra',
+        era: 'livingEarth',
+        subtitleEra: 'livingEarth',
+      });
+      expect(oceanSpec('livingEarth', true).cues[0].atMs).toBe(500);
+    });
   });
 
   describe('the dawn into the solar era', () => {

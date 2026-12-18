@@ -100,6 +100,13 @@ export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
     { name: 'ignite', ms: 1000 },
     { name: 'rise', ms: 2400 },
   ],
+  // "Los primeros mares": la lava se apaga (cool), sale el vapor en nubes (steam) y suben los mares
+  // mientras la cámara se acerca hasta ver el horizonte (seas).
+  ocean: [
+    { name: 'cool', ms: 2000 },
+    { name: 'steam', ms: 2000 },
+    { name: 'seas', ms: 2600 },
+  ],
   // "El universo se contrae": la tensión crece (pull), todo cae en espiral a un punto de luz (fall) y
   // el silencio negro antes del prólogo (silence). Es el Big Bang al revés.
   crunch: [

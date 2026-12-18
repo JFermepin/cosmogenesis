@@ -13,9 +13,8 @@ export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
  * Todo lo que se mueve usa `tw(m)`: m vueltas enteras por período del reloj (`deepA.y`, que da la
  * vuelta cada `LAYER_TIME_PERIOD` s), así la vuelta no salta.
  *
- * Escenas: 3 la gran galaxia (`galactic`), 4 el disco solar (`solar`), 5 el globo de lava (`planet`);
- * las eras que todavía no tienen la suya dibujan la interina
- * (la nebulosa tenue con un núcleo, el aspecto de la vieja escena 3).
+ * Escenas: 3 la gran galaxia (`galactic`), 4 el disco solar (`solar`), 5 el globo de lava (`planet`) y
+ * 6 la Tierra con sus mares (`livingEarth`).
  */
 export const DEEP_SKSL = `${SKSL_UNIFORMS}uniform float4 deepA;
 uniform float4 deepB;
@@ -48,14 +47,6 @@ float2 rotm(float2 v, float a) {
   return float2(c * v.x + s * v.y, c * v.y - s * v.x);
 }
 
-// Ruido de valor con el hash de la app (el de la maqueta con sin pierde precisión en el celular).
-float vnoise(float2 p) {
-  float2 i = floor(p);
-  float2 f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash21(i), hash21(i + float2(1.0, 0.0)), f.x),
-    mix(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), f.x), f.y);
-}
 
 // Una galaxia chica: bulbo y halo, aplastada por su inclinación.
 float smallGal(float2 d, float a, float size, float incl) {
@@ -617,10 +608,124 @@ float planet(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E
   return v;
 }
 
-// Escena interina de las eras que todavía no tienen la suya: la nebulosa tenue con un núcleo.
-float interimField(float2 cell) {
-  float r = length(cell + 0.5 - center) / width;
-  return nebula(cell, phase) * 0.45 + max(0.0, 0.5 - r * 2.2);
+// La nubosidad del planeta en el punto P (rainfall: más nubes con más lluvia).
+float cloudAt(float3 P, float more) {
+  float3 w = P * 2.6 + float3(0.8 * sin(tw(3.0)), 0.0, 0.8 * cos(tw(3.0)));
+  w += 0.55 * float3(n3(P * 3.1 + 9.0), n3(P * 2.7 + 21.0), n3(P * 3.3 + 2.0));
+  float lo = 0.6 - 0.08 * more;
+  return smoothstep(lo, lo + 0.15, n3(w * float3(1.0, 1.9, 1.0)) * 0.7 + n3(w * 3.1) * 0.3);
+}
+
+// Tierra viva (escena 6): el mismo planeta más cerca, con mares donde había lava, continentes y nubes.
+// La cámara se acerca y mira por encima del globo: el horizonte curvo queda arriba. q0: el punto en
+// unidades de la maqueta desde el centro; feat, boost, bp: rasgos (cantidad de nubes, brillos tibios en
+// el fondo del mar, verde tenue en las costas, destellos en el agua), ×2 y pulsos. E: la transición
+// "ocean" (0: el globo de lava de la era planetaria; la lava se apaga, salen las nubes, suben los mares
+// y la cámara se acerca hasta 1). copy: la autocopia (0..1); surge: el brote del caldo primordial.
+float earth(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
+    float copy, float surge) {
+  float sway = deepA.z;
+  float cool = smoothstep(0.0, 0.45, E);
+  float steam = smoothstep(0.3, 0.65, E);
+  float wet = smoothstep(0.45, 0.95, E);
+  float zoom = smoothstep(0.25, 0.95, E);
+  zoom = zoom * zoom * (3.0 - 2.0 * zoom);
+  float D = mix(36.9, 15.35, zoom);
+  float pitch = mix(0.0, 0.594, zoom);
+  float yaw = 0.05 * sin(tw(36.0)) * sway;
+  float3 ro = spinY(float3(0.0, 0.0, D), yaw);
+  float3 rd = normalize(float3(q0.x, q0.y, -142.0));
+  float cp = cos(pitch);
+  float sp = sin(pitch);
+  rd = spinY(float3(rd.x, rd.y * cp + rd.z * sp, -rd.y * sp + rd.z * cp), yaw);
+  float3 L = normalize(float3(-0.55, -0.6, 0.45));
+  // El giro del globo pasa del de la planetaria al de la órbita baja (más lento).
+  float spin = mix(tw(17.0), tw(4.0), zoom);
+  float scale = mix(1.0, 2.1, zoom);
+  float seas = ident.x;
+  float swirls = ident.y;
+  float pools = ident.z;
+  float v = 0.02 + 0.04 * vnoise(q0 * 0.05 + 3.0);
+  float tg = hitSphere(ro, rd, float3(0.0), 10.0);
+  if (tg > 0.0) {
+    float3 N = (ro + rd * tg) / 10.0;
+    // La normal vista desde la cámara (para la luz, el brillo del mar y el borde).
+    float3 Nv = spinY(N, -yaw);
+    Nv = float3(Nv.x, Nv.y * cp - Nv.z * sp, Nv.y * sp + Nv.z * cp);
+    float lit = smoothstep(-0.15, 0.9, dot(Nv, L));
+    float3 P = spinY(spinY(N, -yaw), spin) * scale;
+    float n = n3(P * 2.2) * 0.62 + n3(P * 6.0 + 5.0) * 0.38;
+    float lava = smoothstep(0.5, 0.6, n);
+    float crust = 0.1 + 0.34 * lit * (0.45 + n3(P * 13.0));
+    float3 flow = 0.6 * float3(sin(tw(23.0)), cos(tw(23.0)), 0.0);
+    v = mix(crust, 0.46 + 0.46 * n3(P * 5.0 + flow), lava * (1.0 - cool));
+    // cometWater: los mares ganan terreno y reflejan más luz.
+    float lv = 0.66 - 0.185 * wet - 0.035 * seas;
+    float sea = smoothstep(lv, lv + 0.012, n) * step(0.001, wet);
+    float deep = smoothstep(lv, lv + 0.14, n);
+    float3 Hh = normalize(L + float3(0.0, 0.0, 1.0));
+    float w = 0.13 + 0.4 * lit * (1.0 - 0.45 * deep) + 0.05 * vnoise(q0 * 0.6 + 3.0 * float2(cos(tw(40.0)), sin(tw(40.0)))) * lit;
+    w += 0.55 * pow(max(dot(Nv, Hh), 0.0), 38.0);
+    v = mix(v, w, sea);
+    float land = (1.0 - sea) * cool;
+    addTint(land * (0.35 + 0.65 * lit) * step(0.001, wet), float3(0.78, 0.52, 0.3));
+    if (sea > 0.5) {
+      tint = 0.0;
+      v += seas * 0.1 * lit * smoothstep(0.45, 0.7, n3(P * 9.0 + float3(0.0, 0.0, tw(2.0))));
+      // hydrothermalVent: brillos tibios en el fondo del mar.
+      float fy = min(1.2, feat.y + 0.3 * boost.y) + bp.y;
+      float vent = smoothstep(0.62, 0.7, n3(P * 7.0 + 61.0)) * smoothstep(0.03, 0.12, n - lv);
+      v += fy * vent * (0.18 + 0.08 * sin(tw(70.0) + n * 40.0));
+      addTint(min(1.0, fy) * vent * 0.9, float3(1.0, 0.66, 0.3));
+      // protocell: destellos mínimos que titilan en el agua.
+      float fw = min(1.2, feat.w + 0.3 * boost.w) + bp.w;
+      float sh = hash21(floor(px));
+      if (sh > 1.0 - 0.012 * fw) v += 0.35 * (0.5 + 0.5 * sin(tw(120.0 + floor(sh * 200.0)) + sh * 60.0)) * lit;
+      // selfCopy: remolinos esmeralda, más cuanto más creció la autocopia.
+      if (swirls > 0.0) {
+        float3 q = P * 2.4 + 1.5 * float3(n3(P * 2.0 + float3(tw(2.0))), n3(P * 2.2 + 31.0), n3(P * 1.8 + 53.0));
+        float f1 = n3(q * 2.3) - 0.5;
+        float f2 = n3(q * 4.1 + 8.0) - 0.5;
+        float area = smoothstep(0.66 - copy * 0.34, 0.78 - copy * 0.34, n3(P * 1.9 + 13.0));
+        float b = swirls * area * max(exp(-f1 * f1 / 0.0012), 0.75 * exp(-f2 * f2 / 0.001));
+        v += b * 0.26 * lit;
+        addTint(b * 1.1 * (0.5 + 0.5 * lit), float3(0.22, 0.86, 0.5));
+      }
+    } else {
+      // rnaWorld: verde tenue en las costas.
+      float fz = min(1.2, feat.z + 0.3 * boost.z) + bp.z;
+      float shore = exp(-pow((lv - n) / 0.03, 2.0)) * wet;
+      float green = min(1.0, fz * shore * 1.5);
+      if (green > 0.05 && tint > 0.0 && tcol.x >= 0.0) tcol = mix(tcol, float3(0.45, 0.8, 0.45), green);
+      // primordialSoup: charcas tibias rosas; brillan más en el brote.
+      if (pools > 0.0) {
+        float m = n3(P * 26.0 + 23.0);
+        float lim = 0.645 - 0.035 * surge;
+        float b = pools * smoothstep(lim, lim + 0.02, m) * wet;
+        v = mix(v, 0.5 + 0.45 * surge, b);
+        addTint(b * 1.2, float3(1.0, 0.52, 0.62));
+      }
+    }
+    float shoreLight = exp(-pow((n - lv) / 0.01, 2.0)) * wet;
+    v += 0.16 * shoreLight * lit;
+    float cl = cloudAt(P, min(1.2, feat.x + 0.3 * boost.x) + bp.x) * steam;
+    v = mix(v, 0.16 + 0.8 * lit, cl * 0.9);
+    tint *= 1.0 - cl;
+    v = v * (0.55 + 0.45 * smoothstep(0.0, 0.35, Nv.z)) + 0.26 * pow(1.0 - Nv.z, 3.0) * (0.35 + lit);
+  } else {
+    float dp = 4.0 * deepA.x;
+    float2 sh = float2(20.0 * cos(tw(1.0)), 6.0 * sin(tw(36.0))) * (4.0 / dp) * sway;
+    v += deepStars(px + floor(sh * 0.25), dp * dp / 16.0) * 0.8
+      + deepStars(px + 400.0 + floor(sh), dp * dp / 52.0) * 1.2;
+    // La atmósfera: el resplandor del borde, del lado del Sol.
+    float3 oc = ro;
+    float b0 = dot(oc, rd);
+    float miss = sqrt(max(0.0, dot(oc, oc) - b0 * b0)) - 10.0;
+    float rimUnits = miss * 142.0 / max(-b0, 1.0);
+    float3 toward = normalize(ro + rd * (-b0));
+    v += 0.55 * exp(-rimUnits / 4.5) * (0.5 + 0.5 * dot(normalize(float2(toward.x, toward.y) + 0.0001), normalize(L.xy)));
+  }
+  return v;
 }
 
 // El fondo de la escena id en la celda de mundo cell0 (puede tener fracción); px es el píxel deep.
@@ -650,7 +755,7 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
     v = planet(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.z,
       current ? deepB.z : 0.0, deepB.w, own ? idB.w : 0.0);
   } else {
-    v = interimField(cell);
+    v = earth(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.w, own ? idB.z : 0.0);
   }
   v = v * (1.0 - crunch * 0.6) + heat * 0.12 + glow + ident.w;
   if (abs(id - layerB.x) < 0.5) {
@@ -671,6 +776,15 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
         if (amount > ptint) {
           ptint = amount;
           pcol = b.y > 4.5 ? float3(0.48, 0.92, 0.55) : float3(0.45, 0.78, 0.95);
+        }
+      }
+      // La tormenta es violeta: la nube y su luz.
+      if (a.z > 0.0 && b.y > 5.5) {
+        float3 s = stormParts(cell + 0.5, a, b, phenRadius(b));
+        float amount = a.z * max(s.x * 0.95, s.y * 0.8);
+        if (amount > ptint) {
+          ptint = amount;
+          pcol = float3(0.8, 0.66, 1.0);
         }
       }
     }
@@ -703,9 +817,12 @@ half4 main(float2 coord) {
   float level = floor(scaled);
   if (fract(scaled) > threshold) level += 1.0;
   level = min(level, 5.0);
-  float3 color = old ? fromPalette[0] : palette[0];
+  // "ocean": mientras la Tierra todavía es el globo de lava, la paleta de la planetaria (en
+  // fromPalette) le cede el lugar a la del mar, celda por celda.
+  bool lava = old || (scene > 5.5 && deepA.w < 1.0 && smoothstep(0.2, 0.6, deepA.w) <= threshold);
+  float3 color = lava ? fromPalette[0] : palette[0];
   for (int i = 1; i < 6; ++i) {
-    if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
+    if (float(i) <= level) color = lava ? fromPalette[i] : palette[i];
   }
   // Las cunas rosas de los brazos (nunca sobre un fenómeno).
   // El tinte de las mejoras y los rasgos (nunca sobre un fenómeno): el rosa de las cunas de los brazos

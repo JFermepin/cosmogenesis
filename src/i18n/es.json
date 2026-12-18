@@ -981,7 +981,8 @@
       "upgrade": "Mejora: {{name}}",
       "galaxy": "La gran galaxia",
       "lens": "Lente gravitatoria",
-      "dawn": "El amanecer del Sol"
+      "dawn": "El amanecer del Sol",
+      "ocean": "Los primeros mares"
     },
     "devIntro": {
       "prologue": "Intro: prólogo (en un universo nuevo)",

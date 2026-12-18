@@ -14,12 +14,14 @@ export type SequenceKind =
   | 'cooling'
   /** Nucleosíntesis → estelar. */
   | 'darkAges'
-  /** Estelar → planeta. */
+  /** Solar → planetaria: los grumos chocan y la brasa crece hasta ser el globo de lava. */
   | 'disk'
   /** Estelar → galáctica: las estrellas se juntan en un punto de luz, que es el núcleo de la galaxia. */
   | 'galaxy'
   /** Galáctica → solar: se entra al disco, el Sol se enciende y la cámara sube. */
   | 'dawn'
+  /** Planetaria → Tierra viva: la lava se apaga, salen las nubes, suben los mares y la cámara se acerca. */
+  | 'ocean'
   /** Big Crunch: el universo cae en espiral a un punto y queda el silencio. */
   | 'crunch';
 

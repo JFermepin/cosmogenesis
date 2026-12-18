@@ -1,6 +1,6 @@
 import { D, ERAS, ERA_IDS, GENERATORS_BY_ERA, type EraId, type GameState } from '@/engine';
 
-/** `planet`: la escena provisoria que comparten las cuatro últimas eras. */
+/** `planet`: las cuatro eras nuevas (cada una con su escena en el programa deep). */
 export type Stage = 'plasma' | 'transparent' | 'nebula' | 'stellar' | 'planet';
 
 export interface CosmosStage {

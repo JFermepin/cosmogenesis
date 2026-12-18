@@ -50,6 +50,10 @@ export type LayerKind =
   | 'cracks'
   | 'moon'
   | 'craters'
+  // Tierra viva
+  | 'bigSeas'
+  | 'swirls'
+  | 'warmPools'
   // Eras nuevas: los ×2 refuerzan el rasgo de su generador (ver `slot`).
   | 'boost';
 
@@ -87,6 +91,9 @@ export const LAYER_KINDS: readonly LayerKind[] = [
   'cracks',
   'moon',
   'craters',
+  'bigSeas',
+  'swirls',
+  'warmPools',
   'boost',
 ];
 
@@ -162,6 +169,9 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
   mineralCatalysis: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 1 },
   ribozymes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 2 },
   lipidMembranes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 3 },
+  cometWater: { kind: 'bigSeas', era: 'livingEarth', cap: 1 },
+  selfCopy: { kind: 'swirls', era: 'livingEarth', cap: 1 },
+  primordialSoup: { kind: 'warmPools', era: 'livingEarth', cap: 1 },
 };
 
 /** Las mejoras que tienen capa, en el orden de `UPGRADE_IDS`. */

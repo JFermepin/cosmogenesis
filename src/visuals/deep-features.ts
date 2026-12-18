@@ -63,6 +63,11 @@ export const FEATURE_SPOTS: Readonly<Partial<Record<GeneratorId, Point>>> = {
   ironCore: { x: 0.2, y: 0.36 },
   crust: { x: 0.6, y: 0.56 },
   volcano: { x: 0.62, y: 0.4 },
+  // Tierra viva: las nubes, el fondo del mar, una costa, el agua.
+  rainfall: { x: 0.3, y: 0.62 },
+  hydrothermalVent: { x: 0.62, y: 0.7 },
+  rnaWorld: { x: 0.2, y: 0.78 },
+  protocell: { x: 0.55, y: 0.52 },
 };
 
 /** El punto del rasgo del generador (el centro de la zona si la era todavía no lo tiene). */

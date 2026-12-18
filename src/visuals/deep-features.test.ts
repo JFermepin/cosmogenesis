@@ -31,6 +31,7 @@ describe('features of the new eras', () => {
       ...GENERATORS_BY_ERA.galactic,
       ...GENERATORS_BY_ERA.solar,
       ...GENERATORS_BY_ERA.planet,
+      ...GENERATORS_BY_ERA.livingEarth,
     ]) {
       const spot = FEATURE_SPOTS[id]!;
       expect(spot.x).toBeGreaterThan(0.05);

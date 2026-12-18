@@ -315,6 +315,7 @@ export function fillIdentityUniforms(
       case 'satellites':
       case 'jupiter':
       case 'cracks':
+      case 'bigSeas':
         slot = 0;
         break;
       case 'setMatter':
@@ -323,6 +324,7 @@ export function fillIdentityUniforms(
       case 'spiralArms':
       case 'radioGrains':
       case 'moon':
+      case 'swirls':
         slot = 1;
         break;
       case 'vacuumPores':
@@ -331,6 +333,7 @@ export function fillIdentityUniforms(
       case 'jet':
       case 'iceBelt':
       case 'craters':
+      case 'warmPools':
         slot = 2;
         break;
     }
@@ -353,8 +356,8 @@ export function fillIdentityUniforms(
       const n = Math.min(track.traces, def.cap, IDENTITY_LIGHTS);
       u[at + 7] = n;
       for (let e = 0; e < n; e++) writeCrater(u, lightsAt + e * 3, track, e);
-    } else if (def.kind === 'starClusters' || def.kind === 'jet') {
-      // El brote: los cúmulos se encienden y el chorro se alarga.
+    } else if (def.kind === 'starClusters' || def.kind === 'jet' || def.kind === 'warmPools') {
+      // El brote: los cúmulos se encienden, el chorro se alarga y las charcas tibias brillan.
       u[at + 6] = surgeStrength(track, time, rm);
     } else if (def.kind === 'vacuumPores') {
       const age = time - track.waveAt;

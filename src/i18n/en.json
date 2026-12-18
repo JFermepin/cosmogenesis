@@ -981,7 +981,8 @@
       "upgrade": "Upgrade: {{name}}",
       "galaxy": "The great galaxy",
       "lens": "Gravitational lens",
-      "dawn": "The dawn of the Sun"
+      "dawn": "The dawn of the Sun",
+      "ocean": "The first seas"
     },
     "devIntro": {
       "prologue": "Intro: prologue (in a new universe)",

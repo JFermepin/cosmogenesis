@@ -338,6 +338,26 @@ describe('galactic identity uniforms', () => {
   });
 });
 
+describe('living Earth identity uniforms', () => {
+  it('puts the bigger seas, the swirls and the warm pools in the three identity slots', () => {
+    const u = fill(target(), {
+      ...scene('cometWater'),
+      layers: ['cometWater', 'selfCopy', 'primordialSoup'],
+    });
+    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
+  });
+
+  it('the warm pools glow with the surge of a caught storm', () => {
+    const r = target(100);
+    const surge = { endsAt: 120, left: 20, total: 20 };
+    fill(r, scene('primordialSoup', { surge }));
+    r.clock.time = 102;
+    const late = fill(r, scene('primordialSoup', { surge: { ...surge, left: 18 } }));
+    expect(late[6]).toBeGreaterThan(0);
+    expect(fill(target(100), scene('primordialSoup'))[6]).toBe(0);
+  });
+});
+
 describe('planet identity uniforms', () => {
   const bombed = (traces: number) => scene('lateBombardment', { traces });
 

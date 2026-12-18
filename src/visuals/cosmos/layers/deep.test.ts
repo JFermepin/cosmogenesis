@@ -256,6 +256,23 @@ describe('the deep block mechanics', () => {
     expect(fill(r, pressing(0), true)[DEEP_B_AT + 2]).toBe(0);
   });
 
+  it('the swirls start at the self-copy of the game and grow slowly when a storm advances it', () => {
+    const copying = (copy: number): SceneInput => ({
+      ...INITIAL_SCENE_INPUT,
+      era: 'livingEarth',
+      features: [0, 0, 0, 0],
+      mechanics: { merges: 0, orbitOuter: false, pressure: 0, copy },
+    });
+    const r = target();
+    expect(fill(r, copying(0.3))[MECH_A_AT + 3]).toBe(0.3);
+    r.clock.time += PRESSURE_EASE_SECONDS / 20;
+    const d = fill(r, copying(0.4))[MECH_A_AT + 3];
+    expect(d).toBeGreaterThan(0.3);
+    expect(d).toBeLessThan(0.4);
+    r.clock.time += PRESSURE_EASE_SECONDS;
+    expect(fill(r, copying(0.4))[MECH_A_AT + 3]).toBe(0.4);
+  });
+
   it('the Earth pulses when it is formed and keeps its rim afterwards', () => {
     const r = target();
     expect(fill(r, pressing(0))[DEEP_B_AT + 3]).toBe(0);

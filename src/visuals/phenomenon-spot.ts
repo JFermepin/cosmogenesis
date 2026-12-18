@@ -6,7 +6,6 @@ export const PHENOMENON_ERAS: readonly EraId[] = ERA_IDS;
 
 /**
  * Tipo visual de cada fenómeno en el shader (`phenB.y`). Objeto plano: se lee en un worklet.
- * Provisorio: los de Tierra viva se ven como la nube estelar hasta tener el suyo.
  */
 export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
   quantum: 0,
@@ -15,7 +14,7 @@ export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
   galactic: 3,
   solar: 4,
   planet: 5,
-  livingEarth: 2,
+  livingEarth: 6,
 };
 
 /**
@@ -122,13 +121,22 @@ export const PLANET_SPOT_RADIUS = 40 / 108;
 export const PLANET_SPOT_ASPECT = 360 / 560;
 /** Cuánto se aparta (radianes) cada lugar de la diagonal de su cuadrante, a cada lado. */
 const PLANET_SPOT_JITTER = 0.25;
+/**
+ * Tierra viva: los cuadrantes caen sobre el planeta, que llena la parte de abajo (su horizonte queda
+ * cerca de 0,35 del alto): filas más bajas y más juntas, siempre debajo del horizonte.
+ */
+const EARTH_ROWS: readonly (readonly [number, number])[] = [
+  [0.44, 0.54],
+  [0.66, 0.78],
+];
 
 /**
  * Lugar del fenómeno `seed` dentro del cuadrante `slot` de la zona del cosmos (0..1). Los
  * cuadrantes se numeran de izquierda a derecha y de arriba a abajo; entre ellos queda un margen
  * (`SLOT_GAP`), además de los márgenes exteriores. En la escena de la Era planetaria (`sceneEra`)
  * los cuatro lugares rodean al globo, sobre su borde y cerca de la diagonal de su cuadrante: el
- * meteorito que cae hacia el centro termina su recorrido sobre el planeta.
+ * meteorito que cae hacia el centro termina su recorrido sobre el planeta. En la de Tierra viva caen
+ * todos sobre el planeta, nunca en el cielo.
  */
 export function phenomenonSpot(seed: number, slot: number, sceneEra?: EraId): Point {
   if (sceneEra === 'planet') {
@@ -145,8 +153,9 @@ export function phenomenonSpot(seed: number, slot: number, sceneEra?: EraId): Po
   const row = Math.floor(slot / 2) % 2;
   const x0 = col === 0 ? MARGIN_X : 0.5 + SLOT_GAP_X / 2;
   const x1 = col === 0 ? 0.5 - SLOT_GAP_X / 2 : 1 - MARGIN_X;
-  const y0 = row === 0 ? MARGIN_Y : 0.5 + SLOT_GAP_Y / 2;
-  const y1 = row === 0 ? 0.5 - SLOT_GAP_Y / 2 : 1 - MARGIN_Y;
+  const earth = sceneEra === 'livingEarth';
+  const y0 = earth ? EARTH_ROWS[row][0] : row === 0 ? MARGIN_Y : 0.5 + SLOT_GAP_Y / 2;
+  const y1 = earth ? EARTH_ROWS[row][1] : row === 0 ? 0.5 - SLOT_GAP_Y / 2 : 1 - MARGIN_Y;
   return {
     x: x0 + unit(seed) * (x1 - x0),
     y: y0 + unit(seed ^ 0x9e3779b9) * (y1 - y0),

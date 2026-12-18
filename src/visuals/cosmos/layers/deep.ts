@@ -62,6 +62,9 @@ export interface DeepTrack {
   /** La presión que se ve (-1 = todavía ninguna lectura), la de la partida, la de la era anterior y cuándo se liberó. */
   pressure: number;
   pressureIn: number;
+  /** La autocopia que se ve (-1 = todavía ninguna lectura) y la de la era anterior. */
+  copy: number;
+  prevCopy: number;
   prevPressure: number;
   releaseAt: number;
 }
@@ -82,6 +85,8 @@ export function createDeepTrack(): DeepTrack {
     prevOrbit: 0,
     pressure: -1,
     pressureIn: 0,
+    copy: -1,
+    prevCopy: 0,
     prevPressure: 0,
     releaseAt: -1e9,
   };
@@ -141,6 +146,8 @@ export function fillDeepUniforms(
     k.orbit = -1;
     k.prevPressure = Math.max(k.pressure, 0);
     k.pressure = -1;
+    k.prevCopy = Math.max(k.copy, 0);
+    k.copy = -1;
   }
   // Fusionar: el satélite de turno cae sobre el núcleo. Una carga o un cambio de era no la dispara.
   const merges = scene.mechanics.merges;
@@ -181,6 +188,16 @@ export function fillDeepUniforms(
   if (!rm && releaseAge >= 0 && releaseAge < RELEASE_SECONDS) {
     d[DEEP_B_AT + 2] = Math.max(releaseAge, 0.001);
   }
+  // Los remolinos siguen a la autocopia (una tormenta cazada la adelanta: crecen de a poco).
+  const copyTo = scene.mechanics.copy;
+  if (k.copy < 0 || rm) k.copy = copyTo;
+  else {
+    const step = dt / PRESSURE_EASE_SECONDS;
+    k.copy =
+      Math.abs(copyTo - k.copy) <= step ? copyTo : k.copy + Math.sign(copyTo - k.copy) * step;
+  }
+  d[MECH_A_AT + 3] = k.copy;
+  d[MECH_B_AT + 3] = k.prevCopy;
   // La Tierra: segundos desde que se formó (el pulso), o una edad larga si ya estaba (solo el borde).
   if (scene.planetFormed) {
     const formedAge = t - r.clock.planetBorn;
