@@ -16,6 +16,8 @@ import {
   type CosmosRenderer,
 } from './cosmos/renderer';
 import { displayPeriod } from './perf/frame-stats';
+import { createMeter, stepMeter, type Meter } from './perf/scene-meter';
+import { setMeterReport, useSceneMeter } from './perf/scene-meter-store';
 import { PERF_BUDGET } from './perf-budget';
 import { useRenderQuality } from './use-render-quality';
 import type { EventQueue } from './visual-events';
@@ -42,6 +44,8 @@ interface Loop {
   /** Último cuadro dibujado (para medir el intervalo entre dibujos) y la medición del automático. */
   lastDrawn: number;
   auto: AutoMeasure;
+  /** El medidor de escenas (build `perf`). */
+  meter: Meter;
 }
 
 function lastQueuedId(queue: EventQueue): number {
@@ -73,6 +77,12 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
   const picture = useSharedValue<SkPicture>(empty);
   const loop = useSharedValue<Loop | null>(null);
   const stopped = useSharedValue(false);
+  // Clave del medidor de escenas: 0 = apagado. La escribe el store, la lee el bucle.
+  const meterKey = useSharedValue(0);
+  useEffect(() => {
+    meterKey.set(useSceneMeter.getState().key);
+    return useSceneMeter.subscribe((s) => meterKey.set(s.key));
+  }, [meterKey]);
 
   const frame = useFrameCallback(({ timestamp }) => {
     'worklet';
@@ -89,6 +99,7 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
         shaking: false,
         lastDrawn: 0,
         auto: createAutoMeasure(),
+        meter: createMeter(),
       };
       loop.set(state);
     }
@@ -119,15 +130,28 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
         introGate.get(),
       );
       if (next === null) return;
-      // El automático mide los intervalos entre cuadros dibujados de la escena de verdad.
+      // El automático mide los intervalos entre cuadros dibujados de la escena de verdad (con el
+      // medidor de escenas andando, la escena y el nivel son los del medidor: no cuenta).
+      const metering = meterKey.get();
       if (state.lastDrawn > 0) {
+        const interval = timestamp - state.lastDrawn;
         const p95 = stepAutoMeasure(
           state.auto,
-          timestamp - state.lastDrawn,
-          !input.prologue && !input.dimmed && state.renderer.seq === null,
+          interval,
+          metering === 0 && !input.prologue && !input.dimmed && state.renderer.seq === null,
           drewDeep(state.renderer),
         );
         if (p95 !== null) scheduleOnRN(applyAutoMeasure, p95);
+        if (metering !== 0) {
+          const report = stepMeter(
+            state.meter,
+            metering,
+            timestamp,
+            interval,
+            drewDeep(state.renderer),
+          );
+          if (report !== null) scheduleOnRN(setMeterReport, report);
+        }
       }
       state.lastDrawn = timestamp;
       const reveal = revealState.get();

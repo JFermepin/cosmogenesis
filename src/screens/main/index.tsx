@@ -44,6 +44,8 @@ import type { LiveDeps } from '@/visuals/live-dispatch';
 import { createScheduler } from '@/visuals/live-schedule';
 import { createDirector } from '@/visuals/sequence/director';
 import { getDirector, setDirector } from '@/visuals/sequence/instance';
+import { PERF_ENABLED } from '@/visuals/perf/enabled';
+import { SceneMeterHud } from '@/visuals/perf/scene-meter-hud';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import { useIdentityPreviewRequest } from '@/visuals/use-identity-preview';
 import { usePhenomenonPreview } from '@/visuals/use-phenomenon-preview';
@@ -297,6 +299,8 @@ export function MainScreen() {
       )}
       <FxLayer />
       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}
+      {/* Solo en el build `perf`: el medidor de escenas, encima de todo. */}
+      {PERF_ENABLED && pathname === '/' && <SceneMeterHud />}
       {/* Solo desarrollo: vista previa del logo (no toca la puerta del arranque en frío). */}
       {__DEV__ && logoPreview !== null && pathname === '/' && (
         <StudioLogo

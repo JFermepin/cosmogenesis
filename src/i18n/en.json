@@ -1002,7 +1002,8 @@
       "medium": "Medium",
       "low": "Low"
     },
-    "qualityHint": "On automatic, the game measures a few seconds at the start and lowers the quality if it runs slow."
+    "qualityHint": "On automatic, the game measures a few seconds at the start and lowers the quality if it runs slow.",
+    "sceneMeter": "Measure scenes"
   },
   "tutorial": {
     "tap": "Tap the universe to generate energy",
@@ -1037,7 +1038,18 @@
     "close": "Exit",
     "tapArea": "Tap the cosmos",
     "cardAmount": "x{{value}}",
-    "buy": "Buy"
+    "buy": "Buy",
+    "meter": {
+      "eraA11y": "Scene to measure",
+      "qualityA11y": "Quality to measure",
+      "result": "p95 {{p95}} ms · slow {{percent}} % · {{frames}} frames",
+      "waiting": "Measuring…",
+      "program": {
+        "deep": "New eras program",
+        "classic": "Classic program"
+      },
+      "close": "End the measurement"
+    }
   },
   "errorBoundary": {
     "title": "Something went wrong",

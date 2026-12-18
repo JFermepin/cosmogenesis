@@ -16,6 +16,7 @@ import { DEV_PREVIEWS } from '@/visuals/dev-previews';
 import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
 import { PHENOMENON_ERAS } from '@/visuals/phenomenon-spot';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
+import { startSceneMeter } from '@/visuals/perf/scene-meter-store';
 import { QUALITY_SETTINGS } from '@/visuals/quality';
 
 const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
@@ -48,6 +49,18 @@ export function SettingsScreen() {
           style={styles.testButton}
         >
           <Text style={[type.body, styles.testButtonText]}>{t('settings.perfTest')}</Text>
+        </Pressable>
+      )}
+      {PERF_ENABLED && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            startSceneMeter();
+            router.back();
+          }}
+          style={styles.testButton}
+        >
+          <Text style={[type.body, styles.testButtonText]}>{t('settings.sceneMeter')}</Text>
         </Pressable>
       )}
       {__DEV__ && <DevSpeedSetting />}
