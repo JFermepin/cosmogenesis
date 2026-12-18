@@ -1307,6 +1307,13 @@ function paintScene(r: CosmosRenderer, u: number[], clear: boolean): number {
   return BG_CLASSIC;
 }
 
+/** Los bloques del bloque deep que se intercambian entre la era actual (A) y la anterior (B). */
+const DEEP_SWAP_PAIRS: readonly (readonly [number, number])[] = [
+  [FEAT_A_AT, FEAT_B_AT],
+  [BOOST_A_AT, BOOST_B_AT],
+  [MECH_A_AT, MECH_B_AT],
+];
+
 /**
  * El bloque deep habla de la era actual (A) y de la anterior (B). Abajo de una disolución hacia una
  * era vieja se dibuja la que se va con el programa deep, como si fuera la actual: este cambio le da
@@ -1315,11 +1322,7 @@ function paintScene(r: CosmosRenderer, u: number[], clear: boolean): number {
 function swapDeepEras(d: number[], keep: number[], back: boolean): void {
   'worklet';
   for (let i = 0; i < 4; i++) {
-    for (const [a, b] of [
-      [FEAT_A_AT, FEAT_B_AT],
-      [BOOST_A_AT, BOOST_B_AT],
-      [MECH_A_AT, MECH_B_AT],
-    ]) {
+    for (const [a, b] of DEEP_SWAP_PAIRS) {
       const v = d[a + i];
       d[a + i] = d[b + i];
       d[b + i] = v;

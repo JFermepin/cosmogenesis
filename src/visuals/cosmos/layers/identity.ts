@@ -196,7 +196,6 @@ export function surgeStrength(track: IdentityTrack, time: number, rm: boolean): 
   return rise * (1 - SURGE_FADE * spent) * Math.min(1, left / SURGE_END_SECONDS);
 }
 
-/** Escribe en `u[at..at+2]` la brasa `i`: (x, y, fuerza). */
 /**
  * El cráter `i` en la luz `at`: (x, y) donde cayó su meteorito y la hora de la caza en el reloj de las
  * capas (el shader la usa para el giro del globo de entonces); z = -1 si no se cazó en esta sesión.
@@ -213,6 +212,7 @@ function writeCrater(u: number[], at: number, track: IdentityTrack, i: number): 
   }
 }
 
+/** Escribe en `u[at..at+2]` la brasa `i`: (x, y, fuerza). */
 function writeEmber(u: number[], at: number, r: LayerTarget, i: number, rm: boolean): void {
   'worklet';
   const track = r.identity;
