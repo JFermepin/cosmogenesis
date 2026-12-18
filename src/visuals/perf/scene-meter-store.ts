@@ -31,6 +31,12 @@ function apply(): void {
   useSceneMeter.setState({ key: active ? ++lastKey : 0 });
 }
 
+// Una secuencia o una compra corta la vista previa (stopIdentityPreview): con el medidor activo se
+// repone la escena elegida, si no los p95 siguientes serían de otra escena.
+useIdentityPreview.subscribe((state) => {
+  if (state.scene === null && useSceneMeter.getState().active) apply();
+});
+
 export function startSceneMeter(): void {
   useSceneMeter.setState({ active: true, report: EMPTY_METER_REPORT });
   apply();

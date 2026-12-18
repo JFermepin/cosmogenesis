@@ -54,6 +54,22 @@ describe('scene meter store', () => {
     expect(meterKey.get()).toBe(0);
   });
 
+  it('puts the scene back when a sequence or a purchase clears it while measuring', () => {
+    startSceneMeter();
+    const before = meterKey.get();
+    useIdentityPreview.setState({ scene: null });
+    expect(useIdentityPreview.getState().scene).toEqual(meterScene(useSceneMeter.getState().era));
+    // La medición vuelve a empezar: lo medido en la otra escena no vale.
+    expect(meterKey.get()).not.toBe(before);
+  });
+
+  it('does not put the scene back once the meter is off', () => {
+    startSceneMeter();
+    stopSceneMeter();
+    useIdentityPreview.setState({ scene: null });
+    expect(useIdentityPreview.getState().scene).toBeNull();
+  });
+
   it('while it runs the canvas uses the chosen level, not the setting', async () => {
     useSettingsStore.setState({ quality: 'high' });
     await renderHook(() => useRenderQuality());
