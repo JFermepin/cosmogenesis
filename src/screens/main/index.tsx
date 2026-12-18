@@ -46,6 +46,7 @@ import { createDirector } from '@/visuals/sequence/director';
 import { getDirector, setDirector } from '@/visuals/sequence/instance';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
 import { SceneMeterHud } from '@/visuals/perf/scene-meter-hud';
+import { stopSceneMeter } from '@/visuals/perf/scene-meter-store';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import { useIdentityPreviewRequest } from '@/visuals/use-identity-preview';
 import { usePhenomenonPreview } from '@/visuals/use-phenomenon-preview';
@@ -164,6 +165,11 @@ export function MainScreen() {
 
   // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
   // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.
+  // Medidor de escenas: sin su HUD (otra ruta encima) no hay cómo cerrarlo, y dejaría la escena y la
+  // calidad pisadas. Sin el medidor activo no hace nada.
+  useEffect(() => {
+    if (pathname !== '/') stopSceneMeter();
+  }, [pathname]);
   useEffect(() => {
     if (pathname === '/') markInteraction();
   }, [pathname]);

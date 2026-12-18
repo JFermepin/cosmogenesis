@@ -2,6 +2,8 @@ import { render } from '@testing-library/react-native';
 import { makeState } from '@/engine/testing';
 import { resetGameStore } from '@/store/game-store';
 import { resetUiStore } from '@/store/ui-store';
+import { useIdentityPreview } from '@/visuals/identity-preview-store';
+import { startSceneMeter, stopSceneMeter, useSceneMeter } from '@/visuals/perf/scene-meter-store';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import { MainScreen } from './index';
 
@@ -45,5 +47,17 @@ describe('MainScreen', () => {
     mockPathname = '/settings';
     await view.rerender(<MainScreen />);
     expect(jest.mocked(useCosmosHost).mock.lastCall?.[1]).toBe(false);
+  });
+
+  it('stops the scene meter when the main screen is left, giving back the scene and the quality', async () => {
+    mockPathname = '/';
+    const view = await render(<MainScreen />);
+    startSceneMeter();
+    expect(useSceneMeter.getState().active).toBe(true);
+    mockPathname = '/settings';
+    await view.rerender(<MainScreen />);
+    expect(useSceneMeter.getState().active).toBe(false);
+    expect(useIdentityPreview.getState().scene).toBeNull();
+    stopSceneMeter();
   });
 });
