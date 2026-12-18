@@ -20,6 +20,7 @@ import {
   FEATURE_PULSE_SECONDS,
   LENS_SECONDS,
   MERGE_SECONDS,
+  ORBIT_TRAVEL_SECONDS,
   createDeepTrack,
   fillDeepUniforms,
   type DeepTarget,
@@ -180,6 +181,38 @@ describe('the deep block mechanics', () => {
     expect(fill(r, galactic([1, 0, 0, 0]))[DEEP_B_AT]).toBeCloseTo(1);
     r.lensAt = r.clock.time - LENS_SECONDS;
     expect(fill(r, galactic([1, 0, 0, 0]))[DEEP_B_AT]).toBe(0);
+  });
+
+  const orbiting = (orbitOuter: boolean): SceneInput => ({
+    ...INITIAL_SCENE_INPUT,
+    era: 'solar',
+    features: [0, 0, 0, 0],
+    mechanics: { merges: 0, orbitOuter, pressure: 0, copy: 0 },
+  });
+
+  it('Jupiter starts where the game has it, without travelling', () => {
+    expect(fill(target(), orbiting(true))[MECH_A_AT + 1]).toBe(1);
+    expect(fill(target(), orbiting(false))[MECH_A_AT + 1]).toBe(0);
+  });
+
+  it('Jupiter travels to the other orbit in about two seconds', () => {
+    const r = target();
+    fill(r, orbiting(false));
+    r.clock.time += ORBIT_TRAVEL_SECONDS / 2;
+    const half = fill(r, orbiting(true))[MECH_A_AT + 1];
+    expect(half).toBeGreaterThan(0.2);
+    expect(half).toBeLessThan(0.8);
+    r.clock.time += ORBIT_TRAVEL_SECONDS;
+    expect(fill(r, orbiting(true))[MECH_A_AT + 1]).toBe(1);
+    expect(ORBIT_TRAVEL_SECONDS).toBeGreaterThanOrEqual(1.5);
+    expect(ORBIT_TRAVEL_SECONDS).toBeLessThanOrEqual(2.5);
+  });
+
+  it('with reduced motion Jupiter jumps to its orbit', () => {
+    const r = target();
+    fill(r, orbiting(false), true);
+    r.clock.time += 0.1;
+    expect(fill(r, orbiting(true), true)[MECH_A_AT + 1]).toBe(1);
   });
 
   it('with reduced motion neither the merge fall nor the lens play', () => {

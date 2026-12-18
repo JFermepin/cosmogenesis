@@ -14,11 +14,12 @@ const KINDS = Object.keys(SEQUENCES) as SequenceKind[];
 const sum = (kind: SequenceKind) => SEQUENCES[kind].reduce((acc, phase) => acc + phase.ms, 0);
 
 describe('SEQUENCES', () => {
-  it('defines the six sequences', () => {
+  it('defines the seven sequences', () => {
     expect([...KINDS].sort()).toEqual([
       'cooling',
       'crunch',
       'darkAges',
+      'dawn',
       'detonation',
       'disk',
       'galaxy',
@@ -31,6 +32,7 @@ describe('SEQUENCES', () => {
     ['darkAges', 5000],
     ['disk', 5000],
     ['galaxy', 4400],
+    ['dawn', 4400],
     ['crunch', 3100],
   ] as const)('%s lasts %i ms', (kind, ms) => {
     expect(sum(kind)).toBe(ms);

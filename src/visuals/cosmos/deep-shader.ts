@@ -72,8 +72,20 @@ float deepStars(float2 c, float dens) {
   return s > q ? 0.35 + 0.35 * sin(tw(115.0 + floor(fract(s * 977.0) * 96.0)) + s * 900.0) : 0.0;
 }
 
-// Tinte de la escena (cunas rosas de los brazos): lo lee main.
+// Tinte de la escena: cuánto (lo lee main) y de qué color. tcol negativo es el rosa de las cunas de los
+// brazos (galáctica); si no, la rampa de la maqueta: blanqueado arriba, el color en el medio y oscuro abajo.
 float tint = 0.0;
+float3 tcol = float3(-1.0);
+// Tinte de los fenómenos que tienen color propio (cometa celeste, meteorito verdoso, tormenta violeta).
+float ptint = 0.0;
+float3 pcol = float3(0.0);
+// Suma un tinte de color c si es más fuerte que el que hay.
+void addTint(float amount, float3 c) {
+  if (amount > tint) {
+    tint = amount;
+    tcol = c;
+  }
+}
 
 // Una fusión (Canibalismo): fu son los segundos desde que empezó (-1 si no hay) y eaten el satélite que
 // cae. Cuánto cayó el satélite f hace ago segundos (0 en órbita, 1 ya en el núcleo).
@@ -284,6 +296,149 @@ float galactic(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float
   return v;
 }
 
+// Ruido del polvo de los anillos (maqueta solar): cada anillo de 1,6 de ancho gira a su velocidad, más
+// rápido adentro (vueltas enteras por período: 1719 / (k*1,6+6)^1,2).
+float ringDust(float r, float a) {
+  float k = floor(r / 1.6);
+  float w = a + tw(floor(1719.0 / pow(k * 1.6 + 6.0, 1.2))) + hash21(float2(k, 2.0)) * 6.28;
+  return vnoise(float2(cos(w), sin(w)) * (2.0 + r * 0.28) + k * 7.3);
+}
+float ringGap(float r, float c, float w) {
+  float x = (r - c) / w;
+  return exp(-x * x);
+}
+
+// La era solar (escena 4): el disco de polvo alrededor del Sol, con sus anillos y surcos, en
+// perspectiva. q0: el punto en unidades de la maqueta desde el centro; px: el píxel deep; feat, boost,
+// bp: rasgos (densidad del polvo, grumos en los anillos, escarcha afuera, protoplanetas en los surcos),
+// ×2 y pulsos. E: la entrada de la cámara; negativa, el Sol todavía apagado (la transición dawn).
+// orbit: la órbita de Júpiter, 0 adentro y 1 afuera.
+float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
+    float orbit) {
+  float sway = deepA.z;
+  orbit = orbit * orbit * (3.0 - 2.0 * orbit);
+  float sunOn = clamp(1.0 + E, 0.0, 1.0);
+  float cam = max(E, 0.0);
+  cam = cam * cam * (3.0 - 2.0 * cam);
+  float J = ident.x;
+  float grains = ident.y;
+  float belt = ident.z;
+  // Cámara: desde adentro del disco (cam 0) hasta casi de frente, con un vaivén lento.
+  float dist = mix(62.0, 150.0, cam);
+  float el = mix(0.06, 1.08, cam) + 0.03 * sin(tw(36.0)) * sway * cam;
+  float2 s0 = rotm(q0, 0.015 * sin(tw(28.0)) * sway);
+  float3 fw = float3(0.0, -sin(el), cos(el));
+  float3 uu = float3(0.0, cos(el), sin(el));
+  float3 ro = -fw * dist;
+  float3 rd = fw * 142.0 + float3(s0.x, 0.0, 0.0) - uu * s0.y;
+  float2 drift = 3.0 * float2(cos(tw(1.0)), sin(tw(1.0)));
+  float v = 0.03 + 0.06 * vnoise((q0 + float2(54.0, 74.0)) * 0.05 + drift);
+  float r = 1000.0;
+  float hitT = 1000000.0;
+  float disk = 0.0;
+  float rj = mix(21.0, 38.0, orbit);
+  float aj = tw(57.0);
+  float T = -ro.y / rd.y;
+  if (T > 0.0) {
+    float3 P = ro + rd * T;
+    float2 q = P.xz;
+    r = length(q);
+    hitT = T * length(rd);
+    float a = atan(q.y, q.x + 0.001);
+    float prof = smoothstep(6.0, 11.0, r) * smoothstep(56.0, 46.0, r);
+    if (prof > 0.0) {
+      // Los tres surcos; Júpiter barre los suyos y abre el propio, con ondas que arrastra.
+      float g = 1.0 - (0.8 * ringGap(r, 17.0, 1.8) + 0.75 * ringGap(r, 29.0, 2.4) + 0.6 * ringGap(r, 42.0, 2.0)) * (1.0 - J);
+      g *= 1.0 - 0.93 * J * exp(-pow((r - rj) / 6.2, 4.0));
+      float dd = ringDust(r, a);
+      // solarNebula: el polvo es más denso; su ×2, un poco más.
+      float dens = 0.72 + 0.3 * feat.x + 0.1 * boost.x + 0.3 * bp.x;
+      disk = g * prof * (0.18 + 0.5 * exp(-r / 26.0)) * (0.45 + 1.1 * dd) * dens;
+      // Júpiter: brilla más el lado del disco que su órbita potencia (adentro la acreción, afuera el hielo).
+      disk *= 1.0 + J * (0.3 * (1.0 - orbit) * smoothstep(rj, rj - 5.0, r) + 0.35 * orbit * smoothstep(rj, rj + 5.0, r));
+      if (J > 0.0) {
+        float da = a - aj;
+        float out1 = r - rj;
+        float lag = da + out1 * 0.075;
+        lag = lag - 6.28318 * floor((lag + 3.14159) / 6.28318);
+        disk += J * prof * 0.5 * exp(-lag * lag / 0.03) * exp(-abs(out1) / 13.0) * step(4.0, abs(out1));
+      }
+      // accretion: grumos que brillan sobre los anillos, girando con el polvo.
+      float knot = smoothstep(0.72, 0.9, vnoise(rotm(q, tw(9.0)) * 0.32 + 17.0)) * g;
+      disk += (0.3 * feat.y + 0.1 * boost.y + 0.4 * bp.y) * knot * prof;
+      // iceLine: escarcha en la mitad de afuera, motas claras con un tinte frío.
+      float frost = smoothstep(28.0, 36.0, r) * prof * step(0.93, hash21(floor(q * 1.4)));
+      float fz = feat.z + 0.3 * boost.z + bp.z;
+      disk += 0.18 * fz * frost;
+      addTint(0.45 * min(1.0, fz) * frost, float3(0.62, 0.84, 0.95));
+      // nearbySupernova: granos radiactivos violetas que titilan y giran con el polvo.
+      if (grains > 0.0) {
+        float k = floor(r / 2.2);
+        float w = a + tw(floor(1719.0 / pow(k * 2.2 + 6.0, 1.2)));
+        float seg = floor(k * 3.0 + 6.0);
+        float s = floor((w / 6.28318 + 20.0) * seg);
+        float hh = hash21(float2(s, k));
+        float twk = 0.55 + 0.45 * sin(tw(150.0 + floor(hh * 300.0)) + hh * 70.0);
+        float on1 = grains * step(0.9, hh) * smoothstep(9.0, 13.0, r) * smoothstep(52.0, 47.0, r) * max(0.25, g);
+        disk += on1 * 0.38 * twk;
+        addTint(on1 * (0.45 + 0.55 * twk), float3(0.8, 0.42, 0.95));
+      }
+      // planetEmbryo: protoplanetas chicos en los surcos (hasta tres, según el rasgo).
+      for (int i = 0; i < 3; ++i) {
+        float fi = float(i);
+        float on = clamp((feat.w + 0.3 * boost.w) * 3.0 - fi, 0.0, 1.0);
+        if (on > 0.0) {
+          float rr = fi < 0.5 ? 17.0 : (fi < 1.5 ? 29.0 : 42.0);
+          float an = tw(floor(1719.0 / pow(rr + 6.0, 1.2))) + fi * 2.1;
+          float2 e = q - rr * float2(cos(an), sin(an));
+          disk += on * (0.75 + 0.5 * bp.w) * exp(-dot(e, e) / 1.6);
+        }
+      }
+    }
+    // splitComet: un cinturón de hielo celeste en el borde del disco.
+    if (belt > 0.0) {
+      float k = floor(r / 1.5);
+      float w = a - tw(8.0);
+      float n = vnoise(float2(cos(w), sin(w)) * 13.0 + k * 3.1);
+      float b = belt * exp(-pow((r - 50.5) / 2.6, 2.0)) * smoothstep(0.35, 0.75, n);
+      v += b * 0.42;
+      if (b > 0.05) addTint(min(1.0, b * 1.5), float3(0.36, 0.62, 0.78));
+    }
+  }
+  v += disk;
+  // Estrellas lejos del disco.
+  float dp = 4.0 * deepA.x;
+  float2 sh = float2(40.0 * cos(tw(1.0)), 6.0 * sin(tw(36.0))) * (4.0 / dp) * sway;
+  float bg = deepStars(px + floor(sh * 0.25), dp * dp / 16.0) * 0.8
+    + deepStars(px + 400.0 + floor(sh), dp * dp / 52.0) * 1.2;
+  v += bg * smoothstep(50.0, 58.0, r);
+  // El Sol, en el centro de la mira: tapa lo que hay detrás.
+  float rr = length(s0) * dist / 142.0;
+  float sun = sunOn * (1.2 * exp(-pow(rr / 6.0, 4.0)) + 0.55 * exp(-rr / 10.8));
+  v += sun;
+  if (rr < 9.0) tint *= 1.0 - sunOn;
+  // Júpiter: una esfera en el plano del disco, iluminada por el Sol, que tapa el polvo de atrás.
+  if (J > 0.0) {
+    float3 c = float3(cos(aj), 0.0, sin(aj)) * rj;
+    float3 nd = normalize(rd);
+    float3 oc = ro - c;
+    float bb = dot(oc, nd);
+    float R0 = 6.2;
+    float disc = bb * bb - dot(oc, oc) + R0 * R0;
+    if (disc > 0.0) {
+      float tj = -bb - sqrt(disc);
+      if (tj > 0.0 && tj < hitT) {
+        float3 N = (ro + nd * tj - c) / R0;
+        float lit = smoothstep(-0.7, 0.8, dot(N, normalize(-c)) * sunOn);
+        v = mix(v, 0.26 + 0.42 * lit, J);
+        tint = 0.0;
+        if (sin(N.y * 11.0 + 0.6) > -0.1) addTint(J, float3(0.9, 0.46, 0.28));
+      }
+    }
+  }
+  return v;
+}
+
 // Escena interina de las eras que todavía no tienen la suya: la nebulosa tenue con un núcleo.
 float interimField(float2 cell) {
   float r = length(cell + 0.5 - center) / width;
@@ -294,6 +449,8 @@ float interimField(float2 cell) {
 // Los rasgos y los ×2 son los de la escena actual o, si id es la de la que viene, los de antes.
 float deepValue(float id, float f, float2 cell0, float2 px) {
   tint = 0.0;
+  tcol = float3(-1.0);
+  ptint = 0.0;
   float2 cell = cell0;
   if (crunchA.x > 0.0 || crunchA.y > 0.0) cell = crunchWarp(cell0);
   float ring = fxA.z > 0.0 ? coolingRing(cell0) : 0.0;
@@ -305,9 +462,12 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
   // Las mejoras con identidad son solo de la escena de las capas.
   bool own = abs(id - layerB.x) < 0.5;
   float4 ident = own ? idA : float4(0.0);
+  float4 mech = current ? mechA : mechB;
+  float2 q0 = (cell + 0.5 - center) * (108.0 / width);
   if (id < 3.5) {
-    v = galactic((cell + 0.5 - center) * (108.0 / width), px, feat, boost, bp, deepA.w, ident,
-      own ? idB.z : 0.0);
+    v = galactic(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, own ? idB.z : 0.0);
+  } else if (id < 4.5) {
+    v = solar(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.y);
   } else {
     v = interimField(cell);
   }
@@ -323,6 +483,15 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
     if ((a.z > 0.0 || a.w > 0.0) && abs(id - b.x) < 0.5) {
       phenDark *= phenShade(cell + 0.5, a, b);
       phenGlow += phenLight(cell + 0.5, a, b);
+      // El cometa es celeste: la cola y la cabeza.
+      if (a.z > 0.0 && b.y > 3.5 && b.y < 4.5) {
+        float3 c = cometParts(cell + 0.5, a, b, phenRadius(b));
+        float amount = a.z * min(1.0, 2.2 * c.y + 1.5 * c.z);
+        if (amount > ptint) {
+          ptint = amount;
+          pcol = float3(0.45, 0.78, 0.95);
+        }
+      }
     }
   }
   v *= phenDark;
@@ -333,6 +502,11 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
   if (diskA.x > 0.0) v *= 1.0 - 0.4 * diskA.x * min(1.0, length(cell + 0.5 - center) / width * 1.6);
   if (diskA.x > 0.0 || diskA.y > 0.0 || diskA.w > 0.0) v += diskLight(cell + 0.5);
   return clamp(v, 0.0, 0.999);
+}
+
+// La rampa de un tinte según el nivel del tramado: blanqueado arriba, el color en el medio, oscuro abajo.
+float3 tintRamp(float3 c, float level) {
+  return level > 4.5 ? mix(c, float3(1.0), 0.75) : (level > 2.5 ? c : c * 0.55);
 }
 
 half4 main(float2 coord) {
@@ -353,9 +527,14 @@ half4 main(float2 coord) {
     if (float(i) <= level) color = old ? fromPalette[i] : palette[i];
   }
   // Las cunas rosas de los brazos (nunca sobre un fenómeno).
+  // El tinte de las mejoras y los rasgos (nunca sobre un fenómeno): el rosa de las cunas de los brazos
+  // o la rampa de su color.
   if (tint > threshold && tint * clearOfPhenomena(cell + 0.5) > threshold) {
-    color = level > 3.5 ? float3(1.0, 0.66, 0.78) : float3(0.82, 0.28, 0.52);
+    if (tcol.x < 0.0) color = level > 3.5 ? float3(1.0, 0.66, 0.78) : float3(0.82, 0.28, 0.52);
+    else color = tintRamp(tcol, level);
   }
+  // El color propio del fenómeno, encima de todo.
+  if (ptint > threshold) color = tintRamp(pcol, level);
   if (crunchA.z > 0.0) {
     color = mix(color, float3(1.0, 0.28, 0.14) * (0.2 + 0.8 * level / 5.0), crunchA.z * 0.45);
   }

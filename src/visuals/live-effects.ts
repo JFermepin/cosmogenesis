@@ -76,7 +76,7 @@ export interface LiveStep {
 }
 
 /**
- * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Solar y Tierra viva usan la
+ * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Tierra viva usa la
  * disolución de siempre hasta tener la suya (parte 2 del frente 5).
  */
 export function eraTransition(era: EraId): SequenceKind | null {
@@ -89,6 +89,8 @@ export function eraTransition(era: EraId): SequenceKind | null {
       return 'disk';
     case 'galactic':
       return 'galaxy';
+    case 'solar':
+      return 'dawn';
     default:
       return null;
   }
@@ -197,15 +199,41 @@ export function diskSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
  * despliega en el disco.
  */
 export function galaxySpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+  return cameraSpec('galaxy', era, 'stellar', phaseStart('galaxy', 'unfold'), reduceMotion);
+}
+
+/**
+ * Un viaje de cámara de las eras nuevas: un solo cue, con el título de la era (y su rótulo de tiempo) y
+ * su fanfarria a los `titleAt` ms; los rótulos ruedan desde la era `from`.
+ */
+function cameraSpec(
+  kind: SequenceKind,
+  era: EraId,
+  from: TimeLabel,
+  titleAt: number,
+  reduceMotion: boolean,
+): SequenceSpec {
   const title: SequenceCue = {
-    atMs: reduceMotion ? totalMs('galaxy', true) : phaseStart('galaxy', 'unfold'),
+    atMs: reduceMotion ? totalMs(kind, true) : titleAt,
     title: { key: 'fx.newEra', era, subtitleEra: era },
     sound: { kind: 'newEra', era },
     rollLabel: true,
   };
   // Con movimiento reducido no hay recorrido: el rótulo es directamente el de la era nueva.
-  if (reduceMotion) return { kind: 'galaxy', era, labels: [era], cues: [title] };
-  return { kind: 'galaxy', era, labels: ['stellar', era], cues: [title] };
+  if (reduceMotion) return { kind, era, labels: [era], cues: [title] };
+  return { kind, era, labels: [from, era], cues: [title] };
+}
+
+/** Cuánto después de empezar a encenderse el Sol entra el título de la Era solar. */
+const DAWN_TITLE_AFTER_MS = 400;
+
+/**
+ * "El amanecer": se entra al disco de la galaxia, del negro sale el disco solar visto desde adentro, el
+ * Sol se enciende (ahí, el título) y la cámara sube hasta verlo de frente.
+ */
+export function dawnSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+  const titleAt = phaseStart('dawn', 'ignite') + DAWN_TITLE_AFTER_MS;
+  return cameraSpec('dawn', era, 'galactic', titleAt, reduceMotion);
 }
 
 /**
@@ -357,7 +385,9 @@ export function liveEffects(
             ? darkAgesSpec
             : transition === 'galaxy'
               ? galaxySpec
-              : diskSpec;
+              : transition === 'dawn'
+                ? dawnSpec
+                : diskSpec;
       steps.push(step({ delayMs: holdMs, sequence: spec(era, reduceMotion) }));
       continue;
     }

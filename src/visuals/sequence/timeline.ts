@@ -93,6 +93,13 @@ export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
     { name: 'point', ms: 600 },
     { name: 'unfold', ms: 2400 },
   ],
+  // "El amanecer": la cámara entra en la galaxia hasta el negro (dive), del negro sale el disco solar
+  // visto desde adentro y el Sol se enciende (ignite), y la cámara sube hasta verlo de frente (rise).
+  dawn: [
+    { name: 'dive', ms: 1000 },
+    { name: 'ignite', ms: 1000 },
+    { name: 'rise', ms: 2400 },
+  ],
   // "El universo se contrae": la tensión crece (pull), todo cae en espiral a un punto de luz (fall) y
   // el silencio negro antes del prólogo (silence). Es el Big Bang al revés.
   crunch: [

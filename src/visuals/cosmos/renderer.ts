@@ -115,6 +115,7 @@ import {
   diskPhaseScale,
   drawDisk,
 } from './sequences/disk';
+import { DAWN_DISSOLVE_SECONDS, DAWN_IGNITE_AT, dawnBackdrop, dawnEntry } from './sequences/dawn';
 import {
   GALAXY_DISSOLVE_SECONDS,
   GALAXY_UNFOLD_AT,
@@ -157,7 +158,12 @@ import {
   startPhenomenonBurst,
   type PhenomenonTrack,
 } from './layers/phenomenon';
-import { PHENOMENON_KIND } from '../phenomenon-spot';
+import {
+  PHENOMENON_KIND,
+  PHENOMENON_RADIUS_DP,
+  phenomenonDrift,
+  phenomenonMoves,
+} from '../phenomenon-spot';
 import { DEEP_SKSL } from './deep-shader';
 import { createDeepTrack, fillDeepUniforms, type DeepTrack } from './layers/deep';
 import {
@@ -894,7 +900,7 @@ function beginTransition(
   }
   if (kind === 'darkAges') {
     buildWeb(r);
-  } else if (kind !== 'galaxy') {
+  } else if (kind !== 'galaxy' && kind !== 'dawn') {
     captureSeeds(r, r.frozen !== null ? r.frozen.actors : r.lastActors);
     if (kind === 'disk') captureSky(r);
   }
@@ -944,7 +950,8 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
   const disk = seq.kind === 'disk';
   const cooling = seq.kind === 'cooling';
   const galaxy = seq.kind === 'galaxy';
-  if (!cooling && !disk && !galaxy && seq.kind !== 'darkAges') return;
+  const dawn = seq.kind === 'dawn';
+  if (!cooling && !disk && !galaxy && !dawn && seq.kind !== 'darkAges') return;
   if ((seq.fired & FIRED_WARM) !== 0) return;
   const warmMs = cooling
     ? COOLING_WARM_MS
@@ -952,7 +959,9 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
       ? DISK_WARM_MS
       : galaxy
         ? GALAXY_UNFOLD_AT
-        : DARK_AGES_WARM_MS;
+        : dawn
+          ? DAWN_IGNITE_AT
+          : DARK_AGES_WARM_MS;
   if (seq.t * 1000 < warmMs) return;
   seq.fired |= FIRED_WARM;
   r.transitionWarmed = true;
@@ -965,7 +974,9 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
       ? DISK_WARM_SECONDS
       : galaxy
         ? GALAXY_DISSOLVE_SECONDS
-        : DARK_AGES_WARM_SECONDS;
+        : dawn
+          ? DAWN_DISSOLVE_SECONDS
+          : DARK_AGES_WARM_SECONDS;
   r.fromPrologue = false;
   r.drawnEra = input.era;
   // La última fusión es el golpe más fuerte.
@@ -1101,7 +1112,8 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
         event.kind === 'cooling' ||
         event.kind === 'darkAges' ||
         event.kind === 'disk' ||
-        event.kind === 'galaxy'
+        event.kind === 'galaxy' ||
+        event.kind === 'dawn'
       ) {
         beginTransition(r, input, now, event.kind);
       }
@@ -1150,11 +1162,21 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
     }
     case 'phenomenonCaught': {
       if (rm) return;
-      const x = event.x / r.cell;
-      const y = event.y / r.cell;
+      let x = event.x / r.cell;
+      let y = event.y / r.cell;
       const kind = PHENOMENON_KIND[event.era];
       // Al cuadrante del fenómeno cazado, aunque ya no esté en la escena.
       const track = r.phens[event.slot];
+      // El cometa y el meteorito estallan donde están ahora, no donde nacieron.
+      if (track !== undefined && phenomenonMoves(kind)) {
+        const drift =
+          (phenomenonDrift(kind, r.clock.time - track.bornAt) * PHENOMENON_RADIUS_DP) / r.cell;
+        const dx = r.cx - x;
+        const dy = r.cy - y;
+        const len = Math.max(Math.hypot(dx, dy), 0.001);
+        x += (dx / len) * drift;
+        y += (dy / len) * drift;
+      }
       if (track !== undefined) startPhenomenonBurst(track, r.clock.time, x, y, kind);
       // Las mejoras con identidad reaccionan: los poros se abren hacia el eco y la brasa nace acá.
       if (event.echo !== undefined) {
@@ -1358,6 +1380,7 @@ function renderBackground(
   crunchMs: number,
   crunchFadeAt: number,
   galaxyMs: number,
+  dawnMs: number,
 ): void {
   'worklet';
   const c = r.clock;
@@ -1392,6 +1415,8 @@ function renderBackground(
     }
   } else if (galaxyMs >= 0) {
     galaxyBackdrop(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, galaxyMs, r.cx, r.cy);
+  } else if (dawnMs >= 0) {
+    dawnBackdrop(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, dawnMs, r.cx, r.cy);
   } else if (diskMs >= 0) {
     diskBackdrop(u, FX_UNIFORM_AT, DISK_UNIFORM_AT, diskMs, r.cx, r.cy, r.wCells);
   } else if (darkMs >= 0) {
@@ -1455,6 +1480,8 @@ function renderBackground(
   fillDeepUniforms(r.deepUniforms, r, scene, r.deepCell / r.cell, scene.reduceMotion, layerKeep);
   // `galaxy`: la cámara se aleja del núcleo mientras el disco se despliega; el cielo viejo queda negro.
   if (galaxyMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = galaxyEntry(galaxyMs);
+  // `dawn`: la cámara entra en la galaxia y después sube desde adentro del disco solar.
+  if (dawnMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = dawnEntry(dawnMs);
   r.underDim = galaxyMs >= GALAXY_UNFOLD_AT ? 1 : -1;
   paintBackground(r, u);
 }
@@ -1795,6 +1822,14 @@ function darkAgesElapsed(r: CosmosRenderer, rm: boolean): number {
   return seq.t * 1000;
 }
 
+/** Milisegundos de `dawn` en curso (con dibujo), o -1. */
+function dawnElapsed(r: CosmosRenderer, rm: boolean): number {
+  'worklet';
+  const seq = r.seq;
+  if (seq === null || seq.kind !== 'dawn' || seq.done || rm) return -1;
+  return seq.t * 1000;
+}
+
 /** Milisegundos de `galaxy` en curso (con dibujo), o -1. */
 function galaxyElapsed(r: CosmosRenderer, rm: boolean): number {
   'worklet';
@@ -1944,6 +1979,7 @@ export function renderCosmos(
   const darkMs = darkAgesElapsed(r, rm);
   const diskMs = diskElapsed(r, rm);
   const galaxyMs = galaxyElapsed(r, rm);
+  const dawnMs = dawnElapsed(r, rm);
   const crunchMs = crunchElapsed(r, rm);
   const crunchFadeAt = crunchFadeU(r, rm);
   stepClock(r.clock, dt, {
@@ -1998,6 +2034,7 @@ export function renderCosmos(
     darkMs >= 0 ||
     diskMs >= 0 ||
     galaxyMs >= 0 ||
+    dawnMs >= 0 ||
     crunchMs >= 0 ||
     crunchFadeAt >= 0 ||
     r.rebirth < 1 ||
@@ -2019,6 +2056,7 @@ export function renderCosmos(
       crunchMs,
       crunchFadeAt,
       galaxyMs,
+      dawnMs,
     );
   }
   stepDetonation(r, input);

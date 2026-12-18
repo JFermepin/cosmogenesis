@@ -1,9 +1,17 @@
 import { DEV_PREVIEWS, previewSpec } from './dev-previews';
 
 describe('dev previews', () => {
-  it('lists the Big Bang, cooling, the dark ages, the galaxy, the disk and the Big Crunch', () => {
+  it('lists the Big Bang, the era transitions and the Big Crunch', () => {
     expect(DEV_PREVIEWS.map((p) => p.kind)).toEqual(
-      expect.arrayContaining(['detonation', 'cooling', 'darkAges', 'galaxy', 'disk', 'crunch']),
+      expect.arrayContaining([
+        'detonation',
+        'cooling',
+        'darkAges',
+        'galaxy',
+        'dawn',
+        'disk',
+        'crunch',
+      ]),
     );
   });
 

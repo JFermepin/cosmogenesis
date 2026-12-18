@@ -5,6 +5,7 @@ import {
   crunchSpec,
   darkAgesSpec,
   diskSpec,
+  dawnSpec,
   eraTransition,
   galaxySpec,
   liveEffects,
@@ -184,10 +185,30 @@ describe('liveEffects', () => {
     expect(eraTransition('stellar')).toBe('darkAges');
     expect(eraTransition('planet')).toBe('disk');
     expect(eraTransition('galactic')).toBe('galaxy');
-    // Provisorio: Solar y Tierra viva abren con la disolución de siempre.
-    for (const era of ['solar', 'livingEarth'] as const) {
-      expect(eraTransition(era)).toBeNull();
-    }
+    expect(eraTransition('solar')).toBe('dawn');
+    // Provisorio: Tierra viva abre con la disolución de siempre.
+    expect(eraTransition('livingEarth')).toBeNull();
+  });
+
+  describe('the dawn into the solar era', () => {
+    it('starts one dawn sequence with the labels rolling from the galactic era', () => {
+      const { steps } = liveEffects(
+        { prev: base, next: base, events: { eras: ['solar'], milestones: [] }, crunch: false },
+        false,
+      );
+      expect(steps).toHaveLength(1);
+      expect(steps[0].sequence?.kind).toBe('dawn');
+      expect(steps[0].sequence?.labels).toEqual(['galactic', 'solar']);
+    });
+
+    it('titles the era while the sun ignites', () => {
+      const cues = dawnSpec('solar', false).cues;
+      expect(cues).toHaveLength(1);
+      expect(cues[0].atMs).toBeGreaterThan(phaseStart('dawn', 'ignite'));
+      expect(cues[0].atMs).toBeLessThan(phaseStart('dawn', 'rise'));
+      expect(cues[0].title).toEqual({ key: 'fx.newEra', era: 'solar', subtitleEra: 'solar' });
+      expect(dawnSpec('solar', true).cues[0].atMs).toBe(500);
+    });
   });
 
   describe('the great galaxy into the galactic era', () => {

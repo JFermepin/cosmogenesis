@@ -6,14 +6,14 @@ export const PHENOMENON_ERAS: readonly EraId[] = ERA_IDS;
 
 /**
  * Tipo visual de cada fenómeno en el shader (`phenB.y`). Objeto plano: se lee en un worklet.
- * Provisorio: los de las cuatro últimas eras se ven como la nube estelar (parte 2 del frente 5).
+ * Provisorio: los de la Planetaria y Tierra viva se ven como la nube estelar hasta tener el suyo.
  */
 export const PHENOMENON_KIND: Readonly<Record<EraId, number>> = {
   quantum: 0,
   nucleosynthesis: 1,
   stellar: 2,
   galactic: 3,
-  solar: 2,
+  solar: 4,
   planet: 2,
   livingEarth: 2,
 };
@@ -41,6 +41,29 @@ const SCENE_RANK: Readonly<Record<EraId, number>> = {
 export function phenomenonOnScene(era: EraId, sceneEra: EraId): boolean {
   'worklet';
   return SCENE_RANK[era] <= SCENE_RANK[sceneEra];
+}
+
+/** Los tipos que se mueven: el cometa (4) y el meteorito (5) caen hacia el centro de la escena. */
+export function phenomenonMoves(kind: number): boolean {
+  'worklet';
+  return kind > 3.5 && kind < 5.5;
+}
+/**
+ * Lo que recorre uno que se mueve, en radios base (`PHENOMENON_RADIUS_DP`): 88 dp, centrados en su
+ * lugar, así todo el recorrido queda dentro del radio de toque. Lo hace en `PHENOMENON_DRIFT_SECONDS`.
+ */
+export const PHENOMENON_DRIFT_RADII = 88 / 36;
+export const PHENOMENON_DRIFT_SECONDS = 10;
+
+/**
+ * Cuánto se corrió hacia el centro (en radios base, negativo: todavía del lado de afuera) uno de tipo
+ * `kind` que lleva `age` segundos. El mismo cálculo que `phenAt` del shader.
+ */
+export function phenomenonDrift(kind: number, age: number): number {
+  'worklet';
+  if (!phenomenonMoves(kind)) return 0;
+  const u = Math.min(1, Math.max(0, age / PHENOMENON_DRIFT_SECONDS)) - 0.5;
+  return u * PHENOMENON_DRIFT_RADII;
 }
 
 /** Radio base del brillo en dp: lo que se ve (el shader lo escala por tipo, hasta ×1,6 la nube). */

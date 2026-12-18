@@ -980,7 +980,8 @@
       "phenomenonSeveral": "Phenomena: several at once",
       "upgrade": "Upgrade: {{name}}",
       "galaxy": "The great galaxy",
-      "lens": "Gravitational lens"
+      "lens": "Gravitational lens",
+      "dawn": "The dawn of the Sun"
     },
     "devIntro": {
       "prologue": "Intro: prologue (in a new universe)",
