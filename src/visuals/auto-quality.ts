@@ -51,7 +51,8 @@ export function stepAutoMeasure(
 ): number | null {
   'worklet';
   if (!counting) return null;
-  const first = stepWindow(m.first, intervalMs);
-  if (first !== null) return first;
+  // La ventana de las eras nuevas arranca recién cuando la primera cerró: si no, una sesión que
+  // empieza en una era nueva sumaría los mismos cuadros en las dos y bajaría dos niveles de una vez.
+  if (!m.first.done) return stepWindow(m.first, intervalMs);
   return deep ? stepWindow(m.deep, intervalMs) : null;
 }

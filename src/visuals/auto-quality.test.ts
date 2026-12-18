@@ -27,6 +27,12 @@ describe('the automatic measurement', () => {
     expect(run(m, 60, 25)).toEqual([]);
   });
 
+  it('a session that starts in a new era closes one measurement, not two', () => {
+    const m = createAutoMeasure();
+    const out = run(m, AUTO_MEASURE_SECONDS + 1, 30, true, true);
+    expect(out).toHaveLength(1);
+  });
+
   it('does not count frames without a real scene (prologue, sequences, other tabs)', () => {
     const m = createAutoMeasure();
     expect(run(m, 60, 16.6, false)).toEqual([]);
