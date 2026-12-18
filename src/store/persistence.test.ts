@@ -434,6 +434,16 @@ describe('graphics quality', () => {
     expect(loadSettings(mockStorage)).toMatchObject({ quality: 'low', music: true, tutorialStep: 2 });
   });
 
+  it('going back to automatic forgets the level the automatic had lowered to', () => {
+    mockStorage.set(SETTINGS_KEY, JSON.stringify({ autoQuality: 'low' }));
+    const { startGame, persistQuality, useSettingsStore } = load();
+    startGame(1);
+    persistQuality('high');
+    persistQuality('auto');
+    expect(useSettingsStore.getState()).toMatchObject({ quality: 'auto', autoQuality: 'high' });
+    expect(loadSettings(mockStorage)).toMatchObject({ quality: 'auto', autoQuality: 'high' });
+  });
+
   it('a slow measurement on automatic lowers one level and remembers it', () => {
     const { applyAutoMeasure, useSettingsStore } = load();
     applyAutoMeasure(25);

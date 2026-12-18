@@ -16,7 +16,7 @@ import { TUTORIAL_DONE, isLegacyProgress, shouldAutoComplete } from '@/tutorial/
 import { useTutorialStore } from '@/tutorial/tutorial-store';
 import { useSeenStore } from './seen-store';
 import { DEFAULT_SETTINGS_STATE, useSettingsStore } from './settings-store';
-import { autoVerdict, type QualityLevel, type QualitySetting } from '@/visuals/quality';
+import { autoVerdict, DEFAULT_AUTO_LEVEL, type QualityLevel, type QualitySetting } from '@/visuals/quality';
 
 const reported = new Set<string>();
 /** Un solo reporte por sesión y causa: el autoguardado no debe inundar Sentry. */
@@ -118,6 +118,12 @@ export function persistToggle(key: ToggleKey, value: boolean): void {
 
 /** Cambia la calidad gráfica elegida y la guarda (con los ajustes, no con la partida). */
 export function persistQuality(quality: QualitySetting): void {
+  // Al volver a la automática se olvida el nivel al que había bajado: vuelve a medir desde el más alto.
+  if (quality === 'auto') {
+    useSettingsStore.setState({ quality, autoQuality: DEFAULT_AUTO_LEVEL });
+    storeSettings({ quality, autoQuality: DEFAULT_AUTO_LEVEL });
+    return;
+  }
   useSettingsStore.setState({ quality });
   storeSettings({ quality });
 }
