@@ -8,8 +8,11 @@ import {
   PREVIEW_PHENOMENON_MS,
   PREVIEW_REACTION_END_MS,
   PREVIEW_STILL_END_MS,
+  PREVIEW_LENS_AT_MS,
+  PREVIEW_LENS_END_MS,
   previewActors,
   startIdentityPreview,
+  startLensPreview,
   stopIdentityPreview,
 } from './identity-preview';
 import { useIdentityPreview } from './identity-preview-store';
@@ -58,6 +61,36 @@ describe('identity preview', () => {
       expect(types(deps).at(-1)).toBe('dissolve');
     },
   );
+
+  it('shows the sample generators of the era as features, not the real ones', () => {
+    startIdentityPreview('spiralArms', makeDeps());
+    const features = scene()!.features;
+    expect(features).toHaveLength(4);
+    expect(features.every((n) => n > 0)).toBe(true);
+  });
+
+  it('galactic cannibalism merges a satellite into the core while it runs', () => {
+    const deps = makeDeps();
+    startIdentityPreview('galacticCannibalism', deps);
+    expect(scene()?.mechanics.merges).toBe(0);
+    jest.advanceTimersByTime(PREVIEW_PHENOMENON_MS);
+    expect(scene()?.mechanics.merges).toBe(1);
+    expect(caught(deps)).toEqual([]);
+    jest.advanceTimersByTime(PREVIEW_REACTION_END_MS);
+    expect(scene()).toBeNull();
+  });
+
+  it('the lens preview shows the galaxy, bends its light once and goes back', () => {
+    const deps = makeDeps();
+    startLensPreview(deps);
+    expect(scene()).toMatchObject({ era: 'galactic', layers: [], prologue: false });
+    jest.advanceTimersByTime(PREVIEW_LENS_AT_MS);
+    expect(deps.emit).toHaveBeenLastCalledWith({ type: 'lens' });
+    expect(types(deps).filter((t) => t === 'lens')).toHaveLength(1);
+    jest.advanceTimersByTime(PREVIEW_LENS_END_MS - PREVIEW_LENS_AT_MS);
+    expect(scene()).toBeNull();
+    expect(types(deps).at(-1)).toBe('dissolve');
+  });
 
   it('an upgrade without reaction ends earlier and shows no phenomenon', () => {
     const deps = makeDeps();

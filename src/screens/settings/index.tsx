@@ -193,6 +193,17 @@ function DevTools() {
           </Text>
         </Pressable>
       ))}
+      <Pressable
+        key="lens"
+        accessibilityRole="button"
+        onPress={() => {
+          requestIdentityPreview('lens');
+          router.back();
+        }}
+        style={styles.testButton}
+      >
+        <Text style={[type.body, styles.testButtonText]}>{t('settings.devPreview.lens')}</Text>
+      </Pressable>
       <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
       {(['prologue', 'resume'] as const).map((profile) => (
         <Pressable

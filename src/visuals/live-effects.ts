@@ -76,8 +76,8 @@ export interface LiveStep {
 }
 
 /**
- * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Galáctica, Solar y Tierra
- * viva usan la disolución de siempre hasta tener la suya (parte 2 del frente 5).
+ * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang. Solar y Tierra viva usan la
+ * disolución de siempre hasta tener la suya (parte 2 del frente 5).
  */
 export function eraTransition(era: EraId): SequenceKind | null {
   switch (era) {
@@ -87,6 +87,8 @@ export function eraTransition(era: EraId): SequenceKind | null {
       return 'darkAges';
     case 'planet':
       return 'disk';
+    case 'galactic':
+      return 'galaxy';
     default:
       return null;
   }
@@ -187,6 +189,23 @@ export function diskSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
     skippable: true,
   }));
   return { kind: 'disk', era, labels: ['solar', era], cues: [...fusions, title] };
+}
+
+/**
+ * "La gran galaxia": las estrellas se juntan en un punto de luz y el punto resulta ser el núcleo de la
+ * galaxia. El título de la era (con su rótulo de tiempo) y su fanfarria entran cuando el punto se
+ * despliega en el disco.
+ */
+export function galaxySpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+  const title: SequenceCue = {
+    atMs: reduceMotion ? totalMs('galaxy', true) : phaseStart('galaxy', 'unfold'),
+    title: { key: 'fx.newEra', era, subtitleEra: era },
+    sound: { kind: 'newEra', era },
+    rollLabel: true,
+  };
+  // Con movimiento reducido no hay recorrido: el rótulo es directamente el de la era nueva.
+  if (reduceMotion) return { kind: 'galaxy', era, labels: [era], cues: [title] };
+  return { kind: 'galaxy', era, labels: ['stellar', era], cues: [title] };
 }
 
 /**
@@ -336,7 +355,9 @@ export function liveEffects(
           ? coolingSpec
           : transition === 'darkAges'
             ? darkAgesSpec
-            : diskSpec;
+            : transition === 'galaxy'
+              ? galaxySpec
+              : diskSpec;
       steps.push(step({ delayMs: holdMs, sequence: spec(era, reduceMotion) }));
       continue;
     }

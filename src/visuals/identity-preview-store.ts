@@ -13,6 +13,8 @@ export type PreviewScene = Pick<
   | 'traces'
   | 'surge'
   | 'prologue'
+  | 'features'
+  | 'mechanics'
 >;
 
 /**

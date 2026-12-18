@@ -5,6 +5,7 @@ import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore } from '@/store/game-store';
+import { NO_MECHANICS } from '@/visuals/cosmos/types';
 import { useIdentityPreview } from '@/visuals/identity-preview-store';
 import { SurgeBadge } from './surge-badge';
 
@@ -68,6 +69,8 @@ describe('SurgeBadge', () => {
           traces: 0,
           surge: null,
           prologue: false,
+          features: [],
+          mechanics: NO_MECHANICS,
         },
       }),
     );

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
-import { startIdentityPreview, stopIdentityPreview } from './identity-preview';
+import { startIdentityPreview, startLensPreview, stopIdentityPreview } from './identity-preview';
 import { zoneToCanvas } from './layout-registry';
 import { emitVisual } from './visual-bus';
 
@@ -15,9 +15,11 @@ export function useIdentityPreviewRequest(pathname: string): void {
   const sequence = useUiStore((s) => s.sequence);
   useEffect(() => {
     if (!__DEV__ || requested === null || pathname !== '/') return;
-    const upgrade = useUiStore.getState().takeIdentityPreview();
-    if (upgrade === null || !useGameStore.getState().game.bigBangDone) return;
-    startIdentityPreview(upgrade, { emit: emitVisual, zoneToCanvas });
+    const request = useUiStore.getState().takeIdentityPreview();
+    if (request === null || !useGameStore.getState().game.bigBangDone) return;
+    const deps = { emit: emitVisual, zoneToCanvas };
+    if (request === 'lens') startLensPreview(deps);
+    else startIdentityPreview(request, deps);
   }, [requested, pathname]);
   useEffect(() => {
     if (sequence !== null) stopIdentityPreview();

@@ -5,7 +5,7 @@ import { makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { usePreviewPhenomenon } from './phenomenon-preview';
-import type { SceneInput } from './cosmos/types';
+import { NO_MECHANICS, type SceneInput } from './cosmos/types';
 import { useIdentityPreview } from './identity-preview-store';
 import { sceneActors, sceneInput } from './visual-bus';
 import { useCosmosHost } from './use-cosmos-host';
@@ -197,6 +197,8 @@ describe('useCosmosHost and the preview of an upgrade', () => {
       traces: 0,
       surge: null,
       prologue: false,
+      features: [],
+      mechanics: NO_MECHANICS,
     } as const;
     await act(async () => useIdentityPreview.setState({ scene }));
     expect(last()).toMatchObject(scene);

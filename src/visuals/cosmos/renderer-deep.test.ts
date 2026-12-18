@@ -18,16 +18,20 @@ jest.mock('@shopify/react-native-skia', () => {
 import type { EraId } from '@/engine';
 import {
   CLEAR_OLD_SCENE,
+  CRUNCH_UNIFORM_AT,
   DEEP_A_AT,
   DEEP_B_AT,
   DEEP_UNIFORM_COUNT,
   FEAT_A_AT,
+  FX_UNIFORM_AT,
   LAYER_TIME_PERIOD,
   SCENE_IDS,
   UNIFORM_COUNT,
 } from './scene-shader';
 import { INITIAL_SCENE_INPUT, type SceneInput } from './types';
 import { createCosmosRenderer, drewDeep, renderCosmos } from './renderer';
+import { GALAXY_ENTRY_FROM } from './sequences/galaxy';
+import type { EventQueue } from '../visual-events';
 
 const CONFIG = { surface: 0, pixelDp: 4, deepPixelDp: 3, bgFps: 60, particles: 8 } as never;
 const LAYOUT = {
@@ -56,6 +60,7 @@ function harness(withDeep = true) {
   (r as { effect: unknown }).effect = spy(classic);
   if (withDeep) (r as { deepEffect: unknown }).deepEffect = spy(deep);
   let now = 1000;
+  const queue: EventQueue = { nextId: 1, items: [] };
   const frame = (era: EraId, extra: Partial<SceneInput> = {}) => {
     now += 100;
     classic.length = 0;
@@ -67,12 +72,19 @@ function harness(withDeep = true) {
       LAYOUT,
       { ...INITIAL_SCENE_INPUT, era, stage: 'stellar', ...extra },
       [],
-      { nextId: 1, items: [] },
+      queue,
       16,
     );
     return { classic: [...classic], deep: [...deep] };
   };
-  return { r, frame };
+  /** Encola la secuencia `galaxy` como lo hace el director (el evento llega antes que la era nueva). */
+  const startGalaxy = () => {
+    queue.items.push({
+      id: queue.nextId++,
+      event: { type: 'sequence', kind: 'galaxy', durationMs: 4400 },
+    });
+  };
+  return { r, frame, startGalaxy };
 }
 
 describe('the renderer with two background programs', () => {
@@ -163,6 +175,75 @@ describe('the renderer with two background programs', () => {
     expect(f.deep[0].slice(FEAT_A_AT, FEAT_A_AT + 4).map((v) => +v.toFixed(2))).toEqual([
       1, 0.4, 0, 0.8,
     ]);
+  });
+
+  describe('the galaxy transition', () => {
+    /** Cuadros hasta que la secuencia pasa `ms` (cada cuadro avanza 50 ms: el paso máximo del reloj). */
+    const until = (h: ReturnType<typeof harness>, ms: number, extra: Partial<SceneInput> = {}) => {
+      let f = h.frame('galactic', extra);
+      while (h.r.seq !== null && h.r.seq.t * 1000 < ms) f = h.frame('galactic', extra);
+      return f;
+    };
+
+    it('pulls the frozen stellar sky to a point with the classic program: no twist, no red', () => {
+      const h = harness();
+      h.frame('stellar');
+      h.startGalaxy();
+      const f = until(h, 1000);
+      expect(f.deep).toHaveLength(0);
+      const u = f.classic[0];
+      expect(u[6]).toBe(SCENE_IDS.stellar);
+      expect(u[CRUNCH_UNIFORM_AT]).toBe(0);
+      expect(u[CRUNCH_UNIFORM_AT + 1]).toBeGreaterThan(0);
+      expect(u[CRUNCH_UNIFORM_AT + 2]).toBe(0);
+      expect(u[CRUNCH_UNIFORM_AT + 3]).toBeGreaterThan(0);
+      // Las estrellas y los actores caen al centro con el fondo, sin giro.
+      expect(h.r.k).toBeGreaterThan(0);
+      expect(h.r.twist).toBe(0);
+    });
+
+    it('unfolds into the galaxy across programs: the old sky black below, the camera backing away above', () => {
+      const h = harness();
+      h.frame('stellar');
+      h.startGalaxy();
+      const f = until(h, 2100);
+      expect(f.classic).toHaveLength(1);
+      expect(f.deep).toHaveLength(1);
+      expect(f.classic[0][6]).toBe(SCENE_IDS.stellar);
+      expect(f.classic[0][FX_UNIFORM_AT + 3]).toBe(1);
+      const u = f.deep[0];
+      expect(u[6]).toBe(SCENE_IDS.galactic);
+      expect(u[8]).toBe(CLEAR_OLD_SCENE);
+      expect(u[FX_UNIFORM_AT + 3]).toBe(0);
+      expect(u[CRUNCH_UNIFORM_AT + 1]).toBe(0);
+      expect(u[CRUNCH_UNIFORM_AT + 3]).toBeGreaterThan(0.5);
+      expect(u[DEEP_A_AT + 3]).toBeGreaterThanOrEqual(GALAXY_ENTRY_FROM);
+      expect(u[DEEP_A_AT + 3]).toBeLessThan(1);
+      expect(h.r.k).toBe(0);
+    });
+
+    it('ends on the galaxy at the usual distance, with nothing of the transition left', () => {
+      const h = harness();
+      h.frame('stellar');
+      h.startGalaxy();
+      until(h, 4400);
+      const f = h.frame('galactic');
+      expect(f.classic).toHaveLength(0);
+      const u = f.deep[0];
+      expect(u[DEEP_A_AT + 3]).toBe(1);
+      expect(u[CRUNCH_UNIFORM_AT + 3]).toBe(0);
+      expect(u[FX_UNIFORM_AT + 3]).toBe(0);
+    });
+
+    it('with reduce motion it is the short dissolve, with no pull and no camera move', () => {
+      const h = harness();
+      h.frame('stellar', { reduceMotion: true });
+      h.startGalaxy();
+      const f = h.frame('galactic', { reduceMotion: true });
+      expect(h.r.k).toBe(0);
+      expect(f.deep[0][CRUNCH_UNIFORM_AT + 1]).toBe(0);
+      expect(f.deep[0][DEEP_A_AT + 3]).toBe(1);
+    });
   });
 
   it('the lens event lights the lens of the deep scene', () => {

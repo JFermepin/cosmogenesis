@@ -116,6 +116,14 @@ import {
   drawDisk,
 } from './sequences/disk';
 import {
+  GALAXY_DISSOLVE_SECONDS,
+  GALAXY_UNFOLD_AT,
+  galaxyBackdrop,
+  galaxyEntry,
+  galaxyFall,
+  galaxyKeep,
+} from './sequences/galaxy';
+import {
   DETONATION_BLAST_AT,
   DETONATION_DISSOLVE_SECONDS,
   DETONATION_PEAK_AT,
@@ -159,6 +167,7 @@ import {
   DEEP_UNIFORM_COUNT,
   isDeepScene,
   CRUNCH_UNIFORM_AT,
+  DEEP_A_AT,
   FRONT_UNIFORM_AT,
   DISK_UNIFORM_AT,
   FX_UNIFORM_AT,
@@ -335,6 +344,8 @@ export interface CosmosRenderer {
   lensAt: number;
   /** Paleta guardada mientras se dibuja la escena vieja de una disolución entre programas. */
   paletteSave: number[];
+  /** Oscurecimiento (`fxA.w`) de la escena vieja de una disolución entre programas; -1: el de `u`. */
+  underDim: number;
   recorder: SkPictureRecorder;
   shaderPaint: SkPaint;
   pointPaint: SkPaint;
@@ -504,6 +515,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     viewHeight: 0,
     clearColor: Skia.Color('transparent'),
     paletteSave: new Array<number>(18).fill(0),
+    underDim: -1,
     deepTrack: createDeepTrack(),
     lensAt: -1e9,
     recorder: Skia.PictureRecorder(),
@@ -857,7 +869,7 @@ function buildWeb(r: CosmosRenderer): void {
 }
 
 /**
- * Empieza `cooling`, `darkAges` o `disk`. El evento llega antes que el estado nuevo: lo dibujado en el frame
+ * Empieza `cooling`, `darkAges`, `galaxy` o `disk`. El evento llega antes que el estado nuevo: lo dibujado en el frame
  * anterior es el universo viejo, que se congela hasta el último golpe / el destello (o hasta el fin
  * de la secuencia si se saltea). Con movimiento reducido no hay secuencia que dibujar: la disolución
  * corta de siempre.
@@ -882,7 +894,7 @@ function beginTransition(
   }
   if (kind === 'darkAges') {
     buildWeb(r);
-  } else {
+  } else if (kind !== 'galaxy') {
     captureSeeds(r, r.frozen !== null ? r.frozen.actors : r.lastActors);
     if (kind === 'disk') captureSky(r);
   }
@@ -931,9 +943,16 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
   if (seq === null || seq.done || !r.transition) return;
   const disk = seq.kind === 'disk';
   const cooling = seq.kind === 'cooling';
-  if (!cooling && !disk && seq.kind !== 'darkAges') return;
+  const galaxy = seq.kind === 'galaxy';
+  if (!cooling && !disk && !galaxy && seq.kind !== 'darkAges') return;
   if ((seq.fired & FIRED_WARM) !== 0) return;
-  const warmMs = cooling ? COOLING_WARM_MS : disk ? DISK_WARM_MS : DARK_AGES_WARM_MS;
+  const warmMs = cooling
+    ? COOLING_WARM_MS
+    : disk
+      ? DISK_WARM_MS
+      : galaxy
+        ? GALAXY_UNFOLD_AT
+        : DARK_AGES_WARM_MS;
   if (seq.t * 1000 < warmMs) return;
   seq.fired |= FIRED_WARM;
   r.transitionWarmed = true;
@@ -944,7 +963,9 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
     ? COOLING_WARM_SECONDS
     : disk
       ? DISK_WARM_SECONDS
-      : DARK_AGES_WARM_SECONDS;
+      : galaxy
+        ? GALAXY_DISSOLVE_SECONDS
+        : DARK_AGES_WARM_SECONDS;
   r.fromPrologue = false;
   r.drawnEra = input.era;
   // La última fusión es el golpe más fuerte.
@@ -1076,7 +1097,12 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
         r.crunchSkipped = false;
         return;
       }
-      if (event.kind === 'cooling' || event.kind === 'darkAges' || event.kind === 'disk') {
+      if (
+        event.kind === 'cooling' ||
+        event.kind === 'darkAges' ||
+        event.kind === 'disk' ||
+        event.kind === 'galaxy'
+      ) {
         beginTransition(r, input, now, event.kind);
       }
       return;
@@ -1166,7 +1192,7 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
 }
 
 /** Cuánto de lo que sale de los actores (y de las capas) se ve en una transición: 1 si no hay. */
-function actorKeep(coolingMs: number, darkMs: number, diskMs: number): number {
+function actorKeep(coolingMs: number, darkMs: number, diskMs: number, galaxyMs: number): number {
   'worklet';
   return coolingMs >= 0
     ? coolingActorKeep(coolingMs)
@@ -1174,7 +1200,9 @@ function actorKeep(coolingMs: number, darkMs: number, diskMs: number): number {
       ? darkAgesActorKeep(darkMs)
       : diskMs >= 0
         ? diskActorKeep(diskMs)
-        : 1;
+        : galaxyMs >= 0
+          ? galaxyKeep(galaxyMs)
+          : 1;
 }
 
 /** Los tramos en que no hay actores ni capas: el universo contiene el aliento. */
@@ -1280,7 +1308,10 @@ function paintBackground(r: CosmosRenderer, u: number[]): void {
   u[6] = from;
   u[7] = u[9];
   u[10] = 1;
+  const dim = u[FX_UNIFORM_AT + 3];
+  if (r.underDim >= 0) u[FX_UNIFORM_AT + 3] = r.underDim;
   r.bgUnder = paintScene(r, u, false);
+  u[FX_UNIFORM_AT + 3] = dim;
   for (let i = 0; i < 18; i++) u[12 + i] = s[i];
   u[6] = to;
   u[7] = fog;
@@ -1326,12 +1357,13 @@ function renderBackground(
   proProgress: number,
   crunchMs: number,
   crunchFadeAt: number,
+  galaxyMs: number,
 ): void {
   'worklet';
   const c = r.clock;
   const u = r.uniforms;
   // Las capas del fondo se apagan y vuelven con los actores (y se van del todo en el apagón).
-  const layerKeep = isQuiet(coolingMs, darkMs) ? 0 : actorKeep(coolingMs, darkMs, diskMs);
+  const layerKeep = isQuiet(coolingMs, darkMs) ? 0 : actorKeep(coolingMs, darkMs, diskMs, galaxyMs);
   // El fondo vive la secuencia: calor, oscuridad y pulsos de `cooling`; apagón, telaraña y luz de
   // `darkAges`; zoom, anillo de polvo, fusiones y brasa de `disk`.
   let shakeX = 0;
@@ -1358,6 +1390,8 @@ function renderBackground(
       u[BANG_UNIFORM_AT + 3] = rebirthDim(r.rebirth);
       if (!scene.reduceMotion) u[FX_UNIFORM_AT] += rebirthPulse(r.rebirth);
     }
+  } else if (galaxyMs >= 0) {
+    galaxyBackdrop(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, galaxyMs, r.cx, r.cy);
   } else if (diskMs >= 0) {
     diskBackdrop(u, FX_UNIFORM_AT, DISK_UNIFORM_AT, diskMs, r.cx, r.cy, r.wCells);
   } else if (darkMs >= 0) {
@@ -1419,6 +1453,9 @@ function renderBackground(
   );
   fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, cast, scene.reduceMotion, layerKeep);
   fillDeepUniforms(r.deepUniforms, r, scene, r.deepCell / r.cell, scene.reduceMotion, layerKeep);
+  // `galaxy`: la cámara se aleja del núcleo mientras el disco se despliega; el cielo viejo queda negro.
+  if (galaxyMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = galaxyEntry(galaxyMs);
+  r.underDim = galaxyMs >= GALAXY_UNFOLD_AT ? 1 : -1;
   paintBackground(r, u);
 }
 
@@ -1758,6 +1795,14 @@ function darkAgesElapsed(r: CosmosRenderer, rm: boolean): number {
   return seq.t * 1000;
 }
 
+/** Milisegundos de `galaxy` en curso (con dibujo), o -1. */
+function galaxyElapsed(r: CosmosRenderer, rm: boolean): number {
+  'worklet';
+  const seq = r.seq;
+  if (seq === null || seq.kind !== 'galaxy' || seq.done || rm) return -1;
+  return seq.t * 1000;
+}
+
 /** Milisegundos de `disk` en curso (con dibujo), o -1. */
 function diskElapsed(r: CosmosRenderer, rm: boolean): number {
   'worklet';
@@ -1898,6 +1943,7 @@ export function renderCosmos(
   const coolingMs = coolingElapsed(r, rm);
   const darkMs = darkAgesElapsed(r, rm);
   const diskMs = diskElapsed(r, rm);
+  const galaxyMs = galaxyElapsed(r, rm);
   const crunchMs = crunchElapsed(r, rm);
   const crunchFadeAt = crunchFadeU(r, rm);
   stepClock(r.clock, dt, {
@@ -1917,7 +1963,7 @@ export function renderCosmos(
               : 1,
   });
   // La caída del crunch (con su giro) la marca la secuencia; fuera de ella no cae nada.
-  r.k = crunchMs >= 0 ? crunchFall(crunchMs) : 0;
+  r.k = crunchMs >= 0 ? crunchFall(crunchMs) : galaxyMs >= 0 ? galaxyFall(galaxyMs) : 0;
   r.twist = crunchMs >= 0 ? CRUNCH_TWIST * r.k : 0;
   // Un toque acelera la reaparición (el tiempo corre REBIRTH_RUSH veces más rápido): nunca un corte seco.
   if (r.rebirthRush && r.rebirthAt > -1e8) r.rebirthAt -= dt * (REBIRTH_RUSH - 1);
@@ -1951,6 +1997,7 @@ export function renderCosmos(
     coolingMs >= 0 ||
     darkMs >= 0 ||
     diskMs >= 0 ||
+    galaxyMs >= 0 ||
     crunchMs >= 0 ||
     crunchFadeAt >= 0 ||
     r.rebirth < 1 ||
@@ -1971,6 +2018,7 @@ export function renderCosmos(
       proProgress,
       crunchMs,
       crunchFadeAt,
+      galaxyMs,
     );
   }
   stepDetonation(r, input);
@@ -2031,10 +2079,12 @@ export function renderCosmos(
     } else if (quiet) drawStars(r, QUIET_STAR_ALPHA, t * QUIET_STAR_SPEED);
     // En la detonación las estrellas del cielo son las despedidas (`drawFlungStars`): no se dibujan dos veces.
     else if (diskMs < 0 && det < 0 && !deepScene) {
-      drawStars(r, starAlpha(scene.stage, r.clock.fog), t);
+      // En `galaxy` las estrellas caen al punto y se apagan con los actores.
+      const fade = galaxyMs >= 0 ? galaxyKeep(galaxyMs) : 1;
+      drawStars(r, starAlpha(scene.stage, r.clock.fog) * fade, t);
     }
     if (!input.dimmed && !quiet) {
-      const keep = actorKeep(coolingMs, darkMs, diskMs);
+      const keep = actorKeep(coolingMs, darkMs, diskMs, galaxyMs);
       const zoom = diskMs >= 0 ? diskActorScale(diskMs) : 1;
       r.grey = kindFade(r, scene.layers, 'greyDrift', rm);
       r.starHue = kindFade(r, scene.layers, 'starColors', rm);
