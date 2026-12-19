@@ -88,13 +88,21 @@ describe('setAutobuy', () => {
   });
 
   it('the preference survives a Big Crunch', () => {
-    const s = setAutobuy(makeState({ starsProduced: 1e6 }), 'stellar', false);
+    const s = setAutobuy(
+      makeState({ starsProduced: 1e6, generators: { dwarfGalaxy: 1 } }),
+      'stellar',
+      false,
+    );
     expect(bigCrunch(s).prestige.autobuyOff).toEqual(['stellar']);
   });
 
   it('the upgrade is lost in a Big Crunch but the preference stays', () => {
     const s = setAutobuy(
-      makeState({ upgrades: ['selfSustainingVacuum'], starsProduced: 1e6 }),
+      makeState({
+        upgrades: ['selfSustainingVacuum'],
+        starsProduced: 1e6,
+        generators: { dwarfGalaxy: 1 },
+      }),
       'quantum',
       false,
     );

@@ -27,7 +27,7 @@ import {
 
 describe('considersCrunch', () => {
   // Con 1e10 estrellas el crunch está disponible y paga alguna permanente.
-  const stars = { starsProduced: D(1e10) };
+  const stars = { starsProduced: D(1e10), generators: { dwarfGalaxy: 1 } };
   /** La era siguiente (Solar) está abierta por el Disco, y lejos: no se produce su recurso. */
   const farFromSolar = {
     era: 'galactic',
@@ -88,6 +88,7 @@ describe('paysEraKey', () => {
     resources: eraResources('galactic'),
     upgrades: [...UPGRADES_BY_ERA.galactic],
     starsProduced: D(1e12),
+    generators: { dwarfGalaxy: 1 },
   } satisfies StateOverrides;
 
   it('is true when the next era is locked and the gain pays for its key', () => {

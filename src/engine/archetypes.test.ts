@@ -72,6 +72,7 @@ describe('discovery', () => {
   it('a Big Crunch into a new archetype discovers it and keeps the old ones', () => {
     const s = makeState({
       starsProduced: 1e6,
+      generators: { dwarfGalaxy: 1 },
       prestige: {
         unlockedConstants: ALL,
         constants: { active: lv(2, 2, 0), pending: lv(0, 2, 1) },
@@ -159,6 +160,7 @@ describe('the archetype is fixed for the universe', () => {
   it('the Big Crunch fixes the archetype with the constants unlocked at that moment', () => {
     const s = makeState({
       starsProduced: 1e6,
+      generators: { dwarfGalaxy: 1 },
       prestige: {
         unlockedConstants: ALL,
         constants: { active: lv(), pending: lv(0, 1) },

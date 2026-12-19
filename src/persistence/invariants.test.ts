@@ -132,9 +132,9 @@ function run(
 describe('Phase 6b actions: random play with save round trips', () => {
   const all: Counters[] = [];
   // La tercera arranca con estrellas producidas y la era estelar abierta: así el Big Crunch (que
-  // pide una estrella) y las eras de arriba entran en la corrida sin miles de pasos de más.
+  // pide una galaxia enana) y las eras de arriba entran en la corrida sin miles de pasos de más.
   const starts: Record<number, GameState> = {
-    2024: makeState({ era: 'stellar', starsProduced: 1e6 }),
+    2024: makeState({ era: 'stellar', starsProduced: 1e6, generators: { dwarfGalaxy: 1 } }),
   };
 
   it.each([7, 11, 2024])('seed %i keeps the state valid and the save stable', (seed) => {

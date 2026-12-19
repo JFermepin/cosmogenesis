@@ -452,7 +452,11 @@ describe('red-hot burst', () => {
 
   it('a Big Crunch resets the cooldown', () => {
     const s = redHotBurst(
-      makeState({ starsProduced: 1e6, upgrades: ['redHot'], generators: { fluctuation: 5 } }),
+      makeState({
+        starsProduced: 1e6,
+        upgrades: ['redHot'],
+        generators: { fluctuation: 5, dwarfGalaxy: 1 },
+      }),
     );
     expect(bigCrunch(s).stats.lastBurstAt).toBeNull();
   });

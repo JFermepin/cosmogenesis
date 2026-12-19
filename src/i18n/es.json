@@ -952,7 +952,7 @@
     "explain": "Colapsá el universo: perdés recursos, generadores y mejoras, y ganás Singularidades según las estrellas que se formaron.",
     "button": "Big Crunch · +{{value}} ✦",
     "buttonA11y": "Colapsar el universo y ganar {{value}} Singularidades",
-    "locked": "Necesitás tu primera estrella para colapsar el universo.",
+    "locked": "Necesitás tu primera galaxia para colapsar el universo.",
     "confirmTitle": "¿Colapsar el universo?",
     "confirmGain": "Vas a ganar {{value}} Singularidades.",
     "confirmKeeps": "Conservás las Singularidades, las constantes, las mejoras permanentes y el Diario.",

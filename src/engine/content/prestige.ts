@@ -1,5 +1,5 @@
 import type { DecimalSource } from '../decimal';
-import type { ResourceId } from './ids';
+import type { GeneratorId, ResourceId } from './ids';
 
 /**
  * Ganancia del Big Crunch: floor(k · producido^p · multiplicadores permanentes). `p` decide
@@ -13,6 +13,12 @@ export const SINGULARITY_GAIN: { readonly k: DecimalSource; readonly p: DecimalS
 
 /** Recurso cuya producción en el universo actual da Singularidades (stats.starsProduced). */
 export const PRESTIGE_RESOURCE: ResourceId = 'star';
+
+/** El Big Crunch se habilita al tener esta cantidad de este generador (la primera galaxia enana). */
+export const CRUNCH_UNLOCK: { readonly generator: GeneratorId; readonly count: DecimalSource } = {
+  generator: 'dwarfGalaxy',
+  count: 1,
+};
 
 /** Rango de nivel de cada constante (enteros). */
 export const CONSTANT_LEVELS = { min: -3, max: 3 } as const;

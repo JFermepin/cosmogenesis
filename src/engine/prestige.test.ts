@@ -43,7 +43,7 @@ function advanced(stars = 10_000) {
   return makeState({
     era: 'stellar',
     resources: { ...eraResources('stellar'), energy: 500 },
-    generators: { fluctuation: 20, quarkField: 3 },
+    generators: { fluctuation: 20, quarkField: 3, dwarfGalaxy: 1 },
     upgrades: ['strongerFluctuations'],
     starsProduced: stars,
   });
@@ -90,8 +90,14 @@ describe('canBigCrunch', () => {
     expect(canBigCrunch(makeState({ starsProduced: stars }))).toBe(false);
   });
 
-  it('is true once the gain reaches 1', () => {
-    expect(canBigCrunch(makeState({ starsProduced: 1e6 }))).toBe(true);
+  it('is false with stars but no dwarf galaxy yet', () => {
+    expect(canBigCrunch(makeState({ starsProduced: 1e6 }))).toBe(false);
+  });
+
+  it('is true once the gain reaches 1 and there is a dwarf galaxy', () => {
+    expect(canBigCrunch(makeState({ starsProduced: 1e6, generators: { dwarfGalaxy: 1 } }))).toBe(
+      true,
+    );
   });
 });
 
@@ -107,7 +113,11 @@ describe('bigCrunch', () => {
   });
 
   it('keeps the lifetime play time', () => {
-    const s = makeState({ starsProduced: 1e6, prestige: { lifetimeSeconds: 1234 } });
+    const s = makeState({
+      starsProduced: 1e6,
+      generators: { dwarfGalaxy: 1 },
+      prestige: { lifetimeSeconds: 1234 },
+    });
     expect(bigCrunch(s).prestige.lifetimeSeconds).toBe(1234);
   });
 
@@ -133,6 +143,7 @@ describe('bigCrunch', () => {
   it('adds the gain to the singularities and counts the crunch', () => {
     const before = makeState({
       starsProduced: 10_000,
+      generators: { dwarfGalaxy: 1 },
       prestige: { singularities: D(4), totalSingularities: D(9), crunches: 2 },
     });
     const gain = singularityGain(before);
@@ -145,6 +156,7 @@ describe('bigCrunch', () => {
   it('turns the pending constants into the active ones', () => {
     const before = makeState({
       starsProduced: 10_000,
+      generators: { dwarfGalaxy: 1 },
       prestige: {
         unlockedConstants: ['gravity'],
         constants: { active: constantLevels(), pending: constantLevels({ gravity: 2 }) },
@@ -162,6 +174,7 @@ describe('bigCrunch', () => {
     if (effect.type !== 'startingGenerators') throw new Error('unexpected effect');
     const before = makeState({
       starsProduced: 10_000,
+      generators: { dwarfGalaxy: 1 },
       prestige: { permanentUpgrades: ['cosmicInheritance'] },
     });
     const next = bigCrunch(before);
@@ -398,7 +411,11 @@ describe('tiered upgrades (stellar forge)', () => {
   });
 
   it('survives a Big Crunch', () => {
-    const s = makeState({ starsProduced: 1e6, prestige: { tieredLevels: { stellarForge: 2 } } });
+    const s = makeState({
+      starsProduced: 1e6,
+      generators: { dwarfGalaxy: 1 },
+      prestige: { tieredLevels: { stellarForge: 2 } },
+    });
     expect(bigCrunch(s).prestige.tieredLevels.stellarForge).toBe(2);
   });
 });
@@ -407,6 +424,7 @@ describe('Big Crunch and the frente 1 state', () => {
   it('keeps phenomenaCaught and autobuyOff, and resets the phenomenon cycle', () => {
     const s = makeState({
       starsProduced: 1e6,
+      generators: { dwarfGalaxy: 1 },
       prestige: { phenomenaCaught: { quantum: 3 }, autobuyOff: ['stellar'] },
     });
     const busy = {

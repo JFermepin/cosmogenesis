@@ -4,6 +4,7 @@ import {
   CONSTANTS,
   CONSTANT_IDS,
   CONSTANT_LEVELS,
+  CRUNCH_UNLOCK,
   ERAS,
   PERMANENT_UPGRADES,
   TIERED_UPGRADES,
@@ -43,12 +44,13 @@ export function singularityGain(state: GameState): Decimal {
 }
 
 /**
- * Disponible desde la primera estrella, si la ganancia llega a 1. Exige valores finitos:
+ * Disponible desde la primera galaxia enana, si la ganancia llega a 1. Exige valores finitos:
  * en break_eternity `D(NaN).gte(1)` es true.
  */
 export function canBigCrunch(state: GameState): boolean {
   const stars = state.stats.starsProduced;
   if (!isValidDecimal(stars) || !stars.gte(1)) return false;
+  if (!state.generators[CRUNCH_UNLOCK.generator].gte(CRUNCH_UNLOCK.count)) return false;
   const gain = singularityGain(state);
   return isValidDecimal(gain) && gain.gte(1);
 }

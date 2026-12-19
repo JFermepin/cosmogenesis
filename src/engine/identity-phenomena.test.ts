@@ -205,12 +205,15 @@ describe('phenomenonSurge', () => {
 
 it('the Big Crunch clears echoes, traces and surges', () => {
   const initial = createInitialState().stats;
-  const s = withStats(makeState({ era: 'stellar', starsProduced: 1e6 }), {
-    playTimeSeconds: 10,
-    echoes: [{ era: 'quantum', at: 11, slot: 0 }],
-    phenomenonTraces: { ...initial.phenomenonTraces, nucleosynthesis: 9 },
-    surgeEndsAt: { ...initial.surgeEndsAt, stellar: 25 },
-  });
+  const s = withStats(
+    makeState({ era: 'stellar', starsProduced: 1e6, generators: { dwarfGalaxy: 1 } }),
+    {
+      playTimeSeconds: 10,
+      echoes: [{ era: 'quantum', at: 11, slot: 0 }],
+      phenomenonTraces: { ...initial.phenomenonTraces, nucleosynthesis: 9 },
+      surgeEndsAt: { ...initial.surgeEndsAt, stellar: 25 },
+    },
+  );
   const next = bigCrunch(s);
   expect(next).not.toBe(s);
   expect(next.stats.echoes).toEqual([]);

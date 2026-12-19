@@ -234,14 +234,17 @@ describe('mechanics with the game closed', () => {
 
 describe('a Big Crunch', () => {
   it('resets every mechanic', () => {
-    const s = withStats(living(['plateTectonics'], { starsProduced: 1e6 }), {
-      playTimeSeconds: 100,
-      merges: 3,
-      orbit: 'outer',
-      orbitMovedAt: 50,
-      pressureSeconds: 100,
-      copySeconds: 100,
-    });
+    const s = withStats(
+      living(['plateTectonics'], { starsProduced: 1e6, generators: { dwarfGalaxy: 1 } }),
+      {
+        playTimeSeconds: 100,
+        merges: 3,
+        orbit: 'outer',
+        orbitMovedAt: 50,
+        pressureSeconds: 100,
+        copySeconds: 100,
+      },
+    );
     const next = bigCrunch(s);
     expect(next).not.toBe(s);
     const { merges, orbit, orbitMovedAt, pressureSeconds, copySeconds } =

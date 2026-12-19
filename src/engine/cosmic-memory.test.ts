@@ -42,9 +42,15 @@ describe('cosmic memory', () => {
   });
 
   it('a Big Crunch records the furthest era open, and a shorter universe does not lower it', () => {
-    const far = bigCrunch(makeState({ era: 'solar', starsProduced: 1e6 }));
+    const far = bigCrunch(
+      makeState({ era: 'solar', starsProduced: 1e6, generators: { dwarfGalaxy: 1 } }),
+    );
     expect(far.prestige.furthestEra).toBe(ERAS.solar.order);
-    const again = { ...igniteBigBang(far), stats: { ...far.stats, starsProduced: D(1e6) } };
+    const again = {
+      ...igniteBigBang(far),
+      generators: { ...far.generators, dwarfGalaxy: D(1) },
+      stats: { ...far.stats, starsProduced: D(1e6) },
+    };
     const short = bigCrunch(again);
     expect(short).not.toBe(again);
     expect(short.prestige.furthestEra).toBe(ERAS.solar.order);

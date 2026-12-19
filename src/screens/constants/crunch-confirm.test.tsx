@@ -20,6 +20,7 @@ describe('CrunchConfirm', () => {
         era: 'galactic',
         resources: eraResources('galactic'),
         starsProduced: D(1e10),
+        generators: { dwarfGalaxy: 1 },
       }),
     );
     const onClose = jest.fn();

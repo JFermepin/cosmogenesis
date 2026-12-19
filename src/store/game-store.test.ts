@@ -117,7 +117,12 @@ describe('game store', () => {
 describe('prestige', () => {
   it('bigCrunch resets the universe, queues a crunch notice and follows the newest era', () => {
     resetGameStore(
-      makeState({ era: 'stellar', resources: eraResources('stellar'), starsProduced: 10_000 }),
+      makeState({
+        era: 'stellar',
+        resources: eraResources('stellar'),
+        starsProduced: 10_000,
+        generators: { dwarfGalaxy: 1 },
+      }),
     );
     useUiStore.getState().selectEra('stellar');
     const gain = singularityGain(useGameStore.getState().game);
@@ -132,7 +137,9 @@ describe('prestige', () => {
   });
 
   it('bigCrunch leaves the universe waiting for the Big Bang; igniteBigBang starts it', () => {
-    resetGameStore(makeState({ era: 'stellar', starsProduced: 10_000 }));
+    resetGameStore(
+      makeState({ era: 'stellar', starsProduced: 10_000, generators: { dwarfGalaxy: 1 } }),
+    );
     useGameStore.getState().bigCrunch();
     expect(useGameStore.getState().game.bigBangDone).toBe(false);
     useGameStore.getState().igniteBigBang();
@@ -280,7 +287,12 @@ describe('notices', () => {
 
   it('bigCrunch keeps pending milestones, drops stale era notices and appends the crunch', () => {
     resetGameStore(
-      makeState({ era: 'stellar', resources: eraResources('stellar'), starsProduced: 10_000 }),
+      makeState({
+        era: 'stellar',
+        resources: eraResources('stellar'),
+        starsProduced: 10_000,
+        generators: { dwarfGalaxy: 1 },
+      }),
     );
     const milestone: Notice = { kind: 'milestone', id: 'quantumVacuum' };
     useGameStore.setState({ notices: [{ kind: 'era', id: 'stellar' }, milestone] });
@@ -294,7 +306,12 @@ describe('notices', () => {
 
   it('after a crunch, unlocking the next era queues its notice again', () => {
     resetGameStore(
-      makeState({ era: 'stellar', resources: eraResources('stellar'), starsProduced: 10_000 }),
+      makeState({
+        era: 'stellar',
+        resources: eraResources('stellar'),
+        starsProduced: 10_000,
+        generators: { dwarfGalaxy: 1 },
+      }),
     );
     useGameStore.getState().bigCrunch();
     useGameStore.setState({ notices: [] });
@@ -483,7 +500,12 @@ describe('live handler', () => {
 
   it('the crunch calls it with crunch: true', () => {
     resetGameStore(
-      makeState({ era: 'stellar', resources: eraResources('stellar'), starsProduced: 10_000 }),
+      makeState({
+        era: 'stellar',
+        resources: eraResources('stellar'),
+        starsProduced: 10_000,
+        generators: { dwarfGalaxy: 1 },
+      }),
     );
     const handler = jest.fn(() => ({ eras: [], milestones: [] }));
     setLiveHandler(handler);
@@ -493,7 +515,12 @@ describe('live handler', () => {
 
   it('a failing handler does not break the crunch', () => {
     resetGameStore(
-      makeState({ era: 'stellar', resources: eraResources('stellar'), starsProduced: 10_000 }),
+      makeState({
+        era: 'stellar',
+        resources: eraResources('stellar'),
+        starsProduced: 10_000,
+        generators: { dwarfGalaxy: 1 },
+      }),
     );
     setLiveHandler(() => {
       throw new Error('boom');
@@ -507,6 +534,7 @@ describe('live handler', () => {
       era: 'stellar',
       resources: eraResources('stellar'),
       starsProduced: 10_000,
+      generators: { dwarfGalaxy: 1 },
     });
     resetGameStore(before);
     let seen: LiveChange | null = null;

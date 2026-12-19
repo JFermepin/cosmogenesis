@@ -42,6 +42,7 @@ const rich = () =>
     era: 'galactic',
     resources: eraResources('galactic'),
     starsProduced: D(1e10),
+    generators: { dwarfGalaxy: 1 },
     prestige: { singularities: D(42), totalSingularities: D(42) },
   });
 

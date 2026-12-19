@@ -86,6 +86,7 @@ describe('sceneLayers', () => {
       era: 'stellar',
       upgrades: [...LAYERED_UPGRADE_IDS],
       starsProduced: 1e6,
+      generators: { dwarfGalaxy: 1 },
     });
     const next = bigCrunch(rich);
     expect(next).not.toBe(rich);

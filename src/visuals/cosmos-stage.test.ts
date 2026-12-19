@@ -23,6 +23,7 @@ const formedWorld = () =>
     resources: eraResources('planet'),
     projects: ['rockyPlanet'],
     starsProduced: 100,
+    generators: { dwarfGalaxy: 1 },
   });
 
 describe('cosmosStage: era and stage', () => {

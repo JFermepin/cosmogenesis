@@ -33,6 +33,7 @@ export { PERMANENT_UPGRADES } from './permanent-upgrades';
 export { TIERED_UPGRADES } from './tiered-upgrades';
 export {
   CONSTANT_LEVELS,
+  CRUNCH_UNLOCK,
   OFFLINE_EFFICIENCY_BASE,
   OFFLINE_EFFICIENCY_CAP,
   PRESTIGE_RESOURCE,

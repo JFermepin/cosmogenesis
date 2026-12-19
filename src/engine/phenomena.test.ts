@@ -440,7 +440,7 @@ describe('catchPhenomenon', () => {
   });
 
   it('the count survives a Big Crunch; the cycle does not', () => {
-    const shown = shownFrom(withFoam({ starsProduced: 1e6 }));
+    const shown = shownFrom(withFoam({ starsProduced: 1e6, generators: { dwarfGalaxy: 1 } }));
     const caught = catchPhenomenon(shown, shown.stats.phenomena[0].n);
     const next = bigCrunch(untilPhenomenon(caught));
     expect(next.prestige.phenomenaCaught.quantum).toBe(1);

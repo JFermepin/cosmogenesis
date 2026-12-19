@@ -65,6 +65,7 @@ function stardustAndGalaxy() {
     era: 'stellar',
     resources: { ...eraResources('stellar'), heavyElement: D(ERAS.galactic.cost!.amount).add(2) },
     starsProduced: 10_000,
+    generators: { dwarfGalaxy: 1 },
   });
   // `galaxyEra` ya estaba: si no, su título también se metería en la fila.
   const milestones = base.milestones.filter((m) => m !== 'stardust');
