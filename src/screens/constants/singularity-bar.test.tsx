@@ -1,9 +1,11 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { D, canBigCrunch, singularityGain } from '@/engine';
 import { eraResources, makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { COLLAPSE_DISTANCE, sheetScrollY } from '@/components/sheet/sheet-scroll';
+import { colors } from '@/theme';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { formatNumber } from '@/utils/format-number';
 import { SingularityBar, scrollConstantsToTop, setConstantsScrollToTop } from './singularity-bar';
@@ -86,6 +88,14 @@ describe('SingularityBar', () => {
     const bar = screen.getByTestId('singularity-bar');
     expect(bar.props.importantForAccessibility).toBe('auto');
     expect(bar.props.pointerEvents).toBe('auto');
+  });
+
+  it('unregistering clears the registration', () => {
+    const f = jest.fn();
+    const unregister = setConstantsScrollToTop(f);
+    unregister();
+    scrollConstantsToTop();
+    expect(f).not.toHaveBeenCalled();
   });
 
   it('an old unregister does not wipe a newer registration', () => {

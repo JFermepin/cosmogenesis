@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: radius.md,
   },
-  balance: { flexShrink: 1 },
+  balance: { color: colors.number, flexShrink: 1 },
   crunch: { height: BAR_HEIGHT, justifyContent: 'center' },
   crunchText: { color: colors.accent },
 });
