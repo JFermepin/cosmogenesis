@@ -9,7 +9,7 @@ interface Props {
   children: ReactNode;
 }
 
-// Etiquetas técnicas de desarrollo: a propósito no pasan por i18n.
+// Etiquetas tÃ©cnicas de desarrollo: a propÃ³sito no pasan por i18n.
 const TAG_TEXT = { dev: 'DEV', perf: 'PERF' } as const;
 const TAG_COLOR = { dev: colors.amount, perf: colors.number } as const;
 

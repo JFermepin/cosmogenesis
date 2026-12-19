@@ -20,7 +20,7 @@ import { startSceneMeter } from '@/visuals/perf/scene-meter-store';
 import { QUALITY_SETTINGS } from '@/visuals/quality';
 import { SettingsFold } from './settings-fold';
 
-/** Botón compacto de 32 dp + 8 dp de hitSlop arriba y abajo = 48 dp de área táctil. */
+/** BotÃ³n compacto de 32 dp + 8 dp de hitSlop arriba y abajo = 48 dp de Ã¡rea tÃ¡ctil. */
 export const SMALL_BUTTON_MIN_HEIGHT = 32;
 export const SMALL_BUTTON_HIT_SLOP = { top: 8, bottom: 8, left: 4, right: 4 };
 const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   toolsTitle: { marginBottom: spacing.sm },
   group: { marginTop: spacing.md, marginBottom: spacing.xs },
   groupGap: { marginTop: spacing.md },
-  // rowGap 16 = 2 x 8 dp de hitSlop vertical: las áreas táctiles de filas vecinas no se pisan.
+  // rowGap 16 = 2 x 8 dp de hitSlop vertical: las Ã¡reas tÃ¡ctiles de filas vecinas no se pisan.
   buttons: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.lg },
   smallButton: {
     borderRadius: radius.md,
