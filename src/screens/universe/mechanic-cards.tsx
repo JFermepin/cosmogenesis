@@ -117,6 +117,7 @@ function MergeCard({ id, effect, index }: CardProps<'merge'>) {
   const { t } = useTranslation();
   const format = useFormat();
   const [kicks, kick] = useKicks();
+  const lastMerge = useRef(-Infinity);
   const v = useGameStore(
     useShallow((s) => {
       const m = mergeStatus(s.game);
@@ -135,9 +136,9 @@ function MergeCard({ id, effect, index }: CardProps<'merge'>) {
   const bonus = format(D(effect.bonus).mul(100));
   const missing = t('mechanic.merge.missing', { owned: v.owned, needed: v.needed });
 
-  const lastMerge = useRef(-Infinity);
   const onPress = () => {
-    if (Date.now() - lastMerge.current < MERGE_LOCK_MS) return;
+    const elapsed = Date.now() - lastMerge.current;
+    if (elapsed >= 0 && elapsed < MERGE_LOCK_MS) return;
     // Se mira el estado actual al tocar, no el del render.
     const before = mergeStatus(useGameStore.getState().game);
     const ok = before !== null && acted(useGameStore.getState().mergeGenerators);

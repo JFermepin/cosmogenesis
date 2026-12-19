@@ -113,6 +113,35 @@ describe('MechanicCards', () => {
     expect(feedback.buyFailed).not.toHaveBeenCalled();
   });
 
+  it('merge works again after the lock', async () => {
+    load({ era: 'galactic', upgrades: ['galacticCannibalism'], generators: { dwarfGalaxy: 400 } });
+    await render(<MechanicCards era="galactic" startIndex={0} />);
+    const press = screen.getByRole('button').props.onClick as () => void;
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await act(async () => press());
+    now.mockReturnValue(1_000_000 + 499);
+    await act(async () => press());
+    expect(game().stats.merges).toBe(1);
+    now.mockReturnValue(1_000_000 + 500);
+    await act(async () => press());
+    expect(game().stats.merges).toBe(2);
+    // El reloj fue hacia atrás: no queda bloqueado.
+    now.mockReturnValue(1_000_000 - 5_000);
+    await act(async () => press());
+    expect(game().stats.merges).toBe(3);
+    now.mockRestore();
+  });
+
+  it('the merge card can go away while mounted without breaking hooks', async () => {
+    load({ era: 'galactic', upgrades: ['galacticCannibalism'], generators: { dwarfGalaxy: 40 } });
+    await render(<MechanicCards era="galactic" startIndex={0} />);
+    expect(screen.getByRole('button')).toBeTruthy();
+    await act(async () => {
+      useGameStore.setState((s) => ({ game: { ...s.game, upgrades: [] } }));
+    });
+    expect(screen.toJSON()).toBeNull();
+  });
+
   describe('orbit', () => {
     const upgrades: UpgradeId[] = ['jupiterMigration'];
     const side = (text: string) => screen.getByRole('radio', { name: new RegExp(`^${text}: `) });
@@ -177,6 +206,15 @@ describe('MechanicCards', () => {
       load({ era: 'planet', upgrades }, { pressureSeconds: 1e6 });
       await render(<MechanicCards era="planet" startIndex={0} />);
       expect(screen.getByText(es.mechanic.pressure.full)).toBeTruthy();
+    });
+
+    it('does not show the full note at 99.6 %', async () => {
+      const { effect } = UPGRADES.plateTectonics;
+      const full = effect.type === 'pressure' ? effect.fullSeconds : 0;
+      load({ era: 'planet', upgrades }, { pressureSeconds: full * 0.996 });
+      await render(<MechanicCards era="planet" startIndex={0} />);
+      expect(screen.getByText('Presión: 99 %')).toBeTruthy();
+      expect(screen.queryByText(es.mechanic.pressure.full)).toBeNull();
     });
 
     it('does not show the full note below 100 %', async () => {
