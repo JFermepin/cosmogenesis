@@ -1,0 +1,215 @@
+# Fase 6b, frente 3 — Ritmo y rebalanceo del juego completo
+
+Aprobado por el autor el 19/12/2026. Rama `fase-6b-2`. Referencias: rumbo (`2026-12-14-fase-6b-rumbo.md`),
+spec del frente 5 (`2026-12-16-frente-5-eras-nuevas-design.md`) e investigación del género
+(`docs/investigacion/reports/Ritmo del género idle móvil.md`).
+
+## Por qué
+
+El juego ya cumple la duración total (final a 6,12 h), pero el tiempo está mal repartido: la primera era
+dura 11 min, la nucleosíntesis 55 min, la galáctica 98 y las últimas proporcionalmente poco. El toque,
+tocando de verdad (con calor), sigue dando 20–55 % del recurso al final de varias eras: el autor lo
+siente "muy necesario" aunque el simulador dijera 0 % (el jugador simulado toca sin calor y la métrica
+solo cubría tres eras). Los fenómenos son frecuentes y chicos, y un jugador muy atento termina en 3,97 h.
+La autocompra no trabaja offline.
+
+La investigación (informe citado) confirma que las cifras del género son reglas de pulgar, no datos
+duros: los objetivos del autor son la hipótesis y el simulador es el árbitro.
+
+## Medición de partida (19/12/2026, `npm run balance`, igual al cierre del frente 5 parte 1)
+
+- Primera mejora 56 s · Era 2 a 11,3 min · primer crunch disponible 1,11 h (real 2,57 h) · 7 crunches ·
+  Tierra 4,41 h · final 6,12 h · mayor tramo sin novedad 26 min.
+- Duración de cada era (de su primera apertura a la primera apertura de la siguiente): 11 · 55 · 37 ·
+  98 · 37 · 59 · 71 min.
+- Universos: 154 · 18 · 9 · 8 · 18 · 38 · 58 · 69 min.
+- Pulsos fallidos: confinement ×10 (9 compras), heliumSynthesis ×10 (11), dwarfGalaxy ×25 (14).
+- Caza: 1 de 2 → 6,12 h; todos → 5,21 h; todos + frecuencia máxima → 3,97 h.
+- Sesiones 1 h activa + 8 h offline: final con 5,0 h activas, 45 h reales.
+- Peso del toque con calor al máximo (5 toques/s), primera visita, al salir de la era: 11 · 18 · 18 ·
+  56 · 17 · 28 · 10 %.
+
+## Objetivos
+
+| Métrica (perfil base, caza 1 de 2) | Objetivo |
+| --- | --- |
+| Primera mejora | < 60 s |
+| Duración de cada era (min), ±15 % | Cuántica 4,5 · Nucleosíntesis 8 · Estelar 15 · Galáctica 40 · Sistema solar 55 · Planeta 100 · Tierra viva 120 |
+| Final | 5–8 h (esperado ~5,7 h) |
+| La Tierra (`rockyPlanet`) | 3,5–6 h (esperado ~3,5 h: cierra la era Planeta) |
+| Primer crunch disponible | con la primera galaxia (~0,5 h; informativo) |
+| Primer crunch real | 0,75–1,25 h (reemplaza el "1–2 h disponible" de la fase 3) |
+| Crunches | 5–8 |
+| Mayor tramo sin novedad | ≤ 30 min |
+| Peso del toque (con calor, primera visita a cada era) | ≤ 25 % a la mitad de la era, ≤ 10 % al salir |
+| Autocompra de cada era (paso 4 de la escalera) | antes del 70 % de la primera visita a la era |
+| Prestige acelera | cada universo llega a la frontera del anterior más rápido que el anterior |
+| Pulsos | ≤ 5 compras para recuperar el ritmo |
+| Jugador muy atento (caza todo + frecuencia al máximo) | final ≥ 75 % del base (≤ ~33 % más rápido) |
+| Perfiles de constantes y arquetipos | final en 0,6–1,6× el base (sin cambios) |
+| Días reales (1 h activa + 8 h offline) | informativo; se espera ~3–5 días |
+
+La galáctica es más larga que la razón (~1,8–1,9×) porque contiene el primer crunch y los universos cortos
+para pagar la llave del sistema solar. La última era es 1,2× la anterior para que la Tierra no caiga
+antes de las 3,5 h.
+
+**Duración de una era** = tiempo activo entre la primera vez que se abre esa era (en cualquier universo)
+y la primera vez que se abre la siguiente; para Tierra viva, hasta el final.
+
+## Cambios de juego
+
+### 1. El crunch se habilita con la primera galaxia
+
+`canBigCrunch` pasa a exigir además `generatorAtLeast dwarfGalaxy 1` en el universo actual (la primera
+galaxia enana; *decisión del controlador*: es un generador, no hace falta estado nuevo ni migración). La
+ganancia sigue saliendo de las estrellas. Texto bloqueado (`es.json`/`en.json`): "Necesitás tu primera
+galaxia para colapsar el universo." / "You need your first galaxy to collapse the universe." Revisar
+otros textos o pistas que mencionen "primera estrella" para el crunch, el diario y los tests de prestige.
+
+### 2. Fenómenos: menos y más grandes
+
+`PHENOMENON.intervalSeconds` 45 → **120**, `rewardSeconds` 22 → **60**. El eco (`PHENOMENON_ECHO`) se
+escala igual: `rewardSeconds` 11 → **30**. `firstDelaySeconds`, `visibleSeconds`, `maxVisible`,
+`maxDelayFactor` no cambian salvo que el afinado lo pida. Los valores de `phenomenonFrequency` (0,8 ·
+0,65 · 0,5) se ajustan para cumplir "jugador muy atento ≥ 75 % del base". Los textos de mejoras que citan
+segundos de premio, si los hay, se actualizan.
+
+### 3. Autocompra offline
+
+`simulateOffline` pasa de un tick a **tramos de 60 s reales** (el último, el resto), como mucho 480 con
+el tope de 8 h. Cada tramo: `tick` con `eficiencia × segundos del tramo` y después `autobuyStep`
+(respeta si la autocompra de cada era está comprada y prendida). Offline no se compran mejoras, eras ni
+proyectos, no hay fenómenos y no se toca. Tope (8 h) y eficiencia (0,5, Λ) no cambian. Se mantiene todo
+lo demás de hoy (fenómenos restaurados, brote que termina, presión y autocopia en pausa, descarte si
+algún número es inválido, `playTimeSeconds` avanza los segundos reales acreditados).
+
+El resumen offline suma `generatorsBought` (unidades por generador compradas por la autocompra) y la
+pantalla de regreso muestra una línea "La autocompra sumó N generadores" (i18n). Los `gains` siguen
+siendo la diferencia positiva de recursos.
+
+Performance: 480 tramos tienen que resolverse en el celular sin trabarse; un test del engine acota el
+tiempo de `simulateOffline(8 h)` con un estado de juego avanzado (el umbral lo fija el plan midiendo).
+
+### 4. Toque y calor en el simulador
+
+El jugador simulado toca con calor al máximo (`tap(s, 1)`) cuando toca, como una persona que toca
+seguido; `tapIsWorthIt` usa el mismo valor. La métrica de peso del toque cubre las siete eras, en la
+primera visita a cada una, con calor 1 y 5 toques/s: toque / (toque + producción) del recurso de toque
+de la era de frente, a la mitad y al salir.
+
+### 5. Afinador automático (`npm run balance:tune`)
+
+Script en `scripts/` (usa el engine, no lo importa el juego). Trabaja sobre el contenido **en memoria**
+(los objetos de contenido no están congelados) y al final imprime una tabla con los valores nuevos,
+redondeados a 2 cifras significativas, para pasarlos a mano a `src/engine/content`. No escribe archivos
+de contenido.
+
+Recorre las eras en orden. Para cada era N:
+
+1. **Toque**: bisección sobre `TAP_BASE_BY_ERA[N]` para el mayor valor que cumple el peso del toque
+   (≤ 25 % a la mitad, ≤ 10 % al salir). En la cuántica, además, la primera mejora tiene que seguir
+   antes de 60 s.
+2. **Duración**: bisección sobre un factor de escala que multiplica el costo de **todas las mejoras de
+   la era N** y el **costo de la era N+1**, hasta que la duración de la era N quede en su objetivo ±5 %.
+   Casos especiales:
+   - Galáctica → Sistema solar: la palanca es el **precio en ✦ de `protoplanetaryDisk`** (entero),
+     además del factor de las mejoras galácticas; el afinador busca primero el precio y, si no alcanza
+     la tolerancia, ajusta el factor.
+   - Planeta: además, el costo de `rockyPlanet` se busca para que la Tierra caiga al 85–95 % de la era.
+   - Tierra viva: la palanca es el costo de `firstCell` (y el factor de sus mejoras).
+3. Como el toque y la duración se influyen, se repiten los pasos 1–2 de la era hasta que los dos cumplen
+   (máximo 3 vueltas) antes de pasar a la siguiente.
+
+Afinar la era N no cambia las anteriores, porque se juegan antes. Corre solo el perfil base con caza 1
+de 2 (~25 s por corrida completa; se puede cortar la simulación al abrir la era N+1). Si una búsqueda no
+converge, lo informa y sigue.
+
+Con los números aplicados se corre `npm run balance` y se revisan los chequeos que el afinador no
+persigue: pulsos (se arreglan a mano: costo del generador siguiente o del umbral), crunches, novedad,
+escalera, prestige que acelera, jugador atento, perfiles.
+
+### 6. Reporte y gráficos
+
+`npm run balance` suma al reporte HTML (`scripts/balance-report.ts`, gráficos con la skill `dataviz`):
+
+- Duración de cada era contra su objetivo (barras con la banda de ±15 %).
+- Peso del toque dentro de cada era (líneas, una por era, eje x = fracción de la era).
+- Duración de cada universo y en qué era terminó.
+- Línea de tiempo de novedades con el mayor hueco marcado.
+- Comparación de caza (1 de 2, todo, todo + frecuencia máxima) y días reales con sesiones.
+
+Y a la tabla de consola: duración por era, peso del toque por era, primer crunch real, días reales.
+
+### 7. Guardas (`src/engine/sim/balance.test.ts`, `targets.ts`)
+
+`BALANCE_TARGETS` pasa a los objetivos de arriba. Las guardas de CI se recalibran sobre la línea base
+nueva: cada era ±20 %, primer crunch real, Tierra, final, crunches 5–8, novedad ≤ 30, último universo
+(+20 %), jugador muy atento ≥ 0,75 del base, peso del toque. Las guardas de costos de la Forja y de la
+frecuencia de fenómenos (comprable con el primer crunch, el último nivel recién al tercero) se mantienen
+y se ajustan los costos si dejan de cumplirse. `era2Minutes` y `firstCrunchHours` (disponible) pasan a
+informativos o se reemplazan por la duración de la cuántica y el primer crunch real.
+
+## Anuncios (v1.1, nada de código ahora)
+
+La monetización aprobada (gratis, anuncios con recompensa opcionales y pack de apoyo) llega en la v1.1.
+Este frente balancea el juego **sin anuncios**. Para cuando se sumen, lo que dice la investigación
+(inferencias, a validar con el simulador):
+
+- Boost como multiplicador temporal de producción, con vencimiento por marca de tiempo, que también se
+  aplique al offline (la autocompra offline por tramos ya lo permite); tipos de boost como datos en
+  `src/engine/content`.
+- Referencia: ×2 por 1–2 h, 4–5 por día, acumulable hasta 4–6 h; efecto acotado a 10–30 % más rápido
+  para un jugador de pocas sesiones. Opcional "×2 lo ganado offline" al volver (solo producción).
+- Pagar solo al completar el anuncio; la UI tolera "sin anuncio", consentimiento pendiente y sin
+  conexión. `react-native-google-mobile-ads` necesita dev build y consentimiento UMP; audiencia 13+.
+- El pack de apoyo puede dar el boost de forma permanente o ampliar el tope offline.
+
+## No objetivos
+
+- No se cambia la forma de las curvas de costo de los generadores (crecimiento, bases), salvo arreglos
+  puntuales de pulsos.
+- No se agregan eras, generadores ni mejoras nuevas, ni se toca el diario (frente 4) ni el final
+  (frente 6).
+- No se toca la eficiencia ni el tope offline.
+- No hay código de anuncios.
+
+## Anti-objetivos
+
+- Que el arranque se sienta más tedioso (primera mejora > 60 s, huecos largos al principio).
+- Que el toque deje de importar al entrar a una era.
+- Que cazar fenómenos sea obligatorio o que el jugador atento rompa el piso.
+- Universos repetidos largos y sin nada nuevo.
+
+## Decisiones del controlador (tras la revisión del builder)
+
+- **Orden.** Primero los cambios de juego (crunch, fenómenos, autocompra offline, toque con calor) y las
+  métricas; después el afinador. Los niveles de `phenomenonFrequency` no afectan al perfil base (el
+  simulador no los compra: arranca en 0), así que se ajustan al final sin mover las duraciones.
+- **Política de crunch del simulador**: no cambia (regla del pico, `paysEraKey`, `NEAR_GOAL_SECONDS`).
+  Los costos de la Forja tampoco los toca el afinador.
+- **Tierra viva** se mide hasta el final; su corrida no se corta antes. Las eras anteriores se pueden
+  cortar al abrir la siguiente.
+- **La Tierra**: manda el piso de 3,5 h. El afinador ubica `rockyPlanet` al 85–95 % de la era Planeta;
+  si así quedara antes de las 3,5 h, la corre hasta el 100 % de la era.
+- **Primera mejora**: el factor de escala de la cuántica no se aplica a la mejora del paso 1 de la
+  escalera (`vacuumResonance`); su costo queda fijo salvo que haga falta bajarlo para seguir < 60 s.
+- **Si un chequeo que el afinador no persigue falla** (novedad ≤ 30 min, autocompra < 70 %, prestige que
+  acelera, pulsos): se arregla a mano solo con costos de contenido que ya existe (repartir los costos de
+  las mejoras de la era para espaciar novedades, precio de la autocompra, costo de un generador o de un
+  umbral). Sin contenido nuevo y sin tocar las curvas. Si con eso no alcanza, se para y se le informa al
+  autor con la medición; no se relaja un objetivo por cuenta propia.
+
+## Lo que queda al builder
+
+Estructura interna del afinador y de las métricas nuevas, redondeos, cómo se cortan las corridas, el
+umbral del test de performance offline, el arreglo puntual de cada pulso y la forma exacta de los
+gráficos (dentro de la skill `dataviz`).
+
+## Enfoques considerados
+
+- **A. Ajuste a mano con el simulador**: sin código nuevo, pero decenas de corridas de 5,5 min con
+  criterio abierto e irrepetible si cambia el contenido.
+- **B. Afinador automático (elegido)**: era por era con bisección; reproducible, ejecutable por Sonnet
+  con el código en el plan, y queda como herramienta.
+- **C. Cambiar la forma de la curva** (fórmula de costos por era): rompe lo calibrado en los frentes 2
+  y 5 y obliga a revalidar todo.
