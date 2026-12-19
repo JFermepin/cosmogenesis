@@ -48,10 +48,25 @@ export const hardShadow: TextStyle = {
   textShadowRadius: 0.1,
 };
 
+/**
+ * Contorno oscuro de 1 dp para texto sobre fondos claros (la Cuántica). Técnica: Android solo admite
+ * una sombra por Text, y `hardShadow` ya usa la suya (2 dp, abajo a la derecha). Entonces el texto se
+ * dibuja en DOS capas idénticas apiladas (ver `OutlinedText` en `era-title.tsx`): la de atrás lleva
+ * `hardShadow` y la de adelante lleva `outline`, una sombra sin desplazamiento y de radio 1, que rodea
+ * cada glifo con un halo oscuro de 1 dp. Repetir la capa de adelante no hace falta: el halo se ve bien.
+ */
+export const outline: TextStyle = {
+  textShadowColor: colors.shadow,
+  textShadowOffset: { width: 0, height: 0 },
+  textShadowRadius: 1,
+};
+
 /** Estilos de texto. Jersey 10 es angosta: los tamaños son mayores que con Roboto. */
 export const type = {
   title: { fontFamily: fonts.pixel, fontSize: 28, color: colors.text, ...hardShadow },
   heading: { fontFamily: fonts.pixel, fontSize: 22, color: colors.text, ...hardShadow },
+  /** Título de la era en el HUD: heading + 4 dp (el techo del spec). */
+  eraTitle: { fontFamily: fonts.pixel, fontSize: 26, color: colors.text, ...hardShadow },
   body: { fontFamily: fonts.pixel, fontSize: 19, color: colors.text },
   muted: { fontFamily: fonts.pixel, fontSize: 16, color: colors.textMuted },
   number: { fontFamily: fonts.pixel, fontSize: 24, color: colors.number, ...hardShadow },

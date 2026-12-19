@@ -819,6 +819,7 @@
   },
   "hud": {
     "sinceBigBang": "{{time}} desde el Big Bang",
+    "eraA11y": "{{era}}, {{time}}. Abrir la línea de tiempo",
     "cosmic": {
       "tiny": "{{value}} s",
       "seconds": "{{value}} s",
