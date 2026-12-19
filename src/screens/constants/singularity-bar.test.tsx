@@ -1,0 +1,92 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { D, canBigCrunch, singularityGain } from '@/engine';
+import { eraResources, makeState } from '@/engine/testing';
+import { setLanguage } from '@/i18n';
+import es from '@/i18n/es.json';
+import { COLLAPSE_DISTANCE, sheetScrollY } from '@/components/sheet/sheet-scroll';
+import { resetGameStore, useGameStore } from '@/store/game-store';
+import { formatNumber } from '@/utils/format-number';
+import { SingularityBar, scrollConstantsToTop, setConstantsScrollToTop } from './singularity-bar';
+
+jest.setTimeout(30_000);
+
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
+}));
+
+// El renglón arranca oculto a la accesibilidad (la lista está arriba).
+const HIDDEN = { includeHiddenElements: true };
+
+beforeAll(() => setLanguage('es'));
+beforeEach(() => {
+  sheetScrollY.set(0);
+  setConstantsScrollToTop(null);
+});
+
+const rich = () =>
+  makeState({
+    era: 'galactic',
+    resources: eraResources('galactic'),
+    starsProduced: D(1e10),
+    prestige: { singularities: D(42), totalSingularities: D(42) },
+  });
+
+describe('SingularityBar', () => {
+  it('shows the balance', async () => {
+    resetGameStore(rich());
+    await render(<SingularityBar onGoToCrunch={jest.fn()} />);
+    expect(
+      screen.getByText(es.constants.barBalance.replace('{{value}}', '42'), HIDDEN),
+    ).toBeTruthy();
+  });
+
+  it('shows the crunch shortcut only when a crunch is available', async () => {
+    resetGameStore(rich());
+    expect(canBigCrunch(useGameStore.getState().game)).toBe(true);
+    const gain = formatNumber(singularityGain(useGameStore.getState().game), ',');
+    await render(<SingularityBar onGoToCrunch={jest.fn()} />);
+    expect(
+      screen.getByText(es.constants.barCrunch.replace('{{value}}', gain), HIDDEN),
+    ).toBeTruthy();
+  });
+
+  it('hides the crunch shortcut when no crunch is available', async () => {
+    resetGameStore(makeState({ era: 'quantum', resources: eraResources('quantum') }));
+    expect(canBigCrunch(useGameStore.getState().game)).toBe(false);
+    await render(<SingularityBar onGoToCrunch={jest.fn()} />);
+    expect(screen.queryByText(/Big Crunch:/, HIDDEN)).toBeNull();
+  });
+
+  it('pressing the shortcut calls onGoToCrunch', async () => {
+    resetGameStore(rich());
+    const onGoToCrunch = jest.fn();
+    sheetScrollY.set(COLLAPSE_DISTANCE);
+    await render(<SingularityBar onGoToCrunch={onGoToCrunch} />);
+    await fireEvent.press(screen.getByRole('button'));
+    expect(onGoToCrunch).toHaveBeenCalledTimes(1);
+  });
+
+  it('is hidden from accessibility until the list is scrolled', async () => {
+    resetGameStore(rich());
+    const { rerender } = await render(<SingularityBar onGoToCrunch={jest.fn()} />);
+    const bar = () => screen.getByTestId('singularity-bar', HIDDEN);
+    expect(bar().props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(bar().props.pointerEvents).toBe('none');
+    sheetScrollY.set(COLLAPSE_DISTANCE);
+    await rerender(<SingularityBar onGoToCrunch={jest.fn()} />);
+    expect(bar().props.importantForAccessibility).toBe('auto');
+    expect(bar().props.pointerEvents).toBe('auto');
+    expect(screen.getByRole('button')).toBeTruthy();
+  });
+
+  it('pressing the shortcut scrolls the list to the top', () => {
+    const scrollTo = jest.fn();
+    setConstantsScrollToTop(scrollTo);
+    scrollConstantsToTop();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing when no list is registered', () => {
+    expect(() => scrollConstantsToTop()).not.toThrow();
+  });
+});

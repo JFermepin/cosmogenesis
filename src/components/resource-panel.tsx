@@ -12,7 +12,13 @@ import { ERA_RESOURCES, visibleResources, type EraId, type ResourceId } from '@/
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { heroResource, stripResources } from './hud-model';
-import { PANEL_MARGIN, collapseProgress, sheetScrollY, useFoldMetrics } from './sheet/sheet-scroll';
+import {
+  PANEL_MARGIN,
+  collapseProgress,
+  foldProgress,
+  sheetScrollY,
+  useFoldMetrics,
+} from './sheet/sheet-scroll';
 import { clampStripOffset } from './strip-offset';
 import { useResourceCounter } from './use-resource-counter';
 
@@ -20,13 +26,6 @@ import { useResourceCounter } from './use-resource-counter';
 const FALLBACK_STRIP_HEIGHT = 46;
 /** Desde qué parte del progreso aparece la tira. */
 const STRIP_FADE_START = 0.35;
-
-/** Progreso del plegado; con movimiento reducido, un salto al cruzar la mitad (worklet). */
-function progressOf(scrollY: number, reduceMotion: boolean): number {
-  'worklet';
-  const p = collapseProgress(scrollY);
-  return reduceMotion ? (p >= 0.5 ? 1 : 0) : p;
-}
 
 /**
  * Los recursos de la era elegida en la hoja, salvo el héroe del HUD. En reposo, un recuadro con un
@@ -64,18 +63,19 @@ export function ResourcePanel({ era }: { era: EraId }) {
   const containerStyle = useAnimatedStyle(() => {
     if (boxHeight === 0) return {};
     return {
-      height: boxHeight + (stripHeight - boxHeight) * progressOf(sheetScrollY.get(), reduceMotion),
+      height:
+        boxHeight + (stripHeight - boxHeight) * foldProgress(sheetScrollY.get(), reduceMotion),
     };
   });
   const boxStyle = useAnimatedStyle(() => {
-    const p = progressOf(sheetScrollY.get(), reduceMotion);
+    const p = foldProgress(sheetScrollY.get(), reduceMotion);
     return {
       opacity: 1 - p,
       transform: [{ scaleY: 1 - 0.6 * p }],
     };
   });
   const stripStyle = useAnimatedStyle(() => {
-    const p = progressOf(sheetScrollY.get(), reduceMotion);
+    const p = foldProgress(sheetScrollY.get(), reduceMotion);
     const e = Math.min(1, Math.max(0, (p - STRIP_FADE_START) / (1 - STRIP_FADE_START)));
     return { opacity: e, transform: [{ translateY: 6 * (1 - e) }] };
   });

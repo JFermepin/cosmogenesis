@@ -21,6 +21,7 @@ import { useSelectedEra } from '@/hooks/use-selected-era';
 import { ConstantsScreen } from '@/screens/constants';
 import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
 import { JournalScreen } from '@/screens/journal';
+import { SingularityBar, scrollConstantsToTop } from '@/screens/constants/singularity-bar';
 import { UniverseScreen } from '@/screens/universe';
 import { UpgradesScreen } from '@/screens/upgrades';
 import { anyUpgradeAffordable } from '@/screens/upgrades/upgrade-badge';
@@ -299,6 +300,16 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
                 <EraSelector />
               </View>
               <ResourcePanel era={era} />
+            </Animated.View>
+          )}
+          {sheet.section === 'constants' && !constantsLocked && (
+            <Animated.View
+              style={contentStyle}
+              pointerEvents={inert ? 'none' : 'auto'}
+              accessibilityElementsHidden={low}
+              importantForAccessibility={low ? 'no-hide-descendants' : 'auto'}
+            >
+              <SingularityBar onGoToCrunch={scrollConstantsToTop} />
             </Animated.View>
           )}
         </View>

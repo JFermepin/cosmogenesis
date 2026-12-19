@@ -885,6 +885,9 @@
   "constants": {
     "locked": "Llegá a la {{era}} para desbloquear las Constantes.",
     "singularities": "{{value}} Singularidades",
+    "barBalance": "✦ {{value}} Singularidades",
+    "barCrunch": "Big Crunch: +{{value}} ▸",
+    "barCrunchA11y": "Ir al Big Crunch, ganás {{value}} Singularidades",
     "sectionConstants": "Constantes fundamentales",
     "sectionPermanents": "Mejoras permanentes",
     "nextUniverseHint": "Los cambios en las constantes se aplican en el próximo universo.",

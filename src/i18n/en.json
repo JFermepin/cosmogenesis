@@ -885,6 +885,9 @@
   "constants": {
     "locked": "Reach the {{era}} to unlock the Constants.",
     "singularities": "{{value}} Singularities",
+    "barBalance": "✦ {{value}} Singularities",
+    "barCrunch": "Big Crunch: +{{value}} ▸",
+    "barCrunchA11y": "Go to the Big Crunch, you gain {{value}} Singularities",
     "sectionConstants": "Fundamental constants",
     "sectionPermanents": "Permanent upgrades",
     "nextUniverseHint": "Changes to the constants apply in the next universe.",

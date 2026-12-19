@@ -20,6 +20,13 @@ export function collapseProgress(scrollY: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** Progreso del plegado; con movimiento reducido, un salto al cruzar la mitad (worklet). */
+export function foldProgress(scrollY: number, reduceMotion: boolean): number {
+  'worklet';
+  const p = collapseProgress(scrollY);
+  return reduceMotion ? (p >= 0.5 ? 1 : 0) : p;
+}
+
 /** Handler para el `Animated.ScrollView` de cada lista de la hoja. */
 export function useSheetScrollHandler() {
   return useAnimatedScrollHandler((event) => {

@@ -10,6 +10,8 @@ jest.mock('@/audio', () => ({
   feedback: { buy: jest.fn(), buyFailed: jest.fn() },
 }));
 
+jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }));
+
 jest.setTimeout(30_000);
 
 const base = createInitialState();
