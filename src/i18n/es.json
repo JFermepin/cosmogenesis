@@ -5,6 +5,7 @@
     "journal": "Diario",
     "constants": "Constantes",
     "constantsReadyA11y": "Constantes, Big Crunch disponible",
+    "constantsLockedA11y": "Constantes, bloqueada",
     "upgradesReadyA11y": "Mejoras, hay una para comprar"
   },
   "sheet": {
@@ -881,6 +882,7 @@
     "seconds": "{{seconds}} s"
   },
   "constants": {
+    "locked": "Llegá a la {{era}} para desbloquear las Constantes.",
     "singularities": "{{value}} Singularidades",
     "sectionConstants": "Constantes fundamentales",
     "sectionPermanents": "Mejoras permanentes",

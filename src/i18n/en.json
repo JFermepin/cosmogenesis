@@ -5,6 +5,7 @@
     "journal": "Journal",
     "constants": "Constants",
     "constantsReadyA11y": "Constants, Big Crunch available",
+    "constantsLockedA11y": "Constants, locked",
     "upgradesReadyA11y": "Upgrades, one is ready to buy"
   },
   "sheet": {
@@ -881,6 +882,7 @@
     "seconds": "{{seconds}} s"
   },
   "constants": {
+    "locked": "Reach the {{era}} to unlock the Constants.",
     "singularities": "{{value}} Singularities",
     "sectionConstants": "Fundamental constants",
     "sectionPermanents": "Permanent upgrades",

@@ -29,6 +29,7 @@ import { useSettingsStore } from '@/store/settings-store';
 import { markInteraction, useUiStore } from '@/store/ui-store';
 import { colors, radius, spacing } from '@/theme';
 import { SectionBar } from './section-bar';
+import { constantsUnlocked } from './sheet-locks';
 import {
   back,
   contentBottomInset,
@@ -92,6 +93,7 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   const dragging = useUiStore((s) => s.sheetDragging);
   const era = useSelectedEra();
   const constantsBadge = useGameStore((s) => crunchUnlocksPurchase(s.game));
+  const constantsLocked = useGameStore((s) => !constantsUnlocked(s.game));
   const upgradesBadge = useGameStore((s) => anyUpgradeAffordable(s.game));
   const [topHeight, setTopHeight] = useState(0);
 
@@ -247,6 +249,7 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
             <SectionBar
               selected={sheet.section}
               badges={{ constants: constantsBadge, upgrades: upgradesBadge }}
+              locked={{ constants: constantsLocked }}
               onSelect={(section) => commit(selectSection(useUiStore.getState().sheet, section))}
             />
             <View style={styles.gap} />

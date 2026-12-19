@@ -1,6 +1,7 @@
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { LOCK_ICON } from '@/components/lock-icon';
 import { PixelIcon } from '@/components/pixel-icon';
 import { TAB_ICONS } from '@/components/tab-icons';
 import { colors, radius, spacing, type } from '@/theme';
@@ -34,10 +35,12 @@ interface SectionBarProps {
   onSelect: (section: SheetSection) => void;
   /** Puntos de aviso: Constantes (el Big Crunch alcanza para comprar algo), Mejoras (hay una pagable). */
   badges: Partial<Record<SheetSection, boolean>>;
+  /** Secciones bloqueadas: se ven apagadas con candado, pero siguen tocables (la pantalla explica). */
+  locked: Partial<Record<SheetSection, boolean>>;
 }
 
 /** Las 4 secciones de la hoja, siempre visibles (48 dp de alto, 8 dp entre botones). */
-export function SectionBar({ selected, onSelect, badges }: SectionBarProps) {
+export function SectionBar({ selected, onSelect, badges, locked }: SectionBarProps) {
   const { t } = useTranslation();
   return (
     <View style={styles.bar} accessibilityRole="tablist" accessibilityLabel={t('sheet.sections')}>
@@ -47,7 +50,9 @@ export function SectionBar({ selected, onSelect, badges }: SectionBarProps) {
           section={section}
           selected={section === selected}
           onSelect={onSelect}
-          badge={badges[section] === true}
+          // Bloqueada: sin punto (no hay nada que comprar todavía).
+          badge={badges[section] === true && locked[section] !== true}
+          locked={locked[section] === true}
         />
       ))}
     </View>
@@ -62,11 +67,13 @@ function SectionButton({
   selected,
   onSelect,
   badge,
+  locked,
 }: {
   section: SheetSection;
   selected: boolean;
   onSelect: (section: SheetSection) => void;
   badge: boolean;
+  locked: boolean;
 }) {
   const { t } = useTranslation();
   const ref = useRef<ComponentRef<typeof View>>(null);
@@ -75,20 +82,27 @@ function SectionButton({
     ref,
   );
   // El inactivo usa el gris claro (contraste ≥ 5:1 sobre la hoja), no el tabInactive.
-  const color = selected ? colors.number : colors.textMuted;
+  const color = locked ? colors.tabInactive : selected ? colors.number : colors.textMuted;
   return (
     <Pressable
       ref={ref}
       collapsable={false}
       onLayout={onLayout}
       accessibilityRole="tab"
-      accessibilityState={{ selected }}
-      accessibilityLabel={badge ? t(READY_A11Y[section]) : t(LABELS[section])}
+      accessibilityState={locked ? { selected, disabled: false } : { selected }}
+      accessibilityLabel={
+        locked ? t('tabs.constantsLockedA11y') : badge ? t(READY_A11Y[section]) : t(LABELS[section])
+      }
       onPress={() => onSelect(section)}
       style={({ pressed }) => [styles.button, selected && styles.active, pressed && styles.pressed]}
     >
       <View>
         <PixelIcon grid={ICONS[section]} color={color} size={22} />
+        {locked && (
+          <View testID={`lock-${section}`} style={styles.lock} pointerEvents="none">
+            <PixelIcon grid={LOCK_ICON} color={colors.textMuted} size={12} />
+          </View>
+        )}
         {badge && (
           <View
             testID={section === 'constants' ? 'crunch-dot' : `badge-${section}`}
@@ -116,6 +130,7 @@ const styles = StyleSheet.create({
   active: { backgroundColor: colors.surfaceAlt },
   pressed: { opacity: 0.7 },
   label: { fontSize: 16, lineHeight: 18 },
+  lock: { position: 'absolute', right: -6, bottom: -4 },
   dot: {
     position: 'absolute',
     top: -3,
