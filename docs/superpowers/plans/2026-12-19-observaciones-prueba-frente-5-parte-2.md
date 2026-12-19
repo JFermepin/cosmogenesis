@@ -15,7 +15,7 @@ Lo que ya anda bien, según el autor: la app en el APK `perf` "funciona todo per
 | 3   | Los fenómenos no siguen en las eras siguientes; cada era arranca de cero                      | Mecánica y balance           | Brainstorming (frente 1, paso 3) y rebalanceo (frente 3)              |
 | 4   | La card de mecánica de la era anterior no tiene que aparecer                                  | Interfaz                     | Frente 7                                                              |
 | 5   | El mensaje de progreso sin conexión muestra solo los recursos de la era actual                | Interfaz / presentación      | Frente 7                                                              |
-| 6   | El planeta de la era planetaria se ve mal dibujado por momentos (cortes bruscos)              | Error visual                 | `superpowers:systematic-debugging` (opus), arreglo propio             |
+| 6   | El planeta de la era planetaria se ve mal dibujado por momentos (cortes bruscos)              | Error visual                 | **Hecho** (`0ea956f`), a confirmar en el teléfono                     |
 | 7   | Sacar o rehacer el "ya adquirida" de las cards (quizá solo la card en verde)                  | Interfaz                     | Frente 7 (rediseño de tarjetas)                                       |
 
 ## Detalle
@@ -56,6 +56,8 @@ Ejemplo del autor: "Canibalismo galáctico" aparece en la Era Solar. Solo se mue
 El mensaje de recursos obtenidos al volver muestra únicamente los de la era actual; los de las anteriores ya no importan. Es de presentación (no cambia lo que se produce). Va en el frente 7.
 
 ### 6. El planeta de la era planetaria se ve mal por momentos
+
+**Arreglado (19/12/2026, `0ea956f`), a confirmar en el teléfono.** Causa raíz: `n3` (deep-shader.ts) sumaba tres ruidos de valor 2D, uno por plano, en vez de ser un ruido 3D; en la esfera la lava formaba manchas con bordes rectos paralelos a los ejes y, con el giro, la superficie parecía cortarse. Ahora es un ruido de valor 3D (8 vértices, mismo hash). El autor lo había visto en Expo Go con calidad Automática, solo el planeta girando. Tierra viva comparte `n3`: sus continentes y nubes cambian de forma (misma composición), para que la transición `ocean` siga continua; hay que mirarla.
 
 - **Síntoma:** cortes bruscos, "como si el modelado de los píxeles no estuviera bien hecho". Lo vio en Expo Go, **no** en el APK `perf` (dato del autor, 19/12). Expo Go corre en modo desarrollo, mucho más lento: la calidad automática pudo bajar a Baja (4 dp) y eso explicaría los escalones. **A confirmar en el APK `perf`** antes de depurar; si ahí se ve bien, se cierra como falso positivo de Expo Go.
 - **Sospechas, a verificar:** el píxel de 3 dp de la calidad elegida (si dibuja el globo con escalones al girar), el borde del globo con la luna pasando por delante y por detrás, los cráteres que giran con el planeta, el programa nuevo a distinta calidad.
