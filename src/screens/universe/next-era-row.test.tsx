@@ -42,7 +42,21 @@ describe('NextEraRow', () => {
     const locked = es.nextEra.locked.replace('{{upgrade}}', es.permanent.protoplanetaryDisk.name);
     const name = es.nextEra.lockedA11y.replace('{{name}}', es.era.solar.name);
     expect(screen.getByText(locked)).toBeTruthy();
-    expect(screen.getByLabelText(`${name} ${locked}`)).toBeTruthy();
+    expect(screen.getByLabelText(new RegExp(`^${name} ${locked}`))).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('locked next era row also shows its cost', async () => {
+    resetGameStore(makeState({ era: 'galactic', resources: eraResources('solar') }));
+    await render(<NextEraRow index={0} />);
+    const solarCost = ERAS.solar.cost!;
+    const cost = es.nextEra.buy
+      .replace('{{cost}}', formatNumber(D(solarCost.amount), ',', 'ceil'))
+      .replace('{{resource}}', es.resource[solarCost.resource]);
+    const locked = es.nextEra.locked.replace('{{upgrade}}', es.permanent.protoplanetaryDisk.name);
+    const name = es.nextEra.lockedA11y.replace('{{name}}', es.era.solar.name);
+    expect(screen.getByText(cost)).toBeTruthy();
+    expect(screen.getByLabelText(`${name} ${locked} ${cost}`)).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
 

@@ -13,9 +13,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { currentEra } from '@/components/hud-model';
+import { gainsForEra } from '@/components/offline-gains';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
-import { MILESTONES, OFFLINE_CAP_SECONDS, RESOURCE_IDS, type OfflineSummary } from '@/engine';
+import { MILESTONES, OFFLINE_CAP_SECONDS, type OfflineSummary } from '@/engine';
 import { useGameStore, type Notice } from '@/store/game-store';
 import { isModalNotice } from '@/store/notices';
 import { useUiStore } from '@/store/ui-store';
@@ -195,12 +197,11 @@ function OfflineBody({ summary }: { summary: OfflineSummary }) {
   const { t } = useTranslation();
   const format = useFormat();
   const duration = useDuration();
-  const gains = RESOURCE_IDS.flatMap((id) => {
-    const gain = summary.gains[id];
-    return gain
-      ? [{ id, text: t('offline.gain', { value: format(gain), resource: t(`resource.${id}`) }) }]
-      : [];
-  });
+  const era = useGameStore((s) => currentEra(s.game.unlocked.eras));
+  const gains = gainsForEra(summary.gains, era).map(([id, gain]) => ({
+    id,
+    text: t('offline.gain', { value: format(gain), resource: t(`resource.${id}`) }),
+  }));
   const percent = Math.round(summary.efficiency.toNumber() * 100);
   return (
     <ScrollView testID="offline-scroll" style={styles.scroll}>

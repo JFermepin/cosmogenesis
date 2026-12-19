@@ -54,9 +54,13 @@ export function NextEraRow({ index }: { index: number }) {
   const { unlock } = ERAS[next];
   if (locked && unlock?.type === 'permanentOwned') {
     const need = t('nextEra.locked', { upgrade: t(`permanent.${unlock.upgrade}.name`) });
+    const costText = t('nextEra.buy', { cost: amount, resource });
     return (
       <Card index={index} borderColor={colors.accent}>
-        <View accessible accessibilityLabel={`${t('nextEra.lockedA11y', { name })} ${need}`}>
+        <View
+          accessible
+          accessibilityLabel={`${t('nextEra.lockedA11y', { name })} ${need} ${costText}`}
+        >
           <View style={styles.header}>
             <PixelIcon grid={LOCK_ICON} color={colors.accent} size={18} />
             <Text style={[type.muted, styles.kicker]} numberOfLines={1}>
@@ -66,6 +70,7 @@ export function NextEraRow({ index }: { index: number }) {
           <Text style={type.heading}>{name}</Text>
           <Text style={type.muted}>{time}</Text>
           <Text style={[type.body, styles.need]}>{need}</Text>
+          <Text style={type.muted}>{costText}</Text>
         </View>
       </Card>
     );

@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 import { D, OFFLINE_CAP_SECONDS, type OfflineSummary } from '@/engine';
+import { makeState } from '@/engine/testing';
+import { formatNumber } from '@/utils/format-number';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore, useGameStore, type Notice } from '@/store/game-store';
@@ -144,6 +146,27 @@ describe('offline summary', () => {
   it('names the cap as "8 h"', async () => {
     await show({ kind: 'offline', summary: summary() });
     expect(screen.getByText(es.offline.capped.replace('{{value}}', '8 h'))).toBeOnTheScreen();
+  });
+
+  it('lists only the current era resources', async () => {
+    resetGameStore(makeState({ era: 'nucleosynthesis' }), [
+      { kind: 'offline', summary: summary({ gains: { energy: D(10), hydrogen: D(25) } }) },
+    ]);
+    await render(<NoticeHost />);
+    const line = (value: number, resource: string) =>
+      es.offline.gain
+        .replace('{{value}}', formatNumber(D(value), ',', 'floor'))
+        .replace('{{resource}}', resource);
+    expect(screen.getByText(line(25, es.resource.hydrogen))).toBeOnTheScreen();
+    expect(screen.queryByText(line(10, es.resource.energy))).toBeNull();
+  });
+
+  it('says nothing when only old eras gained', async () => {
+    resetGameStore(makeState({ era: 'nucleosynthesis' }), [
+      { kind: 'offline', summary: summary({ gains: { energy: D(10) } }) },
+    ]);
+    await render(<NoticeHost />);
+    expect(screen.getByText(es.offline.nothing)).toBeOnTheScreen();
   });
 
   it('keeps the content on screen while the last modal fades out', async () => {
