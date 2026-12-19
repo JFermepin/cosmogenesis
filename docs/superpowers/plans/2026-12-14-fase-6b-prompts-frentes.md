@@ -231,6 +231,9 @@ Quiero:
   verlo".
 - Revisar las observaciones de interfaz de la parte 1 del frente 5 anotadas en "Pulido final" (las tarjetas de
   mecánicas tapan los generadores, entre otras).
+- Las observaciones de interfaz del autor en `docs/superpowers/plans/2026-12-19-observaciones-prueba-frente-5-parte-2.md`:
+  ordenar el menú de Ajustes, mostrar solo la card de mecánica de la era actual, el progreso sin conexión solo con
+  los recursos de la era actual y rehacer el "ya adquirida" de las cards (quizá solo la card en verde).
 
 Tarea: `superpowers:brainstorming` con maquetas en el compañero visual, spec y `superpowers:writing-plans`.
 Los textos nuevos, claros; el reajuste general de textos viene al final. Al terminar, dame el prompt del chat
@@ -321,4 +324,4 @@ Se atienden al final de la fase, todos juntos, con el OK del autor:
 - **Dependencias:** `npx expo-doctor` marca 8 paquetes con versión de parche desactualizada (`npx expo install --check`).
 - **Recordárselo al autor al cerrar el frente 5:** Nucleosíntesis y Estelar no tienen mecánica propia (las cuatro eras nuevas sí: fusionar, órbita, presión, crecimiento propio; la cuántica tiene "Al rojo vivo"). Quiere ver cómo queda el juego y decidir si les suma una en un frente aparte.
 - **Recordárselo al autor al cerrar el frente 5:** el repaso gráfico de las tres eras viejas ya está decidido (estilo B a 3 dp, con perspectiva; maqueta `2026-12-17-estilo-galactica.html`) y queda para esta etapa.
-- **Ajustes del autor** tras sus pruebas en el celular: se listan al llegar a esta etapa.
+- **Ajustes del autor** tras sus pruebas en el celular: están en `docs/superpowers/plans/2026-12-19-observaciones-prueba-frente-5-parte-2.md` (siete observaciones, cada una con su destino: interfaz, gráficos de eras viejas y transiciones, fenómenos por era y un error visual del planeta). Se suman las que lleguen.
