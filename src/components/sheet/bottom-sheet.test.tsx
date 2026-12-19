@@ -107,6 +107,31 @@ describe('BottomSheet header', () => {
     });
     expect(sheetScrollY.get()).toBe(0);
   });
+
+  it('resets the collapse before the new section is committed', async () => {
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    sheetScrollY.set(COLLAPSE_DISTANCE);
+    let atCommit = -1;
+    const real = useUiStore.getState().setSheet;
+    jest.spyOn(useUiStore.getState(), 'setSheet').mockImplementation((next) => {
+      atCommit = sheetScrollY.get();
+      real(next);
+    });
+    await fireEvent.press(screen.getByText(es.tabs.journal));
+    expect(atCommit).toBe(0);
+    jest.restoreAllMocks();
+  });
+
+  it('keeps the scroll when the era changes while Constants is open (no era chips)', async () => {
+    resetGameStore(makeState({ era: 'stellar' }));
+    useUiStore.getState().setSheet({ height: 'mid', section: 'constants' });
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    sheetScrollY.set(COLLAPSE_DISTANCE);
+    await act(async () => {
+      useUiStore.getState().selectEra('quantum');
+    });
+    expect(sheetScrollY.get()).toBe(COLLAPSE_DISTANCE);
+  });
 });
 
 describe('BottomSheet fold body', () => {

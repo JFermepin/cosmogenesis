@@ -102,11 +102,6 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   const [topHeight, setTopHeight] = useState(0);
   const [chipsHeight, setChipsHeight] = useState(0);
 
-  // Otra sección o era: la lista nueva arranca arriba, así que el recuadro se rearma.
-  useEffect(() => {
-    resetSheetScroll();
-  }, [sheet.section, era]);
-
   const maxHeight = Math.max(0, rootHeight - hudBottom);
   const midVisible = Math.min(Math.round(rootHeight * 0.5), maxHeight);
   const lowVisible = Math.min(topHeight + insets.bottom, midVisible);
@@ -223,6 +218,13 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   // Arrastrando desde abajo las cards ya son tocables aunque la altura de reposo siga siendo la baja.
   const inert = low && !dragging;
   const SectionView = SECTION_VIEWS[sheet.section];
+
+  // Otra sección o (con selector de era) otra era: la lista nueva arranca arriba, así que el recuadro
+  // se rearma. Layout effect: antes de pintar. `selectSection` ya lo rearma antes de cambiar de
+  // sección; esto cubre los cambios que no pasan por ahí (Atrás, la era elegida).
+  useLayoutEffect(() => {
+    resetSheetScroll();
+  }, [sheet.section, showChips ? era : null]);
   // Con la hoja a media altura el borde de abajo de la ventana es el de la pantalla: el scroll
   // termina ahí y no en el fondo de la hoja alta. Arrastrando, el contenido ocupa todo el alto.
   const hiddenBelow = contentBottomInset(sheet.height, dragging, offsets.mid);
@@ -282,7 +284,12 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
               selected={sheet.section}
               badges={{ constants: constantsBadge, upgrades: upgradesBadge }}
               locked={{ constants: constantsLocked }}
-              onSelect={(section) => commit(selectSection(useUiStore.getState().sheet, section))}
+              onSelect={(section) => {
+                const current = useUiStore.getState().sheet;
+                // Rearmar antes de cambiar: la cabecera nueva no puede montar con el pliegue viejo.
+                if (section !== current.section) resetSheetScroll();
+                commit(selectSection(current, section));
+              }}
             />
             <View style={styles.gap} />
           </View>

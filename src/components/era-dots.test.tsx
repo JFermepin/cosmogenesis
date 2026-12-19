@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
+import { spacing } from '@/theme';
 import { ERA_IDS, createInitialState } from '@/engine';
 import { timelinePages } from '@/screens/timeline/timeline-model';
 import { EraDots } from './era-dots';
@@ -26,7 +27,7 @@ describe('EraDots interactive mode', () => {
     const hit = screen.getByTestId(`era-dot-hit-${ERA_IDS[1]}`);
     const style = StyleSheet.flatten(hit.props.style as never);
     expect(style.height).toBeGreaterThanOrEqual(48);
-    expect(style.width).toBeGreaterThanOrEqual(21);
+    expect(style.width).toBe(48);
     expect(hit.props.hitSlop).toBeUndefined();
     expect(hit.props.accessibilityLabel).toBe(`go ${ERA_IDS[1]}`);
     // `selected` vive solo en el botón (el aro blanco va en el puntito).
@@ -38,6 +39,19 @@ describe('EraDots interactive mode', () => {
     expect(screen.getByTestId('era-dot-nucleosynthesis').props.accessibilityState).toBeUndefined();
     await fireEvent.press(hit);
     expect(onSelect).toHaveBeenCalledWith(2);
+  });
+
+  it('makes the dots as wide as fits on a narrow screen', async () => {
+    const before = Dimensions.get('window');
+    Dimensions.set({ window: { ...before, width: 360 } });
+    await render(<EraDots pages={pages()} size="large" onSelect={jest.fn()} />);
+    const hit = screen.getByTestId(`era-dot-hit-${ERA_IDS[0]}`);
+    const width = StyleSheet.flatten(hit.props.style as never).width;
+    expect(width).toBe(Math.min(48, Math.floor((360 - 2 * spacing.md) / (ERA_IDS.length + 1))));
+    expect(width).toBeLessThan(48);
+    await act(async () => {
+      Dimensions.set({ window: before });
+    });
   });
 
   it('keeps the decorative mode hidden from screen readers when there is no onSelect', async () => {

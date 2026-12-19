@@ -1,4 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { createInitialState, type GameState } from '@/engine';
 import { setLanguage } from '@/i18n';
 import en from '@/i18n/en.json';
@@ -99,5 +101,25 @@ describe('ConstantsScreen scroll-to-top registration', () => {
     await first.unmount();
     bar.scrollConstantsToTop();
     expect(calls).toEqual(['list1']);
+  });
+});
+
+describe('ConstantsScreen back-to-top motion', () => {
+  beforeEach(() => setLanguage('es'));
+  afterEach(() => {
+    jest.restoreAllMocks();
+    bar.setConstantsScrollToTop(null);
+  });
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])('with reduced motion %s scrolls with animated %s', async (reduced, animated) => {
+    jest.mocked(useReducedMotion).mockReturnValue(reduced);
+    const scrollTo = jest.spyOn(ScrollView.prototype as never, 'scrollTo' as never);
+    resetGameStore(withEras(['quantum', 'stellar']));
+    await render(<ConstantsScreen />);
+    bar.scrollConstantsToTop();
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated });
   });
 });

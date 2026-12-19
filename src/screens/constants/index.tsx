@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { CONSTANT_IDS, PERMANENT_UPGRADE_IDS } from '@/engine';
 import { constantsUnlocked } from '@/components/sheet/sheet-locks';
@@ -27,10 +27,11 @@ function ConstantsList() {
   const { t } = useTranslation();
   const ref = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const onScroll = useSheetScrollHandler();
+  const reduceMotion = useReducedMotion();
   // El renglón de Singularidades (en la cabecera de la hoja) vuelve la lista a la tarjeta del Big Crunch.
   useEffect(
-    () => setConstantsScrollToTop(() => ref.current?.scrollTo({ y: 0, animated: true })),
-    [],
+    () => setConstantsScrollToTop(() => ref.current?.scrollTo({ y: 0, animated: !reduceMotion })),
+    [reduceMotion],
   );
   return (
     <Animated.ScrollView

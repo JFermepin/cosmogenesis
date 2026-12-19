@@ -191,7 +191,7 @@ describe('TimelineOverlay', () => {
   it('back button closes', async () => {
     await render(<TimelineOverlay />);
     await open();
-    const back = screen.getByRole('button', { name: es.timeline.back });
+    const back = screen.getByRole('button', { name: es.timeline.backA11y });
     expect(StyleSheet.flatten(back.props.style as never).minHeight).toBeGreaterThanOrEqual(48);
     await fireEvent.press(back);
     expect(useUiStore.getState().timelineOpen).toBe(false);

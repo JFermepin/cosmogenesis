@@ -749,6 +749,7 @@
   },
   "timeline": {
     "back": "◂ Atrás",
+    "backA11y": "Volver",
     "bigBang": {
       "name": "Big Bang",
       "time": "0 s",
@@ -908,6 +909,7 @@
     "locked": "Llegá a la {{era}} para desbloquear las Constantes.",
     "singularities": "{{value}} Singularidades",
     "barBalance": "✦ {{value}} Singularidades",
+    "barBalanceA11y": "{{value}} Singularidades",
     "barCrunch": "Big Crunch: +{{value}} ▸",
     "barCrunchA11y": "Ir al Big Crunch, ganás {{value}} Singularidades",
     "sectionConstants": "Constantes fundamentales",

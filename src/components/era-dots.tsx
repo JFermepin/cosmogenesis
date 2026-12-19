@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { TimelinePage } from '@/screens/timeline/timeline-model';
-import { colors } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 /** Diámetro (dp) del puntito normal y del de la era actual, según el tamaño de la fila. */
 const DOT = { small: { normal: 7, current: 10 }, large: { normal: 9, current: 13 } } as const;
@@ -34,6 +34,12 @@ export function EraDots({
   labelFor?: (page: TimelinePage) => string;
 }) {
   const dims = DOT[size];
+  const { width: windowWidth } = useWindowDimensions();
+  // Lo más ancho que entra en la pantalla (con el margen a los lados), hasta los 48 dp.
+  const hitWidth = Math.min(
+    HIT_MAX_WIDTH,
+    Math.floor((windowWidth - 2 * spacing.md) / Math.max(1, pages.length)),
+  );
   const interactive = onSelect !== undefined;
   const dotStyle = (page: TimelinePage, marked: boolean) => {
     const diameter = page.state === 'current' ? dims.current : dims.normal;
@@ -73,7 +79,7 @@ export function EraDots({
             accessibilityLabel={labelFor?.(page)}
             accessibilityState={{ selected: marked }}
             onPress={() => onSelect(index)}
-            style={styles.hit}
+            style={[styles.hit, { width: hitWidth }]}
           >
             <View testID={`era-dot-${page.key}`} style={dotStyle(page, marked)} />
           </Pressable>
@@ -83,15 +89,14 @@ export function EraDots({
   );
 }
 
-/** Área táctil real de cada puntito (no `hitSlop`: TalkBack enfoca la caja de la vista). Con 8 puntitos no entran 48 dp de ancho. */
+/** Área táctil real de cada puntito (no `hitSlop`: TalkBack enfoca la caja de la vista). Ancho: hasta 48 dp, lo que entre. */
 const HIT_HEIGHT = 48;
-const HIT_WIDTH = 24;
+const HIT_MAX_WIDTH = 48;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   interactiveRow: { gap: 0 },
   hit: {
-    width: HIT_WIDTH,
     height: HIT_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',

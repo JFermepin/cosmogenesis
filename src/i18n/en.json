@@ -749,6 +749,7 @@
   },
   "timeline": {
     "back": "◂ Back",
+    "backA11y": "Back",
     "bigBang": {
       "name": "Big Bang",
       "time": "0 s",
@@ -908,6 +909,7 @@
     "locked": "Reach the {{era}} to unlock the Constants.",
     "singularities": "{{value}} Singularities",
     "barBalance": "✦ {{value}} Singularities",
+    "barBalanceA11y": "{{value}} Singularities",
     "barCrunch": "Big Crunch: +{{value}} ▸",
     "barCrunchA11y": "Go to the Big Crunch, you gain {{value}} Singularities",
     "sectionConstants": "Fundamental constants",

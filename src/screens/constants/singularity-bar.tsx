@@ -76,6 +76,7 @@ export function SingularityBar({ onGoToCrunch }: { onGoToCrunch: () => void }) {
     >
       <View style={styles.bar}>
         <Text
+          accessibilityLabel={t('constants.barBalanceA11y', { value: balance })}
           style={[type.amount, styles.balance]}
           numberOfLines={1}
           maxFontSizeMultiplier={MAX_FONT_SCALE}

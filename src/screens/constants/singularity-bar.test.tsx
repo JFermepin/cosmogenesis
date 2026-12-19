@@ -39,6 +39,9 @@ describe('SingularityBar', () => {
     await render(<SingularityBar onGoToCrunch={jest.fn()} />);
     const balance = screen.getByText(es.constants.barBalance.replace('{{value}}', '42'), HIDDEN);
     expect(StyleSheet.flatten(balance.props.style).color).toBe(colors.number);
+    expect(balance.props.accessibilityLabel).toBe(
+      es.constants.barBalanceA11y.replace('{{value}}', '42'),
+    );
   });
 
   it('shows the crunch shortcut only when a crunch is available', async () => {

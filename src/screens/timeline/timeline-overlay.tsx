@@ -257,7 +257,7 @@ function TimelineContent() {
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('timeline.back')}
+          accessibilityLabel={t('timeline.backA11y')}
           onPress={() => useUiStore.getState().setTimelineOpen(false)}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         >
