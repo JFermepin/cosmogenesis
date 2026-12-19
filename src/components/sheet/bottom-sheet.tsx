@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -49,6 +49,8 @@ const SHEET_SPRING = { damping: 28, stiffness: 300, mass: 1 } as const;
 const REDUCED_MS = 160;
 /** Cuánto antes de llegar abajo el contenido termina de desvanecerse (px). */
 const FADE_DISTANCE = 56;
+/** Borde de arriba de la hoja: come alto del interior. */
+const SHEET_BORDER = 2;
 /** Área táctil mínima de Android. */
 const HANDLE_HEIGHT = 48;
 
@@ -228,9 +230,17 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   // Las listas lo usan para saber cuánto contenido necesitan para plegarlo del todo.
   const setBody = useFoldMetrics((st) => st.setBody);
   const body = Math.round(
-    maxHeight - topHeight - chipsHeight - 2 * PANEL_MARGIN - hiddenBelow - insets.bottom,
+    maxHeight -
+      SHEET_BORDER -
+      topHeight -
+      chipsHeight -
+      2 * PANEL_MARGIN -
+      hiddenBelow -
+      insets.bottom,
   );
-  useEffect(() => {
+  // En un layout effect: al empezar un arrastre `hiddenBelow` baja en este mismo render y la lista
+  // gana alto; si el mínimo se actualizara un commit después, Android recortaría el desplazamiento.
+  useLayoutEffect(() => {
     setBody(showChips ? Math.max(0, body) : 0);
   }, [body, showChips, setBody]);
 
@@ -238,7 +248,10 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
     <Animated.View style={[styles.sheet, { height: maxHeight }, sheetStyle]}>
       <GestureDetector gesture={pan}>
         <View collapsable={false}>
-          <View onLayout={({ nativeEvent }) => setTopHeight(nativeEvent.layout.height)}>
+          <View
+            testID="sheet-top"
+            onLayout={({ nativeEvent }) => setTopHeight(nativeEvent.layout.height)}
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('sheet.handle')}
@@ -278,7 +291,10 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
               accessibilityElementsHidden={low}
               importantForAccessibility={low ? 'no-hide-descendants' : 'auto'}
             >
-              <View onLayout={({ nativeEvent }) => setChipsHeight(nativeEvent.layout.height)}>
+              <View
+                testID="sheet-chips"
+                onLayout={({ nativeEvent }) => setChipsHeight(nativeEvent.layout.height)}
+              >
                 <EraSelector />
               </View>
               <ResourcePanel era={era} />

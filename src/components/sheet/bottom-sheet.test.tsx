@@ -5,7 +5,8 @@ import es from '@/i18n/es.json';
 import { resetGameStore } from '@/store/game-store';
 import { getLastInteractionAt, resetUiStore, useUiStore } from '@/store/ui-store';
 import { BottomSheet } from './bottom-sheet';
-import { COLLAPSE_DISTANCE, sheetScrollY, useFoldMetrics } from './sheet-scroll';
+import { COLLAPSE_DISTANCE, PANEL_MARGIN, sheetScrollY, useFoldMetrics } from './sheet-scroll';
+import { contentBottomInset } from './sheet-model';
 
 // El ancla del tutorial arrastra el registro de layout (Reanimated/worklets nativos).
 jest.mock('@/tutorial/use-tutorial-anchor', () => ({
@@ -117,5 +118,23 @@ describe('BottomSheet fold body', () => {
       useUiStore.getState().setSheet({ ...useUiStore.getState().sheet, section: 'journal' });
     });
     expect(useFoldMetrics.getState().body).toBe(0);
+  });
+
+  it('computes the body exactly from the measured heights', async () => {
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    await fireEvent(screen.getByTestId('sheet-top'), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 120 } },
+    });
+    await fireEvent(screen.getByTestId('sheet-chips', { includeHiddenElements: true }), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 50 } },
+    });
+    const { sheet } = useUiStore.getState();
+    const maxHeight = 800 - 80;
+    const midOffset = maxHeight - Math.min(Math.round(800 * 0.5), maxHeight);
+    const hiddenBelow = contentBottomInset(sheet.height, false, midOffset);
+    // Altura − borde de 2 dp − cabecera − chips − 2 márgenes del panel − lo oculto abajo (insets 0).
+    expect(useFoldMetrics.getState().body).toBe(
+      maxHeight - 2 - 120 - 50 - 2 * PANEL_MARGIN - hiddenBelow,
+    );
   });
 });
