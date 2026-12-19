@@ -15,14 +15,23 @@ import { colors, radius, spacing, type } from '@/theme';
 
 /** Alto del renglón a la vista: también el área táctil mínima. */
 const BAR_HEIGHT = 48;
+/** Tope de la escala de fuente: a 19 dp x 1,3 el texto sigue entrando en los 44 dp interiores. */
+const MAX_FONT_SCALE = 1.3;
 /** Aire bajo el renglón; entra en el alto animado para que oculto no deje ni un dp. */
 const BAR_GAP = spacing.xs;
 
 let scrollToTop: (() => void) | null = null;
 
-/** La lista de Constantes registra aquí cómo volver arriba (`null` al desmontarse). */
-export function setConstantsScrollToTop(fn: (() => void) | null): void {
+/**
+ * La lista de Constantes registra aquí cómo volver arriba. Devuelve su baja, que solo borra el
+ * registro si sigue siendo el propio: con dos listas solapadas (la nueva monta antes de que la vieja
+ * se desmonte) la baja de la vieja no pisa a la nueva. `null` limpia sin condiciones.
+ */
+export function setConstantsScrollToTop(fn: (() => void) | null): () => void {
   scrollToTop = fn;
+  return () => {
+    if (scrollToTop === fn) scrollToTop = null;
+  };
 }
 
 /** Vuelve la lista de Constantes a la tarjeta del Big Crunch; sin lista registrada, no hace nada. */
@@ -66,7 +75,11 @@ export function SingularityBar({ onGoToCrunch }: { onGoToCrunch: () => void }) {
       accessibilityElementsHidden={!shown}
     >
       <View style={styles.bar}>
-        <Text style={[type.number, styles.balance]} numberOfLines={1}>
+        <Text
+          style={[type.amount, styles.balance]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+        >
           {t('constants.barBalance', { value: balance })}
         </Text>
         {available && (
@@ -76,7 +89,11 @@ export function SingularityBar({ onGoToCrunch }: { onGoToCrunch: () => void }) {
             onPress={onGoToCrunch}
             style={styles.crunch}
           >
-            <Text style={[type.amount, styles.crunchText]} numberOfLines={1}>
+            <Text
+              style={[type.amount, styles.crunchText]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            >
               {t('constants.barCrunch', { value: gain })}
             </Text>
           </Pressable>
@@ -100,7 +117,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: radius.md,
   },
-  balance: { fontSize: 20, flexShrink: 1 },
+  balance: { flexShrink: 1 },
   crunch: { height: BAR_HEIGHT, justifyContent: 'center' },
   crunchText: { color: colors.accent },
 });

@@ -5,6 +5,7 @@ import en from '@/i18n/en.json';
 import es from '@/i18n/es.json';
 import { resetGameStore } from '@/store/game-store';
 import { ConstantsScreen } from './index';
+import * as bar from './singularity-bar';
 
 jest.mock('@/audio', () => ({
   feedback: { buy: jest.fn(), buyFailed: jest.fn() },
@@ -53,5 +54,50 @@ describe('ConstantsScreen lock', () => {
     for (const lang of [es, en]) {
       expect(lockedText(lang)).not.toMatch(/singular|crunch/i);
     }
+  });
+});
+
+describe('ConstantsScreen scroll-to-top registration', () => {
+  const calls: string[] = [];
+  beforeEach(() => {
+    setLanguage('es');
+    calls.length = 0;
+    // Cada registro de la lista se reemplaza por una marca numerada: se ve cuál queda en pie.
+    const real = bar.setConstantsScrollToTop;
+    let n = 0;
+    jest.spyOn(bar, 'setConstantsScrollToTop').mockImplementation((fn) => {
+      const id = n++;
+      return real(fn && (() => calls.push(`list${id}`)));
+    });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    bar.setConstantsScrollToTop(null);
+  });
+
+  it('registers on mount and unregisters on unmount', async () => {
+    resetGameStore(withEras(['quantum', 'stellar']));
+    const view = await render(<ConstantsScreen />);
+    bar.scrollConstantsToTop();
+    expect(calls).toEqual(['list0']);
+    await view.unmount();
+    bar.scrollConstantsToTop();
+    expect(calls).toEqual(['list0']);
+  });
+
+  it('does not register while Constants is locked', async () => {
+    resetGameStore(withEras(['quantum']));
+    await render(<ConstantsScreen />);
+    bar.scrollConstantsToTop();
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps the new registration when the old list unmounts after the new one mounts', async () => {
+    resetGameStore(withEras(['quantum', 'stellar']));
+    const first = await render(<ConstantsScreen />);
+    await render(<ConstantsScreen />);
+    await first.unmount();
+    bar.scrollConstantsToTop();
+    expect(calls).toEqual(['list1']);
   });
 });

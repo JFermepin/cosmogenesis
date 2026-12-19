@@ -79,6 +79,26 @@ describe('SingularityBar', () => {
     expect(screen.getByRole('button')).toBeTruthy();
   });
 
+  it('shows correctly when mounted already scrolled past the threshold', async () => {
+    resetGameStore(rich());
+    sheetScrollY.set(COLLAPSE_DISTANCE * 3);
+    await render(<SingularityBar onGoToCrunch={jest.fn()} />);
+    const bar = screen.getByTestId('singularity-bar');
+    expect(bar.props.importantForAccessibility).toBe('auto');
+    expect(bar.props.pointerEvents).toBe('auto');
+  });
+
+  it('an old unregister does not wipe a newer registration', () => {
+    const oldFn = jest.fn();
+    const newFn = jest.fn();
+    const unregisterOld = setConstantsScrollToTop(oldFn);
+    setConstantsScrollToTop(newFn);
+    unregisterOld();
+    scrollConstantsToTop();
+    expect(newFn).toHaveBeenCalledTimes(1);
+    expect(oldFn).not.toHaveBeenCalled();
+  });
+
   it('pressing the shortcut scrolls the list to the top', () => {
     const scrollTo = jest.fn();
     setConstantsScrollToTop(scrollTo);

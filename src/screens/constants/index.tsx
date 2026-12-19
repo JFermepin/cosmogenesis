@@ -18,16 +18,20 @@ import { PermanentRow } from './permanent-row';
 import { setConstantsScrollToTop } from './singularity-bar';
 
 export function ConstantsScreen() {
-  const { t } = useTranslation();
   const unlocked = useGameStore((s) => constantsUnlocked(s.game));
+  return unlocked ? <ConstantsList /> : <ConstantsLocked />;
+}
+
+/** La lista real: solo existe con Constantes desbloqueada, así que solo entonces se registra el regreso arriba. */
+function ConstantsList() {
+  const { t } = useTranslation();
   const ref = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const onScroll = useSheetScrollHandler();
   // El renglón de Singularidades (en la cabecera de la hoja) vuelve la lista a la tarjeta del Big Crunch.
-  useEffect(() => {
-    setConstantsScrollToTop(() => ref.current?.scrollTo({ y: 0, animated: true }));
-    return () => setConstantsScrollToTop(null);
-  }, []);
-  if (!unlocked) return <ConstantsLocked />;
+  useEffect(
+    () => setConstantsScrollToTop(() => ref.current?.scrollTo({ y: 0, animated: true })),
+    [],
+  );
   return (
     <Animated.ScrollView
       ref={ref}
