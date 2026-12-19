@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
@@ -9,6 +9,7 @@ import {
   orbitStatus,
   pressureStatus,
   selfCopyStatus,
+  type EraId,
   type OrbitSide,
   type UpgradeEffect,
   type UpgradeId,
@@ -18,7 +19,7 @@ import { Card } from '@/components/card';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
-import { MECHANIC_UPGRADES } from './mechanic-model';
+import { mechanicsOfEra } from './mechanic-model';
 import { colors, radius, spacing, type } from '@/theme';
 
 type Mechanic = 'merge' | 'orbit' | 'pressure' | 'selfCopy';
@@ -29,15 +30,18 @@ interface CardProps<T extends Mechanic> {
   index: number;
 }
 
+/** Tras una fusión lograda, los toques se ignoran este tiempo (ms). */
+const MERGE_LOCK_MS = 500;
+
 /**
- * Una tarjeta por mecánica comprada, arriba de los generadores y en cualquier era: son acciones de
- * todo el universo. Sus contadores no se anuncian; el resultado de cada acción, una vez.
+ * Una tarjeta por mecánica comprada de la era elegida, arriba de los generadores. `startIndex` desfasa
+ * la cascada de entrada de las tarjetas. Sus contadores no se anuncian; el resultado de cada acción,
+ * una vez.
  */
-export function MechanicCards() {
-  const owned = useGameStore(
-    useShallow((s) => MECHANIC_UPGRADES.filter((id) => s.game.upgrades.includes(id))),
-  );
-  return owned.map((id, index) => {
+export function MechanicCards({ era, startIndex }: { era: EraId; startIndex: number }) {
+  const owned = useGameStore(useShallow((s) => mechanicsOfEra(s.game.upgrades, era)));
+  return owned.map((id, i) => {
+    const index = startIndex + i;
     const { effect } = UPGRADES[id];
     switch (effect.type) {
       case 'merge':
@@ -72,16 +76,24 @@ function Shell({
   id,
   index,
   squash,
+  glow,
   children,
 }: {
   id: UpgradeId;
   index: number;
   squash?: number;
+  /** Borde y brillo de `colors.number`; el brillo es estático, así que no mueve nada. */
+  glow?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
-    <Card index={index} squash={squash} borderColor={colors.amount}>
+    <Card
+      index={index}
+      squash={squash}
+      borderColor={glow ? colors.number : colors.amount}
+      style={glow ? styles.glow : undefined}
+    >
       <Text style={type.heading}>{t(`upgrade.${id}.name`)}</Text>
       {children}
     </Card>
@@ -123,12 +135,15 @@ function MergeCard({ id, effect, index }: CardProps<'merge'>) {
   const bonus = format(D(effect.bonus).mul(100));
   const missing = t('mechanic.merge.missing', { owned: v.owned, needed: v.needed });
 
+  const lastMerge = useRef(-Infinity);
   const onPress = () => {
+    if (Date.now() - lastMerge.current < MERGE_LOCK_MS) return;
     // Se mira el estado actual al tocar, no el del render.
     const before = mergeStatus(useGameStore.getState().game);
     const ok = before !== null && acted(useGameStore.getState().mergeGenerators);
     kick(ok);
     if (!ok) return feedback.buyFailed();
+    lastMerge.current = Date.now();
     feedback.mechanic();
     AccessibilityInfo.announceForAccessibility(
       t('mechanic.merge.done', {
@@ -177,7 +192,7 @@ function OrbitCard({ id, effect, index }: CardProps<'orbit'>) {
   });
 
   const onMove = (to: OrbitSide) => {
-    if (orbitStatus(useGameStore.getState().game)?.side === to) return;
+    // Todo toque que no mueve la órbita (el lado actual, o el otro durante la espera) es un fallo.
     const ok = acted(() => useGameStore.getState().moveOrbit(to));
     kick(ok);
     if (!ok) return feedback.buyFailed();
@@ -250,9 +265,10 @@ function PressureCard({ id, effect, index }: CardProps<'pressure'>) {
   };
 
   return (
-    <Shell id={id} index={index} squash={kicks.ok}>
+    <Shell id={id} index={index} squash={kicks.ok} glow={v.percent === 100}>
       <Text style={type.amount}>{t('mechanic.pressure.now', { value: v.percent })}</Text>
       <Meter fraction={v.percent / 100} />
+      {v.percent === 100 && <Text style={type.muted}>{t('mechanic.pressure.full')}</Text>}
       <Text style={type.muted}>
         {t('mechanic.pressure.hint', { value: format(D(effect.minFraction).mul(100)) })}
       </Text>
@@ -333,4 +349,5 @@ const styles = StyleSheet.create({
   sideOn: { backgroundColor: colors.accent, borderColor: colors.accentShadow },
   sideOff: { color: colors.textMuted },
   pressed: { opacity: 0.8 },
+  glow: { boxShadow: `0px 4px 0px ${colors.shadow}, 0px 0px 14px ${colors.number}` },
 });

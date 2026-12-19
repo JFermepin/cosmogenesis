@@ -771,6 +771,7 @@
       "hint": "Cuanto más llena, mucho más rinde. Se puede liberar desde el {{value}} %.",
       "action": "Liberar · +{{seconds}} s",
       "actionA11y": "Liberar la presión: adelanta {{seconds}} segundos de producción",
+      "full": "Llena · no sube con el juego cerrado",
       "low": "Falta presión",
       "lowA11y": "Liberar la presión: falta presión",
       "done": "Erupción: se adelantaron {{seconds}} segundos de producción."

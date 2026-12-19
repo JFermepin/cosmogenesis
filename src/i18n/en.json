@@ -771,6 +771,7 @@
       "hint": "The fuller it is, the more it pays by far. You can release it from {{value}}%.",
       "action": "Release · +{{seconds}} s",
       "actionA11y": "Release the pressure: brings {{seconds}} seconds of production forward",
+      "full": "Full · it doesn't build up while the game is closed",
       "low": "Not enough pressure",
       "lowA11y": "Release the pressure: not enough pressure",
       "done": "Eruption: {{seconds}} seconds of production brought forward."
