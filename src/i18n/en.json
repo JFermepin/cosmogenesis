@@ -765,7 +765,8 @@
     "unknownSummary": "You haven't got here yet.",
     "next": "For the next era: {{target}} {{resource}} ({{current}}/{{target}})",
     "pageA11y": "{{name}}, {{time}}. {{summary}}",
-    "dotA11y": "Go to {{name}}"
+    "dotA11y": "Go to {{name}}",
+    "dotA11yUnknown": "Go to the era at {{time}}"
   },
   "mechanic": {
     "merge": {

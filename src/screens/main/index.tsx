@@ -227,6 +227,7 @@ export function MainScreen() {
   // transiciones de era) y recién después aparece el prólogo.
   const bigBangDone = useGameStore((s) => s.game.bigBangDone);
   const sequence = useUiStore((s) => s.sequence);
+  const timelineOpen = useUiStore((s) => s.timelineOpen);
   // La primera vez de cada secuencia no se puede saltear; las vistas previas de desarrollo sí.
   const { skippable, markPreview } = useFirstViewLock(sequence, reduceMotion);
   const falling = useCrunchFall(bigBangDone, reduceMotion, sequence);
@@ -269,6 +270,7 @@ export function MainScreen() {
   return (
     <View
       ref={rootRef}
+      testID="main-root"
       collapsable={false}
       style={styles.root}
       // Captura todos los toques (no los consume) para saber cuándo fue el último.
@@ -301,12 +303,14 @@ export function MainScreen() {
               <CosmosZone />
             </View>
             <Animated.View
+              testID="main-chrome"
               style={[StyleSheet.absoluteFill, chromeStyle]}
               pointerEvents={sequence === null && !falling ? 'box-none' : 'none'}
+              // Con la línea de tiempo encima, TalkBack no debe llegar al HUD ni a la hoja.
               importantForAccessibility={
-                sequence === null && !falling ? 'auto' : 'no-hide-descendants'
+                sequence === null && !falling && !timelineOpen ? 'auto' : 'no-hide-descendants'
               }
-              accessibilityElementsHidden={sequence !== null || falling}
+              accessibilityElementsHidden={sequence !== null || falling || timelineOpen}
             >
               <Hud />
               {hudBottom !== null && (
@@ -326,7 +330,12 @@ export function MainScreen() {
         <SkipLayer graceMs={skipGraceMs(sequence, reduceMotion)} />
       )}
       {size.width > 0 && !prologue && (
-        <TutorialOverlay width={size.width} height={size.height} onSkip={skipTutorial} />
+        <TutorialOverlay
+          width={size.width}
+          height={size.height}
+          onSkip={skipTutorial}
+          hidden={timelineOpen}
+        />
       )}
       <FxLayer />
       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}

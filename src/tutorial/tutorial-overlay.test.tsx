@@ -55,4 +55,16 @@ describe('TutorialOverlay', () => {
     await act(async () => useTutorialStore.getState().setCelebrating(false));
     expect(screen.queryByTestId('tutorial-text')).toBeNull();
   });
+
+  it('stays mounted but is hidden from touches and screen readers while hidden', async () => {
+    const view = await render(<TutorialOverlay width={400} height={800} onSkip={jest.fn()} />);
+    const root = () => screen.getByTestId('tutorial-root', { includeHiddenElements: true });
+    expect(root().props.pointerEvents).toBe('box-none');
+    expect(root().props.accessibilityElementsHidden).toBe(false);
+    await view.rerender(<TutorialOverlay width={400} height={800} onSkip={jest.fn()} hidden />);
+    expect(root().props.pointerEvents).toBe('none');
+    expect(root().props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(root().props.accessibilityElementsHidden).toBe(true);
+    expect(screen.getByTestId('tutorial-text', { includeHiddenElements: true })).toBeTruthy();
+  });
 });

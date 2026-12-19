@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   FlatList,
@@ -15,7 +15,6 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { GameState } from '@/engine';
 import { EraDots } from '@/components/era-dots';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
@@ -33,7 +32,13 @@ const DASH_COUNT = 30;
 /** Opacidad del velo arriba y abajo (spec: más denso abajo). */
 const VEIL_TOP = 0.55;
 const VEIL_BOTTOM = 0.85;
-const VEIL = `linear-gradient(to bottom, rgba(7, 2, 15, ${VEIL_TOP}), rgba(7, 2, 15, ${VEIL_BOTTOM}))`;
+/**
+ * Capa base pareja (55 %) y, encima, un degradado que la lleva al 85 % abajo: 1 - (1 - 0,55)(1 - a) = 0,85
+ * da a = 2/3. Si el degradado no se dibujara, el velo queda parejo y sigue capturando los toques.
+ */
+const VEIL_BASE = `rgba(7, 2, 15, ${VEIL_TOP})`;
+const VEIL_EXTRA = (1 - VEIL_BOTTOM) / (1 - VEIL_TOP);
+const VEIL = `linear-gradient(to bottom, rgba(7, 2, 15, 0), rgba(7, 2, 15, ${1 - VEIL_EXTRA}))`;
 
 /** Una mitad de línea: sólida (`textMuted`) o punteada (`border`). */
 function Segment({
@@ -82,44 +87,33 @@ function Node({ page }: { page: TimelinePage }) {
   return <View style={[styles.node, styles.nodePast]} />;
 }
 
-interface GoalView {
-  text: string;
-  /** 0..1; null cuando la próxima era está bloqueada por una permanente (no hay barra). */
-  ratio: number | null;
-}
-
-/** Lo que la ficha de la era actual dice de la próxima; null en la última era. */
-function useGoalView(game: GameState): GoalView | null {
+/**
+ * Lo que la ficha de la era actual dice de la próxima; nada en la última era. Se suscribe al juego
+ * por su cuenta: es lo único de la capa que cambia con cada tick.
+ */
+function NextGoal() {
   const { t } = useTranslation();
   const format = useFormat();
+  const game = useGameStore((s) => s.game);
   const goal = nextEraGoal(game);
   if (goal === null) return null;
-  if (goal.lockedBy !== null) {
-    return {
-      text: t('nextEra.locked', { upgrade: t(`permanent.${goal.lockedBy}.name`) }),
-      ratio: null,
-    };
-  }
-  return {
-    text: t('timeline.next', {
-      target: format(goal.target, 'ceil'),
-      resource: t(`resource.${goal.resource}`),
-      current: format(goal.current, 'floor'),
-    }),
-    ratio: goal.current.div(goal.target).max(0).min(1).toNumber(),
-  };
-}
-
-function NextGoal({ goal }: { goal: GoalView }) {
+  const { lockedBy } = goal;
+  const locked = lockedBy !== null;
+  const text =
+    lockedBy !== null
+      ? t('nextEra.locked', { upgrade: t(`permanent.${lockedBy}.name`) })
+      : t('timeline.next', {
+          target: format(goal.target, 'ceil'),
+          resource: t(`resource.${goal.resource}`),
+          current: format(goal.current, 'floor'),
+        });
+  const ratio = goal.current.div(goal.target).max(0).min(1).toNumber();
   return (
     <View style={styles.goal}>
-      <Text style={type.muted}>{goal.text}</Text>
-      {goal.ratio !== null && (
+      <Text style={type.muted}>{text}</Text>
+      {!locked && (
         <View style={styles.track}>
-          <View
-            testID="timeline-progress"
-            style={[styles.fill, { width: `${goal.ratio * 100}%` }]}
-          />
+          <View testID="timeline-progress" style={[styles.fill, { width: `${ratio * 100}%` }]} />
         </View>
       )}
     </View>
@@ -137,16 +131,14 @@ function pageTexts(t: TFunction, page: TimelinePage): { name: string; time: stri
   };
 }
 
-function Page({
+const Page = memo(function Page({
   page,
   width,
   last,
-  goal,
 }: {
   page: TimelinePage;
   width: number;
   last: boolean;
-  goal: GoalView | null;
 }) {
   const { t } = useTranslation();
   const first = page.key === 'bigBang';
@@ -156,36 +148,53 @@ function Page({
     : t('timeline.unknownSummary');
   const current = page.state === 'current';
   return (
-    <View
-      style={[styles.page, { width }]}
-      accessible
-      accessibilityLabel={
-        goal === null
-          ? t('timeline.pageA11y', { name, time, summary })
-          : `${t('timeline.pageA11y', { name, time, summary })} ${goal.text}`
-      }
-    >
-      <Text style={[type.muted, styles.when]}>{time}</Text>
-      <View style={styles.rail}>
-        {!first && <Segment side="left" pageKey={page.key} dashed={page.state === 'future'} />}
-        {!last && <Segment side="right" pageKey={page.key} dashed={page.state !== 'past'} />}
-        <Node page={page} />
-      </View>
-      <Text
-        style={[type.heading, styles.name, !page.discovered && { color: colors.textMuted }]}
-        numberOfLines={2}
+    <View style={[styles.page, { width }]}>
+      {/* Un solo elemento para lectores de pantalla; la barra de progreso queda aparte, abajo. */}
+      <View
+        accessible
+        accessibilityLabel={t('timeline.pageA11y', { name, time, summary })}
+        style={styles.group}
       >
-        {name}
-      </Text>
+        <Text style={[type.muted, styles.when]}>{time}</Text>
+        <View style={styles.rail}>
+          {!first && <Segment side="left" pageKey={page.key} dashed={page.state === 'future'} />}
+          {!last && <Segment side="right" pageKey={page.key} dashed={page.state !== 'past'} />}
+          <Node page={page} />
+        </View>
+        <Text
+          style={[type.heading, styles.name, !page.discovered && { color: colors.textMuted }]}
+          numberOfLines={2}
+        >
+          {name}
+        </Text>
+      </View>
       <View
         testID={`timeline-card-${page.key}`}
         style={[styles.card, { borderColor: current ? colors.accent : colors.border }]}
       >
-        <Text style={type.muted}>{summary}</Text>
-        {current && goal !== null && <NextGoal goal={goal} />}
+        {/* La etiqueta de arriba ya lo dice. */}
+        <Text style={type.muted} importantForAccessibility="no" accessibilityElementsHidden>
+          {summary}
+        </Text>
+        {current && <NextGoal />}
       </View>
     </View>
   );
+});
+
+/** Clave de página para la lista. */
+const keyOf = (page: TimelinePage) => page.key;
+
+/**
+ * Las páginas, estables mientras no cambien las eras abiertas ni la más lejana alcanzada (lo único que
+ * lee `timelinePages`): `game` cambia en cada tick y no se selecciona acá. Mismo truco que el título.
+ */
+function usePages(): TimelinePage[] {
+  const key = useGameStore(
+    (s) => `${s.game.unlocked.eras.join(',')}|${s.game.prestige.furthestEra}`,
+  );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => timelinePages(useGameStore.getState().game), [key]);
 }
 
 /** Contenido de la capa: solo existe mientras está abierta, así `initialScrollIndex` es siempre la era actual de ese momento. */
@@ -194,9 +203,7 @@ function TimelineContent() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const game = useGameStore((s) => s.game);
-  const pages = useMemo(() => timelinePages(game), [game]);
-  const goal = useGoalView(game);
+  const pages = usePages();
   const currentIndex = pages.findIndex((p) => p.state === 'current');
   const listRef = useRef<FlatList<TimelinePage>>(null);
   const [visible, setVisible] = useState(currentIndex);
@@ -210,21 +217,42 @@ function TimelineContent() {
   );
   const onScrollEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      setVisible(Math.round(event.nativeEvent.contentOffset.x / width));
+      const index = Math.round(event.nativeEvent.contentOffset.x / width);
+      setVisible(Math.min(Math.max(index, 0), pages.length - 1));
     },
-    [width],
+    [width, pages.length],
   );
   const dotLabel = useCallback(
-    (page: TimelinePage) => t('timeline.dotA11y', { name: pageTexts(t, page).name }),
+    (page: TimelinePage) => {
+      const { name, time } = pageTexts(t, page);
+      return page.discovered
+        ? t('timeline.dotA11y', { name })
+        : t('timeline.dotA11yUnknown', { time });
+    },
     [t],
   );
 
+  const getItemLayout = useCallback(
+    (_: unknown, index: number) => ({ length: width, offset: width * index, index }),
+    [width],
+  );
+  const renderItem = useCallback(
+    ({ item, index }: { item: TimelinePage; index: number }) => (
+      <Page page={item} width={width} last={index === pages.length - 1} />
+    ),
+    [width, pages.length],
+  );
+
   return (
-    <View style={styles.root}>
+    <View testID="timeline-root" collapsable={false} accessibilityViewIsModal style={styles.root}>
       {/* Velo: oscurece el cosmos (más denso abajo) y captura todos los toques. */}
       <View
         testID="timeline-veil"
-        style={[StyleSheet.absoluteFill, { experimental_backgroundImage: VEIL }]}
+        collapsable={false}
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: VEIL_BASE, experimental_backgroundImage: VEIL },
+        ]}
       />
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
         <Pressable
@@ -239,16 +267,14 @@ function TimelineContent() {
       <FlatList
         ref={listRef}
         data={pages}
-        keyExtractor={(page) => page.key}
+        keyExtractor={keyOf}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         initialScrollIndex={currentIndex}
-        getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+        getItemLayout={getItemLayout}
         onMomentumScrollEnd={onScrollEnd}
-        renderItem={({ item, index }) => (
-          <Page page={item} width={width} last={index === pages.length - 1} goal={goal} />
-        )}
+        renderItem={renderItem}
         style={styles.list}
       />
       <View style={[styles.dots, { paddingBottom: insets.bottom + spacing.lg }]}>
@@ -307,7 +333,8 @@ const styles = StyleSheet.create({
   backText: { color: colors.textMuted },
   pressed: { opacity: 0.6 },
   list: { flex: 1 },
-  page: { paddingTop: spacing.xl, alignItems: 'center' },
+  page: { paddingTop: spacing.xl },
+  group: { alignItems: 'center' },
   when: { textAlign: 'center', paddingHorizontal: spacing.lg },
   rail: { width: '100%', height: NODE_CURRENT, justifyContent: 'center', alignItems: 'center' },
   segment: { position: 'absolute', top: (NODE_CURRENT - LINE) / 2, height: LINE, width: '50%' },

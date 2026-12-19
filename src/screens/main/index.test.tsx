@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { makeState } from '@/engine/testing';
 import { resetGameStore } from '@/store/game-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
@@ -34,7 +34,10 @@ jest.mock('@/visuals/cosmos-canvas', () => ({ CosmosCanvas: () => null }));
 jest.mock('@/visuals/crt-overlay', () => ({ CrtOverlay: () => null }));
 jest.mock('@/visuals/fx/fx-layer', () => ({ FxLayer: () => null }));
 jest.mock('@/visuals/fx/skip-layer', () => ({ SkipLayer: () => null, skipGraceMs: () => 0 }));
-jest.mock('@/tutorial/tutorial-overlay', () => ({ TutorialOverlay: () => null }));
+const mockTutorial = jest.fn((_props: { hidden?: boolean }) => null);
+jest.mock('@/tutorial/tutorial-overlay', () => ({
+  TutorialOverlay: (props: { hidden?: boolean }) => mockTutorial(props),
+}));
 jest.mock('@/tutorial/use-tutorial', () => ({ useTutorial: () => ({ skip: jest.fn() }) }));
 
 jest.setTimeout(30_000);
@@ -50,9 +53,19 @@ describe('MainScreen', () => {
     setLanguage('es');
     mockPathname = '/';
     await render(<MainScreen />);
+    await fireEvent(screen.getByTestId('main-root'), 'layout', {
+      nativeEvent: { layout: { width: 400, height: 800 } },
+    });
+    expect(mockTutorial.mock.lastCall?.[0].hidden).toBe(false);
     expect(screen.queryByText(es.timeline.back)).toBeNull();
+    const chrome = () => screen.getByTestId('main-chrome', { includeHiddenElements: true });
+    expect(chrome().props.importantForAccessibility).toBe('auto');
     await act(async () => useUiStore.getState().setTimelineOpen(true));
     expect(screen.getByText(es.timeline.back)).toBeTruthy();
+    // El HUD y la hoja quedan fuera del alcance de TalkBack y el tutorial se esconde.
+    expect(chrome().props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(chrome().props.accessibilityElementsHidden).toBe(true);
+    expect(mockTutorial.mock.lastCall?.[0].hidden).toBe(true);
     await act(async () => useUiStore.getState().setSequence('galaxy'));
     expect(useUiStore.getState().timelineOpen).toBe(false);
     expect(screen.queryByText(es.timeline.back)).toBeNull();

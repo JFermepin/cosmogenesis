@@ -5,6 +5,7 @@ import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore } from '@/store/game-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
+import { useReducedMotion } from 'react-native-reanimated';
 import { colors } from '@/theme';
 import { timelinePages } from './timeline-model';
 import { TimelineOverlay } from './timeline-overlay';
@@ -31,6 +32,7 @@ function stateAt(era: EraId): GameState {
 beforeAll(() => setLanguage('es'));
 beforeEach(() => {
   mockPathname = '/';
+  jest.mocked(useReducedMotion).mockReturnValue(false);
   resetUiStore();
   resetGameStore(stateAt('solar'));
 });
@@ -56,7 +58,7 @@ describe('TimelineOverlay', () => {
     expect(props.initialScrollIndex).toBe(index);
     expect(props.pagingEnabled).toBe(true);
     expect(screen.getByText(es.era.solar.name)).toBeTruthy();
-    expect(screen.getByText(es.timeline.solar.summary)).toBeTruthy();
+    expect(screen.getByText(es.timeline.solar.summary, HIDDEN)).toBeTruthy();
     const card = StyleSheet.flatten(screen.getByTestId('timeline-card-solar').props.style as never);
     expect(card.borderColor).toBe(colors.accent);
     expect(screen.getByText(es.era.solar.time)).toBeTruthy();
@@ -66,9 +68,9 @@ describe('TimelineOverlay', () => {
     await render(<TimelineOverlay />);
     await open();
     expect(screen.getAllByText(es.timeline.unknownName).length).toBe(2);
-    expect(screen.getAllByText(es.timeline.unknownSummary).length).toBe(2);
+    expect(screen.getAllByText(es.timeline.unknownSummary, HIDDEN).length).toBe(2);
     expect(screen.queryByText(es.era.planet.name)).toBeNull();
-    expect(screen.queryByText(es.timeline.planet.summary)).toBeNull();
+    expect(screen.queryByText(es.timeline.planet.summary, HIDDEN)).toBeNull();
     expect(screen.getByText(es.era.planet.time)).toBeTruthy();
     expect(screen.getByText(es.era.livingEarth.time)).toBeTruthy();
   });
@@ -120,12 +122,70 @@ describe('TimelineOverlay', () => {
     const scrollToIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation();
     await render(<TimelineOverlay />);
     await open();
+    const quantum = () =>
+      screen.getByLabelText(es.timeline.dotA11y.replace('{{name}}', es.era.quantum.name));
+    const solar = () =>
+      screen.getByLabelText(es.timeline.dotA11y.replace('{{name}}', es.era.solar.name));
+    expect(solar().props.accessibilityState.selected).toBe(true);
+    expect(quantum().props.accessibilityState.selected).toBe(false);
+    await fireEvent.press(quantum());
+    expect(scrollToIndex).toHaveBeenCalledWith({ index: 1, animated: true });
+    expect(quantum().props.accessibilityState.selected).toBe(true);
+    expect(solar().props.accessibilityState.selected).toBe(false);
+    scrollToIndex.mockRestore();
+  });
+
+  it('jumps without animating under reduced motion', async () => {
+    jest.mocked(useReducedMotion).mockReturnValue(true);
+    const scrollToIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation();
+    await render(<TimelineOverlay />);
+    await open();
     await fireEvent.press(
       screen.getByLabelText(es.timeline.dotA11y.replace('{{name}}', es.era.quantum.name)),
     );
-    expect(scrollToIndex).toHaveBeenCalledWith({ index: 1, animated: true });
+    expect(scrollToIndex).toHaveBeenCalledWith({ index: 1, animated: false });
     scrollToIndex.mockRestore();
-    expect(screen.getByTestId('era-dot-solar', HIDDEN)).toBeTruthy();
+  });
+
+  it('undiscovered dots say the time instead of repeating the mystery name', async () => {
+    await render(<TimelineOverlay />);
+    await open();
+    expect(
+      screen.getByLabelText(es.timeline.dotA11yUnknown.replace('{{time}}', es.era.planet.time)),
+    ).toBeTruthy();
+    expect(
+      screen.queryByLabelText(es.timeline.dotA11y.replace('{{name}}', es.timeline.unknownName)),
+    ).toBeNull();
+  });
+
+  it('only the current page carries the next goal, and the layer is modal', async () => {
+    await render(<TimelineOverlay />);
+    await open();
+    const label = (era: 'quantum' | 'solar') =>
+      es.timeline.pageA11y
+        .replace('{{name}}', es.era[era].name)
+        .replace('{{time}}', es.era[era].time)
+        .replace('{{summary}}', es.timeline[era].summary);
+    expect(screen.getByLabelText(label('solar'))).toBeTruthy();
+    expect(screen.getByText(es.timeline.next.split('{{')[0], { exact: false })).toBeTruthy();
+    expect(screen.getByTestId('timeline-root').props.accessibilityViewIsModal).toBe(true);
+    expect(screen.getByTestId('timeline-veil').props.collapsable).toBe(false);
+  });
+
+  it('a game tick without era changes does not rebuild the list', async () => {
+    const renders = jest.spyOn(FlatList.prototype, 'render');
+    await render(<TimelineOverlay />);
+    await open();
+    const before = renders.mock.calls.length;
+    const game = stateAt('solar');
+    await act(async () =>
+      resetGameStore({ ...game, resources: { ...game.resources, energy: D(5) } }),
+    );
+    expect(renders.mock.calls.length).toBe(before);
+    // Una era nueva sí lo reconstruye.
+    await act(async () => resetGameStore(stateAt('planet')));
+    expect(renders.mock.calls.length).toBeGreaterThan(before);
+    renders.mockRestore();
   });
 
   it('back button closes', async () => {
@@ -138,7 +198,9 @@ describe('TimelineOverlay', () => {
     expect(screen.queryByText(es.timeline.back)).toBeNull();
   });
 
-  it('Android back closes it before the sheet', async () => {
+  // Ojo: esto solo prueba que el atrás cierra la capa y consume el evento; que gane sobre el de la hoja
+  // depende del orden de registro de Android (el último registrado va primero) y no se puede probar acá.
+  it('Android back closes the layer and consumes the event', async () => {
     const spy = jest.spyOn(BackHandler, 'addEventListener');
     await render(<TimelineOverlay />);
     expect(spy).not.toHaveBeenCalled();

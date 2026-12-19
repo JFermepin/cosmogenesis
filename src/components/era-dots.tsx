@@ -68,18 +68,14 @@ export function EraDots({
         return (
           <Pressable
             key={page.key}
+            testID={`era-dot-hit-${page.key}`}
             accessibilityRole="button"
             accessibilityLabel={labelFor?.(page)}
             accessibilityState={{ selected: marked }}
-            hitSlop={HIT_SLOP}
             onPress={() => onSelect(index)}
             style={styles.hit}
           >
-            <View
-              testID={`era-dot-${page.key}`}
-              accessibilityState={{ selected: marked }}
-              style={dotStyle(page, marked)}
-            />
+            <View testID={`era-dot-${page.key}`} style={dotStyle(page, marked)} />
           </Pressable>
         );
       })}
@@ -87,11 +83,17 @@ export function EraDots({
   );
 }
 
-/** Con 8 puntitos no entran 48 dp de ancho cada uno: se completa el alto y el ancho que da el espacio entre ellos. */
-const HIT_SLOP = { top: 18, bottom: 18, left: 6, right: 6 } as const;
+/** Área táctil real de cada puntito (no `hitSlop`: TalkBack enfoca la caja de la vista). Con 8 puntitos no entran 48 dp de ancho. */
+const HIT_HEIGHT = 48;
+const HIT_WIDTH = 24;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  interactiveRow: { gap: 12 },
-  hit: { alignItems: 'center', justifyContent: 'center' },
+  interactiveRow: { gap: 0 },
+  hit: {
+    width: HIT_WIDTH,
+    height: HIT_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
