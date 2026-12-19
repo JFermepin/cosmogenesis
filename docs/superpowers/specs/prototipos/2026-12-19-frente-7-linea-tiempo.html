@@ -1,0 +1,74 @@
+<style>
+  .row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+  .phone{width:290px;height:580px;border-radius:24px;border:3px solid #444;position:relative;overflow:hidden;font-family:monospace;color:#fff;flex:none;
+    background:radial-gradient(ellipse at 70% 30%,#6b3a2a 0,#3a1a3a 30%,#140a2e 65%,#07020f 100%)}
+  .stars{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 120px 80px,#fff,transparent),radial-gradient(2px 2px at 220px 150px,#ffd9a0,transparent),radial-gradient(1px 1px at 60px 210px,#fff,transparent),radial-gradient(1px 1px at 250px 300px,#fff,transparent),radial-gradient(1px 1px at 160px 420px,#fff,transparent),radial-gradient(2px 2px at 40px 500px,#cfe,transparent);opacity:.8}
+  .sun{position:absolute;right:-40px;top:70px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,#fff3c0 0,#ffb347 35%,#ff6a3a66 60%,transparent 72%)}
+  .veil{position:absolute;inset:0;background:linear-gradient(#07020f00 40%,#07020fcc 100%)}
+  .top{position:absolute;top:0;left:0;right:0;padding:22px 12px 6px;display:flex;justify-content:space-between;align-items:center;z-index:3}
+  .ol{text-shadow:2px 2px 0 #07020f,-1px -1px 0 #07020f,1px -1px 0 #07020f,-1px 1px 0 #07020f}
+  .top .t{font-size:18px}.x{font-size:16px;color:#b79ad6}
+  .mini{position:absolute;top:56px;left:0;right:0;display:flex;justify-content:center;gap:7px;z-index:3}
+  .mini span{width:7px;height:7px;border-radius:50%;background:#7a3ea0;box-shadow:0 0 0 2px #07020f;cursor:pointer}
+  .mini .past{background:#b79ad6}.mini .now{background:#ff4f9a}.mini .sel{outline:2px solid #fff;outline-offset:2px}
+  .scroller{position:absolute;top:80px;left:0;right:0;bottom:0;overflow-x:auto;scroll-snap-type:x mandatory;display:flex;scrollbar-width:none;z-index:2}
+  .page{flex:none;width:290px;scroll-snap-align:center;position:relative}
+  .rail{position:absolute;top:150px;left:0;right:0;height:3px;background:#b79ad6}
+  .rail.fut{background:repeating-linear-gradient(90deg,#7a3ea0 0 8px,transparent 8px 14px)}
+  .rail.half{background:linear-gradient(90deg,#b79ad6 50%,#7a3ea0 50%)}
+  .node{position:absolute;top:132px;left:50%;transform:translateX(-50%);width:36px;height:36px;border-radius:50%;background:#b79ad6;box-shadow:0 0 0 3px #07020f;display:flex;align-items:center;justify-content:center;font-size:18px;color:#07020f}
+  .node.now{background:#ff4f9a;box-shadow:0 0 0 3px #07020f,0 0 18px #ff4f9a;width:44px;height:44px;top:128px;color:#fff}
+  .node.fut{background:#2a1248;border:2px dashed #7a3ea0;color:#b79ad6}
+  .node.bb{background:#fff;box-shadow:0 0 0 3px #07020f,0 0 20px #fff}
+  .when{position:absolute;top:90px;left:0;right:0;text-align:center;font-size:11px;color:#b79ad6}
+  .nm{position:absolute;top:186px;left:12px;right:12px;text-align:center;font-size:20px}
+  .card{position:absolute;top:236px;left:14px;right:14px;background:#1c0b33e6;border:2px solid #7a3ea0;border-radius:7px;padding:10px;font-size:11px;color:#b79ad6;box-shadow:0 4px #07020f;line-height:16px}
+  .card.now{border-color:#ff4f9a}.card b{color:#ffd23f;font-weight:normal}
+  .bar{height:6px;background:#2a1248;border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;width:24%;background:#ff4f9a}
+  .hint{position:absolute;bottom:16px;left:0;right:0;text-align:center;font-size:10px;color:#b79ad6}
+  .notes{max-width:340px;font-size:14px;line-height:1.5}
+</style>
+<h2>Línea de tiempo B: cinta deslizable sobre el cosmos de la era</h2>
+<p class="subtitle">Deslizá de costado dentro del teléfono (o tocá los puntitos de arriba). Abre centrada en la era actual. Las futuras: "?" con su fecha.</p>
+<div class="row">
+<div class="phone">
+  <div class="stars"></div><div class="sun"></div><div class="veil"></div>
+  <div class="top"><span class="t ol">Línea de tiempo</span><span class="x">✕</span></div>
+  <div class="mini" id="mini"></div>
+  <div class="scroller" id="sc">
+    <div class="page"><div class="rail half" style="left:50%;right:0"></div><div class="when">0 s</div><div class="node bb">✦</div><div class="nm ol">Big Bang</div>
+      <div class="card">Todo lo que existe cabe en un punto. Tocaste y empezó el universo.</div></div>
+    <div class="page"><div class="rail"></div><div class="when">una millonésima de segundo</div><div class="node"></div><div class="nm ol">Era cuántica</div>
+      <div class="card">Energía pura que se condensa en quarks y hadrones.<br><br>Recurso principal: <b>energía</b></div></div>
+    <div class="page"><div class="rail"></div><div class="when">3 minutos</div><div class="node"></div><div class="nm ol">Nucleosíntesis</div>
+      <div class="card">Se forman los primeros núcleos: hidrógeno y helio.</div></div>
+    <div class="page"><div class="rail"></div><div class="when">100 millones de años</div><div class="node"></div><div class="nm ol">Era estelar</div>
+      <div class="card">El gas colapsa y se encienden las primeras estrellas.</div></div>
+    <div class="page"><div class="rail"></div><div class="when">400 millones de años</div><div class="node"></div><div class="nm ol">Era galáctica</div>
+      <div class="card">Las estrellas se agrupan en galaxias que chocan y se fusionan.</div></div>
+    <div class="page" id="now"><div class="rail half"></div><div class="when">9.230 millones de años</div><div class="node now">●</div><div class="nm ol">Era solar</div>
+      <div class="card now">Nace el Sol y el polvo se junta en planetas.<br><br>Para la próxima era: <b>50 protoplanetas</b> (12/50)<div class="bar"><i></i></div></div></div>
+    <div class="page"><div class="rail fut"></div><div class="when">9.260 millones de años</div><div class="node fut">?</div><div class="nm ol" style="color:#b79ad6">? ? ?</div>
+      <div class="card">Todavía no llegaste acá.</div></div>
+    <div class="page"><div class="rail fut" style="right:50%"></div><div class="when">9.400 millones de años</div><div class="node fut">?</div><div class="nm ol" style="color:#b79ad6">? ? ?</div>
+      <div class="card">Todavía no llegaste acá.</div></div>
+  </div>
+  <div class="hint">◂ deslizá ▸</div>
+</div>
+<div class="notes">
+  <p><b>Fondo:</b> la pantalla se abre encima del juego y deja ver el cosmos de la era actual, que sigue animándose detrás de un velo oscuro. En la maqueta lo imito con un Sol; en el juego es la escena de verdad, así que cada era tiene su fondo sin dibujar nada nuevo.</p>
+  <p><b>Cinta:</b> una era por página, se desliza y se ancla en cada una. La línea es sólida hasta la era actual y punteada después. Arriba, los mismos 7 puntitos del título (más el Big Bang), que también sirven para saltar.</p>
+  <p><b>Ficha:</b> una frase por era (texto nuevo). La actual suma cuánto falta para la próxima. Las futuras: "? ? ?", su fecha y "Todavía no llegaste acá".</p>
+  <p><b>Al final</b> (frente 6) se puede sumar la página "Hoy · 13.800 millones de años", con el final.</p>
+</div>
+</div>
+<script>
+(function(){
+  const sc=document.getElementById('sc'),mini=document.getElementById('mini');
+  const kinds=['past','past','past','past','past','now','','',];
+  kinds.forEach((k,i)=>{const s=document.createElement('span');if(k)s.className=k;s.onclick=()=>sc.scrollTo({left:i*290,behavior:'smooth'});mini.appendChild(s);});
+  function mark(){const i=Math.round(sc.scrollLeft/290);[...mini.children].forEach((s,j)=>s.classList.toggle('sel',j===i));}
+  sc.addEventListener('scroll',mark);
+  setTimeout(()=>{sc.scrollLeft=5*290;mark();},50);
+})();
+</script>

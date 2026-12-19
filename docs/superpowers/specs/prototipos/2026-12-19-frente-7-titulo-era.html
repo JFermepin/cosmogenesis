@@ -1,0 +1,89 @@
+<style>
+  .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+  .phone{width:250px;height:520px;border-radius:22px;border:3px solid #444;position:relative;overflow:hidden;
+    background:radial-gradient(circle at 55% 38%,#4a2a80 0,#1a0d3a 50%,#0a0824 100%);font-family:monospace;color:#fff;flex:none}
+  .q{background:radial-gradient(circle at 50% 28%,#e6dcff 0,#9a7ae0 28%,#3a2070 68%,#140a2e 100%)}
+  .hud{position:absolute;top:0;left:0;right:0;padding:22px 10px 6px}
+  .gear{position:absolute;right:10px;top:24px;font-size:16px}
+  .ol{text-shadow:2px 2px 0 #07020f,-1px -1px 0 #07020f,1px -1px 0 #07020f,-1px 1px 0 #07020f,1px 1px 0 #07020f}
+  .title{display:inline-block;border-left:4px solid #ff4f9a;padding-left:8px}
+  .name{font-size:23px}.chev{color:#ff4f9a}
+  .years{font-size:11px;color:#fff;text-shadow:1px 1px 0 #07020f,-1px -1px 0 #07020f}
+  .dots{display:flex;gap:5px;align-items:center;margin-top:5px}
+  .dots span{width:7px;height:7px;border-radius:50%;background:#7a3ea0;box-shadow:0 0 0 2px #07020f}
+  .dots .past{background:#b79ad6}
+  .dots .now{width:10px;height:10px;background:#ff4f9a}
+  .hero{font-size:26px;color:#ffd23f;text-shadow:2px 2px #07020f;margin-top:8px}
+  .heroline{font-size:10px;color:#b79ad6}.heroline b{color:#ffd23f;font-weight:normal}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#1c0b33e0;border-top:2px solid #7a3ea0;border-radius:12px 12px 0 0}
+  .handle{width:40px;height:5px;border-radius:3px;background:#7a3ea0;margin:8px auto}
+  .tabs{display:flex;gap:4px;padding:0 8px;font-size:9px;color:#b79ad6;text-align:center}
+  .tabs div{flex:1;padding:4px 0;border-radius:6px}.tabs .on{background:#2a1248;color:#ffd23f}
+  .eras{display:flex;gap:5px;padding:7px 8px 0;font-size:9px;white-space:nowrap;overflow:hidden}
+  .eras span{border:2px solid #7a3ea0;border-radius:14px;padding:1px 7px;color:#b79ad6}.eras .on{background:#ff4f9a;color:#fff;border-color:#ff4f9a}
+  .card{margin:7px 8px 0;background:#1c0b33e6;border:2px solid #7a3ea0;border-radius:7px;padding:6px;font-size:10px;box-shadow:0 4px #07020f}
+  .strip{position:absolute;left:0;right:0;display:flex;gap:5px;padding:0 8px;white-space:nowrap;overflow:hidden}
+  .chip{flex:none;background:#2a1248;border:2px solid #7a3ea0;border-radius:7px;padding:2px 6px;font-size:9px;color:#b79ad6;box-shadow:0 3px #07020f}
+  .chip b{color:#ffd23f;font-weight:normal;font-size:12px}
+  .fold{position:absolute;left:8px;background:#2a1248;border:2px solid #7a3ea0;border-radius:7px;padding:1px 8px;font-size:9px;color:#b79ad6;box-shadow:0 3px #07020f}
+  .cap{font-size:12px;max-width:250px;margin:4px 0}
+  h3{margin:10px 0 2px}
+</style>
+<h2>Título T3 + T4 y tira desplegable sobre la hoja</h2>
+<p class="subtitle">Título: letra más grande con contorno, línea rosa al costado, años y debajo los 7 puntitos (pasadas en lila claro, actual en rosa, futuras apagadas). Tira: las mismas fichas de hoy, pero flotando arriba de la hoja, con una ficha "▾" para plegarla.</p>
+
+<div class="row">
+  <div>
+    <div class="phone q">
+      <div class="hud">
+        <div class="title"><div class="name ol">Era cuántica <span class="chev">▸</span></div>
+          <div class="years">una millonésima de segundo</div>
+          <div class="dots"><span class="now"></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+        <div class="hero">8,4 k</div><div class="heroline">energía <b>+120/s</b></div>
+      </div>
+      <div class="gear">⚙</div>
+      <div class="fold" style="bottom:120px">▾ recursos</div>
+      <div class="strip" style="bottom:92px"><span class="chip">Quarks <b>310</b> +4/s</span><span class="chip">Hadrones <b>12</b> +0,2/s</span></div>
+      <div class="sheet" style="height:84px"><div class="handle"></div><div class="tabs"><div class="on">Generar</div><div>Mejoras</div><div>Constantes</div><div>Diario</div></div></div>
+    </div>
+    <h3>① Cuántica, hoja baja, tira abierta</h3>
+    <p class="cap">El fondo más claro: el contorno sostiene el nombre. Con la hoja baja la tira sigue a la vista.</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="hud">
+        <div class="title"><div class="name ol">Era solar <span class="chev">▸</span></div>
+          <div class="years">9.231 millones de años</div>
+          <div class="dots"><span class="past"></span><span class="past"></span><span class="past"></span><span class="past"></span><span class="now"></span><span></span><span></span></div></div>
+        <div class="hero">1,24 M</div><div class="heroline">polvo <b>+3,1 k/s</b></div>
+      </div>
+      <div class="gear">⚙</div>
+      <div class="fold" style="bottom:286px">▾ recursos</div>
+      <div class="strip" style="bottom:258px"><span class="chip">Planetesimales <b>842</b> +12/s</span><span class="chip">Hielo <b>5,1 k</b> +40/s</span><span class="chip">Protopl… </span></div>
+      <div class="sheet" style="height:250px"><div class="handle"></div><div class="tabs"><div class="on">Generar</div><div>Mejoras</div><div>Constantes</div><div>Diario</div></div>
+        <div class="eras"><span>Estelar</span><span>Galáctica</span><span class="on">Solar</span></div>
+        <div class="card"><b>Órbita de Júpiter</b><br>Mover al otro lado</div>
+        <div class="card">Disco de polvo ×14 · Comprar</div></div>
+    </div>
+    <h3>② Solar, hoja media</h3>
+    <p class="cap">La tira viaja con el borde de la hoja. Si no entra, se desliza como hoy (y se arregla que quede corrida). Ya no está mezclada con los chips de era.</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="hud">
+        <div class="title"><div class="name ol">Era solar <span class="chev">▸</span></div>
+          <div class="years">9.231 millones de años</div>
+          <div class="dots"><span class="past"></span><span class="past"></span><span class="past"></span><span class="past"></span><span class="now"></span><span></span><span></span></div></div>
+        <div class="hero">1,24 M</div><div class="heroline">polvo <b>+3,1 k/s</b></div>
+      </div>
+      <div class="gear">⚙</div>
+      <div class="fold" style="bottom:92px">▴ 4 recursos</div>
+      <div class="sheet" style="height:84px"><div class="handle"></div><div class="tabs"><div class="on">Generar</div><div>Mejoras</div><div>Constantes</div><div>Diario</div></div></div>
+    </div>
+    <h3>③ Plegada</h3>
+    <p class="cap">Queda solo la ficha "▴ 4 recursos". Se recuerda plegada o abierta entre sesiones.</p>
+  </div>
+</div>
+<p class="subtitle" style="margin-top:16px">Duda abierta: ¿la tira muestra los recursos de la era <b>elegida</b> en los chips (como hoy) o siempre los de la era <b>actual</b>? Propongo la elegida: si mirás la Galáctica, ves sus recursos.</p>

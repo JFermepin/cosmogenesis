@@ -1,0 +1,67 @@
+<style>
+  .row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+  .phone{width:290px;height:600px;border-radius:24px;border:3px solid #444;position:relative;overflow:auto;font-family:monospace;color:#fff;flex:none;background:#0a0824;scrollbar-width:none}
+  .in{padding:22px 14px 20px}
+  .hd{font-size:18px;text-shadow:2px 2px #07020f;margin-bottom:6px}
+  .sec{font-size:15px;text-shadow:2px 2px #07020f;margin:16px 0 6px}
+  .lbl{font-size:10px;color:#b79ad6;letter-spacing:1px;margin:20px 0 4px;border-top:2px solid #2a1248;padding-top:10px}
+  .chips{display:flex;gap:5px;flex-wrap:wrap}.chips span{border:2px solid #7a3ea0;border-radius:14px;padding:2px 9px;font-size:11px;color:#b79ad6}.chips .on{background:#ff4f9a;border-color:#ff4f9a;color:#fff}
+  .tg{display:flex;justify-content:space-between;align-items:center;font-size:12px;min-height:30px}
+  .sw{width:30px;height:16px;border-radius:8px;background:#ff4f9a;position:relative}.sw::after{content:'';position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+  .hint{font-size:10px;color:#b79ad6;margin-top:5px}
+  .fold{border:2px solid #7a3ea0;border-radius:7px;margin-top:8px;background:#1c0b33}
+  .fold>.h{display:flex;justify-content:space-between;padding:9px 10px;font-size:12px;cursor:pointer}
+  .fold>.h small{color:#b79ad6;font-size:9px}
+  .fold>.b{display:none;padding:0 10px 10px}.fold.open>.b{display:block}
+  .tag{font-size:8px;border-radius:4px;padding:1px 4px;margin-left:5px;vertical-align:middle}
+  .dev{background:#3fe0d0;color:#07020f}.perf{background:#ffd23f;color:#07020f}
+  .sub{font-size:9px;color:#b79ad6;margin:8px 0 4px}
+  .btns{display:flex;flex-wrap:wrap;gap:5px}.btns span{border:2px solid #ff4f9a;border-radius:6px;padding:3px 7px;font-size:10px;color:#ff4f9a}
+  .danger{border-color:#eb6263!important;color:#eb6263!important}
+  .notes{max-width:340px;font-size:14px;line-height:1.5}
+  /* constantes bloqueada */
+  .mini{width:290px;font-family:monospace;color:#fff;background:#1c0b33;border:3px solid #444;border-radius:16px;padding:10px;margin-top:6px}
+  .tabs{display:flex;gap:5px;font-size:10px;color:#b79ad6;text-align:center}.tabs div{flex:1;padding:4px 0;border-radius:6px}.tabs .on{background:#2a1248;color:#ffd23f}
+  .lk{opacity:.55}
+  .lockcard{margin-top:10px;border:2px dashed #7a3ea0;border-radius:7px;padding:14px;text-align:center;font-size:11px;color:#b79ad6}
+  .lockcard b{color:#ffd23f;font-weight:normal}
+</style>
+<h2>Ajustes ordenado · y Constantes bloqueada</h2>
+<p class="subtitle">Tocá las secciones plegables. Lo marcado <span class="tag dev">DEV</span> solo existe en Expo Go (<code>__DEV__</code>); lo marcado <span class="tag perf">PERF</span>, solo en la build perf.</p>
+<div class="row">
+<div class="phone"><div class="in">
+  <div class="hd">Ajustes</div>
+  <div class="sec">Idioma</div><div class="chips"><span class="on">Español</span><span>English</span></div>
+  <div class="sec">Sonido y vibración</div>
+  <div class="tg">Efectos de sonido<span class="sw"></span></div><div class="tg">Música<span class="sw"></span></div><div class="tg">Vibración<span class="sw"></span></div><div class="tg">Sacudidas de pantalla<span class="sw"></span></div>
+  <div class="sec">Calidad gráfica</div><div class="chips"><span class="on">Automática</span><span>Alta</span><span>Media</span><span>Baja</span></div>
+  <div class="hint">En automática, el juego mide unos segundos al empezar y baja la calidad si va lento.</div>
+
+  <div class="lbl">HERRAMIENTAS</div>
+  <div class="fold open"><div class="h" onclick="this.parentNode.classList.toggle('open')">Medición <span class="tag perf">PERF</span><small>▾</small></div>
+    <div class="b"><div class="btns"><span>Prueba de rendimiento</span><span>Medir escenas</span></div></div></div>
+  <div class="fold"><div class="h" onclick="this.parentNode.classList.toggle('open')">Ver animaciones <span class="tag dev">DEV</span><small>▸ 30</small></div>
+    <div class="b">
+      <div class="sub">Transiciones</div><div class="btns"><span>Big Bang</span><span>Enfriamiento</span><span>Edades oscuras</span><span>La gran galaxia</span><span>Amanecer del Sol</span><span>Disco protoplanetario</span><span>Primeros mares</span><span>Big Crunch</span></div>
+      <div class="sub">Fenómenos</div><div class="btns"><span>Espuma</span><span>Fusión</span><span>Nube</span><span>Cuásar</span><span>Cometa</span><span>Meteorito</span><span>Tormenta</span><span>Varios</span></div>
+      <div class="sub">Mejoras</div><div class="btns"><span>Inflación…</span><span>Reionización…</span><span>Lente</span><span>…</span></div>
+      <div class="sub">Intro</div><div class="btns"><span>Prólogo</span><span>Retomar partida</span></div>
+    </div></div>
+  <div class="fold"><div class="h" onclick="this.parentNode.classList.toggle('open')">Partida <span class="tag dev">DEV</span><small>▸</small></div>
+    <div class="b"><div class="sub">Velocidad</div><div class="chips"><span class="on">×1</span><span>×10</span><span>×100</span></div>
+      <div class="sub">&nbsp;</div><div class="btns"><span>Reiniciar tutorial</span><span class="danger">Reiniciar progreso</span></div></div></div>
+  <div class="fold"><div class="h" onclick="this.parentNode.classList.toggle('open')">Diagnóstico <span class="tag dev">DEV</span><small>▸</small></div>
+    <div class="b"><div class="btns"><span>Enviar error de prueba (Sentry)</span></div></div></div>
+</div></div>
+
+<div class="notes">
+  <p><b>Arriba, lo del jugador</b>, sin cambios de contenido: idioma, sonido y vibración, calidad.</p>
+  <p><b>Abajo, "Herramientas"</b>, separado por una línea y en secciones plegables, cerradas por defecto. Cada una aparece solo donde existe: en la build perf solo se ve Medición; en Expo Go, Ver animaciones, Partida y Diagnóstico. En la build de Play no se ve nada de esto.</p>
+  <p><b>Ver animaciones</b> agrupado en Transiciones (en orden de las eras), Fenómenos, Mejoras e Intro, con botones chicos en vez de una columna de 30 botones grandes.</p>
+  <p><b>Reiniciar progreso</b> en rojo y con la confirmación de hoy.</p>
+  <h3 style="margin-top:18px">Constantes, bloqueada</h3>
+  <div class="mini"><div class="tabs"><div>Generar</div><div>Mejoras</div><div class="on lk">🔒 Constantes</div><div>Diario</div></div>
+    <div class="lockcard">🔒<br><br>Llegá a la <b>Era estelar</b> para ver las Singularidades y el Big Crunch.</div></div>
+  <p style="font-size:13px">La pestaña está desde el inicio, atenuada y con candado. Al tocarla muestra solo ese mensaje. Se abre al llegar a la Era estelar (cuando puede existir la primera estrella) y no se vuelve a cerrar después de un Big Crunch.</p>
+</div>
+</div>
