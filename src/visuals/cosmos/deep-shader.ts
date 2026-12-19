@@ -431,9 +431,23 @@ float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
   return v;
 }
 
-// Ruido 3D barato (tres planos de ruido de valor) y el giro del globo alrededor de su eje.
+// Ruido de valor 3D de verdad (8 vértices de la red, con el hash de la app) y el giro del globo
+// alrededor de su eje. Antes era la suma de tres ruidos 2D, uno por plano: cada uno es constante a lo
+// largo de un eje y en la esfera dibujaba manchas estiradas con bordes rectos que "cortaban" la
+// superficie al girar. Cada capa z corre el hash en (1.618, 2.414) para no repetir la de al lado. El
+// contraste se baja a 0.6 para que la lava cubra lo mismo que con el promedio de tres ruidos.
 float n3(float3 q) {
-  return (vnoise(q.xy + 3.0) + vnoise(q.yz + 17.0) + vnoise(q.zx + 41.0)) / 3.0;
+  float3 i = floor(q);
+  float3 f = q - i;
+  f = f * f * (3.0 - 2.0 * f);
+  float2 o = float2(1.618, 2.414);
+  float2 b0 = i.xy + i.z * o;
+  float2 b1 = b0 + o;
+  float a = mix(mix(hash21(b0), hash21(b0 + float2(1.0, 0.0)), f.x),
+    mix(hash21(b0 + float2(0.0, 1.0)), hash21(b0 + float2(1.0, 1.0)), f.x), f.y);
+  float c = mix(mix(hash21(b1), hash21(b1 + float2(1.0, 0.0)), f.x),
+    mix(hash21(b1 + float2(0.0, 1.0)), hash21(b1 + float2(1.0, 1.0)), f.x), f.y);
+  return 0.5 + (mix(a, c, f.z) - 0.5) * 0.6;
 }
 float3 spinY(float3 q, float a) {
   float c = cos(a);

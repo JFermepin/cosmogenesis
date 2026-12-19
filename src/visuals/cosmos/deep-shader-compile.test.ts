@@ -665,6 +665,32 @@ describe('the planet scene', () => {
     expect(differ(at(30), at(40))).toBeGreaterThan(200);
   });
 
+  it('paints the globe with a noise that has real 3D structure (no straight cuts along the axes)', () => {
+    // n3 compilado tal cual sale del programa. Si fuera una suma de ruidos 2D (uno por plano), cada
+    // término sería constante a lo largo de un eje: la lava se vería como manchas estiradas con bordes
+    // rectos que "cortan" la superficie al girar. Esa suma tiene la diferencia mixta de tercer orden
+    // (los 8 vértices de una caja, con signos alternados) exactamente en 0; un ruido 3D de verdad, no.
+    const n3 = /float n3\(float3 q\) \{[\s\S]*?\n\}/.exec(DEEP_SKSL)![0];
+    const common = DEEP_SKSL.slice(0, DEEP_SKSL.indexOf('// Ángulo de m vueltas'));
+    const probe = ck.RuntimeEffect.Make(`${common}
+${n3}
+half4 main(float2 coord) {
+  float3 q = float3(coord.x * 0.37, coord.y * 0.41, 1.3 + coord.x * 0.11 - coord.y * 0.07);
+  float d = 0.0;
+  for (int k = 0; k < 8; ++k) {
+    float3 c = float3(mod(float(k), 2.0), mod(floor(float(k) / 2.0), 2.0), floor(float(k) / 4.0));
+    d += (mod(c.x + c.y + c.z, 2.0) < 0.5 ? 1.0 : -1.0) * n3(q + c * 0.7);
+  }
+  return half4(half3(abs(d) * 4.0), 1.0);
+}`)!;
+    expect(probe).not.toBeNull();
+    const px = draw(probe, new Array<number>(probe.getUniformFloatCount()).fill(0), 32);
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += px[i];
+    expect(sum / (px.length / 4)).toBeGreaterThan(10);
+    probe.delete();
+  });
+
   it('each generator grows its own feature', () => {
     const none = at(30);
     for (const k of [0, 1, 2, 3]) {
