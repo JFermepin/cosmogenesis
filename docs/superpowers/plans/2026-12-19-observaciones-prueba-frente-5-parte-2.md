@@ -8,7 +8,7 @@ Lo que ya anda bien, según el autor: la app en el APK `perf` "funciona todo per
 
 | #   | Observación                                                                                   | Tipo                         | Va en                                                                 |
 | --- | --------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
-| 1a  | Los botones de Ver animaciones deben mostrar la transición real (era de origen → era destino) | Arreglo chico de herramienta | Arreglo propio, pronto (ver abajo)                                    |
+| 1a  | Los botones de Ver animaciones deben mostrar la transición real (era de origen → era destino) | Arreglo chico de herramienta | **Hecho** (`8391e34`, `751e968`)                                    |
 | 1b  | Ordenar el menú de Ajustes                                                                    | Interfaz                     | Frente 7 (interfaz)                                                   |
 | 1c  | La transición a la Galáctica se trabó un poco                                                 | Rendimiento                  | Se mide en el APK `perf`; hipótesis en 1a                             |
 | 2   | Llevar el estilo nuevo a las eras y transiciones anteriores (incluye Big Bang y Big Crunch); rehacer la transición a la planetaria | Gráficos                     | Frente nuevo "Eras viejas y transiciones", junto al repaso gráfico     |
@@ -21,6 +21,8 @@ Lo que ya anda bien, según el autor: la app en el APK `perf` "funciona todo per
 ## Detalle
 
 ### 1a. Vistas previas con la transición real
+
+**Hecho (19/12/2026, `8391e34` y `751e968`).** El autor lo probó en Expo Go: "mucho mejor", y la transición a la Galáctica ya no se trabó (1c queda resuelta en Expo Go; la fluidez de verdad se sigue midiendo en el APK `perf`).
 
 - **Hoy:** cada botón de Ajustes > Ver animaciones corre la animación sobre la era en que estás parado y no la muestra hasta el final. Para ver la transición entre las eras que corresponden hay que repetir todo el recorrido.
 - **Pedido:** el botón muestra la transición de verdad: de la era anterior a la era destino, completa, sin importar en cuál estés.
