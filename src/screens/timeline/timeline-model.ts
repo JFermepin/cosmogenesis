@@ -4,12 +4,12 @@ import {
   D,
   isEraLocked,
   nextEra,
+  type Decimal,
   type EraId,
   type GameState,
   type PermanentUpgradeId,
   type ResourceId,
 } from '@/engine';
-import type Decimal from 'break_eternity.js';
 import { currentEra } from '@/components/hud-model';
 
 export type TimelineState = 'past' | 'current' | 'future';

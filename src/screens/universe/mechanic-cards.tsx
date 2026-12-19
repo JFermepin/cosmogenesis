@@ -4,9 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import {
   D,
-  ERAS,
   UPGRADES,
-  UPGRADE_IDS,
   mergeStatus,
   orbitStatus,
   pressureStatus,

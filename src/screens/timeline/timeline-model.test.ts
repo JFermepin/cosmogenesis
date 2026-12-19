@@ -59,14 +59,13 @@ describe('nextEraGoal', () => {
   it('reports the blocking permanent', () => {
     const era = ERA_IDS.find((id) => ERAS[id].unlock?.type === 'permanentOwned')!;
     const goal = nextEraGoal(withEras(ERA_IDS.slice(0, ERA_IDS.indexOf(era))))!;
-    const unlock = ERAS[era].unlock!;
+    const unlock = ERAS[era].unlock;
+    if (unlock?.type !== 'permanentOwned') throw new Error('expected a permanentOwned unlock');
     expect(goal.era).toBe(era);
-    expect(unlock.type === 'permanentOwned' && goal.lockedBy).toBe(
-      unlock.type === 'permanentOwned' ? unlock.upgrade : null,
-    );
+    expect(goal.lockedBy).toBe(unlock.upgrade);
   });
 
-  it('is null for an era without a blocking permanent', () => {
+  it('has lockedBy null for an era without a blocking permanent', () => {
     const era = ERA_IDS.find((id, i) => i > 0 && ERAS[id].unlock === undefined)!;
     const goal = nextEraGoal(withEras(ERA_IDS.slice(0, ERA_IDS.indexOf(era))))!;
     expect(goal.lockedBy).toBeNull();
