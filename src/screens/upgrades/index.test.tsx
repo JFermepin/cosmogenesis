@@ -1,11 +1,12 @@
 import { StyleSheet } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { stripHighlight } from '@/components/highlight-text';
 import { D, UPGRADES, UPGRADES_BY_ERA } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
-import { COLLAPSE_DISTANCE, sheetScrollY, useHeaderShrink } from '@/components/sheet/sheet-scroll';
+import { COLLAPSE_DISTANCE, sheetScrollY, useFoldMetrics } from '@/components/sheet/sheet-scroll';
 import { colors } from '@/theme';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { resetUiStore } from '@/store/ui-store';
@@ -33,27 +34,57 @@ const quantum = UPGRADES_BY_ERA.quantum;
 const name = (id: keyof typeof es.upgrade) => es.upgrade[id].name;
 
 describe('UpgradesScreen', () => {
-  it('gives the list a min content height so it can always fold the header', async () => {
-    resetGameStore(makeState({ era: 'quantum' }));
-    sheetScrollY.set(0);
-    useHeaderShrink.setState({ shrink: 90 });
-    await render(<UpgradesScreen />);
-    const list = screen.getByTestId('upgrades-list');
-    // Sin medir todavía: sin mínimo.
-    expect(StyleSheet.flatten(list.props.contentContainerStyle).minHeight).toBeUndefined();
-    // Viewport V0 con el recuadro abierto: debe poder desplazar hasta V0 + S + COLLAPSE_DISTANCE.
-    await fireEvent(list, 'layout', { nativeEvent: { layout: { width: 360, height: 400 } } });
-    expect(StyleSheet.flatten(list.props.contentContainerStyle).minHeight).toBe(
-      400 + 90 + COLLAPSE_DISTANCE,
-    );
-    // Medido ya plegado (el viewport ya ganó S): la cuenta da lo mismo.
-    sheetScrollY.set(COLLAPSE_DISTANCE);
-    await fireEvent(list, 'layout', { nativeEvent: { layout: { width: 360, height: 490 } } });
-    expect(StyleSheet.flatten(list.props.contentContainerStyle).minHeight).toBe(
-      400 + 90 + COLLAPSE_DISTANCE,
-    );
-    useHeaderShrink.setState({ shrink: 0 });
-    sheetScrollY.set(0);
+  describe('min content height to fold the header', () => {
+    // Cuerpo B = 600 compartido por panel y lista; tira T = 40: plegada, la lista ve 560 y necesita
+    // 560 + COLLAPSE_DISTANCE para llegar al final del plegado.
+    const BODY = 600;
+    const STRIP = 40;
+    const minHeightOf = () =>
+      StyleSheet.flatten(screen.getByTestId('upgrades-list').props.contentContainerStyle).minHeight;
+    beforeEach(() => {
+      resetGameStore(makeState({ era: 'quantum' }));
+      useFoldMetrics.setState({ stripHeight: STRIP, body: BODY });
+    });
+    afterEach(() => {
+      useFoldMetrics.setState({ stripHeight: null, body: 0 });
+      sheetScrollY.set(0);
+    });
+
+    it('is body minus strip plus the collapse distance', async () => {
+      await render(<UpgradesScreen />);
+      expect(minHeightOf()).toBe(BODY - STRIP + COLLAPSE_DISTANCE);
+    });
+
+    it('does not depend on the scroll progress, the list viewport or reduced motion', async () => {
+      await render(<UpgradesScreen />);
+      const expected = BODY - STRIP + COLLAPSE_DISTANCE;
+      for (const y of [0, 20, COLLAPSE_DISTANCE / 2, COLLAPSE_DISTANCE]) {
+        sheetScrollY.set(y);
+        await fireEvent(screen.getByTestId('upgrades-list'), 'layout', {
+          nativeEvent: { layout: { width: 360, height: 400 + y } },
+        });
+        expect(minHeightOf()).toBe(expected);
+      }
+      (useReducedMotion as jest.Mock).mockReturnValue(true);
+      sheetScrollY.set(COLLAPSE_DISTANCE / 2);
+      await fireEvent(screen.getByTestId('upgrades-list'), 'layout', {
+        nativeEvent: { layout: { width: 360, height: 430 } },
+      });
+      expect(minHeightOf()).toBe(expected);
+      (useReducedMotion as jest.Mock).mockReturnValue(false);
+    });
+
+    it('follows the measured strip height (font scale)', async () => {
+      await render(<UpgradesScreen />);
+      await act(async () => useFoldMetrics.setState({ stripHeight: 2 * STRIP }));
+      expect(minHeightOf()).toBe(BODY - 2 * STRIP + COLLAPSE_DISTANCE);
+    });
+
+    it('has no min height without a resource panel', async () => {
+      useFoldMetrics.setState({ stripHeight: null });
+      await render(<UpgradesScreen />);
+      expect(minHeightOf()).toBeUndefined();
+    });
   });
 
   /** Nombres de las mejoras cuánticas, en el orden en que se ven. */

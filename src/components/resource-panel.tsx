@@ -12,7 +12,7 @@ import { ERA_RESOURCES, visibleResources, type EraId, type ResourceId } from '@/
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { heroResource, stripResources } from './hud-model';
-import { collapseProgress, sheetScrollY, useHeaderShrink } from './sheet/sheet-scroll';
+import { PANEL_MARGIN, collapseProgress, sheetScrollY, useFoldMetrics } from './sheet/sheet-scroll';
 import { clampStripOffset } from './strip-offset';
 import { useResourceCounter } from './use-resource-counter';
 
@@ -80,12 +80,12 @@ export function ResourcePanel({ era }: { era: EraId }) {
     return { opacity: e, transform: [{ translateY: 6 * (1 - e) }] };
   });
 
-  // La lista de abajo necesita saber cuánto se achica la cabecera para poder plegarla del todo.
-  const setShrink = useHeaderShrink((st) => st.setShrink);
+  // Las listas de abajo necesitan el alto de la tira para poder plegar la cabecera del todo.
+  const publishStrip = useFoldMetrics((st) => st.setStripHeight);
   useEffect(() => {
-    setShrink(empty || boxHeight === 0 ? 0 : Math.max(0, boxHeight - stripHeight));
-    return () => setShrink(0);
-  }, [empty, boxHeight, stripHeight, setShrink]);
+    publishStrip(empty ? null : stripHeight);
+    return () => publishStrip(null);
+  }, [empty, stripHeight, publishStrip]);
 
   if (ids.length === 0) return null;
   return (
@@ -214,7 +214,7 @@ function StripItem({ id, anchor }: { id: ResourceId; anchor: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  container: { marginHorizontal: spacing.md, marginVertical: spacing.sm },
+  container: { marginHorizontal: spacing.md, marginVertical: PANEL_MARGIN },
   box: {
     backgroundColor: colors.scrim,
     borderColor: colors.border,

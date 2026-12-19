@@ -12,7 +12,7 @@ import { UpgradeRow } from './upgrade-row';
 export function UpgradesScreen() {
   const era = useSelectedEra();
   const onScroll = useSheetScrollHandler();
-  const fold = useFoldMinHeight();
+  const minHeight = useFoldMinHeight();
   // Un desbloqueo es permanente: manda `unlocked.upgrades`, no el saldo actual.
   const locked = useGameStore(
     useShallow((s) =>
@@ -28,8 +28,7 @@ export function UpgradesScreen() {
       <Animated.ScrollView
         testID="upgrades-list"
         key={era}
-        contentContainerStyle={[styles.content, { minHeight: fold.minHeight }]}
-        onLayout={fold.onLayout}
+        contentContainerStyle={[styles.content, { minHeight }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >

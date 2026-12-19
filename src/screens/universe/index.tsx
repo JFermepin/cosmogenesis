@@ -18,7 +18,7 @@ import { ProjectRow } from './project-row';
 export function UniverseScreen() {
   const era = useSelectedEra();
   const onScroll = useSheetScrollHandler();
-  const fold = useFoldMinHeight();
+  const minHeight = useFoldMinHeight();
   const generators = useGameStore(
     useShallow((s) =>
       GENERATORS_BY_ERA[era].filter((id) => s.game.unlocked.generators.includes(id)),
@@ -33,8 +33,7 @@ export function UniverseScreen() {
     <View style={styles.container}>
       <Animated.ScrollView
         key={era}
-        contentContainerStyle={[styles.content, { minHeight: fold.minHeight }]}
-        onLayout={fold.onLayout}
+        contentContainerStyle={[styles.content, { minHeight }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >

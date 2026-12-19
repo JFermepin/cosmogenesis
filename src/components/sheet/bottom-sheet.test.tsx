@@ -5,7 +5,7 @@ import es from '@/i18n/es.json';
 import { resetGameStore } from '@/store/game-store';
 import { getLastInteractionAt, resetUiStore, useUiStore } from '@/store/ui-store';
 import { BottomSheet } from './bottom-sheet';
-import { COLLAPSE_DISTANCE, sheetScrollY } from './sheet-scroll';
+import { COLLAPSE_DISTANCE, sheetScrollY, useFoldMetrics } from './sheet-scroll';
 
 // El ancla del tutorial arrastra el registro de layout (Reanimated/worklets nativos).
 jest.mock('@/tutorial/use-tutorial-anchor', () => ({
@@ -105,5 +105,17 @@ describe('BottomSheet header', () => {
       useUiStore.getState().selectEra('quantum');
     });
     expect(sheetScrollY.get()).toBe(0);
+  });
+});
+
+describe('BottomSheet fold body', () => {
+  it('publishes a body that does not depend on the panel and is 0 without chips', async () => {
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    // Con el mock del panel la cabecera no mide nada: el cuerpo sale de la hoja menos lo medido.
+    expect(useFoldMetrics.getState().body).toBeGreaterThan(0);
+    await act(async () => {
+      useUiStore.getState().setSheet({ ...useUiStore.getState().sheet, section: 'journal' });
+    });
+    expect(useFoldMetrics.getState().body).toBe(0);
   });
 });

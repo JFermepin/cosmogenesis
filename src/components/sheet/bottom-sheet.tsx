@@ -29,7 +29,7 @@ import { useSettingsStore } from '@/store/settings-store';
 import { markInteraction, useUiStore } from '@/store/ui-store';
 import { colors, radius, spacing } from '@/theme';
 import { SectionBar } from './section-bar';
-import { resetSheetScroll } from './sheet-scroll';
+import { PANEL_MARGIN, resetSheetScroll, useFoldMetrics } from './sheet-scroll';
 import { constantsUnlocked } from './sheet-locks';
 import {
   back,
@@ -97,6 +97,7 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   const constantsLocked = useGameStore((s) => !constantsUnlocked(s.game));
   const upgradesBadge = useGameStore((s) => anyUpgradeAffordable(s.game));
   const [topHeight, setTopHeight] = useState(0);
+  const [chipsHeight, setChipsHeight] = useState(0);
 
   // Otra sección o era: la lista nueva arranca arriba, así que el recuadro se rearma.
   useEffect(() => {
@@ -223,6 +224,16 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   // termina ahí y no en el fondo de la hoja alta. Arrastrando, el contenido ocupa todo el alto.
   const hiddenBelow = contentBottomInset(sheet.height, dragging, offsets.mid);
 
+  // Lo que comparten el panel de recursos y la lista: no depende de cuánto esté plegado el panel.
+  // Las listas lo usan para saber cuánto contenido necesitan para plegarlo del todo.
+  const setBody = useFoldMetrics((st) => st.setBody);
+  const body = Math.round(
+    maxHeight - topHeight - chipsHeight - 2 * PANEL_MARGIN - hiddenBelow - insets.bottom,
+  );
+  useEffect(() => {
+    setBody(showChips ? Math.max(0, body) : 0);
+  }, [body, showChips, setBody]);
+
   return (
     <Animated.View style={[styles.sheet, { height: maxHeight }, sheetStyle]}>
       <GestureDetector gesture={pan}>
@@ -267,7 +278,9 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
               accessibilityElementsHidden={low}
               importantForAccessibility={low ? 'no-hide-descendants' : 'auto'}
             >
-              <EraSelector />
+              <View onLayout={({ nativeEvent }) => setChipsHeight(nativeEvent.layout.height)}>
+                <EraSelector />
+              </View>
               <ResourcePanel era={era} />
             </Animated.View>
           )}

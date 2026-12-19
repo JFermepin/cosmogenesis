@@ -9,7 +9,7 @@ import {
   COLLAPSE_DISTANCE,
   collapseProgress,
   sheetScrollY,
-  useHeaderShrink,
+  useFoldMetrics,
 } from './sheet/sheet-scroll';
 import { ResourcePanel } from './resource-panel';
 
@@ -69,15 +69,14 @@ describe('ResourcePanel', () => {
     expect(StyleSheet.flatten(chipRate.props.style).color).not.toBe(colors.amount);
   });
 
-  it('publishes the measured header shrink (box minus strip) for the lists', async () => {
-    await render(<ResourcePanel era="stellar" />);
-    await fireEvent(screen.getByTestId('resource-box'), 'layout', {
-      nativeEvent: { layout: { width: 300, height: 120 } },
-    });
+  it('publishes the measured strip height for the lists, and clears it on unmount', async () => {
+    const view = await render(<ResourcePanel era="stellar" />);
     await fireEvent(screen.getByTestId('resource-strip', HIDDEN), 'layout', {
       nativeEvent: { layout: { width: 300, height: 40 } },
     });
-    expect(useHeaderShrink.getState().shrink).toBe(80);
+    expect(useFoldMetrics.getState().stripHeight).toBe(40);
+    await view.unmount();
+    expect(useFoldMetrics.getState().stripHeight).toBeNull();
   });
 
   it('hides the box from accessibility once collapsed', async () => {

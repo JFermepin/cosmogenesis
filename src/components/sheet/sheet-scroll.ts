@@ -1,5 +1,3 @@
-import { useRef, useState } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
 import { makeMutable, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { create } from 'zustand';
 
@@ -8,6 +6,9 @@ import { create } from 'zustand';
  * (hilo de UI) y lo leen la cabecera de la hoja (recuadro de recursos) y las Singularidades.
  */
 export const sheetScrollY = makeMutable(0);
+
+/** Margen vertical del panel de recursos, arriba y abajo (el cuerpo que comparte con la lista lo descuenta). */
+export const PANEL_MARGIN = 8;
 
 /** dp de desplazamiento para colapsar del todo. */
 export const COLLAPSE_DISTANCE = 60;
@@ -32,36 +33,40 @@ export function resetSheetScroll(): void {
   sheetScrollY.set(0);
 }
 
+interface FoldMetrics {
+  /** Alto de la tira si hay panel de recursos en la cabecera; `null` si no lo hay. */
+  stripHeight: number | null;
+  /** Alto que comparten el panel y la lista (todo lo que queda bajo los chips de era): no depende del plegado. */
+  body: number;
+  setStripHeight: (stripHeight: number | null) => void;
+  setBody: (body: number) => void;
+}
+
 /**
- * Cuánto se achica la cabecera al plegarse (alto del recuadro menos alto de la tira), tal como lo mide
- * `ResourcePanel`. 0 si no hay panel. Se mide y no se supone: crece con la escala de fuente.
+ * Medidas que las listas necesitan para poder plegar la cabecera del todo. Las publican
+ * `ResourcePanel` (la tira) y `BottomSheet` (el cuerpo); no se suponen constantes, para que valgan con
+ * cualquier escala de fuente.
  */
-export const useHeaderShrink = create<{ shrink: number; setShrink: (shrink: number) => void }>(
-  (set) => ({ shrink: 0, setShrink: (shrink) => set({ shrink }) }),
-);
+export const useFoldMetrics = create<FoldMetrics>((set) => ({
+  stripHeight: null,
+  body: 0,
+  setStripHeight: (stripHeight) => set({ stripHeight }),
+  setBody: (body) => set({ body }),
+}));
 
 /**
  * Alto mínimo del contenido de una lista de la hoja para que siempre pueda plegar la cabecera del todo.
- * Con V0 el alto visible de la lista con el recuadro abierto y S lo que se achica la cabecera, al
- * plegarse la lista pasa a ver V0 + S, y llegar a `COLLAPSE_DISTANCE` de desplazamiento exige un
- * contenido de al menos V0 + S + COLLAPSE_DISTANCE. Con ese mínimo no hay listas que se puedan mover
- * pero queden a medio plegar (Android recorta el desplazamiento cuando la lista gana alto).
- * V0 + S no depende del progreso: se saca del alto medido sumándole lo que falta por plegar.
+ * Panel y lista comparten un cuerpo de alto fijo B (no depende del progreso p); con el recuadro
+ * plegado el panel mide T (la tira), así que la lista ve B − T. Llegar a `COLLAPSE_DISTANCE` de
+ * desplazamiento exige un contenido de al menos B − T + COLLAPSE_DISTANCE. Con ese mínimo no hay
+ * listas que se muevan pero queden a medio plegar (Android recorta el desplazamiento cuando la lista
+ * gana alto). No lee el progreso, así que no cambia con el movimiento reducido ni cuadro a cuadro.
+ * Sin panel (o sin medir) no hay nada que plegar: sin mínimo.
  */
-export function useFoldMinHeight() {
-  const shrink = useHeaderShrink((s) => s.shrink);
-  const [measured, setMeasured] = useState<{ viewport: number; progress: number } | null>(null);
-  const last = useRef<{ viewport: number; progress: number } | null>(null);
-  const onLayout = (event: LayoutChangeEvent) => {
-    const viewport = Math.round(event.nativeEvent.layout.height);
-    const progress = collapseProgress(sheetScrollY.get());
-    const prev = last.current;
-    if (prev && prev.viewport === viewport && prev.progress === progress) return;
-    last.current = { viewport, progress };
-    setMeasured(last.current);
-  };
-  const minHeight = measured
-    ? Math.ceil(measured.viewport + shrink * (1 - measured.progress) + COLLAPSE_DISTANCE)
-    : undefined;
-  return { onLayout, minHeight };
+export function useFoldMinHeight(): number | undefined {
+  return useFoldMetrics((s) =>
+    s.stripHeight === null || s.body <= 0
+      ? undefined
+      : Math.ceil(s.body - s.stripHeight + COLLAPSE_DISTANCE),
+  );
 }
