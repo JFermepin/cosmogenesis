@@ -12,6 +12,7 @@ import { useSettingsStore } from '@/store/settings-store';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { restartTutorial } from '@/tutorial/use-tutorial';
+import { SettingsFold } from './settings-fold';
 import { DEV_PREVIEWS } from '@/visuals/dev-previews';
 import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
 import { PHENOMENON_ERAS } from '@/visuals/phenomenon-spot';
@@ -19,11 +20,13 @@ import { PERF_ENABLED } from '@/visuals/perf/enabled';
 import { startSceneMeter } from '@/visuals/perf/scene-meter-store';
 import { QUALITY_SETTINGS } from '@/visuals/quality';
 
+const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
 
 export function SettingsScreen() {
   const { t } = useTranslation();
   const current = currentLanguage();
+  const showTools = PERF_ENABLED || __DEV__;
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -42,29 +45,38 @@ export function SettingsScreen() {
         <ToggleRow key={key} setting={key} />
       ))}
       <QualitySetting />
-      {PERF_ENABLED && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/perf')}
-          style={styles.testButton}
-        >
-          <Text style={[type.body, styles.testButtonText]}>{t('settings.perfTest')}</Text>
-        </Pressable>
+      {showTools && (
+        <View style={styles.tools}>
+          <Text style={[type.heading, styles.toolsTitle]}>{t('settings.tools')}</Text>
+          {PERF_ENABLED && <MeasureFold />}
+          {__DEV__ && <PreviewsFold />}
+          {__DEV__ && <GameFold />}
+          {__DEV__ && (
+            <SettingsFold title={t('settings.sectionDiagnostics')} tag="dev">
+              <SentryTest />
+            </SettingsFold>
+          )}
+        </View>
       )}
-      {PERF_ENABLED && (
-        <Pressable
-          accessibilityRole="button"
+    </ScrollView>
+  );
+}
+
+function MeasureFold() {
+  const { t } = useTranslation();
+  return (
+    <SettingsFold title={t('settings.sectionMeasure')} tag="perf">
+      <View style={styles.buttons}>
+        <ToolButton label={t('settings.perfTest')} onPress={() => router.push('/perf')} />
+        <ToolButton
+          label={t('settings.sceneMeter')}
           onPress={() => {
             startSceneMeter();
             router.back();
           }}
-          style={styles.testButton}
-        >
-          <Text style={[type.body, styles.testButtonText]}>{t('settings.sceneMeter')}</Text>
-        </Pressable>
-      )}
-      {__DEV__ && <DevSpeedSetting />}
-    </ScrollView>
+        />
+      </View>
+    </SettingsFold>
   );
 }
 
@@ -106,35 +118,99 @@ function ToggleRow({ setting }: { setting: ToggleKey }) {
   );
 }
 
-function DevSpeedSetting() {
-  const { t } = useTranslation();
-  const devSpeed = useUiStore((s) => s.devSpeed);
-  const setDevSpeed = useUiStore((s) => s.setDevSpeed);
+function ToolButton({
+  label,
+  onPress,
+  danger = false,
+}: {
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+}) {
   return (
-    <>
-      <Text style={[type.heading, styles.section]}>{t('settings.devSpeed')}</Text>
-      <ChipGroup
-        options={DEV_SPEEDS.map((speed) => ({
-          key: String(speed),
-          label: t('settings.devSpeedValue', { value: speed }),
-        }))}
-        selected={String(devSpeed)}
-        accessibilityLabel={t('settings.devSpeed')}
-        onSelect={(key) => setDevSpeed(Number(key) as DevSpeed)}
-      />
-      <Text style={[type.muted, styles.hint]}>{t('settings.devSpeedHint')}</Text>
-      <DevTools />
-      <SentryTest />
-    </>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={HIT_SLOP}
+      onPress={onPress}
+      style={[styles.smallButton, danger && styles.dangerButton]}
+    >
+      <Text style={[type.muted, styles.smallButtonText, danger && styles.dangerText]}>{label}</Text>
+    </Pressable>
   );
 }
 
-function DevTools() {
+function PreviewsFold() {
   const { t } = useTranslation();
   const requestDevPreview = useUiStore((s) => s.requestDevPreview);
   const requestPhenomenonPreview = useUiStore((s) => s.requestPhenomenonPreview);
   const requestIdentityPreview = useUiStore((s) => s.requestIdentityPreview);
   const setLogoPreview = useUiStore((s) => s.setLogoPreview);
+  const play = (request: () => void) => () => {
+    request();
+    router.back();
+  };
+  return (
+    <SettingsFold title={t('settings.devPreviews')} tag="dev">
+      <Text style={[type.muted, styles.group]}>{t('settings.groupTransitions')}</Text>
+      <View style={styles.buttons}>
+        {DEV_PREVIEWS.map(({ kind }) => (
+          <ToolButton
+            key={kind}
+            label={t(`settings.devPreview.${kind}`)}
+            onPress={play(() => requestDevPreview(kind))}
+          />
+        ))}
+      </View>
+      <Text style={[type.muted, styles.group]}>{t('settings.groupPhenomena')}</Text>
+      <View style={styles.buttons}>
+        {PHENOMENON_ERAS.map((era) => (
+          <ToolButton
+            key={`phenomenon:${era}`}
+            label={t(`settings.devPreview.phenomenon.${era}`)}
+            onPress={play(() => requestPhenomenonPreview(era))}
+          />
+        ))}
+        <ToolButton
+          key="phenomenon:several"
+          label={t('settings.devPreview.phenomenonSeveral')}
+          onPress={play(() => requestPhenomenonPreview('several'))}
+        />
+      </View>
+      <Text style={[type.muted, styles.group]}>{t('settings.groupUpgrades')}</Text>
+      <View style={styles.buttons}>
+        {IDENTITY_UPGRADE_IDS.map((id) => (
+          <ToolButton
+            key={`upgrade:${id}`}
+            label={t('settings.devPreview.upgrade', { name: t(`upgrade.${id}.name`) })}
+            onPress={play(() => requestIdentityPreview(id))}
+          />
+        ))}
+        <ToolButton
+          key="lens"
+          label={t('settings.devPreview.lens')}
+          onPress={play(() => requestIdentityPreview('lens'))}
+        />
+      </View>
+      <Text style={[type.muted, styles.group]}>{t('settings.groupIntro')}</Text>
+      <View style={styles.buttons}>
+        {(['prologue', 'resume'] as const).map((profile) => (
+          <ToolButton
+            key={profile}
+            label={t(`settings.devIntro.${profile}`)}
+            onPress={play(() => setLogoPreview(profile))}
+          />
+        ))}
+      </View>
+      <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
+    </SettingsFold>
+  );
+}
+
+function GameFold() {
+  const { t } = useTranslation();
+  const devSpeed = useUiStore((s) => s.devSpeed);
+  const setDevSpeed = useUiStore((s) => s.setDevSpeed);
   const confirmReset = () =>
     Alert.alert(t('settings.devReset'), t('settings.devResetConfirm'), [
       { text: t('settings.devResetCancel'), style: 'cancel' },
@@ -148,105 +224,29 @@ function DevTools() {
       },
     ]);
   return (
-    <>
-      <Text style={[type.heading, styles.section]}>{t('settings.devPreviews')}</Text>
-      {DEV_PREVIEWS.map(({ kind }) => (
-        <Pressable
-          key={kind}
-          accessibilityRole="button"
+    <SettingsFold title={t('settings.sectionGame')} tag="dev">
+      <Text style={[type.muted, styles.group]}>{t('settings.devSpeed')}</Text>
+      <ChipGroup
+        options={DEV_SPEEDS.map((speed) => ({
+          key: String(speed),
+          label: t('settings.devSpeedValue', { value: speed }),
+        }))}
+        selected={String(devSpeed)}
+        accessibilityLabel={t('settings.devSpeed')}
+        onSelect={(key) => setDevSpeed(Number(key) as DevSpeed)}
+      />
+      <Text style={[type.muted, styles.hint]}>{t('settings.devSpeedHint')}</Text>
+      <View style={[styles.buttons, styles.groupGap]}>
+        <ToolButton
+          label={t('settings.devTutorial')}
           onPress={() => {
-            requestDevPreview(kind);
+            restartTutorial();
             router.back();
           }}
-          style={styles.testButton}
-        >
-          <Text style={[type.body, styles.testButtonText]}>{t(`settings.devPreview.${kind}`)}</Text>
-        </Pressable>
-      ))}
-      {PHENOMENON_ERAS.map((era) => (
-        <Pressable
-          key={`phenomenon:${era}`}
-          accessibilityRole="button"
-          onPress={() => {
-            requestPhenomenonPreview(era);
-            router.back();
-          }}
-          style={styles.testButton}
-        >
-          <Text style={[type.body, styles.testButtonText]}>
-            {t(`settings.devPreview.phenomenon.${era}`)}
-          </Text>
-        </Pressable>
-      ))}
-      <Pressable
-        key="phenomenon:several"
-        accessibilityRole="button"
-        onPress={() => {
-          requestPhenomenonPreview('several');
-          router.back();
-        }}
-        style={styles.testButton}
-      >
-        <Text style={[type.body, styles.testButtonText]}>
-          {t('settings.devPreview.phenomenonSeveral')}
-        </Text>
-      </Pressable>
-      {IDENTITY_UPGRADE_IDS.map((id) => (
-        <Pressable
-          key={`upgrade:${id}`}
-          accessibilityRole="button"
-          onPress={() => {
-            requestIdentityPreview(id);
-            router.back();
-          }}
-          style={styles.testButton}
-        >
-          <Text style={[type.body, styles.testButtonText]}>
-            {t('settings.devPreview.upgrade', { name: t(`upgrade.${id}.name`) })}
-          </Text>
-        </Pressable>
-      ))}
-      <Pressable
-        key="lens"
-        accessibilityRole="button"
-        onPress={() => {
-          requestIdentityPreview('lens');
-          router.back();
-        }}
-        style={styles.testButton}
-      >
-        <Text style={[type.body, styles.testButtonText]}>{t('settings.devPreview.lens')}</Text>
-      </Pressable>
-      <Text style={[type.muted, styles.hint]}>{t('settings.devPreviewsHint')}</Text>
-      {(['prologue', 'resume'] as const).map((profile) => (
-        <Pressable
-          key={profile}
-          accessibilityRole="button"
-          onPress={() => {
-            setLogoPreview(profile);
-            router.back();
-          }}
-          style={styles.testButton}
-        >
-          <Text style={[type.body, styles.testButtonText]}>
-            {t(`settings.devIntro.${profile}`)}
-          </Text>
-        </Pressable>
-      ))}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          restartTutorial();
-          router.back();
-        }}
-        style={styles.testButton}
-      >
-        <Text style={[type.body, styles.testButtonText]}>{t('settings.devTutorial')}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={confirmReset} style={styles.testButton}>
-        <Text style={[type.body, styles.testButtonText]}>{t('settings.devReset')}</Text>
-      </Pressable>
-    </>
+        />
+        <ToolButton label={t('settings.devReset')} onPress={confirmReset} danger />
+      </View>
+    </SettingsFold>
   );
 }
 
@@ -257,16 +257,15 @@ function SentryTest() {
     return <Text style={[type.muted, styles.hint]}>{t('settings.sentryDisabled')}</Text>;
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          sendTestError();
-          setSent(true);
-        }}
-        style={styles.testButton}
-      >
-        <Text style={[type.body, styles.testButtonText]}>{t('settings.sentryTest')}</Text>
-      </Pressable>
+      <View style={styles.buttons}>
+        <ToolButton
+          label={t('settings.sentryTest')}
+          onPress={() => {
+            sendTestError();
+            setSent(true);
+          }}
+        />
+      </View>
       {sent && <Text style={[type.muted, styles.hint]}>{t('settings.sentryTestSent')}</Text>}
     </>
   );
@@ -287,14 +286,24 @@ const styles = StyleSheet.create({
   },
   toggleLabel: { flexShrink: 1 },
   hint: { marginTop: spacing.sm },
-  testButton: {
-    marginTop: spacing.lg,
-    minHeight: 48,
+  tools: {
+    marginTop: spacing.xl,
+    paddingTop: spacing.md,
+    borderTopWidth: 2,
+    borderTopColor: colors.border,
+  },
+  toolsTitle: { marginBottom: spacing.sm },
+  group: { marginTop: spacing.md, marginBottom: spacing.xs },
+  groupGap: { marginTop: spacing.md },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  smallButton: {
     borderRadius: radius.md,
     borderWidth: 2,
     borderColor: colors.accent,
-    justifyContent: 'center',
-    alignItems: 'center',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
   },
-  testButtonText: { color: colors.accent },
+  smallButtonText: { color: colors.accent },
+  dangerButton: { borderColor: colors.bad },
+  dangerText: { color: colors.bad },
 });

@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { setLanguage } from '@/i18n';
@@ -8,6 +9,12 @@ import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
 import { SettingsScreen } from '.';
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() } }));
+let mockPerfEnabled = false;
+jest.mock('@/visuals/perf/enabled', () => ({
+  get PERF_ENABLED() {
+    return mockPerfEnabled;
+  },
+}));
 jest.mock('@/store/persistence', () => {
   const actual = jest.requireActual('@/store/persistence');
   return {
@@ -19,15 +26,123 @@ jest.mock('@/store/persistence', () => {
 
 jest.setTimeout(30_000);
 
+const originalDev = (globalThis as { __DEV__?: boolean }).__DEV__;
+const setDev = (value: boolean) => {
+  (globalThis as { __DEV__?: boolean }).__DEV__ = value;
+};
+
 beforeAll(() => setLanguage('es'));
 beforeEach(() => {
   resetUiStore();
   jest.mocked(router.back).mockClear();
+  mockPerfEnabled = false;
+  setDev(true);
+});
+afterEach(() => {
+  mockPerfEnabled = false;
+  setDev(originalDev ?? true);
+  jest.restoreAllMocks();
+});
+
+async function openFold(title: string) {
+  await fireEvent.press(screen.getByText(title));
+}
+
+describe('Settings layout', () => {
+  it('player settings come first', async () => {
+    await render(<SettingsScreen />);
+    const labels = [
+      es.settings.language,
+      es.settings.feedback,
+      es.settings.quality,
+      es.settings.tools,
+    ];
+    expect(es.settings.feedback).toBe('Sonido y vibración');
+    const tree = JSON.stringify(screen.toJSON());
+    const positions = labels.map((label) => tree.indexOf(JSON.stringify(label)));
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    for (const key of ['sfx', 'music', 'haptics', 'shake'] as const)
+      expect(screen.getByText(es.settings.toggles[key])).toBeTruthy();
+  });
+
+  it('tools are hidden in a store build', async () => {
+    setDev(false);
+    mockPerfEnabled = false;
+    await render(<SettingsScreen />);
+    expect(screen.queryByText(es.settings.tools)).toBeNull();
+    expect(screen.queryByText(es.settings.sectionMeasure)).toBeNull();
+    expect(screen.queryByText(es.settings.devPreviews)).toBeNull();
+    expect(screen.queryByText(es.settings.sectionGame)).toBeNull();
+    expect(screen.queryByText(es.settings.sectionDiagnostics)).toBeNull();
+  });
+
+  it('perf build shows only Measurement', async () => {
+    setDev(false);
+    mockPerfEnabled = true;
+    await render(<SettingsScreen />);
+    expect(screen.getByText(es.settings.tools)).toBeTruthy();
+    expect(screen.getByText(es.settings.sectionMeasure)).toBeTruthy();
+    expect(screen.queryByText(es.settings.devPreviews)).toBeNull();
+    expect(screen.queryByText(es.settings.sectionGame)).toBeNull();
+    expect(screen.queryByText(es.settings.sectionDiagnostics)).toBeNull();
+  });
+
+  it('dev build shows previews, game and diagnostics folded', async () => {
+    setDev(true);
+    mockPerfEnabled = false;
+    await render(<SettingsScreen />);
+    expect(screen.getByText(es.settings.tools)).toBeTruthy();
+    expect(screen.queryByText(es.settings.sectionMeasure)).toBeNull();
+    for (const title of [
+      es.settings.devPreviews,
+      es.settings.sectionGame,
+      es.settings.sectionDiagnostics,
+    ]) {
+      expect(screen.getByText(title)).toBeTruthy();
+      expect(screen.getByRole('button', { name: title, expanded: false })).toBeTruthy();
+    }
+    expect(screen.queryByText(es.settings.devPreview.galaxy)).toBeNull();
+    expect(screen.queryByText(es.settings.devTutorial)).toBeNull();
+  });
+
+  it('opening a fold shows its buttons', async () => {
+    await render(<SettingsScreen />);
+    await openFold(es.settings.devPreviews);
+    expect(
+      screen.getByRole('button', { name: es.settings.devPreviews, expanded: true }),
+    ).toBeTruthy();
+    for (const group of [
+      es.settings.groupTransitions,
+      es.settings.groupPhenomena,
+      es.settings.groupUpgrades,
+      es.settings.groupIntro,
+    ])
+      expect(screen.getByText(group)).toBeTruthy();
+    expect(screen.getByText(es.settings.devPreview.galaxy)).toBeTruthy();
+    await openFold(es.settings.sectionGame);
+    expect(screen.getByText(es.settings.devTutorial)).toBeTruthy();
+    expect(screen.getByText(es.settings.devReset)).toBeTruthy();
+    await openFold(es.settings.devPreviews);
+    expect(screen.queryByText(es.settings.devPreview.galaxy)).toBeNull();
+  });
+
+  it('reset progress still asks for confirmation', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<SettingsScreen />);
+    await openFold(es.settings.sectionGame);
+    await fireEvent.press(screen.getByText(es.settings.devReset));
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][0]).toBe(es.settings.devReset);
+    expect(alert.mock.calls[0][1]).toBe(es.settings.devResetConfirm);
+    expect(router.back).not.toHaveBeenCalled();
+  });
 });
 
 describe('Settings dev previews of phenomena', () => {
   it('"several at once" asks for the several preview and goes back', async () => {
     await render(<SettingsScreen />);
+    await openFold(es.settings.devPreviews);
     await fireEvent.press(screen.getByText(es.settings.devPreview.phenomenonSeveral));
     expect(useUiStore.getState().phenomenonPreview).toBe('several');
     expect(router.back).toHaveBeenCalledTimes(1);
@@ -35,6 +150,7 @@ describe('Settings dev previews of phenomena', () => {
 
   it('each kind asks for its own preview', async () => {
     await render(<SettingsScreen />);
+    await openFold(es.settings.devPreviews);
     await fireEvent.press(screen.getByText(es.settings.devPreview.phenomenon.stellar));
     expect(useUiStore.getState().phenomenonPreview).toBe('stellar');
     expect(router.back).toHaveBeenCalledTimes(1);
@@ -44,6 +160,7 @@ describe('Settings dev previews of phenomena', () => {
 describe('Settings dev previews of the upgrades with identity', () => {
   it('has a button for each one, which asks for it and goes back', async () => {
     await render(<SettingsScreen />);
+    await openFold(es.settings.devPreviews);
     for (const id of IDENTITY_UPGRADE_IDS) {
       const label = es.settings.devPreview.upgrade.replace('{{name}}', es.upgrade[id].name);
       await fireEvent.press(screen.getByText(label));
@@ -54,6 +171,7 @@ describe('Settings dev previews of the upgrades with identity', () => {
 
   it('the gravitational lens has its own button', async () => {
     await render(<SettingsScreen />);
+    await openFold(es.settings.devPreviews);
     await fireEvent.press(screen.getByText(es.settings.devPreview.lens));
     expect(useUiStore.getState().identityPreview).toBe('lens');
     expect(router.back).toHaveBeenCalledTimes(1);
@@ -61,6 +179,7 @@ describe('Settings dev previews of the upgrades with identity', () => {
 
   it('the galaxy transition has its own button', async () => {
     await render(<SettingsScreen />);
+    await openFold(es.settings.devPreviews);
     await fireEvent.press(screen.getByText(es.settings.devPreview.galaxy));
     expect(useUiStore.getState().devPreview).toBe('galaxy');
   });

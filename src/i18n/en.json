@@ -979,17 +979,25 @@
       "es": "Español",
       "en": "English"
     },
-    "feedback": "Sound and effects",
+    "feedback": "Sound and vibration",
+    "tools": "Tools",
+    "sectionMeasure": "Measurement",
+    "sectionGame": "Game",
+    "sectionDiagnostics": "Diagnostics",
+    "groupTransitions": "Transitions",
+    "groupPhenomena": "Phenomena",
+    "groupUpgrades": "Upgrades",
+    "groupIntro": "Intro",
     "toggles": {
       "sfx": "Sound effects",
       "music": "Music",
       "haptics": "Vibration",
       "shake": "Screen shake"
     },
-    "devSpeed": "Speed (development only)",
+    "devSpeed": "Speed",
     "devSpeedValue": "×{{value}}",
     "devSpeedHint": "Multiplies game time to test faster.",
-    "devPreviews": "Watch animations (development only)",
+    "devPreviews": "Watch animations",
     "devPreviewsHint": "Plays the real transition without changing the game.",
     "devPreview": {
       "cooling": "Cooling",
@@ -1018,7 +1026,7 @@
       "resume": "Intro: resume game"
     },
     "devTutorial": "Restart tutorial",
-    "devReset": "Reset progress (development only)",
+    "devReset": "Reset progress",
     "devResetConfirm": "The save is erased and the prologue returns. This cannot be undone.",
     "devResetCancel": "Cancel",
     "devResetAction": "Reset",

@@ -17,6 +17,7 @@ afterEach(() => stopSceneMeter());
 describe('Settings in the perf build', () => {
   it('"measure scenes" starts the scene meter and goes back to the cosmos', async () => {
     await render(<SettingsScreen />);
+    await fireEvent.press(screen.getByText(es.settings.sectionMeasure));
     await fireEvent.press(screen.getByText(es.settings.sceneMeter));
     expect(useSceneMeter.getState().active).toBe(true);
     expect(router.back).toHaveBeenCalledTimes(1);

@@ -979,17 +979,25 @@
       "es": "Español",
       "en": "English"
     },
-    "feedback": "Sonido y efectos",
+    "feedback": "Sonido y vibración",
+    "tools": "Herramientas",
+    "sectionMeasure": "Medición",
+    "sectionGame": "Partida",
+    "sectionDiagnostics": "Diagnóstico",
+    "groupTransitions": "Transiciones",
+    "groupPhenomena": "Fenómenos",
+    "groupUpgrades": "Mejoras",
+    "groupIntro": "Intro",
     "toggles": {
       "sfx": "Efectos de sonido",
       "music": "Música",
       "haptics": "Vibración",
       "shake": "Sacudidas de pantalla"
     },
-    "devSpeed": "Velocidad (solo desarrollo)",
+    "devSpeed": "Velocidad",
     "devSpeedValue": "×{{value}}",
     "devSpeedHint": "Multiplica el tiempo de juego para probar más rápido.",
-    "devPreviews": "Ver animaciones (solo desarrollo)",
+    "devPreviews": "Ver animaciones",
     "devPreviewsHint": "Reproduce la transición real sin cambiar la partida.",
     "devPreview": {
       "cooling": "Enfriamiento",
@@ -1018,7 +1026,7 @@
       "resume": "Intro: retomar partida"
     },
     "devTutorial": "Reiniciar tutorial",
-    "devReset": "Reiniciar progreso (solo desarrollo)",
+    "devReset": "Reiniciar progreso",
     "devResetConfirm": "Se borra la partida y vuelve el prólogo. No se puede deshacer.",
     "devResetCancel": "Cancelar",
     "devResetAction": "Reiniciar",
