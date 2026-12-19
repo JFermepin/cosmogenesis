@@ -16,7 +16,7 @@ import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { expoHapticsPlayer } from '@/audio/expo-haptics-player';
 import { EraSelector } from '@/components/era-selector';
-import { ResourceStrip } from '@/components/resource-strip';
+import { ResourcePanel } from '@/components/resource-panel';
 import { useSelectedEra } from '@/hooks/use-selected-era';
 import { ConstantsScreen } from '@/screens/constants';
 import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
@@ -29,6 +29,7 @@ import { useSettingsStore } from '@/store/settings-store';
 import { markInteraction, useUiStore } from '@/store/ui-store';
 import { colors, radius, spacing } from '@/theme';
 import { SectionBar } from './section-bar';
+import { resetSheetScroll } from './sheet-scroll';
 import { constantsUnlocked } from './sheet-locks';
 import {
   back,
@@ -96,6 +97,11 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   const constantsLocked = useGameStore((s) => !constantsUnlocked(s.game));
   const upgradesBadge = useGameStore((s) => anyUpgradeAffordable(s.game));
   const [topHeight, setTopHeight] = useState(0);
+
+  // Otra sección o era: la lista nueva arranca arriba, así que el recuadro se rearma.
+  useEffect(() => {
+    resetSheetScroll();
+  }, [sheet.section, era]);
 
   const maxHeight = Math.max(0, rootHeight - hudBottom);
   const midVisible = Math.min(Math.round(rootHeight * 0.5), maxHeight);
@@ -261,8 +267,8 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
               accessibilityElementsHidden={low}
               importantForAccessibility={low ? 'no-hide-descendants' : 'auto'}
             >
-              <ResourceStrip era={era} />
               <EraSelector />
+              <ResourcePanel era={era} />
             </Animated.View>
           )}
         </View>

@@ -1,8 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
+import { resetGameStore } from '@/store/game-store';
 import { getLastInteractionAt, resetUiStore, useUiStore } from '@/store/ui-store';
 import { BottomSheet } from './bottom-sheet';
+import { COLLAPSE_DISTANCE, sheetScrollY } from './sheet-scroll';
 
 // El ancla del tutorial arrastra el registro de layout (Reanimated/worklets nativos).
 jest.mock('@/tutorial/use-tutorial-anchor', () => ({
@@ -23,8 +26,14 @@ jest.mock('@/screens/constants', () => ({ ConstantsScreen: () => null }));
 jest.mock('@/screens/journal', () => ({ JournalScreen: () => null }));
 jest.mock('@/screens/universe', () => ({ UniverseScreen: () => null }));
 jest.mock('@/screens/upgrades', () => ({ UpgradesScreen: () => null }));
-jest.mock('@/components/era-selector', () => ({ EraSelector: () => null }));
-jest.mock('@/components/resource-strip', () => ({ ResourceStrip: () => null }));
+jest.mock('@/components/era-selector', () => ({
+  EraSelector: () =>
+    require('react').createElement(require('react-native').Text, null, 'era-chips'),
+}));
+jest.mock('@/components/resource-panel', () => ({
+  ResourcePanel: () =>
+    require('react').createElement(require('react-native').Text, null, 'resource-panel'),
+}));
 
 jest.setTimeout(30_000);
 
@@ -68,5 +77,33 @@ describe('BottomSheet handle', () => {
     await fireEvent.press(screen.getByText(es.tabs.journal));
     expect(getLastInteractionAt()).toBe(7_000);
     now.mockRestore();
+  });
+});
+
+describe('BottomSheet header', () => {
+  it('puts the era chips before the resource panel', async () => {
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('era-chips')).toBeGreaterThan(-1);
+    expect(tree.indexOf('era-chips')).toBeLessThan(tree.indexOf('resource-panel'));
+  });
+
+  it('resets the collapse when the section changes', async () => {
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    sheetScrollY.set(40);
+    await act(async () => {
+      useUiStore.getState().setSheet({ ...useUiStore.getState().sheet, section: 'journal' });
+    });
+    expect(sheetScrollY.get()).toBe(0);
+  });
+
+  it('resets the collapse when the era changes', async () => {
+    resetGameStore(makeState({ era: 'stellar' }));
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    sheetScrollY.set(COLLAPSE_DISTANCE);
+    await act(async () => {
+      useUiStore.getState().selectEra('quantum');
+    });
+    expect(sheetScrollY.get()).toBe(0);
   });
 });

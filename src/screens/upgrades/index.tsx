@@ -1,7 +1,9 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { UPGRADES_BY_ERA } from '@/engine';
 import { useSelectedEra } from '@/hooks/use-selected-era';
+import { useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
 import { useGameStore } from '@/store/game-store';
 import { spacing } from '@/theme';
 import { LockedUpgradeRow } from './locked-upgrade-row';
@@ -9,6 +11,7 @@ import { UpgradeRow } from './upgrade-row';
 
 export function UpgradesScreen() {
   const era = useSelectedEra();
+  const onScroll = useSheetScrollHandler();
   // Un desbloqueo es permanente: manda `unlocked.upgrades`, no el saldo actual.
   const locked = useGameStore(
     useShallow((s) =>
@@ -21,7 +24,12 @@ export function UpgradesScreen() {
   // Orden fijo, el del contenido: ninguna tarjeta se mueve al desbloquearla o comprarla.
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <Animated.ScrollView
+        key={era}
+        contentContainerStyle={styles.content}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
         {UPGRADES_BY_ERA[era].map((id, i) =>
           locked.includes(id) ? (
             <LockedUpgradeRow key={id} id={id} index={i} />
@@ -29,7 +37,7 @@ export function UpgradesScreen() {
             <UpgradeRow key={id} id={id} index={i} />
           ),
         )}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

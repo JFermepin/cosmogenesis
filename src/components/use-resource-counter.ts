@@ -27,13 +27,18 @@ interface Options {
   tutorial?: boolean;
   /** El contador vive en la hoja: su ancla solo vale con la hoja a la vista y se re-mide al asentarse. */
   inSheet?: boolean;
+  /** Si el contador publica su ancla (default true). El recuadro y la tira se turnan: solo uno la tiene. */
+  anchor?: boolean;
 }
 
 /**
  * Lo común a los contadores de recurso (el héroe del HUD y los de la tira de la hoja): texto
  * formateado, salto al recibir producción y el ancla `resource:<id>` para estelas y "-costo".
  */
-export function useResourceCounter(id: ResourceId, { tutorial = false, inSheet = false }: Options) {
+export function useResourceCounter(
+  id: ResourceId,
+  { tutorial = false, inSheet = false, anchor: anchored = true }: Options,
+) {
   const { t } = useTranslation();
   const format = useFormat();
   const amount = useGameStore((s) => format(s.game.resources[id]));
@@ -61,7 +66,7 @@ export function useResourceCounter(id: ResourceId, { tutorial = false, inSheet =
   // Token estable por instancia: el ancla solo se borra si sigue siendo de este contador.
   const owner = useRef({}).current;
   const sheetLow = useUiStore((s) => s.sheet.height === 'low');
-  const visible = !inSheet || !sheetLow;
+  const visible = anchored && (!inSheet || !sheetLow);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const measure = useCallback(() => {
@@ -89,14 +94,14 @@ export function useResourceCounter(id: ResourceId, { tutorial = false, inSheet =
   // Con la hoja baja el contador está fuera de pantalla: sin ancla, solo salta. Al subirla se
   // mide otra vez cuando el resorte se asienta.
   useEffect(() => {
-    if (!inSheet) return;
+    if (!inSheet && anchored) return;
     if (!visible) {
       clearAnchor(`resource:${id}`, owner);
       return;
     }
     const task = setTimeout(measure, SETTLE_MS);
     return () => clearTimeout(task);
-  }, [inSheet, visible, id, owner, measure]);
+  }, [inSheet, anchored, visible, id, owner, measure]);
 
   const anchor = useTutorialAnchor(tutorial && id === 'energy' ? 'hud:rate' : null, ref);
   const onLayout = () => {
