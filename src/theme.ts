@@ -51,9 +51,10 @@ export const hardShadow: TextStyle = {
 /**
  * Contorno oscuro de 1 dp para texto sobre fondos claros (la Cuántica). Técnica: Android solo admite
  * una sombra por Text, y `hardShadow` ya usa la suya (2 dp, abajo a la derecha). Entonces el texto se
- * dibuja en DOS capas idénticas apiladas (ver `OutlinedText` en `era-title.tsx`): la de atrás lleva
- * `hardShadow` y la de adelante lleva `outline`, una sombra sin desplazamiento y de radio 1, que rodea
- * cada glifo con un halo oscuro de 1 dp. Repetir la capa de adelante no hace falta: el halo se ve bien.
+ * dibuja en DOS capas con el mismo estilo y layout, apiladas (ver `OutlinedText` en `era-title.tsx`):
+ * la de atrás lleva `hardShadow` y la de adelante lleva `outline`, una sombra sin desplazamiento y de
+ * radio 1 que rodea cada glifo con un halo oscuro de 1 dp. Nunca se combinan en un mismo Text: el
+ * segundo `textShadow*` pisaría al primero.
  */
 export const outline: TextStyle = {
   textShadowColor: colors.shadow,

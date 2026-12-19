@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { cosmicTimeSeconds } from '@/engine';
@@ -6,7 +7,7 @@ import { useCurrentEra } from '@/hooks/use-current-era';
 import { timelinePages } from '@/screens/timeline/timeline-model';
 import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
-import { colors, outline, spacing, type } from '@/theme';
+import { colors, hardShadow, outline, spacing, type } from '@/theme';
 import { cosmicTimeParts } from '@/utils/format-cosmic-time';
 
 /** Tiempo cósmico desde el Big Bang, ya traducido ("9,2 mil millones de años desde el Big Bang"). */
@@ -19,37 +20,52 @@ function useSinceBigBang(): string {
   });
 }
 
-/** Solo cuentan las eras: el Big Bang es una página de la línea de tiempo, no un puntito del título. */
+/**
+ * Páginas de las eras (sin el Big Bang: es una página de la línea de tiempo, no un puntito del
+ * título). Depende solo de las eras abiertas y de la más lejana alcanzada; se selecciona esa clave
+ * (un string) y no `game`, que cambia en cada tick. Así `EraDots` se renderiza únicamente cuando
+ * cambia alguna era.
+ */
 function useEraPages() {
-  const game = useGameStore((s) => s.game);
-  return timelinePages(game).filter((page) => page.key !== 'bigBang');
+  const key = useGameStore(
+    (s) => `${s.game.unlocked.eras.join(',')}|${s.game.prestige.furthestEra}`,
+  );
+  // La clave resume todo lo que lee `timelinePages`; el estado se lee fresco, sin suscribirse a él.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(
+    () => timelinePages(useGameStore.getState().game).filter((page) => page.key !== 'bigBang'),
+    [key],
+  );
 }
 
 /**
  * Texto con sombra dura de 2 dp y contorno de 1 dp a la vez. Android admite una sola sombra por
- * Text, así que son dos capas iguales: atrás la de `hardShadow` (absoluta, solo decorativa) y
- * adelante la de `outline`, que es la que da el tamaño. Ver `outline` en theme.ts.
+ * Text, así que son dos capas con el mismo estilo y el mismo layout: atrás la de `hardShadow`
+ * (absoluta, oculta a lectores de pantalla para que no se lea dos veces) y adelante la de
+ * `outline`, que es la que da el tamaño. Ver `outline` en theme.ts.
  */
 function OutlinedText({
   style,
   children,
-  numberOfLines = 1,
+  testID,
 }: {
   style: TextStyle;
   children: React.ReactNode;
-  numberOfLines?: number;
+  testID?: string;
 }) {
+  const shared: TextStyle = { ...style, textAlignVertical: 'center' };
   return (
     <View>
       <Text
-        style={[style, StyleSheet.absoluteFill]}
-        numberOfLines={numberOfLines}
+        testID={testID === undefined ? undefined : `${testID}-back`}
+        style={[shared, hardShadow, StyleSheet.absoluteFill]}
+        numberOfLines={1}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
         {children}
       </Text>
-      <Text style={[style, outline, styles.front]} numberOfLines={numberOfLines}>
+      <Text testID={testID} style={[shared, outline]} numberOfLines={1}>
         {children}
       </Text>
     </View>
@@ -71,13 +87,15 @@ export function EraTitle() {
       accessibilityRole="button"
       accessibilityLabel={t('hud.eraA11y', { era: name, time })}
       onPress={() => useUiStore.getState().setTimelineOpen(true)}
-      style={styles.block}
+      style={({ pressed }) => [styles.block, pressed && styles.pressed]}
     >
-      <Text style={[type.eraTitle, outline, styles.front]} numberOfLines={1}>
+      <OutlinedText style={type.eraTitle} testID="era-title-name">
         {name}
         <Text style={styles.arrow}>{' ▸'}</Text>
-      </Text>
-      <OutlinedText style={styles.years}>{time}</OutlinedText>
+      </OutlinedText>
+      <OutlinedText style={styles.years} testID="era-title-years">
+        {time}
+      </OutlinedText>
       <EraDots pages={pages} size="small" />
     </Pressable>
   );
@@ -94,7 +112,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     gap: 2,
   },
-  front: { textAlignVertical: 'center' },
+  pressed: { opacity: 0.7 },
   arrow: { color: colors.accent },
   years: { ...type.muted, color: colors.text },
 });
