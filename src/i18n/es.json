@@ -167,319 +167,319 @@
   "upgrade": {
     "strongerFluctuations": {
       "name": "Fluctuaciones amplificadas",
-      "description": "Las fluctuaciones cuánticas producen ×{{value}}."
+      "description": "Las fluctuaciones cuánticas producen <hl>×{{value}}</hl>."
     },
     "vacuumResonance": {
       "name": "Resonancia del vacío",
-      "description": "Cada toque genera ×{{value}} de energía."
+      "description": "Cada toque genera <hl>×{{value}}</hl> de energía."
     },
     "quarkCondensation": {
       "name": "Condensación de quarks",
-      "description": "Los campos de quarks producen ×{{value}}."
+      "description": "Los campos de quarks producen <hl>×{{value}}</hl>."
     },
     "gluonBinding": {
       "name": "Ligadura de gluones",
-      "description": "El confinamiento produce ×{{value}}."
+      "description": "El confinamiento produce <hl>×{{value}}</hl>."
     },
     "deuteriumBottleneck": {
       "name": "Cuello de botella del deuterio",
-      "description": "La captura de protones produce ×{{value}}."
+      "description": "La captura de protones produce <hl>×{{value}}</hl>."
     },
     "neutronFreezeOut": {
       "name": "Congelamiento de neutrones",
-      "description": "La síntesis de helio produce ×{{value}}."
+      "description": "La síntesis de helio produce <hl>×{{value}}</hl>."
     },
     "photonDecoupling": {
       "name": "Desacople de fotones",
-      "description": "La recombinación produce ×{{value}}."
+      "description": "La recombinación produce <hl>×{{value}}</hl>."
     },
     "cosmicCooling": {
       "name": "Enfriamiento cósmico",
-      "description": "Todos los generadores de esta era producen ×{{value}}."
+      "description": "Todos los generadores de esta era producen <hl>×{{value}}</hl>."
     },
     "jeansInstability": {
       "name": "Inestabilidad de Jeans",
-      "description": "Las nubes de gas producen ×{{value}}."
+      "description": "Las nubes de gas producen <hl>×{{value}}</hl>."
     },
     "protostellarAccretion": {
       "name": "Acreción protoestelar",
-      "description": "La formación estelar produce ×{{value}}."
+      "description": "La formación estelar produce <hl>×{{value}}</hl>."
     },
     "hoyleResonance": {
       "name": "Resonancia de Hoyle",
-      "description": "El proceso triple alfa produce ×{{value}}."
+      "description": "El proceso triple alfa produce <hl>×{{value}}</hl>."
     },
     "heliumShellBurning": {
       "name": "Combustión de helio en capa",
-      "description": "La captura alfa produce ×{{value}}."
+      "description": "La captura alfa produce <hl>×{{value}}</hl>."
     },
     "metallicity": {
       "name": "Metalicidad",
-      "description": "Todos los generadores de esta era producen ×{{value}}."
+      "description": "Todos los generadores de esta era producen <hl>×{{value}}</hl>."
     },
     "rProcess": {
       "name": "Proceso r",
-      "description": "Las supernovas producen ×{{value}}."
+      "description": "Las supernovas producen <hl>×{{value}}</hl>."
     },
     "kilonova": {
       "name": "Kilonova",
-      "description": "Los choques de estrellas de neutrones producen ×{{value}}."
+      "description": "Los choques de estrellas de neutrones producen <hl>×{{value}}</hl>."
     },
     "glowingVacuum": {
       "name": "Vacío incandescente",
-      "description": "Con el calor al máximo, el toque de la era cuántica rinde hasta ×{{value}}."
+      "description": "Con el calor al máximo, el toque de la era cuántica rinde hasta <hl>×{{value}}</hl>."
     },
     "redHot": {
       "name": "Al rojo vivo",
-      "description": "Tocar hasta el rojo vivo desata una ráfaga de producción."
+      "description": "Tocar hasta el rojo vivo desata <hl>una ráfaga de producción</hl>."
     },
     "quantumFoamBursts": {
       "name": "Burbujas de espuma",
-      "description": "Empiezan a aflorar burbujas de espuma cuántica: atrapalas para adelantar producción."
+      "description": "Empiezan a aflorar <hl>burbujas de espuma cuántica</hl>: atrapalas para adelantar producción."
     },
     "selfSustainingVacuum": {
       "name": "El vacío se sostiene solo",
-      "description": "La era cuántica compra sola sus generadores."
+      "description": "La era cuántica <hl>compra sola sus generadores</hl>."
     },
     "deuteriumSpark": {
       "name": "Chispa de deuterio",
-      "description": "Cada toque genera ×{{value}} de hidrógeno."
+      "description": "Cada toque genera <hl>×{{value}}</hl> de hidrógeno."
     },
     "primordialFurnace": {
       "name": "Horno primordial",
-      "description": "Con el calor al máximo, el toque de la nucleosíntesis rinde hasta ×{{value}}."
+      "description": "Con el calor al máximo, el toque de la nucleosíntesis rinde hasta <hl>×{{value}}</hl>."
     },
     "fusionFlashes": {
       "name": "Destellos de fusión",
-      "description": "Aparecen destellos de fusión de deuterio: atrapalos para adelantar producción."
+      "description": "Aparecen <hl>destellos de fusión de deuterio</hl>: atrapalos para adelantar producción."
     },
     "fusionChain": {
       "name": "Fusión en cadena",
-      "description": "La nucleosíntesis compra sola sus generadores."
+      "description": "La nucleosíntesis <hl>compra sola sus generadores</hl>."
     },
     "stellarWind": {
       "name": "Viento estelar",
-      "description": "Cada toque genera ×{{value}} de gas."
+      "description": "Cada toque genera <hl>×{{value}}</hl> de gas."
     },
     "burningCores": {
       "name": "Núcleos encendidos",
-      "description": "Con el calor al máximo, el toque de la era estelar rinde hasta ×{{value}}."
+      "description": "Con el calor al máximo, el toque de la era estelar rinde hasta <hl>×{{value}}</hl>."
     },
     "collapsingClouds": {
       "name": "Nubes que colapsan",
-      "description": "Nubes de gas colapsan en estrellas: atrapalas para adelantar producción."
+      "description": "<hl>Nubes de gas colapsan</hl> en estrellas: atrapalas para adelantar producción."
     },
     "stellarGenerations": {
       "name": "Generaciones estelares",
-      "description": "La era estelar compra sola sus generadores."
+      "description": "La era estelar <hl>compra sola sus generadores</hl>."
     },
     "cosmicInflation": {
       "name": "Inflación cósmica",
-      "description": "El vacío se estira de golpe: el costo de las fluctuaciones crece ×{{value}} por unidad en vez de ×{{base}}."
+      "description": "El vacío se estira de golpe: el costo de las fluctuaciones crece <hl>×{{value}}</hl> por unidad en vez de <hl>×{{base}}</hl>."
     },
     "foamCascade": {
       "name": "Espuma en cascada",
-      "description": "Atrapar una burbuja hace brotar otra, que adelanta {{value}} s de producción."
+      "description": "Atrapar una burbuja hace brotar otra, que adelanta <hl>{{value}} s</hl> de producción."
     },
     "materialization": {
       "name": "Materialización",
-      "description": "La energía cuaja en materia: los campos de quarks producen +{{value}} % por cada fluctuación cuántica."
+      "description": "La energía cuaja en materia: los campos de quarks producen <hl>+{{value}} %</hl> por cada fluctuación cuántica."
     },
     "baryonAsymmetry": {
       "name": "Asimetría bariónica",
-      "description": "Queda más materia que antimateria: el confinamiento produce +{{value}} % por cada síntesis de helio."
+      "description": "Queda más materia que antimateria: el confinamiento produce <hl>+{{value}} %</hl> por cada síntesis de helio."
     },
     "reactionNetwork": {
       "name": "Red de reacciones",
-      "description": "Cada reacción alimenta a la siguiente: la síntesis de helio produce +{{value}} % por cada captura de protones."
+      "description": "Cada reacción alimenta a la siguiente: la síntesis de helio produce <hl>+{{value}} %</hl> por cada captura de protones."
     },
     "primordialLithium": {
       "name": "Litio primordial",
-      "description": "Cada destello atrapado suma +{{value}} % a la nucleosíntesis en este universo, hasta +{{limit}} %."
+      "description": "Cada destello atrapado suma <hl>+{{value}} %</hl> a la nucleosíntesis en este universo, hasta <hl>+{{limit}} %</hl>."
     },
     "shockWaves": {
       "name": "Ondas de choque",
-      "description": "Las explosiones comprimen el gas: las nubes de gas producen +{{value}} % por cada supernova."
+      "description": "Las explosiones comprimen el gas: las nubes de gas producen <hl>+{{value}} %</hl> por cada supernova."
     },
     "reionization": {
       "name": "Reionización",
-      "description": "La luz de las estrellas vuelve a separar los átomos: la recombinación produce +{{value}} % por cada formación estelar."
+      "description": "La luz de las estrellas vuelve a separar los átomos: la recombinación produce <hl>+{{value}} %</hl> por cada formación estelar."
     },
     "starburst": {
       "name": "Brote estelar",
-      "description": "Atrapar una nube da además ×{{value}} a la era estelar durante {{seconds}} s."
+      "description": "Atrapar una nube da además <hl>×{{value}}</hl> a la era estelar durante <hl>{{seconds}} s</hl>."
     },
     "darkPull": {
       "name": "Tirón oscuro",
-      "description": "Cada toque genera ×{{value}} de materia oscura."
+      "description": "Cada toque genera <hl>×{{value}}</hl> de materia oscura."
     },
     "hotHalo": {
       "name": "Halo caliente",
-      "description": "Con el calor al máximo, el toque de la era galáctica rinde hasta ×{{value}}."
+      "description": "Con el calor al máximo, el toque de la era galáctica rinde hasta <hl>×{{value}}</hl>."
     },
     "quasars": {
       "name": "Cuásares",
-      "description": "Se encienden cuásares, los núcleos más brillantes del cosmos: atrapalos para adelantar producción."
+      "description": "Se encienden <hl>cuásares</hl>, los núcleos más brillantes del cosmos: atrapalos para adelantar producción."
     },
     "cosmicWeb": {
       "name": "Red cósmica",
-      "description": "La era galáctica compra sola sus generadores."
+      "description": "La era galáctica <hl>compra sola sus generadores</hl>."
     },
     "coldDarkMatter": {
       "name": "Materia oscura fría",
-      "description": "Los halos oscuros producen ×{{value}}."
+      "description": "Los halos oscuros producen <hl>×{{value}}</hl>."
     },
     "tidalTails": {
       "name": "Colas de marea",
-      "description": "Las galaxias enanas producen ×{{value}}."
+      "description": "Las galaxias enanas producen <hl>×{{value}}</hl>."
     },
     "starburstMergers": {
       "name": "Fusiones con brote",
-      "description": "Las fusiones galácticas producen ×{{value}}."
+      "description": "Las fusiones galácticas producen <hl>×{{value}}</hl>."
     },
     "galacticCannibalism": {
       "name": "Canibalismo galáctico",
-      "description": "Podés fusionar tus galaxias enanas: perdés la mitad y cada fusión suma +{{value}} % a la era galáctica hasta el Big Crunch."
+      "description": "Podés <hl>fusionar tus galaxias enanas</hl>: perdés la mitad y cada fusión suma <hl>+{{value}} %</hl> a la era galáctica hasta el Big Crunch."
     },
     "spiralArms": {
       "name": "Brazos espirales",
-      "description": "Los brazos comprimen el gas y encienden estrellas: la formación estelar produce +{{value}} % por cada fusión galáctica."
+      "description": "Los brazos comprimen el gas y encienden estrellas: la formación estelar produce <hl>+{{value}} %</hl> por cada fusión galáctica."
     },
     "relativisticJet": {
       "name": "Chorro relativista",
-      "description": "Atrapar un cuásar da además ×{{value}} a la era galáctica durante {{seconds}} s."
+      "description": "Atrapar un cuásar da además <hl>×{{value}}</hl> a la era galáctica durante <hl>{{seconds}} s</hl>."
     },
     "solarWind": {
       "name": "Viento solar",
-      "description": "Cada toque genera ×{{value}} de polvo."
+      "description": "Cada toque genera <hl>×{{value}}</hl> de polvo."
     },
     "solarIgnition": {
       "name": "Encendido del Sol",
-      "description": "Con el calor al máximo, el toque de la era solar rinde hasta ×{{value}}."
+      "description": "Con el calor al máximo, el toque de la era solar rinde hasta <hl>×{{value}}</hl>."
     },
     "comets": {
       "name": "Cometas",
-      "description": "Empiezan a caer cometas hacia el Sol: atrapalos para adelantar producción."
+      "description": "Empiezan a caer <hl>cometas</hl> hacia el Sol: atrapalos para adelantar producción."
     },
     "orbitalOrder": {
       "name": "Orden orbital",
-      "description": "La era solar compra sola sus generadores."
+      "description": "La era solar <hl>compra sola sus generadores</hl>."
     },
     "nebulaCollapse": {
       "name": "Colapso de la nebulosa",
-      "description": "La nebulosa solar produce ×{{value}}."
+      "description": "La nebulosa solar produce <hl>×{{value}}</hl>."
     },
     "stickyDust": {
       "name": "Polvo pegajoso",
-      "description": "La acreción produce ×{{value}}."
+      "description": "La acreción produce <hl>×{{value}}</hl>."
     },
     "frozenGrains": {
       "name": "Granos congelados",
-      "description": "La línea de hielo produce ×{{value}}."
+      "description": "La línea de hielo produce <hl>×{{value}}</hl>."
     },
     "runawayGrowth": {
       "name": "Crecimiento desbocado",
-      "description": "Los embriones planetarios producen ×{{value}}."
+      "description": "Los embriones planetarios producen <hl>×{{value}}</hl>."
     },
     "jupiterMigration": {
       "name": "Migración de Júpiter",
-      "description": "Podés mover la órbita de Júpiter: según el lado, la acreción o la línea de hielo produce ×{{value}} y la otra baja a ×{{base}}."
+      "description": "Podés <hl>mover la órbita de Júpiter</hl>: según el lado, la acreción o la línea de hielo produce <hl>×{{value}}</hl> y la otra baja a <hl>×{{base}}</hl>."
     },
     "nearbySupernova": {
       "name": "Supernova vecina",
-      "description": "Una explosión cercana pudo empujar la nube que formó el Sol: la nebulosa solar produce +{{value}} % por cada supernova."
+      "description": "Una explosión cercana pudo empujar la nube que formó el Sol: la nebulosa solar produce <hl>+{{value}} %</hl> por cada supernova."
     },
     "splitComet": {
       "name": "Cometa partido",
-      "description": "Atrapar un cometa hace pasar otro, que adelanta {{value}} s de producción."
+      "description": "Atrapar un cometa hace pasar otro, que adelanta <hl>{{value}} s</hl> de producción."
     },
     "meteorRain": {
       "name": "Lluvia de rocas",
-      "description": "Cada toque genera ×{{value}} de magma."
+      "description": "Cada toque genera <hl>×{{value}}</hl> de magma."
     },
     "magmaOcean": {
       "name": "Océano de magma",
-      "description": "Con el calor al máximo, el toque de la era planetaria rinde hasta ×{{value}}."
+      "description": "Con el calor al máximo, el toque de la era planetaria rinde hasta <hl>×{{value}}</hl>."
     },
     "meteorites": {
       "name": "Meteoritos",
-      "description": "Caen meteoritos sobre la Tierra joven: atrapalos para adelantar producción."
+      "description": "Caen <hl>meteoritos</hl> sobre la Tierra joven: atrapalos para adelantar producción."
     },
     "livingCrust": {
       "name": "Corteza viva",
-      "description": "La era planetaria compra sola sus generadores."
+      "description": "La era planetaria <hl>compra sola sus generadores</hl>."
     },
     "lateAccretion": {
       "name": "Acreción tardía",
-      "description": "El bombardeo produce ×{{value}}."
+      "description": "El bombardeo produce <hl>×{{value}}</hl>."
     },
     "ironCatastrophe": {
       "name": "Catástrofe del hierro",
-      "description": "El núcleo de hierro produce ×{{value}}."
+      "description": "El núcleo de hierro produce <hl>×{{value}}</hl>."
     },
     "graniteRoots": {
       "name": "Raíces de granito",
-      "description": "La corteza produce ×{{value}}."
+      "description": "La corteza produce <hl>×{{value}}</hl>."
     },
     "outgassing": {
       "name": "Desgasificación",
-      "description": "Los volcanes producen ×{{value}}."
+      "description": "Los volcanes producen <hl>×{{value}}</hl>."
     },
     "plateTectonics": {
       "name": "Tectónica de placas",
-      "description": "La presión se acumula bajo la corteza. Liberarla cuando está llena adelanta {{value}} s de producción."
+      "description": "La presión se acumula bajo la corteza. Liberarla cuando está llena adelanta <hl>{{value}} s</hl> de producción."
     },
     "theia": {
       "name": "Theia",
-      "description": "Un mundo del tamaño de Marte chocó con la Tierra y de los restos salió la Luna: el núcleo de hierro produce +{{value}} % por cada bombardeo."
+      "description": "Un mundo del tamaño de Marte chocó con la Tierra y de los restos salió la Luna: el núcleo de hierro produce <hl>+{{value}} %</hl> por cada bombardeo."
     },
     "lateBombardment": {
       "name": "Bombardeo tardío",
-      "description": "Cada meteorito atrapado suma +{{value}} % a la era planetaria en este universo, hasta +{{limit}} %."
+      "description": "Cada meteorito atrapado suma <hl>+{{value}} %</hl> a la era planetaria en este universo, hasta <hl>+{{limit}} %</hl>."
     },
     "firstRain": {
       "name": "Primera lluvia",
-      "description": "Cada toque genera ×{{value}} de agua."
+      "description": "Cada toque genera <hl>×{{value}}</hl> de agua."
     },
     "warmSeas": {
       "name": "Mares tibios",
-      "description": "Con el calor al máximo, el toque de la Tierra viva rinde hasta ×{{value}}."
+      "description": "Con el calor al máximo, el toque de la Tierra viva rinde hasta <hl>×{{value}}</hl>."
     },
     "storms": {
       "name": "Tormentas eléctricas",
-      "description": "Se forman tormentas eléctricas sobre el mar: atrapalas para adelantar producción."
+      "description": "Se forman <hl>tormentas eléctricas</hl> sobre el mar: atrapalas para adelantar producción."
     },
     "selfSustainingLife": {
       "name": "Vida que se sostiene",
-      "description": "La Tierra viva compra sola sus generadores."
+      "description": "La Tierra viva <hl>compra sola sus generadores</hl>."
     },
     "waterCycle": {
       "name": "Ciclo del agua",
-      "description": "La lluvia produce ×{{value}}."
+      "description": "La lluvia produce <hl>×{{value}}</hl>."
     },
     "mineralCatalysis": {
       "name": "Catálisis mineral",
-      "description": "Las fuentes hidrotermales producen ×{{value}}."
+      "description": "Las fuentes hidrotermales producen <hl>×{{value}}</hl>."
     },
     "ribozymes": {
       "name": "Ribozimas",
-      "description": "El mundo de ARN produce ×{{value}}."
+      "description": "El mundo de ARN produce <hl>×{{value}}</hl>."
     },
     "lipidMembranes": {
       "name": "Membranas de lípidos",
-      "description": "Las protocélulas producen ×{{value}}."
+      "description": "Las protocélulas producen <hl>×{{value}}</hl>."
     },
     "cometWater": {
       "name": "Agua de cometas",
-      "description": "Parte del agua llegó en cuerpos helados: la lluvia produce +{{value}} % por cada línea de hielo."
+      "description": "Parte del agua llegó en cuerpos helados: la lluvia produce <hl>+{{value}} %</hl> por cada línea de hielo."
     },
     "selfCopy": {
       "name": "Autocopia",
-      "description": "El ARN se copia solo: su producción crece de a poco hasta ×{{value}}. Cada tormenta atrapada lo adelanta {{seconds}} s."
+      "description": "El ARN se copia solo: su producción crece de a poco hasta <hl>×{{value}}</hl>. Cada tormenta atrapada lo adelanta <hl>{{seconds}} s</hl>."
     },
     "primordialSoup": {
       "name": "Caldo primordial",
-      "description": "Atrapar una tormenta da además ×{{value}} a la Tierra viva durante {{seconds}} s."
+      "description": "Atrapar una tormenta da además <hl>×{{value}}</hl> a la Tierra viva durante <hl>{{seconds}} s</hl>."
     }
   },
   "project": {

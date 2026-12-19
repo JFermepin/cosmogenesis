@@ -167,319 +167,319 @@
   "upgrade": {
     "strongerFluctuations": {
       "name": "Amplified fluctuations",
-      "description": "Quantum fluctuations produce ×{{value}}."
+      "description": "Quantum fluctuations produce <hl>×{{value}}</hl>."
     },
     "vacuumResonance": {
       "name": "Vacuum resonance",
-      "description": "Each tap generates ×{{value}} energy."
+      "description": "Each tap generates <hl>×{{value}}</hl> energy."
     },
     "quarkCondensation": {
       "name": "Quark condensation",
-      "description": "Quark fields produce ×{{value}}."
+      "description": "Quark fields produce <hl>×{{value}}</hl>."
     },
     "gluonBinding": {
       "name": "Gluon binding",
-      "description": "Confinement produces ×{{value}}."
+      "description": "Confinement produces <hl>×{{value}}</hl>."
     },
     "deuteriumBottleneck": {
       "name": "Deuterium bottleneck",
-      "description": "Proton capture produces ×{{value}}."
+      "description": "Proton capture produces <hl>×{{value}}</hl>."
     },
     "neutronFreezeOut": {
       "name": "Neutron freeze-out",
-      "description": "Helium synthesis produces ×{{value}}."
+      "description": "Helium synthesis produces <hl>×{{value}}</hl>."
     },
     "photonDecoupling": {
       "name": "Photon decoupling",
-      "description": "Recombination produces ×{{value}}."
+      "description": "Recombination produces <hl>×{{value}}</hl>."
     },
     "cosmicCooling": {
       "name": "Cosmic cooling",
-      "description": "All generators of this era produce ×{{value}}."
+      "description": "All generators of this era produce <hl>×{{value}}</hl>."
     },
     "jeansInstability": {
       "name": "Jeans instability",
-      "description": "Gas clouds produce ×{{value}}."
+      "description": "Gas clouds produce <hl>×{{value}}</hl>."
     },
     "protostellarAccretion": {
       "name": "Protostellar accretion",
-      "description": "Star formation produces ×{{value}}."
+      "description": "Star formation produces <hl>×{{value}}</hl>."
     },
     "hoyleResonance": {
       "name": "Hoyle resonance",
-      "description": "The triple-alpha process produces ×{{value}}."
+      "description": "The triple-alpha process produces <hl>×{{value}}</hl>."
     },
     "heliumShellBurning": {
       "name": "Helium shell burning",
-      "description": "Alpha capture produces ×{{value}}."
+      "description": "Alpha capture produces <hl>×{{value}}</hl>."
     },
     "metallicity": {
       "name": "Metallicity",
-      "description": "All generators of this era produce ×{{value}}."
+      "description": "All generators of this era produce <hl>×{{value}}</hl>."
     },
     "rProcess": {
       "name": "r-process",
-      "description": "Supernovae produce ×{{value}}."
+      "description": "Supernovae produce <hl>×{{value}}</hl>."
     },
     "kilonova": {
       "name": "Kilonova",
-      "description": "Neutron star mergers produce ×{{value}}."
+      "description": "Neutron star mergers produce <hl>×{{value}}</hl>."
     },
     "glowingVacuum": {
       "name": "Glowing vacuum",
-      "description": "At full heat, a quantum-era tap yields up to ×{{value}}."
+      "description": "At full heat, a quantum-era tap yields up to <hl>×{{value}}</hl>."
     },
     "redHot": {
       "name": "Red hot",
-      "description": "Tapping until red hot unleashes a burst of production."
+      "description": "Tapping until red hot unleashes <hl>a burst of production</hl>."
     },
     "quantumFoamBursts": {
       "name": "Foam bubbles",
-      "description": "Quantum foam bubbles start to surface: catch them to get production in advance."
+      "description": "<hl>Quantum foam bubbles</hl> start to surface: catch them to get production in advance."
     },
     "selfSustainingVacuum": {
       "name": "Self-sustaining vacuum",
-      "description": "The quantum era buys its generators on its own."
+      "description": "The quantum era <hl>buys its generators on its own</hl>."
     },
     "deuteriumSpark": {
       "name": "Deuterium spark",
-      "description": "Each tap generates ×{{value}} hydrogen."
+      "description": "Each tap generates <hl>×{{value}}</hl> hydrogen."
     },
     "primordialFurnace": {
       "name": "Primordial furnace",
-      "description": "At full heat, a nucleosynthesis tap yields up to ×{{value}}."
+      "description": "At full heat, a nucleosynthesis tap yields up to <hl>×{{value}}</hl>."
     },
     "fusionFlashes": {
       "name": "Fusion flashes",
-      "description": "Deuterium fusion flashes appear: catch them to get production in advance."
+      "description": "<hl>Deuterium fusion flashes</hl> appear: catch them to get production in advance."
     },
     "fusionChain": {
       "name": "Chain fusion",
-      "description": "Nucleosynthesis buys its generators on its own."
+      "description": "Nucleosynthesis <hl>buys its generators on its own</hl>."
     },
     "stellarWind": {
       "name": "Stellar wind",
-      "description": "Each tap generates ×{{value}} gas."
+      "description": "Each tap generates <hl>×{{value}}</hl> gas."
     },
     "burningCores": {
       "name": "Burning cores",
-      "description": "At full heat, a stellar-era tap yields up to ×{{value}}."
+      "description": "At full heat, a stellar-era tap yields up to <hl>×{{value}}</hl>."
     },
     "collapsingClouds": {
       "name": "Collapsing clouds",
-      "description": "Gas clouds collapse into stars: catch them to get production in advance."
+      "description": "<hl>Gas clouds collapse</hl> into stars: catch them to get production in advance."
     },
     "stellarGenerations": {
       "name": "Stellar generations",
-      "description": "The stellar era buys its generators on its own."
+      "description": "The stellar era <hl>buys its generators on its own</hl>."
     },
     "cosmicInflation": {
       "name": "Cosmic inflation",
-      "description": "The vacuum stretches all at once: the cost of fluctuations grows ×{{value}} per unit instead of ×{{base}}."
+      "description": "The vacuum stretches all at once: the cost of fluctuations grows <hl>×{{value}}</hl> per unit instead of <hl>×{{base}}</hl>."
     },
     "foamCascade": {
       "name": "Foam cascade",
-      "description": "Catching a bubble makes another one surface, worth {{value}} s of production in advance."
+      "description": "Catching a bubble makes another one surface, worth <hl>{{value}} s</hl> of production in advance."
     },
     "materialization": {
       "name": "Materialization",
-      "description": "Energy sets into matter: quark fields produce +{{value}}% for each quantum fluctuation."
+      "description": "Energy sets into matter: quark fields produce <hl>+{{value}}%</hl> for each quantum fluctuation."
     },
     "baryonAsymmetry": {
       "name": "Baryon asymmetry",
-      "description": "More matter than antimatter is left: confinement produces +{{value}}% for each helium synthesis."
+      "description": "More matter than antimatter is left: confinement produces <hl>+{{value}}%</hl> for each helium synthesis."
     },
     "reactionNetwork": {
       "name": "Reaction network",
-      "description": "Each reaction feeds the next: helium synthesis produces +{{value}}% for each proton capture."
+      "description": "Each reaction feeds the next: helium synthesis produces <hl>+{{value}}%</hl> for each proton capture."
     },
     "primordialLithium": {
       "name": "Primordial lithium",
-      "description": "Each flash you catch adds +{{value}}% to nucleosynthesis in this universe, up to +{{limit}}%."
+      "description": "Each flash you catch adds <hl>+{{value}}%</hl> to nucleosynthesis in this universe, up to <hl>+{{limit}}%</hl>."
     },
     "shockWaves": {
       "name": "Shock waves",
-      "description": "Explosions compress the gas: gas clouds produce +{{value}}% for each supernova."
+      "description": "Explosions compress the gas: gas clouds produce <hl>+{{value}}%</hl> for each supernova."
     },
     "reionization": {
       "name": "Reionization",
-      "description": "Starlight splits atoms apart again: recombination produces +{{value}}% for each star formation."
+      "description": "Starlight splits atoms apart again: recombination produces <hl>+{{value}}%</hl> for each star formation."
     },
     "starburst": {
       "name": "Starburst",
-      "description": "Catching a cloud also gives ×{{value}} to the stellar era for {{seconds}} s."
+      "description": "Catching a cloud also gives <hl>×{{value}}</hl> to the stellar era for <hl>{{seconds}} s</hl>."
     },
     "darkPull": {
       "name": "Dark pull",
-      "description": "Each tap generates ×{{value}} dark matter."
+      "description": "Each tap generates <hl>×{{value}}</hl> dark matter."
     },
     "hotHalo": {
       "name": "Hot halo",
-      "description": "At full heat, taps in the galactic era yield up to ×{{value}}."
+      "description": "At full heat, taps in the galactic era yield up to <hl>×{{value}}</hl>."
     },
     "quasars": {
       "name": "Quasars",
-      "description": "Quasars light up, the brightest cores in the cosmos: catch them to bring production forward."
+      "description": "<hl>Quasars</hl> light up, the brightest cores in the cosmos: catch them to bring production forward."
     },
     "cosmicWeb": {
       "name": "Cosmic web",
-      "description": "The galactic era buys its own generators."
+      "description": "The galactic era <hl>buys its own generators</hl>."
     },
     "coldDarkMatter": {
       "name": "Cold dark matter",
-      "description": "Dark halos produce ×{{value}}."
+      "description": "Dark halos produce <hl>×{{value}}</hl>."
     },
     "tidalTails": {
       "name": "Tidal tails",
-      "description": "Dwarf galaxies produce ×{{value}}."
+      "description": "Dwarf galaxies produce <hl>×{{value}}</hl>."
     },
     "starburstMergers": {
       "name": "Starburst mergers",
-      "description": "Galaxy mergers produce ×{{value}}."
+      "description": "Galaxy mergers produce <hl>×{{value}}</hl>."
     },
     "galacticCannibalism": {
       "name": "Galactic cannibalism",
-      "description": "You can merge your dwarf galaxies: you lose half of them and each merger adds +{{value}}% to the galactic era until the Big Crunch."
+      "description": "You can <hl>merge your dwarf galaxies</hl>: you lose half of them and each merger adds <hl>+{{value}}%</hl> to the galactic era until the Big Crunch."
     },
     "spiralArms": {
       "name": "Spiral arms",
-      "description": "The arms squeeze the gas and light up stars: star formation produces +{{value}}% per galaxy merger."
+      "description": "The arms squeeze the gas and light up stars: star formation produces <hl>+{{value}}%</hl> per galaxy merger."
     },
     "relativisticJet": {
       "name": "Relativistic jet",
-      "description": "Catching a quasar also gives ×{{value}} to the galactic era for {{seconds}} s."
+      "description": "Catching a quasar also gives <hl>×{{value}}</hl> to the galactic era for <hl>{{seconds}} s</hl>."
     },
     "solarWind": {
       "name": "Solar wind",
-      "description": "Each tap generates ×{{value}} dust."
+      "description": "Each tap generates <hl>×{{value}}</hl> dust."
     },
     "solarIgnition": {
       "name": "Solar ignition",
-      "description": "At full heat, taps in the solar era yield up to ×{{value}}."
+      "description": "At full heat, taps in the solar era yield up to <hl>×{{value}}</hl>."
     },
     "comets": {
       "name": "Comets",
-      "description": "Comets begin to fall toward the Sun: catch them to bring production forward."
+      "description": "<hl>Comets</hl> begin to fall toward the Sun: catch them to bring production forward."
     },
     "orbitalOrder": {
       "name": "Orbital order",
-      "description": "The solar era buys its own generators."
+      "description": "The solar era <hl>buys its own generators</hl>."
     },
     "nebulaCollapse": {
       "name": "Nebula collapse",
-      "description": "The solar nebula produces ×{{value}}."
+      "description": "The solar nebula produces <hl>×{{value}}</hl>."
     },
     "stickyDust": {
       "name": "Sticky dust",
-      "description": "Accretion produces ×{{value}}."
+      "description": "Accretion produces <hl>×{{value}}</hl>."
     },
     "frozenGrains": {
       "name": "Frozen grains",
-      "description": "The ice line produces ×{{value}}."
+      "description": "The ice line produces <hl>×{{value}}</hl>."
     },
     "runawayGrowth": {
       "name": "Runaway growth",
-      "description": "Planetary embryos produce ×{{value}}."
+      "description": "Planetary embryos produce <hl>×{{value}}</hl>."
     },
     "jupiterMigration": {
       "name": "Jupiter migration",
-      "description": "You can move Jupiter's orbit: depending on the side, accretion or the ice line produces ×{{value}} and the other drops to ×{{base}}."
+      "description": "You can <hl>move Jupiter's orbit</hl>: depending on the side, accretion or the ice line produces <hl>×{{value}}</hl> and the other drops to <hl>×{{base}}</hl>."
     },
     "nearbySupernova": {
       "name": "Nearby supernova",
-      "description": "A nearby explosion may have pushed the cloud that formed the Sun: the solar nebula produces +{{value}}% per supernova."
+      "description": "A nearby explosion may have pushed the cloud that formed the Sun: the solar nebula produces <hl>+{{value}}%</hl> per supernova."
     },
     "splitComet": {
       "name": "Split comet",
-      "description": "Catching a comet sends another one by, bringing {{value}} s of production forward."
+      "description": "Catching a comet sends another one by, bringing <hl>{{value}} s</hl> of production forward."
     },
     "meteorRain": {
       "name": "Meteor rain",
-      "description": "Each tap generates ×{{value}} magma."
+      "description": "Each tap generates <hl>×{{value}}</hl> magma."
     },
     "magmaOcean": {
       "name": "Magma ocean",
-      "description": "At full heat, taps in the planetary era yield up to ×{{value}}."
+      "description": "At full heat, taps in the planetary era yield up to <hl>×{{value}}</hl>."
     },
     "meteorites": {
       "name": "Meteorites",
-      "description": "Meteorites rain on the young Earth: catch them to bring production forward."
+      "description": "<hl>Meteorites</hl> rain on the young Earth: catch them to bring production forward."
     },
     "livingCrust": {
       "name": "Living crust",
-      "description": "The planetary era buys its own generators."
+      "description": "The planetary era <hl>buys its own generators</hl>."
     },
     "lateAccretion": {
       "name": "Late accretion",
-      "description": "Bombardment produces ×{{value}}."
+      "description": "Bombardment produces <hl>×{{value}}</hl>."
     },
     "ironCatastrophe": {
       "name": "Iron catastrophe",
-      "description": "The iron core produces ×{{value}}."
+      "description": "The iron core produces <hl>×{{value}}</hl>."
     },
     "graniteRoots": {
       "name": "Granite roots",
-      "description": "The crust produces ×{{value}}."
+      "description": "The crust produces <hl>×{{value}}</hl>."
     },
     "outgassing": {
       "name": "Outgassing",
-      "description": "Volcanoes produce ×{{value}}."
+      "description": "Volcanoes produce <hl>×{{value}}</hl>."
     },
     "plateTectonics": {
       "name": "Plate tectonics",
-      "description": "Pressure builds up under the crust. Releasing it when full brings {{value}} s of production forward."
+      "description": "Pressure builds up under the crust. Releasing it when full brings <hl>{{value}} s</hl> of production forward."
     },
     "theia": {
       "name": "Theia",
-      "description": "A Mars-sized world hit the Earth and the debris became the Moon: the iron core produces +{{value}}% per bombardment."
+      "description": "A Mars-sized world hit the Earth and the debris became the Moon: the iron core produces <hl>+{{value}}%</hl> per bombardment."
     },
     "lateBombardment": {
       "name": "Late bombardment",
-      "description": "Each meteorite caught adds +{{value}}% to the planetary era in this universe, up to +{{limit}}%."
+      "description": "Each meteorite caught adds <hl>+{{value}}%</hl> to the planetary era in this universe, up to <hl>+{{limit}}%</hl>."
     },
     "firstRain": {
       "name": "First rain",
-      "description": "Each tap generates ×{{value}} water."
+      "description": "Each tap generates <hl>×{{value}}</hl> water."
     },
     "warmSeas": {
       "name": "Warm seas",
-      "description": "At full heat, taps in the Living Earth yield up to ×{{value}}."
+      "description": "At full heat, taps in the Living Earth yield up to <hl>×{{value}}</hl>."
     },
     "storms": {
       "name": "Lightning storms",
-      "description": "Lightning storms form over the sea: catch them to bring production forward."
+      "description": "<hl>Lightning storms</hl> form over the sea: catch them to bring production forward."
     },
     "selfSustainingLife": {
       "name": "Self-sustaining life",
-      "description": "The Living Earth buys its own generators."
+      "description": "The Living Earth <hl>buys its own generators</hl>."
     },
     "waterCycle": {
       "name": "Water cycle",
-      "description": "Rainfall produces ×{{value}}."
+      "description": "Rainfall produces <hl>×{{value}}</hl>."
     },
     "mineralCatalysis": {
       "name": "Mineral catalysis",
-      "description": "Hydrothermal vents produce ×{{value}}."
+      "description": "Hydrothermal vents produce <hl>×{{value}}</hl>."
     },
     "ribozymes": {
       "name": "Ribozymes",
-      "description": "The RNA world produces ×{{value}}."
+      "description": "The RNA world produces <hl>×{{value}}</hl>."
     },
     "lipidMembranes": {
       "name": "Lipid membranes",
-      "description": "Protocells produce ×{{value}}."
+      "description": "Protocells produce <hl>×{{value}}</hl>."
     },
     "cometWater": {
       "name": "Comet water",
-      "description": "Part of the water came in icy bodies: rainfall produces +{{value}}% per ice line."
+      "description": "Part of the water came in icy bodies: rainfall produces <hl>+{{value}}%</hl> per ice line."
     },
     "selfCopy": {
       "name": "Self-copying",
-      "description": "RNA copies itself: its production slowly grows up to ×{{value}}. Each storm caught speeds it up by {{seconds}} s."
+      "description": "RNA copies itself: its production slowly grows up to <hl>×{{value}}</hl>. Each storm caught speeds it up by <hl>{{seconds}} s</hl>."
     },
     "primordialSoup": {
       "name": "Primordial soup",
-      "description": "Catching a storm also gives ×{{value}} to the Living Earth for {{seconds}} s."
+      "description": "Catching a storm also gives <hl>×{{value}}</hl> to the Living Earth for <hl>{{seconds}} s</hl>."
     }
   },
   "project": {

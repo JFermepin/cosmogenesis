@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { act, render, screen, within } from '@testing-library/react-native';
+import { stripHighlight } from '@/components/highlight-text';
 import { D, UPGRADES, UPGRADES_BY_ERA } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
@@ -111,7 +112,7 @@ describe('UpgradesScreen', () => {
     resetGameStore(makeState({ upgrades: ['redHot'] }));
     await render(<UpgradesScreen />);
     const card = screen.getByLabelText(new RegExp(`^Adquirida: ${name('redHot')}\\. .+`));
-    expect(within(card).getByText(es.upgrade.redHot.description)).toBeTruthy();
+    expect(within(card).getByText(stripHighlight(es.upgrade.redHot.description))).toBeTruthy();
     expect(screen.queryByLabelText(new RegExp(`^Comprar ${name('redHot')}`))).toBeNull();
     expect(StyleSheet.flatten(card.parent?.props.style)).toMatchObject({
       borderColor: colors.good,

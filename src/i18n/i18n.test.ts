@@ -69,6 +69,29 @@ describe('translations', () => {
   });
 });
 
+describe('highlight marks', () => {
+  it('every upgrade description highlights something', () => {
+    for (const id of UPGRADE_IDS) {
+      const key = `upgrade.${id}.description`;
+      expect({ key, es: /<hl>.+?<\/hl>/.test(flatEs[key]) }).toEqual({ key, es: true });
+      expect({ key, en: /<hl>.+?<\/hl>/.test(flatEn[key]) }).toEqual({ key, en: true });
+    }
+  });
+
+  it('highlight tags are balanced everywhere', () => {
+    for (const [lang, flat] of [
+      ['es', flatEs],
+      ['en', flatEn],
+    ] as const) {
+      for (const [key, value] of Object.entries(flat)) {
+        const balanced =
+          /^(?:(?!<\/?hl>).)*(?:<hl>(?:(?!<\/?hl>).)*<\/hl>(?:(?!<\/?hl>).)*)*$/s.test(value);
+        expect({ lang, key, balanced }).toEqual({ lang, key, balanced: true });
+      }
+    }
+  });
+});
+
 const vars = (s: string) => [...s.matchAll(/{{\s*(\w+)/g)].map((m) => m[1]).sort();
 
 describe('placeholders', () => {
