@@ -665,16 +665,22 @@ describe('the planet scene', () => {
     expect(differ(at(30), at(40))).toBeGreaterThan(200);
   });
 
+  /** Un programa chico con el ruido n3 del programa (y lo que usa) tal cual, y este main. */
+  const noiseProbe = (main: string) => {
+    const common = DEEP_SKSL.slice(0, DEEP_SKSL.indexOf('// Ángulo de m vueltas'));
+    const n3 = DEEP_SKSL.slice(
+      DEEP_SKSL.indexOf('// Ruido de valor 3D'),
+      DEEP_SKSL.indexOf('float3 spinY('),
+    );
+    return ck.RuntimeEffect.Make(`${common}\n${n3}\n${main}`)!;
+  };
+
   it('paints the globe with a noise that has real 3D structure (no straight cuts along the axes)', () => {
     // n3 compilado tal cual sale del programa. Si fuera una suma de ruidos 2D (uno por plano), cada
     // término sería constante a lo largo de un eje: la lava se vería como manchas estiradas con bordes
     // rectos que "cortan" la superficie al girar. Esa suma tiene la diferencia mixta de tercer orden
     // (los 8 vértices de una caja, con signos alternados) exactamente en 0; un ruido 3D de verdad, no.
-    const n3 = /float n3\(float3 q\) \{[\s\S]*?\n\}/.exec(DEEP_SKSL)![0];
-    const common = DEEP_SKSL.slice(0, DEEP_SKSL.indexOf('// Ángulo de m vueltas'));
-    const probe = ck.RuntimeEffect.Make(`${common}
-${n3}
-half4 main(float2 coord) {
+    const probe = noiseProbe(`half4 main(float2 coord) {
   float3 q = float3(coord.x * 0.37, coord.y * 0.41, 1.3 + coord.x * 0.11 - coord.y * 0.07);
   float d = 0.0;
   for (int k = 0; k < 8; ++k) {
@@ -682,13 +688,68 @@ half4 main(float2 coord) {
     d += (mod(c.x + c.y + c.z, 2.0) < 0.5 ? 1.0 : -1.0) * n3(q + c * 0.7);
   }
   return half4(half3(abs(d) * 4.0), 1.0);
-}`)!;
+}`);
     expect(probe).not.toBeNull();
     const px = draw(probe, new Array<number>(probe.getUniformFloatCount()).fill(0), 32);
     let sum = 0;
     for (let i = 0; i < px.length; i += 4) sum += px[i];
     expect(sum / (px.length / 4)).toBeGreaterThan(10);
     probe.delete();
+  });
+
+  it('the noise is continuous across the faces of its lattice (no seams in the lava)', () => {
+    // A cada lado de un plano entero de la red (x, y o z), n3 tiene que dar casi lo mismo. Si un
+    // vértice compartido se hashea con cuentas distintas desde cada celda (redondeo de float), el valor
+    // salta y en el globo aparece una costura recta. Salida: el salto × 400 (0 si es continuo).
+    const probe = noiseProbe(`half4 main(float2 coord) {
+  float k = floor(coord.x / 3.0) - 6.0;
+  float a = coord.y * 0.61 + 0.13;
+  float b = coord.x * 0.27 + coord.y * 0.19 + 0.31;
+  float3 q = float3(k, a, b);
+  float3 e = float3(0.0001, 0.0, 0.0);
+  float m = mod(coord.x, 3.0);
+  if (m >= 1.0) { q = float3(a, k, b); e = float3(0.0, 0.0001, 0.0); }
+  if (m >= 2.0) { q = float3(a, b, k); e = float3(0.0, 0.0, 0.0001); }
+  return half4(half3(abs(n3(q + e) - n3(q - e)) * 400.0), 1.0);
+}`);
+    expect(probe).not.toBeNull();
+    const px = draw(probe, new Array<number>(probe.getUniformFloatCount()).fill(0), 48);
+    let worst = 0;
+    for (let i = 0; i < px.length; i += 4) worst = Math.max(worst, px[i]);
+    // Continuo: el salto es la pendiente × 0.0002 (menos de 0.0005, unos 51/255).
+    expect(worst).toBeLessThan(60);
+    probe.delete();
+  });
+
+  it('the lava fades into the crust over a few pixels instead of a hard cut', () => {
+    // El valor del fondo antes de la paleta (sin el tramado): un salto grande entre píxeles vecinos
+    // del globo es un borde duro oscuro->lava. Mundo de 100 celdas con píxel de 3 dp (como en Alta).
+    const raw = ck.RuntimeEffect.Make(
+      DEEP_SKSL.replace(
+        'float scaled = v * 5.99;',
+        'if (deepA.z > -1.0) return half4(half3(v), 1.0);\n  float scaled = v * 5.99;',
+      ),
+    )!;
+    expect(raw).not.toBeNull();
+    const size = 134;
+    for (const time of [30, 50, 60]) {
+      const u = uniforms('planet', 100, 0.75);
+      u[DEEP_A_AT + 1] = time;
+      u[LAYER_UNIFORM_AT + 4] = -9;
+      const px = draw(raw, u, size);
+      const val = (x: number, y: number) => px[(y * size + x) * 4] / 255;
+      let hard = 0;
+      for (let y = 0; y < size - 1; y++) {
+        for (let x = 0; x < size - 1; x++) {
+          if (Math.hypot(x - 66.7, y - 66.7) > 44) continue;
+          if (Math.abs(val(x + 1, y) - val(x, y)) > 0.15) hard++;
+          if (Math.abs(val(x, y + 1) - val(x, y)) > 0.15) hard++;
+        }
+      }
+      // Con el borde de 0.1 había 80-140 saltos de casi un escalón de la paleta por cuadro.
+      expect(hard).toBeLessThan(50);
+    }
+    raw.delete();
   });
 
   it('each generator grows its own feature', () => {

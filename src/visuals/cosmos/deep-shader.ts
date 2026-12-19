@@ -436,19 +436,26 @@ float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
 // largo de un eje y en la esfera dibujaba manchas estiradas con bordes rectos que "cortaban" la
 // superficie al girar. Cada capa z corre el hash en (1.618, 2.414) para no repetir la de al lado. El
 // contraste se baja a 0.6 para que la lava cubra lo mismo que con el promedio de tres ruidos.
+// h3 hashea el vértice entero c siempre con la misma cuenta: si cada celda sumara sus desplazamientos
+// en otro orden, el redondeo daría otro hash para el vértice compartido y el ruido saltaría en las
+// caras de la red (costuras rectas en la lava).
+float h3(float3 c) {
+  return hash21(c.xy + c.z * float2(1.618, 2.414));
+}
 float n3(float3 q) {
   float3 i = floor(q);
   float3 f = q - i;
   f = f * f * (3.0 - 2.0 * f);
-  float2 o = float2(1.618, 2.414);
-  float2 b0 = i.xy + i.z * o;
-  float2 b1 = b0 + o;
-  float a = mix(mix(hash21(b0), hash21(b0 + float2(1.0, 0.0)), f.x),
-    mix(hash21(b0 + float2(0.0, 1.0)), hash21(b0 + float2(1.0, 1.0)), f.x), f.y);
-  float c = mix(mix(hash21(b1), hash21(b1 + float2(1.0, 0.0)), f.x),
-    mix(hash21(b1 + float2(0.0, 1.0)), hash21(b1 + float2(1.0, 1.0)), f.x), f.y);
+  float a = mix(mix(h3(i), h3(i + float3(1.0, 0.0, 0.0)), f.x),
+    mix(h3(i + float3(0.0, 1.0, 0.0)), h3(i + float3(1.0, 1.0, 0.0)), f.x), f.y);
+  float c = mix(mix(h3(i + float3(0.0, 0.0, 1.0)), h3(i + float3(1.0, 0.0, 1.0)), f.x),
+    mix(h3(i + float3(0.0, 1.0, 1.0)), h3(i + float3(1.0, 1.0, 1.0)), f.x), f.y);
   return 0.5 + (mix(a, c, f.z) - 0.5) * 0.6;
 }
+// Medio ancho (en valor del ruido) del paso de la corteza oscura a la lava, alrededor del umbral. Más
+// chico: bordes más duros; más grande: más suave pero la lava pierde brillo. Probados: 0.05 (el de
+// antes, duro), 0.09, 0.125 y 0.175 (lavado). La cantidad de lava casi no cambia.
+const float LAVA_EDGE = 0.09;
 float3 spinY(float3 q, float a) {
   float c = cos(a);
   float s = sin(a);
@@ -503,7 +510,7 @@ float planet(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E
     // bombardment: más lava; tectónica, un poco menos (la corteza se parte en placas).
     float lavaLo = 0.52 - 0.08 * min(1.2, feat.x + 0.3 * boost.x) + 0.06 * tect;
     float n = n3(P * 2.2) * 0.62 + n3(P * 6.0 + 5.0) * 0.38;
-    float lava = smoothstep(lavaLo, lavaLo + 0.1, n);
+    float lava = smoothstep(lavaLo + 0.05 - LAVA_EDGE, lavaLo + 0.05 + LAVA_EDGE, n);
     float crust = 0.1 + 0.34 * lit * (0.45 + n3(P * 13.0));
     float3 flow = 0.6 * float3(sin(tw(23.0)), cos(tw(23.0)), 0.0);
     v = mix(crust, 0.46 + 0.46 * n3(P * 5.0 + flow) + 0.25 * bp.x, lava);
@@ -669,7 +676,7 @@ float earth(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
     float lit = smoothstep(-0.15, 0.9, dot(Nv, L));
     float3 P = spinY(spinY(N, -yaw), spin) * scale;
     float n = n3(P * 2.2) * 0.62 + n3(P * 6.0 + 5.0) * 0.38;
-    float lava = smoothstep(0.5, 0.6, n);
+    float lava = smoothstep(0.55 - LAVA_EDGE, 0.55 + LAVA_EDGE, n);
     float crust = 0.1 + 0.34 * lit * (0.45 + n3(P * 13.0));
     float3 flow = 0.6 * float3(sin(tw(23.0)), cos(tw(23.0)), 0.0);
     v = mix(crust, 0.46 + 0.46 * n3(P * 5.0 + flow), lava * (1.0 - cool));
