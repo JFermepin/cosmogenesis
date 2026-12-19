@@ -31,23 +31,23 @@ duros: los objetivos del autor son la hipótesis y el simulador es el árbitro.
 
 ## Objetivos
 
-| Métrica (perfil base, caza 1 de 2) | Objetivo |
-| --- | --- |
-| Primera mejora | < 60 s |
-| Duración de cada era (min), ±15 % | Cuántica 4,5 · Nucleosíntesis 8 · Estelar 15 · Galáctica 40 · Sistema solar 55 · Planeta 100 · Tierra viva 120 |
-| Final | 5–8 h (esperado ~5,7 h) |
-| La Tierra (`rockyPlanet`) | 3,5–6 h (esperado ~3,5 h: cierra la era Planeta) |
-| Primer crunch disponible | con la primera galaxia (~0,5 h; informativo) |
-| Primer crunch real | 0,75–1,25 h (reemplaza el "1–2 h disponible" de la fase 3) |
-| Crunches | 5–8 |
-| Mayor tramo sin novedad | ≤ 30 min |
-| Peso del toque (con calor, primera visita a cada era) | ≤ 25 % a la mitad de la era, ≤ 10 % al salir |
-| Autocompra de cada era (paso 4 de la escalera) | antes del 70 % de la primera visita a la era |
-| Prestige acelera | cada universo llega a la frontera del anterior más rápido que el anterior |
-| Pulsos | ≤ 5 compras para recuperar el ritmo |
-| Jugador muy atento (caza todo + frecuencia al máximo) | final ≥ 75 % del base (≤ ~33 % más rápido) |
-| Perfiles de constantes y arquetipos | final en 0,6–1,6× el base (sin cambios) |
-| Días reales (1 h activa + 8 h offline) | informativo; se espera ~3–5 días |
+| Métrica (perfil base, caza 1 de 2)                    | Objetivo                                                                                                       |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Primera mejora                                        | < 60 s                                                                                                         |
+| Duración de cada era (min), ±15 %                     | Cuántica 4,5 · Nucleosíntesis 8 · Estelar 15 · Galáctica 40 · Sistema solar 55 · Planeta 100 · Tierra viva 120 |
+| Final                                                 | 5–8 h (esperado ~5,7 h)                                                                                        |
+| La Tierra (`rockyPlanet`)                             | 3,5–6 h (esperado ~3,5 h: cierra la era Planeta)                                                               |
+| Primer crunch disponible                              | con la primera galaxia (~0,5 h; informativo)                                                                   |
+| Primer crunch real                                    | 0,75–1,25 h (reemplaza el "1–2 h disponible" de la fase 3)                                                     |
+| Crunches                                              | 5–8                                                                                                            |
+| Mayor tramo sin novedad                               | ≤ 30 min                                                                                                       |
+| Peso del toque (con calor, primera visita a cada era) | ≤ 25 % a la mitad de la era, ≤ 10 % al salir                                                                   |
+| Autocompra de cada era (paso 4 de la escalera)        | antes del 70 % de la primera visita a la era                                                                   |
+| Prestige acelera                                      | cada universo llega a la frontera del anterior más rápido que el anterior                                      |
+| Pulsos                                                | ≤ 5 compras para recuperar el ritmo                                                                            |
+| Jugador muy atento (caza todo + frecuencia al máximo) | final ≥ 75 % del base (≤ ~33 % más rápido)                                                                     |
+| Perfiles de constantes y arquetipos                   | final en 0,6–1,6× el base (sin cambios)                                                                        |
+| Días reales (1 h activa + 8 h offline)                | informativo; se espera ~3–5 días                                                                               |
 
 La galáctica es más larga que la razón (~1,8–1,9×) porque contiene el primer crunch y los universos cortos
 para pagar la llave del sistema solar. La última era es 1,2× la anterior para que la Tierra no caiga
@@ -61,7 +61,7 @@ y la primera vez que se abre la siguiente; para Tierra viva, hasta el final.
 ### 1. El crunch se habilita con la primera galaxia
 
 `canBigCrunch` pasa a exigir además `generatorAtLeast dwarfGalaxy 1` en el universo actual (la primera
-galaxia enana; *decisión del controlador*: es un generador, no hace falta estado nuevo ni migración). La
+galaxia enana; _decisión del controlador_: es un generador, no hace falta estado nuevo ni migración). La
 ganancia sigue saliendo de las estrellas. Texto bloqueado (`es.json`/`en.json`): "Necesitás tu primera
 galaxia para colapsar el universo." / "You need your first galaxy to collapse the universe." Revisar
 otros textos o pistas que mencionen "primera estrella" para el crunch, el diario y los tests de prestige.
