@@ -137,4 +137,22 @@ describe('BottomSheet fold body', () => {
       maxHeight - 2 - 120 - 50 - 2 * PANEL_MARGIN - hiddenBelow,
     );
   });
+
+  it('never publishes a body below the real fractional height', async () => {
+    // Chips de 50,6 dp: el cuerpo real es 211,4 y con `round` quedaría 0,4 dp corto.
+    await render(<BottomSheet rootHeight={800} hudBottom={80} onLowHeight={jest.fn()} />);
+    await fireEvent(screen.getByTestId('sheet-top'), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 120 } },
+    });
+    await fireEvent(screen.getByTestId('sheet-chips', { includeHiddenElements: true }), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 50.6 } },
+    });
+    const { sheet } = useUiStore.getState();
+    const maxHeight = 800 - 80;
+    const midOffset = maxHeight - Math.min(Math.round(800 * 0.5), maxHeight);
+    const hiddenBelow = contentBottomInset(sheet.height, false, midOffset);
+    const real = maxHeight - 2 - 120 - 50.6 - 2 * PANEL_MARGIN - hiddenBelow;
+    expect(Number.isInteger(real)).toBe(false);
+    expect(useFoldMetrics.getState().body).toBeGreaterThanOrEqual(real);
+  });
 });

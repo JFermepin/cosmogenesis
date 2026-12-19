@@ -229,7 +229,8 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   // Lo que comparten el panel de recursos y la lista: no depende de cuánto esté plegado el panel.
   // Las listas lo usan para saber cuánto contenido necesitan para plegarlo del todo.
   const setBody = useFoldMetrics((st) => st.setBody);
-  const body = Math.round(
+  // `ceil`, nunca `round`: un mínimo corto por menos de 1 dp deja el plegado en p≈0,9999.
+  const body = Math.ceil(
     maxHeight -
       SHEET_BORDER -
       topHeight -
