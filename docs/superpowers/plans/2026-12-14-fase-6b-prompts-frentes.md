@@ -245,7 +245,7 @@ de ejecución (Sonnet). Hablame en español.
 ## Chat 5 — Frente 3: rebalanceo (Opus)
 
 ```
-Cosmogenesis, Fase 6b, frente 3 (ritmo y rebalanceo del juego completo). Rama nueva `fase-6b-2` (creala desde `main`, que ya
+Cosmogenesis, Fase 6b, frente 3 (ritmo y rebalanceo del juego completo). Rama `fase-6b-2` (ya creada desde `main`, que
 tiene los frentes 1, 2, 5 y 7; no hagas push). Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
 
 Objetivos decididos en el frente 5 (reemplazan a las 15–20 h del rumbo): final a 5–8 h activas, La Tierra a
