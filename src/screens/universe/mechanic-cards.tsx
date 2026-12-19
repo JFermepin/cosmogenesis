@@ -20,6 +20,7 @@ import { Card } from '@/components/card';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
+import { MECHANIC_UPGRADES } from './mechanic-model';
 import { colors, radius, spacing, type } from '@/theme';
 
 type Mechanic = 'merge' | 'orbit' | 'pressure' | 'selfCopy';
@@ -29,11 +30,6 @@ interface CardProps<T extends Mechanic> {
   effect: EffectOf<T>;
   index: number;
 }
-
-/** Las mejoras que traen una mecánica, la era más nueva primero. */
-const MECHANIC_UPGRADES = UPGRADE_IDS.filter((id) =>
-  ['merge', 'orbit', 'pressure', 'selfCopy'].includes(UPGRADES[id].effect.type),
-).sort((a, b) => ERAS[UPGRADES[b].era].order - ERAS[UPGRADES[a].era].order);
 
 /**
  * Una tarjeta por mecánica comprada, arriba de los generadores y en cualquier era: son acciones de
