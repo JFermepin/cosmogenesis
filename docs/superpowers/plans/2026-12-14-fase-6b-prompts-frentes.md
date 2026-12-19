@@ -314,7 +314,7 @@ Se atienden al final de la fase, todos juntos, con el OK del autor:
 - **Reajuste general de textos (pedido del autor):** hay cosas que no se entienden o quedan ambiguas. Se hace con el juego y el progreso completos.
 - **Gráficos de las tres eras viejas:** llevarlas al estilo decidido en el chat 4c-0 (spec del frente 5, sección 5, "Estilo"): escenas en unidades del mundo, perspectiva real con cámara, píxel según el nivel de calidad. Hasta entonces quedan en 4 dp.
 - **Frente 5, parte 1, textos:** "galaxias enanas" es el nombre del recurso y del generador, y la tarjeta Fusionar cuenta generadores; "Fusión galáctica" (generador) se parece a "Fusionar" (acción); "Memoria planetaria" (permanente) se parece a "Memoria cósmica"; las permanentes nuevas nombran eras que no se vieron.
-- **Frente 5, parte 1, interfaz (ver en el frente 7):** las tarjetas de mecánicas se ven en todas las eras y tapan los generadores; la órbita en espera solo suena al tocar el otro lado; un doble toque en Fusionar puede fusionar dos veces; la fila de la Era solar cerrada no muestra el costo; la presión llena no da señal ni avisa que se pausa con el juego cerrado; la entrada en cascada se repite entre tarjetas y generadores.
+- **Hecho en el frente 7** (Tasks 7 y 8 del plan; `7a52b60`, `44e2f39`, `fc48203`): mecánicas solo en su era, aviso al tocar la órbita, bloqueo del doble toque en Fusionar, costo de la próxima era bloqueada, nota de presión llena y entrada en cascada continua. **Frente 5, parte 1, interfaz (ver en el frente 7):** las tarjetas de mecánicas se ven en todas las eras y tapan los generadores; la órbita en espera solo suena al tocar el otro lado; un doble toque en Fusionar puede fusionar dos veces; la fila de la Era solar cerrada no muestra el costo; la presión llena no da señal ni avisa que se pausa con el juego cerrado; la entrada en cascada se repite entre tarjetas y generadores.
 - **Frente 5, parte 1, balance (ver en el frente 3):** `LADDER_ERAS` (`src/engine/sim/arc.ts`) solo vigila las tres primeras eras.
 
 - **Frente 2, visual (R3/cierre):** la luz de las mejoras (`identityLight`) le resta contraste al foso oscuro de los fenómenos; atenuarla con `clearOfPhenomena` (o aplicarla después del foso) y mover los cúmulos (0,78; 0,3) y (0,72; 0,68), que caen en las zonas donde nacen las nubes. Cambia un visual aprobado: no hacerlo sin OK.
@@ -325,3 +325,14 @@ Se atienden al final de la fase, todos juntos, con el OK del autor:
 - **Recordárselo al autor al cerrar el frente 5:** Nucleosíntesis y Estelar no tienen mecánica propia (las cuatro eras nuevas sí: fusionar, órbita, presión, crecimiento propio; la cuántica tiene "Al rojo vivo"). Quiere ver cómo queda el juego y decidir si les suma una en un frente aparte.
 - **Recordárselo al autor al cerrar el frente 5:** el repaso gráfico de las tres eras viejas ya está decidido (estilo B a 3 dp, con perspectiva; maqueta `2026-12-17-estilo-galactica.html`) y queda para esta etapa.
 - **Ajustes del autor** tras sus pruebas en el celular: están en `docs/superpowers/plans/2026-12-19-observaciones-prueba-frente-5-parte-2.md` (siete observaciones, cada una con su destino: interfaz, gráficos de eras viejas y transiciones, fenómenos por era y un error visual del planeta). Se suman las que lleguen.
+
+### Pendientes que deja el frente 7
+
+- El hallazgo de la Task 9 (tira corrida) se confirma en el celular antes/después (pasos 1-2 del plan).
+- Fuentes: los glifos ▸ ▾ ✦ en Jersey 10 podrían caer a la fuente del sistema.
+- Contraste de la pestaña Constantes bloqueada (`tabInactive`).
+- El gradiente `experimental_backgroundImage` del velo y el contorno del título de la era, sin verificar en dispositivo.
+- `EraDots` no es `React.memo` (el comentario exagera); la clave del memo de páginas depende de lo que lee `timelinePages`.
+- `DASH_COUNT = 30` genera 60 Views por página de la línea de tiempo.
+- `scrollTo` animado en Constantes con movimiento reducido.
+- `anyUpgradeAffordable` corre `canBuyUpgrade` para todas las mejoras en cada tick del store: medir en un Android lento.
