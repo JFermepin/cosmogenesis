@@ -7,6 +7,8 @@ import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { usePreviewPhenomenon } from './phenomenon-preview';
 import { NO_MECHANICS, type SceneInput } from './cosmos/types';
 import { useIdentityPreview } from './identity-preview-store';
+import { previewSceneFor } from './preview-scene';
+import { useTransitionPreview } from './transition-preview';
 import { sceneActors, sceneInput } from './visual-bus';
 import { useCosmosHost } from './use-cosmos-host';
 
@@ -206,6 +208,30 @@ describe('useCosmosHost and the preview of an upgrade', () => {
     await act(async () => useIdentityPreview.setState({ scene: null }));
     expect(last()).toEqual(real);
     expect(actors()).toHaveLength(3);
+    await unmount();
+    spy.mockRestore();
+  });
+});
+
+describe('useCosmosHost and the preview of a transition', () => {
+  it('shows the transition scene over an upgrade preview and puts the real one back', async () => {
+    jest.mocked(sceneInput.set).mockClear();
+    resetUiStore();
+    resetGameStore(makeState());
+    const spy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((() => ({ remove: jest.fn() })) as never);
+    const { unmount } = await renderHook(() => useCosmosHost(false, true));
+    const last = () => sets().at(-1)![0] as unknown as SceneInput;
+    const real = last();
+    await act(async () => useIdentityPreview.setState({ scene: previewSceneFor('solar') }));
+    expect(last().era).toBe('solar');
+    await act(async () => useTransitionPreview.setState({ scene: previewSceneFor('galactic') }));
+    expect(last().era).toBe('galactic');
+    await act(async () => useTransitionPreview.setState({ scene: null }));
+    expect(last().era).toBe('solar');
+    await act(async () => useIdentityPreview.setState({ scene: null }));
+    expect(last()).toEqual(real);
     await unmount();
     spy.mockRestore();
   });

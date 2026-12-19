@@ -9,6 +9,7 @@ import type { SceneInput } from './cosmos/types';
 import { previewActors } from './identity-preview';
 import { useIdentityPreview } from './identity-preview-store';
 import { usePreviewPhenomenon } from './phenomenon-preview';
+import { useTransitionPreview } from './transition-preview';
 import {
   actorsKey,
   sameSceneInput,
@@ -36,7 +37,7 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
     let lastKey = '';
     const sync = (game: GameState) => {
       // La vista previa de una mejora (Ajustes) reemplaza la escena entera, con actores de muestra.
-      const preview = useIdentityPreview.getState().scene;
+      const preview = useTransitionPreview.getState().scene ?? useIdentityPreview.getState().scene;
       const real = sceneInputFrom(game, flags);
       const next =
         preview === null
@@ -66,6 +67,7 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
     // La vista previa de fenómenos (Ajustes) cambia la escena sin tocar la partida.
     const offPreview = usePreviewPhenomenon.subscribe(() => sync(useGameStore.getState().game));
     const offIdentity = useIdentityPreview.subscribe(() => sync(useGameStore.getState().game));
+    const offTransition = useTransitionPreview.subscribe(() => sync(useGameStore.getState().game));
     // Termina una secuencia: durante ella el canvas no mostraba el fenómeno.
     const offSequence = useUiStore.subscribe((state, previous) => {
       if (state.sequence === null && previous.sequence !== null) refresh();
@@ -77,6 +79,7 @@ export function useCosmosHost(dimmed: boolean, active = true): void {
       offGame();
       offPreview();
       offIdentity();
+      offTransition();
       offSequence();
       offApp.remove();
     };

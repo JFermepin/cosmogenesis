@@ -1,9 +1,10 @@
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import { makeState } from '@/engine/testing';
 import { resetGameStore } from '@/store/game-store';
-import { resetUiStore } from '@/store/ui-store';
+import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { useIdentityPreview } from '@/visuals/identity-preview-store';
 import { startSceneMeter, stopSceneMeter, useSceneMeter } from '@/visuals/perf/scene-meter-store';
+import { useTransitionPreview } from '@/visuals/transition-preview';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import { MainScreen } from './index';
 
@@ -59,5 +60,42 @@ describe('MainScreen', () => {
     expect(useSceneMeter.getState().active).toBe(false);
     expect(useIdentityPreview.getState().scene).toBeNull();
     stopSceneMeter();
+  });
+
+  describe('the preview of a transition (Settings)', () => {
+    const era = () => useTransitionPreview.getState().scene?.era ?? null;
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('plays the real transition between its two eras whatever era the player is in, and clears at the end', async () => {
+      mockPathname = '/';
+      const view = await render(<MainScreen />);
+      await act(async () => useUiStore.getState().requestDevPreview('galaxy'));
+      // Origen primero: el universo viejo que congela el renderer.
+      expect(era()).toBe('stellar');
+      expect(useUiStore.getState().sequence).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(useUiStore.getState().sequence).toBe('galaxy');
+      expect(era()).toBe('galactic');
+      await act(async () => useUiStore.getState().setSequence(null));
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(useTransitionPreview.getState().scene).toBeNull();
+      await view.unmount();
+    });
+
+    it('clears the forced scene when the main screen is left', async () => {
+      mockPathname = '/';
+      const view = await render(<MainScreen />);
+      await act(async () => useUiStore.getState().requestDevPreview('dawn'));
+      expect(era()).toBe('galactic');
+      mockPathname = '/settings';
+      await view.rerender(<MainScreen />);
+      expect(useTransitionPreview.getState().scene).toBeNull();
+      await view.unmount();
+    });
   });
 });

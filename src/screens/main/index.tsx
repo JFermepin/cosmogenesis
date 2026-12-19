@@ -47,6 +47,11 @@ import { getDirector, setDirector } from '@/visuals/sequence/instance';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
 import { SceneMeterHud } from '@/visuals/perf/scene-meter-hud';
 import { stopSceneMeter } from '@/visuals/perf/scene-meter-store';
+import {
+  isTransitionKind,
+  startTransitionPreview,
+  stopTransitionPreview,
+} from '@/visuals/transition-preview';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import { useIdentityPreviewRequest } from '@/visuals/use-identity-preview';
 import { usePhenomenonPreview } from '@/visuals/use-phenomenon-preview';
@@ -152,10 +157,25 @@ export function MainScreen() {
       if (!reduceMotionRef.current) feedback.bigCrunch();
     }
     const spec = kind && previewSpec(kind, reduceMotionRef.current);
-    if (spec && director && deps) playSequence(director, spec, deps);
+    if (!spec || !director || !deps) return;
+    if (isTransitionKind(kind)) {
+      // Con las escenas de origen y destino de la transición, no las de la era del jugador.
+      startTransitionPreview(kind, {
+        play: () => playSequence(director, spec, deps),
+        emit: emitVisual,
+      });
+      return;
+    }
+    playSequence(director, spec, deps);
     // `markPreview` cambia en cada render pero solo marca un ref: no hace falta como dependencia.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [devPreview, pathname]);
+
+  // La vista previa de una transición no deja su escena forzada al salir de la pantalla.
+  useEffect(() => stopTransitionPreview, []);
+  useEffect(() => {
+    if (pathname !== '/') stopTransitionPreview();
+  }, [pathname]);
 
   // Solo desarrollo: vista previa de un fenómeno pedida desde Ajustes (no es una secuencia a
   // pantalla completa: no usa `markPreview`).

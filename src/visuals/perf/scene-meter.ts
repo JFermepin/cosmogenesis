@@ -5,10 +5,8 @@
  * la medición del celular que pide la spec del frente 5 antes de seguir con las otras eras.
  * Las funciones de medición son worklets: solo llaman a lo importado con `'worklet'` o definido más arriba.
  */
-import { GENERATORS_BY_ERA, PHENOMENON_SLOTS, type EraId, type UpgradeId } from '@/engine';
 import type { PreviewScene } from '../identity-preview-store';
-import { phenomenonSpot } from '../phenomenon-spot';
-import { SCENE_LAYERS } from '../scene-layers';
+import { previewSceneFor } from '../preview-scene';
 import { addFrame, createStats, percentile, slowPercent, type FrameStats } from './frame-stats';
 
 /** La era estelar completa (la referencia) y las cuatro nuevas. */
@@ -19,45 +17,10 @@ export type MeterEra = (typeof METER_ERAS)[number];
 export const METER_WARMUP_MS = 1500;
 /** Cada cuánto se publica el resultado acumulado. */
 export const METER_REPORT_MS = 1000;
-/** Lo que dura "para siempre" un fenómeno o un brote del medidor (s). */
-const FOREVER_SECONDS = 1e6;
-/** Lo que se muestra de cada cosa con cantidad: generadores al tope de los rasgos, brasas, mecánicas. */
-const FULL_FEATURE = 100;
-const METER_TRACES = 12;
-const METER_MECHANICS = { merges: 3, orbitOuter: true, pressure: 0.8, copy: 3 };
 
 /** La escena de `era` con todo activo; no toca la partida y nada se puede cazar. */
 export function meterScene(era: MeterEra): PreviewScene {
-  const layers = (Object.keys(SCENE_LAYERS) as UpgradeId[]).filter(
-    (id) => SCENE_LAYERS[id]?.era === era,
-  );
-  const phenomena = [];
-  for (let slot = 0; slot < PHENOMENON_SLOTS; slot++) {
-    const id = -2_000_000 - slot;
-    const spot = phenomenonSpot(id, slot, era);
-    phenomena.push({
-      era: era as EraId,
-      slot,
-      x: spot.x,
-      y: spot.y,
-      id,
-      seconds: FOREVER_SECONDS,
-      preview: true,
-    });
-  }
-  return {
-    era,
-    stage: era === 'stellar' ? 'stellar' : 'planet',
-    intensity: 1,
-    planetFormed: era === 'planet' || era === 'livingEarth',
-    layers,
-    phenomena,
-    traces: METER_TRACES,
-    surge: { endsAt: -1, left: FOREVER_SECONDS, total: FOREVER_SECONDS },
-    prologue: false,
-    features: GENERATORS_BY_ERA[era].map(() => FULL_FEATURE),
-    mechanics: METER_MECHANICS,
-  };
+  return previewSceneFor(era);
 }
 
 export interface MeterReport {
