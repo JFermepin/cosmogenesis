@@ -1,4 +1,4 @@
-import { createAutoMeasure, stepAutoMeasure } from './auto-quality';
+import { createAutoMeasure, stepAutoMeasure, syncAutoMeasure } from './auto-quality';
 import { AUTO_MEASURE_SECONDS } from './quality';
 
 /** Pasa `seconds` de cuadros de `ms` y devuelve los p95 que salieron. */
@@ -31,6 +31,16 @@ describe('the automatic measurement', () => {
     const m = createAutoMeasure();
     const out = run(m, AUTO_MEASURE_SECONDS + 1, 30, true, true);
     expect(out).toHaveLength(1);
+  });
+
+  it('starts a new measurement only when the restart key changes', () => {
+    const m = createAutoMeasure();
+    expect(run(m, AUTO_MEASURE_SECONDS + 1, 30)).toHaveLength(1);
+    expect(syncAutoMeasure(m, 0)).toBe(m);
+    const again = syncAutoMeasure(m, 1);
+    expect(again).not.toBe(m);
+    expect(run(again, AUTO_MEASURE_SECONDS + 1, 30)).toHaveLength(1);
+    expect(syncAutoMeasure(again, 1)).toBe(again);
   });
 
   it('does not count frames without a real scene (prologue, sequences, other tabs)', () => {

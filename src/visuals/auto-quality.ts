@@ -18,14 +18,26 @@ export interface AutoMeasure {
   first: AutoWindow;
   /** La primera escena de la sesión con el programa de las eras nuevas. */
   deep: AutoWindow;
+  /** La clave de reinicio con la que se creó (ver `syncAutoMeasure`). */
+  restartKey: number;
 }
 
-export function createAutoMeasure(): AutoMeasure {
+export function createAutoMeasure(restartKey = 0): AutoMeasure {
   'worklet';
   return {
     first: { stats: createStats(), done: false },
     deep: { stats: createStats(), done: false },
+    restartKey,
   };
+}
+
+/**
+ * Si la clave de reinicio de los ajustes cambió (se volvió a elegir la calidad automática), empieza
+ * una medición nueva; si no, devuelve la misma.
+ */
+export function syncAutoMeasure(m: AutoMeasure, restartKey: number): AutoMeasure {
+  'worklet';
+  return m.restartKey === restartKey ? m : createAutoMeasure(restartKey);
 }
 
 /** Suma el intervalo a la ventana; si con él llega a los segundos pedidos, la cierra y da su p95. */

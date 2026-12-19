@@ -6,7 +6,13 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { colors } from '@/theme';
 import { reportError } from '@/store/report';
 import { applyAutoMeasure } from '@/store/persistence';
-import { createAutoMeasure, stepAutoMeasure, type AutoMeasure } from './auto-quality';
+import { useSettingsStore } from '@/store/settings-store';
+import {
+  createAutoMeasure,
+  stepAutoMeasure,
+  syncAutoMeasure,
+  type AutoMeasure,
+} from './auto-quality';
 import {
   commitPicture,
   createCosmosRenderer,
@@ -83,6 +89,12 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
     meterKey.set(useSceneMeter.getState().key);
     return useSceneMeter.subscribe((s) => meterKey.set(s.key));
   }, [meterKey]);
+  // Clave de reinicio del automático: sube al volver a elegirlo en Ajustes y la medición empieza de nuevo.
+  const autoKey = useSharedValue(0);
+  useEffect(() => {
+    autoKey.set(useSettingsStore.getState().autoRestart);
+    return useSettingsStore.subscribe((s) => autoKey.set(s.autoRestart));
+  }, [autoKey]);
 
   const frame = useFrameCallback(({ timestamp }) => {
     'worklet';
@@ -133,6 +145,7 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
       // El automático mide los intervalos entre cuadros dibujados de la escena de verdad (con el
       // medidor de escenas andando, la escena y el nivel son los del medidor: no cuenta).
       const metering = meterKey.get();
+      state.auto = syncAutoMeasure(state.auto, autoKey.get());
       if (state.lastDrawn > 0) {
         const interval = timestamp - state.lastDrawn;
         const p95 = stepAutoMeasure(

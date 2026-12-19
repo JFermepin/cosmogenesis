@@ -7,12 +7,15 @@ export interface SettingsState extends Toggles {
   quality: QualitySetting;
   /** El último nivel bueno que midió el automático en este dispositivo. */
   autoQuality: QualityLevel;
+  /** Sube cada vez que se vuelve a elegir la automática: el canvas reinicia su medición. */
+  autoRestart: number;
 }
 
 export const DEFAULT_SETTINGS_STATE: Readonly<SettingsState> = {
   ...DEFAULT_TOGGLES,
   quality: 'auto',
   autoQuality: DEFAULT_AUTO_LEVEL,
+  autoRestart: 0,
 };
 
 /**

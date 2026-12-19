@@ -118,9 +118,12 @@ export function persistToggle(key: ToggleKey, value: boolean): void {
 
 /** Cambia la calidad gráfica elegida y la guarda (con los ajustes, no con la partida). */
 export function persistQuality(quality: QualitySetting): void {
-  // Al volver a la automática se olvida el nivel al que había bajado: vuelve a medir desde el más alto.
+  const { quality: current, autoRestart } = useSettingsStore.getState();
+  if (quality === current) return;
+  // Al volver a la automática se olvida el nivel al que había bajado y se reinicia la medición del
+  // canvas: vuelve a medir desde el más alto en esta misma sesión.
   if (quality === 'auto') {
-    useSettingsStore.setState({ quality, autoQuality: DEFAULT_AUTO_LEVEL });
+    useSettingsStore.setState({ quality, autoQuality: DEFAULT_AUTO_LEVEL, autoRestart: autoRestart + 1 });
     storeSettings({ quality, autoQuality: DEFAULT_AUTO_LEVEL });
     return;
   }
