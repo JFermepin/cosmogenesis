@@ -12,15 +12,17 @@ import { useSettingsStore } from '@/store/settings-store';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { restartTutorial } from '@/tutorial/use-tutorial';
-import { SettingsFold } from './settings-fold';
 import { DEV_PREVIEWS } from '@/visuals/dev-previews';
 import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
 import { PHENOMENON_ERAS } from '@/visuals/phenomenon-spot';
 import { PERF_ENABLED } from '@/visuals/perf/enabled';
 import { startSceneMeter } from '@/visuals/perf/scene-meter-store';
 import { QUALITY_SETTINGS } from '@/visuals/quality';
+import { SettingsFold } from './settings-fold';
 
-const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
+/** Botón compacto de 32 dp + 8 dp de hitSlop arriba y abajo = 48 dp de área táctil. */
+export const SMALL_BUTTON_MIN_HEIGHT = 32;
+export const SMALL_BUTTON_HIT_SLOP = { top: 8, bottom: 8, left: 4, right: 4 };
 const TOGGLES: readonly ToggleKey[] = ['sfx', 'music', 'haptics', 'shake'];
 
 export function SettingsScreen() {
@@ -131,7 +133,7 @@ function ToolButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={HIT_SLOP}
+      hitSlop={SMALL_BUTTON_HIT_SLOP}
       onPress={onPress}
       style={[styles.smallButton, danger && styles.dangerButton]}
     >
@@ -172,7 +174,6 @@ function PreviewsFold() {
           />
         ))}
         <ToolButton
-          key="phenomenon:several"
           label={t('settings.devPreview.phenomenonSeveral')}
           onPress={play(() => requestPhenomenonPreview('several'))}
         />
@@ -187,7 +188,6 @@ function PreviewsFold() {
           />
         ))}
         <ToolButton
-          key="lens"
           label={t('settings.devPreview.lens')}
           onPress={play(() => requestIdentityPreview('lens'))}
         />
@@ -295,13 +295,15 @@ const styles = StyleSheet.create({
   toolsTitle: { marginBottom: spacing.sm },
   group: { marginTop: spacing.md, marginBottom: spacing.xs },
   groupGap: { marginTop: spacing.md },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  // rowGap 16 = 2 x 8 dp de hitSlop vertical: las áreas táctiles de filas vecinas no se pisan.
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.lg },
   smallButton: {
     borderRadius: radius.md,
     borderWidth: 2,
     borderColor: colors.accent,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+    minHeight: SMALL_BUTTON_MIN_HEIGHT,
+    justifyContent: 'center',
   },
   smallButtonText: { color: colors.accent },
   dangerButton: { borderColor: colors.bad },

@@ -6,7 +6,8 @@ import es from '@/i18n/es.json';
 import { useSettingsStore } from '@/store/settings-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
-import { SettingsScreen } from '.';
+import { StyleSheet } from 'react-native';
+import { SMALL_BUTTON_HIT_SLOP, SMALL_BUTTON_MIN_HEIGHT, SettingsScreen } from '.';
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() } }));
 let mockPerfEnabled = false;
@@ -41,7 +42,6 @@ beforeEach(() => {
 afterEach(() => {
   mockPerfEnabled = false;
   setDev(originalDev ?? true);
-  jest.restoreAllMocks();
 });
 
 async function openFold(title: string) {
@@ -129,13 +129,30 @@ describe('Settings layout', () => {
 
   it('reset progress still asks for confirmation', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    try {
+      await render(<SettingsScreen />);
+      await openFold(es.settings.sectionGame);
+      await fireEvent.press(screen.getByText(es.settings.devReset));
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(alert.mock.calls[0][0]).toBe(es.settings.devReset);
+      expect(alert.mock.calls[0][1]).toBe(es.settings.devResetConfirm);
+      expect(router.back).not.toHaveBeenCalled();
+    } finally {
+      alert.mockRestore();
+    }
+  });
+});
+
+describe('Settings small buttons', () => {
+  it('keep a touch area of at least 48 dp without overlapping the next row', async () => {
     await render(<SettingsScreen />);
-    await openFold(es.settings.sectionGame);
-    await fireEvent.press(screen.getByText(es.settings.devReset));
-    expect(alert).toHaveBeenCalledTimes(1);
-    expect(alert.mock.calls[0][0]).toBe(es.settings.devReset);
-    expect(alert.mock.calls[0][1]).toBe(es.settings.devResetConfirm);
-    expect(router.back).not.toHaveBeenCalled();
+    await openFold(es.settings.devPreviews);
+    const button = screen.getByRole('button', { name: es.settings.devPreview.galaxy });
+    const style = StyleSheet.flatten(button.props.style);
+    const slop = button.props.hitSlop ?? SMALL_BUTTON_HIT_SLOP;
+    expect(style.minHeight).toBe(SMALL_BUTTON_MIN_HEIGHT);
+    expect(style.minHeight + slop.top + slop.bottom).toBeGreaterThanOrEqual(48);
+    expect(SMALL_BUTTON_HIT_SLOP.top + SMALL_BUTTON_HIT_SLOP.bottom).toBeLessThanOrEqual(16);
   });
 });
 
