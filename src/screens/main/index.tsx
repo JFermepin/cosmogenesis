@@ -163,13 +163,13 @@ export function MainScreen() {
   // Ídem para las mejoras con identidad: reemplaza la escena unos segundos y vuelve sola.
   useIdentityPreviewRequest(pathname);
 
-  // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
-  // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.
   // Medidor de escenas: sin su HUD (otra ruta encima) no hay cómo cerrarlo, y dejaría la escena y la
   // calidad pisadas. Sin el medidor activo no hace nada.
   useEffect(() => {
     if (pathname !== '/') stopSceneMeter();
   }, [pathname]);
+  // Modo contemplar: sin tocar nada un rato, la hoja baja sola. Cuentan los toques, las acciones
+  // de accesibilidad (`markInteraction`) y volver a esta pantalla desde Ajustes.
   useEffect(() => {
     if (pathname === '/') markInteraction();
   }, [pathname]);
