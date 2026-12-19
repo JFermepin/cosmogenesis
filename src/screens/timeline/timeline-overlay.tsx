@@ -37,8 +37,8 @@ const VEIL_BOTTOM = 0.85;
  * da a = 2/3. Si el degradado no se dibujara, el velo queda parejo y sigue capturando los toques.
  */
 const VEIL_BASE = `rgba(7, 2, 15, ${VEIL_TOP})`;
-const VEIL_EXTRA = (1 - VEIL_BOTTOM) / (1 - VEIL_TOP);
-const VEIL = `linear-gradient(to bottom, rgba(7, 2, 15, 0), rgba(7, 2, 15, ${1 - VEIL_EXTRA}))`;
+const VEIL_GRADIENT_ALPHA = 1 - (1 - VEIL_BOTTOM) / (1 - VEIL_TOP);
+const VEIL = `linear-gradient(to bottom, rgba(7, 2, 15, 0), rgba(7, 2, 15, ${VEIL_GRADIENT_ALPHA}))`;
 
 /** Una mitad de línea: sólida (`textMuted`) o punteada (`border`). */
 function Segment({

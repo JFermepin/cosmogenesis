@@ -59,12 +59,17 @@ describe('MainScreen', () => {
     expect(mockTutorial.mock.lastCall?.[0].hidden).toBe(false);
     expect(screen.queryByText(es.timeline.back)).toBeNull();
     const chrome = () => screen.getByTestId('main-chrome', { includeHiddenElements: true });
+    const cosmos = () => screen.getByTestId('main-cosmos', { includeHiddenElements: true });
     expect(chrome().props.importantForAccessibility).toBe('auto');
+    expect(cosmos().props.importantForAccessibility).toBe('auto');
+    expect(cosmos().props.accessibilityElementsHidden).toBe(false);
     await act(async () => useUiStore.getState().setTimelineOpen(true));
     expect(screen.getByText(es.timeline.back)).toBeTruthy();
     // El HUD y la hoja quedan fuera del alcance de TalkBack y el tutorial se esconde.
     expect(chrome().props.importantForAccessibility).toBe('no-hide-descendants');
     expect(chrome().props.accessibilityElementsHidden).toBe(true);
+    expect(cosmos().props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(cosmos().props.accessibilityElementsHidden).toBe(true);
     expect(mockTutorial.mock.lastCall?.[0].hidden).toBe(true);
     await act(async () => useUiStore.getState().setSequence('galaxy'));
     expect(useUiStore.getState().timelineOpen).toBe(false);

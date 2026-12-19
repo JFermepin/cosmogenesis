@@ -296,9 +296,12 @@ export function MainScreen() {
           <>
             {/* Durante la secuencia del crunch (`falling`) la zona del cosmos no responde a toques. */}
             <View
+              testID="main-cosmos"
               style={StyleSheet.absoluteFill}
               pointerEvents={falling ? 'none' : 'box-none'}
-              importantForAccessibility={falling ? 'no-hide-descendants' : 'auto'}
+              // Android ignora `accessibilityViewIsModal`: con la línea de tiempo encima se oculta a mano.
+              importantForAccessibility={falling || timelineOpen ? 'no-hide-descendants' : 'auto'}
+              accessibilityElementsHidden={falling || timelineOpen}
             >
               <CosmosZone />
             </View>
