@@ -14,12 +14,16 @@ describe('sheet model', () => {
     expect(INITIAL_SHEET).toEqual({ height: 'low', section: 'generate' });
   });
 
-  it('opening Generate or Upgrades goes at least to mid; Constants and Journal to high', () => {
+  it('opening any section goes at least to mid', () => {
     expect(selectSection(INITIAL_SHEET, 'upgrades')).toEqual({
       section: 'upgrades',
       height: 'mid',
     });
-    expect(selectSection(INITIAL_SHEET, 'journal')).toEqual({ section: 'journal', height: 'high' });
+    expect(selectSection(INITIAL_SHEET, 'journal')).toEqual({ section: 'journal', height: 'mid' });
+    expect(selectSection(INITIAL_SHEET, 'constants')).toEqual({
+      section: 'constants',
+      height: 'mid',
+    });
     expect(selectSection({ section: 'journal', height: 'high' }, 'generate')).toEqual({
       section: 'generate',
       height: 'high',

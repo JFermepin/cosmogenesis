@@ -223,7 +223,7 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   // se rearma. Layout effect: antes de pintar. `selectSection` ya lo rearma antes de cambiar de
   // sección; esto cubre los cambios que no pasan por ahí (Atrás, la era elegida).
   useLayoutEffect(() => {
-    resetSheetScroll();
+    resetSheetScroll(reduceMotion);
   }, [sheet.section, showChips ? era : null]);
   // Con la hoja a media altura el borde de abajo de la ventana es el de la pantalla: el scroll
   // termina ahí y no en el fondo de la hoja alta. Arrastrando, el contenido ocupa todo el alto.
@@ -287,7 +287,7 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
               onSelect={(section) => {
                 const current = useUiStore.getState().sheet;
                 // Rearmar antes de cambiar: la cabecera nueva no puede montar con el pliegue viejo.
-                if (section !== current.section) resetSheetScroll();
+                if (section !== current.section) resetSheetScroll(reduceMotion);
                 commit(selectSection(current, section));
               }}
             />

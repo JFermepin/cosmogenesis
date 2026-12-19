@@ -21,8 +21,8 @@ const ORDER: readonly SheetHeight[] = ['low', 'mid', 'high'];
 export const SECTION_MIN_HEIGHT: Readonly<Record<SheetSection, SheetHeight>> = {
   generate: 'mid',
   upgrades: 'mid',
-  constants: 'high',
-  journal: 'high',
+  constants: 'mid',
+  journal: 'mid',
 };
 
 export function selectSection(state: SheetState, section: SheetSection): SheetState {

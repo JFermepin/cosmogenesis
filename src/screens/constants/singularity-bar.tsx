@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Animated, {
+  makeMutable,
   useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { canBigCrunch, singularityGain } from '@/engine';
-import { collapseProgress, foldProgress, sheetScrollY } from '@/components/sheet/sheet-scroll';
+import { sheetScrollY } from '@/components/sheet/sheet-scroll';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
@@ -19,6 +20,19 @@ const BAR_HEIGHT = 48;
 const MAX_FONT_SCALE = 1.3;
 /** Aire bajo el renglón; entra en el alto animado para que oculto no deje ni un dp. */
 const BAR_GAP = spacing.xs;
+
+/**
+ * Dónde termina la tarjeta del Big Crunch dentro de la lista (dp desde el borde de arriba del
+ * contenido). El renglón aparece cuando la tarjeta ya salió entera de la vista. Sin medir: nunca.
+ */
+export const crunchCardEnd = makeMutable(Number.POSITIVE_INFINITY);
+
+/** Progreso 0..1 del renglón: lineal, tan largo como él, así el contenido no se corre mientras entra (worklet). */
+export function barProgress(scrollY: number, cardEnd: number, reduceMotion: boolean): number {
+  'worklet';
+  const p = Math.min(1, Math.max(0, (scrollY - cardEnd) / (BAR_HEIGHT + BAR_GAP)));
+  return reduceMotion ? (p >= 0.5 ? 1 : 0) : p;
+}
 
 let scrollToTop: (() => void) | null = null;
 
@@ -41,7 +55,7 @@ export function scrollConstantsToTop(): void {
 
 /**
  * Renglón fijo de Singularidades en la cabecera de la hoja. Oculto (alto 0, opacidad 0) mientras la
- * lista está arriba, porque la tarjeta del Big Crunch ya se ve; aparece entero al desplazarla. Lo
+ * lista muestra la tarjeta del Big Crunch (ya se ve); aparece cuando la tarjeta salió entera de la vista. Lo
  * anima el mismo valor compartido que el recuadro de recursos, en el hilo de UI.
  */
 export function SingularityBar({ onGoToCrunch }: { onGoToCrunch: () => void }) {
@@ -55,14 +69,14 @@ export function SingularityBar({ onGoToCrunch }: { onGoToCrunch: () => void }) {
 
   // Cruzar la mitad avisa a JS: el renglón oculto no recibe toques ni lo lee el lector de pantalla.
   useAnimatedReaction(
-    () => collapseProgress(sheetScrollY.get()) >= 0.5,
+    () => barProgress(sheetScrollY.get(), crunchCardEnd.get(), false) >= 0.5,
     (now, prev) => {
       if (now !== prev) scheduleOnRN(setShown, now);
     },
   );
 
   const style = useAnimatedStyle(() => {
-    const p = foldProgress(sheetScrollY.get(), reduceMotion);
+    const p = barProgress(sheetScrollY.get(), crunchCardEnd.get(), reduceMotion);
     return { height: (BAR_HEIGHT + BAR_GAP) * p, opacity: p };
   });
 

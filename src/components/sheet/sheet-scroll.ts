@@ -1,4 +1,4 @@
-import { makeMutable, useAnimatedScrollHandler } from 'react-native-reanimated';
+import { makeMutable, useAnimatedScrollHandler, withTiming } from 'react-native-reanimated';
 import { create } from 'zustand';
 
 /**
@@ -35,9 +35,17 @@ export function useSheetScrollHandler() {
   });
 }
 
-/** Rearma el recuadro: vuelve el desplazamiento compartido a 0. */
-export function resetSheetScroll(): void {
-  sheetScrollY.set(0);
+/** ms del regreso del recuadro al cambiar de sección o de era. */
+const RESET_MS = 220;
+
+/**
+ * Rearma el recuadro: vuelve el desplazamiento compartido a 0. La lista nueva ya arranca arriba;
+ * lo que se anima es la cabecera, que se despliega en vez de saltar. Con movimiento reducido, de golpe.
+ */
+export function resetSheetScroll(reduceMotion = false): void {
+  sheetScrollY.set(
+    reduceMotion || sheetScrollY.get() === 0 ? 0 : withTiming(0, { duration: RESET_MS }),
+  );
 }
 
 interface FoldMetrics {

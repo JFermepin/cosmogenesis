@@ -336,3 +336,11 @@ Se atienden al final de la fase, todos juntos, con el OK del autor:
 - `DASH_COUNT = 30` genera 60 Views por página de la línea de tiempo.
 - `scrollTo` animado en Constantes con movimiento reducido.
 - `anyUpgradeAffordable` corre `canBuyUpgrade` para todas las mejoras en cada tick del store: medir en un Android lento.
+
+### Observaciones del autor tras probar el frente 7 (19/12/2026)
+
+- **Hecho:** Constantes y Diario abren a media altura (como Generar y Mejoras), no a la alta. `SECTION_MIN_HEIGHT` era una decisión de la Fase 6 sin motivo registrado.
+- **Hecho:** el renglón de Singularidades aparece cuando la tarjeta del Big Crunch salió entera de la vista (se mide con `onLayout`), no al empezar a desplazar.
+- **Hecho:** al cambiar de sección o de era con el recuadro plegado, la cabecera se despliega animada (220 ms) en vez de saltar.
+- **Pendiente, rediseño de la línea de tiempo → "Mi universo" (con maquetas antes de implementar):** sección aparte, no un velo sobre el juego (hoy tapa el botón de atrás y se ve apagada). Centrada, no arriba. Fondo propio de espacio con estrellas, más vida, más detalle y más cosas de cada era. Idea del autor: banda sonora propia. Pasos: brainstorming con maquetas HTML (estilo de `2026-12-17-estilo-galactica.html`) → spec → plan. Afecta `timeline-overlay.tsx`, la ruta/capa en `main/index.tsx` y `ui-store.timelineOpen`; el audio depende del frente de sonidos.
+- **Pendiente, mecánicas con más presencia (Pulido final / balance de mecánicas):** la ráfaga de producción no indica cada cuánto está disponible el impulso; el ×2 de la era estelar tras tocar un fenómeno es solo un cartelito. Pedido: más ímpetu y vida (indicador de disponibilidad/recarga, feedback visual y sonoro). Extender a las demás mejoras y mecánicas. Las ideas de diseño están bien; es de presentación.

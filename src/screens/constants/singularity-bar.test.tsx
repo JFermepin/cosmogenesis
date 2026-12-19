@@ -4,11 +4,22 @@ import { D, canBigCrunch, singularityGain } from '@/engine';
 import { eraResources, makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
-import { COLLAPSE_DISTANCE, sheetScrollY } from '@/components/sheet/sheet-scroll';
+import { sheetScrollY } from '@/components/sheet/sheet-scroll';
 import { colors } from '@/theme';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { formatNumber } from '@/utils/format-number';
-import { SingularityBar, scrollConstantsToTop, setConstantsScrollToTop } from './singularity-bar';
+import {
+  SingularityBar,
+  barProgress,
+  crunchCardEnd,
+  scrollConstantsToTop,
+  setConstantsScrollToTop,
+} from './singularity-bar';
+
+/** Alto medido de la tarjeta del Big Crunch en estos tests. */
+const CARD_END = 200;
+/** Desplazamiento con la tarjeta ya fuera de la vista y el renglón entero. */
+const PAST_CARD = CARD_END + 100;
 
 jest.setTimeout(30_000);
 
@@ -22,6 +33,7 @@ const HIDDEN = { includeHiddenElements: true };
 beforeAll(() => setLanguage('es'));
 beforeEach(() => {
   sheetScrollY.set(0);
+  crunchCardEnd.set(CARD_END);
   setConstantsScrollToTop(null);
 });
 
@@ -32,6 +44,25 @@ const rich = () =>
     starsProduced: D(1e10),
     prestige: { singularities: D(42), totalSingularities: D(42) },
   });
+
+describe('barProgress', () => {
+  it('stays 0 while the card is in view and grows linearly after it', () => {
+    expect(barProgress(0, CARD_END, false)).toBe(0);
+    expect(barProgress(CARD_END, CARD_END, false)).toBe(0);
+    expect(barProgress(CARD_END + 26, CARD_END, false)).toBeCloseTo(0.5, 5);
+    expect(barProgress(CARD_END + 52, CARD_END, false)).toBe(1);
+    expect(barProgress(CARD_END + 500, CARD_END, false)).toBe(1);
+  });
+
+  it('is never shown while the card is unmeasured', () => {
+    expect(barProgress(10_000, Number.POSITIVE_INFINITY, false)).toBe(0);
+  });
+
+  it('jumps at the half with reduced motion', () => {
+    expect(barProgress(CARD_END + 25, CARD_END, true)).toBe(0);
+    expect(barProgress(CARD_END + 27, CARD_END, true)).toBe(1);
+  });
+});
 
 describe('SingularityBar', () => {
   it('shows the balance', async () => {
@@ -64,19 +95,23 @@ describe('SingularityBar', () => {
   it('pressing the shortcut calls onGoToCrunch', async () => {
     resetGameStore(rich());
     const onGoToCrunch = jest.fn();
-    sheetScrollY.set(COLLAPSE_DISTANCE);
+    sheetScrollY.set(PAST_CARD);
     await render(<SingularityBar onGoToCrunch={onGoToCrunch} />);
     await fireEvent.press(screen.getByRole('button'));
     expect(onGoToCrunch).toHaveBeenCalledTimes(1);
   });
 
-  it('is hidden from accessibility until the list is scrolled', async () => {
+  it('is hidden from accessibility until the crunch card is out of view', async () => {
     resetGameStore(rich());
     const { rerender } = await render(<SingularityBar onGoToCrunch={jest.fn()} />);
     const bar = () => screen.getByTestId('singularity-bar', HIDDEN);
     expect(bar().props.importantForAccessibility).toBe('no-hide-descendants');
     expect(bar().props.pointerEvents).toBe('none');
-    sheetScrollY.set(COLLAPSE_DISTANCE);
+    // Con la tarjeta todavía a la vista (aunque ya se haya desplazado) sigue oculto.
+    sheetScrollY.set(CARD_END - 1);
+    await rerender(<SingularityBar onGoToCrunch={jest.fn()} />);
+    expect(bar().props.pointerEvents).toBe('none');
+    sheetScrollY.set(PAST_CARD);
     await rerender(<SingularityBar onGoToCrunch={jest.fn()} />);
     expect(bar().props.importantForAccessibility).toBe('auto');
     expect(bar().props.pointerEvents).toBe('auto');
@@ -85,7 +120,7 @@ describe('SingularityBar', () => {
 
   it('shows correctly when mounted already scrolled past the threshold', async () => {
     resetGameStore(rich());
-    sheetScrollY.set(COLLAPSE_DISTANCE * 3);
+    sheetScrollY.set(PAST_CARD);
     await render(<SingularityBar onGoToCrunch={jest.fn()} />);
     const bar = screen.getByTestId('singularity-bar');
     expect(bar.props.importantForAccessibility).toBe('auto');
