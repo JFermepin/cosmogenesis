@@ -107,6 +107,17 @@ describe('startTransitionPreview', () => {
     }
   });
 
+  it('still releases the scene if a sequence was already running when the preview played', () => {
+    useUiStore.getState().setSequence('galaxy');
+    const d = deps();
+    startTransitionPreview('galaxy', d);
+    jest.advanceTimersByTime(1000);
+    // `setSequence` ignora el valor repetido: el suscriptor nunca vio el cambio.
+    useUiStore.getState().setSequence(null);
+    jest.advanceTimersByTime(TRANSITION_HOLD_MS + 100);
+    expect(useTransitionPreview.getState().scene).toBeNull();
+  });
+
   it('does not warm up when the origin is already a deep era', () => {
     startTransitionPreview('dawn', deps());
     expect(era()).toBe('galactic');

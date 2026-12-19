@@ -95,6 +95,8 @@ export function startTransitionPreview(kind: TransitionKind, deps: TransitionPre
     });
     at(TRANSITION_MAX_MS, release);
     deps.play();
+    // Si ya corría una secuencia, `setSequence` ignora el valor repetido y el suscriptor no ve el cambio.
+    started = useUiStore.getState().sequence !== null;
     show(to);
   });
 }

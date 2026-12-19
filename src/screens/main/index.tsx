@@ -159,6 +159,8 @@ export function MainScreen() {
     const spec = kind && previewSpec(kind, reduceMotionRef.current);
     if (!spec || !director || !deps) return;
     if (isTransitionKind(kind)) {
+      // Si ya corría una secuencia (se volvió de Ajustes a mitad), se corta: su universo congelado no es el origen.
+      director.skip();
       // Con las escenas de origen y destino de la transición, no las de la era del jugador.
       startTransitionPreview(kind, {
         play: () => playSequence(director, spec, deps),
