@@ -18,6 +18,7 @@ import { detonate } from '@/screens/prologue/detonate';
 import { StudioLogo } from '@/screens/logo/studio-logo';
 import { PrologueScreen } from '@/screens/prologue/prologue-screen';
 import { useCrunchFall } from '@/screens/prologue/use-crunch-fall';
+import { TimelineOverlay } from '@/screens/timeline/timeline-overlay';
 import { CosmosZone } from '@/screens/universe/cosmos-zone';
 import { useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
@@ -65,7 +66,7 @@ const CONTEMPLATE_CHECK_MS = 1000;
 
 /**
  * La pantalla única (ruta `/`): el cosmos a pantalla completa, el HUD arriba y la hoja inferior con
- * las secciones. De atrás hacia adelante: canvas, toque del cosmos, HUD, hoja, efectos, CRT.
+ * las secciones. De atrás hacia adelante: canvas, toque del cosmos, HUD, hoja, línea de tiempo, efectos, CRT.
  * Aquí viven también el live handler y el modo contemplar.
  */
 export function MainScreen() {
@@ -319,6 +320,8 @@ export function MainScreen() {
           </>
         )}
       </Animated.View>
+      {/* La línea de tiempo cubre la hoja y el HUD (y les quita los toques) pero queda bajo secuencias y efectos. */}
+      <TimelineOverlay />
       {sequence !== null && skippable && (
         <SkipLayer graceMs={skipGraceMs(sequence, reduceMotion)} />
       )}

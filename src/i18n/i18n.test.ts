@@ -32,6 +32,8 @@ const flatEn = flatten(en);
 
 const contentKeys = [
   ...ERA_IDS.flatMap((id) => [`era.${id}.name`, `era.${id}.time`]),
+  'timeline.bigBang.summary',
+  ...ERA_IDS.map((id) => `timeline.${id}.summary`),
   ...RESOURCE_IDS.map((id) => `resource.${id}`),
   ...GENERATOR_IDS.flatMap((id) => [`generator.${id}.name`, `generator.${id}.description`]),
   ...UPGRADE_IDS.flatMap((id) => [`upgrade.${id}.name`, `upgrade.${id}.description`]),

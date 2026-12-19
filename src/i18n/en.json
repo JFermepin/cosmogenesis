@@ -747,6 +747,26 @@
     "locked": "You need {{upgrade}}. Get it with Singularities, in the Constants tab.",
     "lockedA11y": "{{name}}, locked era."
   },
+  "timeline": {
+    "back": "◂ Back",
+    "bigBang": {
+      "name": "Big Bang",
+      "time": "0 s",
+      "summary": "Everything that exists fits in a single point, and suddenly it starts to expand."
+    },
+    "quantum": { "summary": "Pure energy condenses into quarks and hadrons." },
+    "nucleosynthesis": { "summary": "The first nuclei form: hydrogen and helium." },
+    "stellar": { "summary": "Gas collapses and the first stars light up." },
+    "galactic": { "summary": "Stars gather into galaxies that collide and merge." },
+    "solar": { "summary": "The Sun is born and the dust gathers into planets." },
+    "planet": { "summary": "The planets cool down and gain oceans and an atmosphere." },
+    "livingEarth": { "summary": "On a blue world life appears and starts to change everything." },
+    "unknownName": "? ? ?",
+    "unknownSummary": "You haven't got here yet.",
+    "next": "For the next era: {{target}} {{resource}} ({{current}}/{{target}})",
+    "pageA11y": "{{name}}, {{time}}. {{summary}}",
+    "dotA11y": "Go to {{name}}"
+  },
   "mechanic": {
     "merge": {
       "now": "Galactic Era ×{{value}}",

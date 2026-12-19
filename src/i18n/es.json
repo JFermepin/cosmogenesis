@@ -747,6 +747,26 @@
     "locked": "Necesitás {{upgrade}}. Se consigue con Singularidades, en la pestaña Constantes.",
     "lockedA11y": "{{name}}, era bloqueada."
   },
+  "timeline": {
+    "back": "◂ Atrás",
+    "bigBang": {
+      "name": "Big Bang",
+      "time": "0 s",
+      "summary": "Todo lo que existe cabe en un punto, y de pronto empieza a expandirse."
+    },
+    "quantum": { "summary": "La energía pura se condensa en quarks y hadrones." },
+    "nucleosynthesis": { "summary": "Se forman los primeros núcleos: hidrógeno y helio." },
+    "stellar": { "summary": "El gas colapsa y se encienden las primeras estrellas." },
+    "galactic": { "summary": "Las estrellas se agrupan en galaxias que chocan y se fusionan." },
+    "solar": { "summary": "Nace el Sol y el polvo se junta en planetas." },
+    "planet": { "summary": "Los planetas se enfrían y se cubren de océanos y atmósfera." },
+    "livingEarth": { "summary": "En un mundo azul aparece la vida y empieza a cambiarlo todo." },
+    "unknownName": "? ? ?",
+    "unknownSummary": "Todavía no llegaste acá.",
+    "next": "Para la próxima era: {{target}} de {{resource}} ({{current}}/{{target}})",
+    "pageA11y": "{{name}}, {{time}}. {{summary}}",
+    "dotA11y": "Ir a {{name}}"
+  },
   "mechanic": {
     "merge": {
       "now": "Era galáctica ×{{value}}",

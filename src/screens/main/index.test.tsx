@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { makeState } from '@/engine/testing';
 import { resetGameStore } from '@/store/game-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
@@ -6,10 +6,15 @@ import { useIdentityPreview } from '@/visuals/identity-preview-store';
 import { startSceneMeter, stopSceneMeter, useSceneMeter } from '@/visuals/perf/scene-meter-store';
 import { useTransitionPreview } from '@/visuals/transition-preview';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
+import es from '@/i18n/es.json';
+import { setLanguage } from '@/i18n';
 import { MainScreen } from './index';
 
 let mockPathname = '/';
 jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('@/visuals/use-cosmos-host', () => ({ useCosmosHost: jest.fn() }));
 jest.mock('@/visuals/use-phenomenon-preview', () => ({ usePhenomenonPreview: jest.fn() }));
 jest.mock('@/visuals/visual-bus', () => ({
@@ -41,6 +46,18 @@ beforeEach(() => {
 });
 
 describe('MainScreen', () => {
+  it('shows the timeline layer over the sheet and drops it when a sequence starts', async () => {
+    setLanguage('es');
+    mockPathname = '/';
+    await render(<MainScreen />);
+    expect(screen.queryByText(es.timeline.back)).toBeNull();
+    await act(async () => useUiStore.getState().setTimelineOpen(true));
+    expect(screen.getByText(es.timeline.back)).toBeTruthy();
+    await act(async () => useUiStore.getState().setSequence('galaxy'));
+    expect(useUiStore.getState().timelineOpen).toBe(false);
+    expect(screen.queryByText(es.timeline.back)).toBeNull();
+  });
+
   it('tells the cosmos host whether the canvas is in view, so it refreshes on return', async () => {
     mockPathname = '/';
     const view = await render(<MainScreen />);
