@@ -2,6 +2,7 @@ import {
   GENERATORS,
   GENERATOR_IDS,
   PHENOMENON,
+  PHENOMENON_ECHO,
   PHENOMENON_SLOTS,
   TIERED_UPGRADES,
   type EraId,
@@ -110,6 +111,12 @@ describe('frontierEra and phenomenaEra', () => {
 });
 
 describe('phenomenon timing', () => {
+  it('pays a minute of production every two minutes on average (front 3)', () => {
+    expect(PHENOMENON.intervalSeconds).toBe(120);
+    expect(PHENOMENON.rewardSeconds).toBe(60);
+    expect(PHENOMENON_ECHO.rewardSeconds).toBe(30);
+  });
+
   it('phenomenonRandom is deterministic and in [0, 1)', () => {
     for (let seen = 0; seen < 50; seen++) {
       const u = phenomenonRandom(2, seen);
@@ -262,7 +269,8 @@ describe('phenomenon cycle in tick', () => {
         }
       }
     }
-    expect(appearances).toBeGreaterThan(1000);
+    // 3 universos de 30 000 s: unas 90 000 / intervalo apariciones (con margen por los topes).
+    expect(appearances).toBeGreaterThan((0.8 * 90_000) / PHENOMENON.intervalSeconds);
     expect(maxAtOnce).toBeGreaterThanOrEqual(2);
     expect(longestGap).toBeGreaterThan(100);
     expect(shortestGap).toBeLessThan(PHENOMENON.visibleSeconds / 2);

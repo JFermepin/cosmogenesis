@@ -31,20 +31,20 @@ export const COSMIC_MEMORY_FACTOR = 5;
  * atrapar uno paga `rewardSeconds` de producción de todo el universo.
  */
 export const PHENOMENON = {
-  intervalSeconds: 45,
+  intervalSeconds: 120,
   minDelaySeconds: 2,
   maxDelayFactor: 3,
   firstDelaySeconds: 10,
   maxVisible: 3,
   visibleSeconds: 10,
-  rewardSeconds: 22,
+  rewardSeconds: 60,
 } as const;
 
 /**
  * El eco de un fenómeno (mejora `phenomenonEcho`): brota `delaySeconds` después de cazar uno,
  * en otro cuadrante, y paga `rewardSeconds` de producción. No genera otro eco.
  */
-export const PHENOMENON_ECHO = { delaySeconds: 1.1, rewardSeconds: 11 } as const;
+export const PHENOMENON_ECHO = { delaySeconds: 1.1, rewardSeconds: 30 } as const;
 
 /**
  * Tope de `phenomenaSeen` que se acepta: pasado esto `seen + 1` dejaría de cambiar el número y
