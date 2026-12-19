@@ -57,6 +57,8 @@ El mensaje de recursos obtenidos al volver muestra únicamente los de la era act
 
 ### 6. El planeta de la era planetaria se ve mal por momentos
 
+**Confirmado por el autor (19/12/2026):** "ahora sí se ve bien, muchísimo mejor y más realista". Frente 5, parte 2, cerrado.
+
 **Segunda vuelta (`29f3625`):** el autor siguió viendo cortes bruscos entre zonas oscuras y lava. Dos causas: (1) el ruido 3D de `0ea956f` hasheaba el vértice compartido por dos celdas con distinto orden de suma y dejaba costuras finas (error mío, corregido); (2) el paso corteza→lava era duro (`smoothstep` de 0,1 de ancho baja 3 de 6 escalones de la paleta en 2-3 píxeles). Ahora `LAVA_EDGE = 0,09` (probados 0,05 / 0,09 / 0,125 / 0,175; 0,125 más suave pero la lava brilla menos). Si sigue duro, subir `LAVA_EDGE` a 0,125.
 
 **Arreglado (19/12/2026, `0ea956f`), a confirmar en el teléfono.** Causa raíz: `n3` (deep-shader.ts) sumaba tres ruidos de valor 2D, uno por plano, en vez de ser un ruido 3D; en la esfera la lava formaba manchas con bordes rectos paralelos a los ejes y, con el giro, la superficie parecía cortarse. Ahora es un ruido de valor 3D (8 vértices, mismo hash). El autor lo había visto en Expo Go con calidad Automática, solo el planeta girando. Tierra viva comparte `n3`: sus continentes y nubes cambian de forma (misma composición), para que la transición `ocean` siga continua; hay que mirarla.
