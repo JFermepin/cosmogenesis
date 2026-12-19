@@ -3,21 +3,20 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { D, UPGRADES, canBuyUpgrade, type UpgradeId } from '@/engine';
 import { Card } from '@/components/card';
-import { CHECK_ICON } from '@/components/check-icon';
+import { HighlightText, stripHighlight } from '@/components/highlight-text';
 import { PixelButton } from '@/components/pixel-button';
-import { PixelIcon } from '@/components/pixel-icon';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { purchaseFx } from '@/visuals/fx/purchase-fx';
 import { measureBuyOrigin } from '@/visuals/fx/buy-origin';
 import { effectText } from '@/screens/effect-text';
 import { upgradeNow } from '@/screens/upgrade-now';
-import { colors, spacing, type } from '@/theme';
+import { colors, type } from '@/theme';
 import { useTutorialAnchor } from '@/tutorial/use-tutorial-anchor';
 
 /**
- * Mejora desbloqueada. Al comprarla la tarjeta queda en su lugar, marcada en verde, con
- * "Ya adquirida" donde estaba el botón y, si su efecto cambia con la partida, lo que da ahora.
+ * Mejora desbloqueada. Al comprarla la tarjeta queda en su lugar, con borde verde, sin botón y,
+ * si su efecto cambia con la partida, lo que da ahora entre paréntesis tras la descripción.
  */
 export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
   const { t } = useTranslation();
@@ -36,7 +35,12 @@ export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
   const cost = format(D(def.cost.amount), 'ceil');
   const resource = t(`resource.${def.cost.resource}`);
   const name = t(`upgrade.${id}.name`);
-  const description = t(`upgrade.${id}.description`, effectText(def.effect, format));
+  const baseDescription = t(`upgrade.${id}.description`, effectText(def.effect, format));
+  // Comprada: lo que da ahora va entre paréntesis al final, resaltado.
+  const description =
+    bought && now !== ''
+      ? `${baseDescription} ${t('upgrades.nowInline', { now: `<hl>${now}</hl>` })}`
+      : baseDescription;
 
   const onBuy = () => {
     // `from`: centro del botón, o del cosmos si no se pudo medir.
@@ -59,21 +63,17 @@ export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
           !bought
             ? undefined
             : now === ''
-              ? t('upgrades.boughtA11y', { name, description })
-              : t('upgrades.boughtNowA11y', { name, description, now })
+              ? t('upgrades.boughtA11y', { name, description: stripHighlight(baseDescription) })
+              : t('upgrades.boughtNowA11y', {
+                  name,
+                  description: stripHighlight(baseDescription),
+                  now: t('upgrades.nowInline', { now }),
+                })
         }
       >
         <Text style={type.heading}>{name}</Text>
-        <Text style={type.muted}>{description}</Text>
-        {bought ? (
-          <View style={styles.bought}>
-            <PixelIcon grid={CHECK_ICON} color={colors.good} size={18} testID={`check-${id}`} />
-            <View>
-              <Text style={[type.heading, styles.boughtTag]}>{t('upgrades.bought')}</Text>
-              {now !== '' && <Text style={[type.body, styles.boughtNow]}>{now}</Text>}
-            </View>
-          </View>
-        ) : (
+        <HighlightText text={description} style={type.muted} />
+        {!bought && (
           <View ref={buttonRef} collapsable={false} onLayout={onLayout}>
             <PixelButton
               ready={affordable}
@@ -92,15 +92,4 @@ export function UpgradeRow({ id, index }: { id: UpgradeId; index: number }) {
 
 const styles = StyleSheet.create({
   boughtCard: { boxShadow: `0px 4px 0px ${colors.good}` },
-  // Mismo espacio que el botón (margen superior y 48 dp): la tarjeta no salta al comprarla.
-  bought: {
-    marginTop: spacing.sm,
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  boughtTag: { color: colors.good },
-  boughtNow: { color: colors.number, textAlign: 'center' },
 });

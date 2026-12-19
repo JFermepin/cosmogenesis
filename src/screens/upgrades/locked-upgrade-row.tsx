@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { D, UPGRADES, type Decimal, type UpgradeId } from '@/engine';
 import { Card } from '@/components/card';
+import { HighlightText, stripHighlight } from '@/components/highlight-text';
 import { LOCK_ICON } from '@/components/lock-icon';
 import { PixelIcon } from '@/components/pixel-icon';
 import { effectText } from '@/screens/effect-text';
@@ -50,12 +51,19 @@ export function LockedUpgradeRow({ id, index }: { id: UpgradeId; index: number }
   const description = t(`upgrade.${id}.description`, effectText(def.effect, format));
   return (
     <Card index={index}>
-      <View accessible accessibilityLabel={t('upgrades.lockedA11y', { name, description, hint })}>
+      <View
+        accessible
+        accessibilityLabel={t('upgrades.lockedA11y', {
+          name,
+          description: stripHighlight(description),
+          hint,
+        })}
+      >
         <View style={styles.title}>
           <PixelIcon grid={LOCK_ICON} color={colors.textMuted} size={18} testID={`lock-${id}`} />
           <Text style={[type.heading, styles.name, styles.dimTitle]}>{name}</Text>
         </View>
-        <Text style={type.muted}>{description}</Text>
+        <HighlightText text={description} style={type.muted} />
         <Text style={[type.muted, styles.hint]}>{hint}</Text>
       </View>
     </Card>

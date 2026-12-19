@@ -781,9 +781,9 @@
     }
   },
   "upgrades": {
-    "bought": "Ya adquirida",
+    "nowInline": "(ahora {{now}})",
     "now": {
-      "synergy": "ahora ×{{value}}",
+      "synergy": "×{{value}}",
       "trace": "{{caught}}/{{limit}} · +{{value}} %",
       "surge": "×{{value}} · {{seconds}} s"
     },

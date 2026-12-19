@@ -781,10 +781,10 @@
     }
   },
   "upgrades": {
-    "bought": "Already bought",
+    "nowInline": "(now {{now}})",
     "now": {
-      "synergy": "now ×{{value}}",
-      "trace": "{{caught}}/{{limit}} · +{{value}}%",
+      "synergy": "×{{value}}",
+      "trace": "{{caught}}/{{limit}} · +{{value}} %",
       "surge": "×{{value}} · {{seconds}} s"
     },
     "boughtA11y": "Bought: {{name}}. {{description}}",

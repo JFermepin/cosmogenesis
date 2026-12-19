@@ -112,29 +112,50 @@ describe('UpgradesScreen', () => {
     await render(<UpgradesScreen />);
     const card = screen.getByLabelText(new RegExp(`^Adquirida: ${name('redHot')}\\. .+`));
     expect(within(card).getByText(es.upgrade.redHot.description)).toBeTruthy();
-    expect(within(card).getByText(es.upgrades.bought)).toBeTruthy();
     expect(screen.queryByLabelText(new RegExp(`^Comprar ${name('redHot')}`))).toBeNull();
     expect(StyleSheet.flatten(card.parent?.props.style)).toMatchObject({
       borderColor: colors.good,
     });
   });
 
-  it('shows what a bought synergy gives now, also in its label, and follows the game', async () => {
-    const now = (value: string) => es.upgrades.now.synergy.replace('{{value}}', value);
+  it('bought card has no bought tag nor check icon', async () => {
+    resetGameStore(makeState({ upgrades: ['redHot'] }));
+    await render(<UpgradesScreen />);
+    expect(screen.queryByText('Ya adquirida')).toBeNull();
+    expect(screen.queryByTestId('check-redHot', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('bought card shows the current value in parentheses after the description', async () => {
     resetGameStore(makeState({ upgrades: ['materialization'], generators: { fluctuation: 30 } }));
     await render(<UpgradesScreen />);
-    const label = new RegExp(`^Adquirida: ${name('materialization')}\\. .+ ${now('1,3')}$`);
-    expect(within(screen.getByLabelText(label)).getByText(now('1,3'))).toBeTruthy();
+    expect(screen.getByText(/\(ahora ×/)).toBeTruthy();
+  });
+
+  it('descriptions are read without highlight marks', async () => {
+    resetGameStore(makeState({ upgrades: ['materialization'], generators: { fluctuation: 30 } }));
+    await render(<UpgradesScreen />);
+    const labels = screen
+      .getAllByLabelText(/./, { includeHiddenElements: true })
+      .map((n) => String(n.props.accessibilityLabel));
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) expect(label).not.toContain('<hl>');
+  });
+
+  it('shows what a bought synergy gives now, also in its label, and follows the game', async () => {
+    resetGameStore(makeState({ upgrades: ['materialization'], generators: { fluctuation: 30 } }));
+    await render(<UpgradesScreen />);
+    const label = new RegExp(`^Adquirida: ${name('materialization')}\\. .+ \\(ahora ×1,3\\)$`);
+    expect(within(screen.getByLabelText(label)).getByText(/\(ahora ×1,3\)$/)).toBeTruthy();
     await act(async () =>
       resetGameStore(makeState({ upgrades: ['materialization'], generators: { fluctuation: 54 } })),
     );
-    expect(screen.getByText(now('1,54'))).toBeTruthy();
+    expect(screen.getByText(/\(ahora ×1,54\)$/)).toBeTruthy();
   });
 
   it('keeps the card in place when it is bought', async () => {
     resetGameStore(makeState({ resources: { energy: 1e6 } }));
     await render(<UpgradesScreen />);
-    expect(screen.queryByText(es.upgrades.bought)).toBeNull();
+    expect(screen.queryByText('Ya adquirida')).toBeNull();
     const before = shownOrder();
     await act(async () => useGameStore.getState().buyUpgrade('vacuumResonance'));
     expect(shownOrder()).toEqual(before);

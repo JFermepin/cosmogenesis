@@ -33,9 +33,7 @@ describe('upgradeNow', () => {
       upgrades: ['materialization'],
       generators: { [effect.source]: 54 },
     });
-    expect(now(state, 'materialization')).toBe(
-      `ahora ×${format(synergyMultiplier(state, effect))}`,
-    );
+    expect(now(state, 'materialization')).toBe(`×${format(synergyMultiplier(state, effect))}`);
   });
 
   it('shows the traces, their cap and the percentage they add', () => {
