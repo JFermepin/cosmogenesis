@@ -5,6 +5,7 @@ import { D, UPGRADES, UPGRADES_BY_ERA } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
+import { COLLAPSE_HEADROOM } from '@/components/sheet/sheet-scroll';
 import { colors } from '@/theme';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { resetUiStore } from '@/store/ui-store';
@@ -32,6 +33,14 @@ const quantum = UPGRADES_BY_ERA.quantum;
 const name = (id: keyof typeof es.upgrade) => es.upgrade[id].name;
 
 describe('UpgradesScreen', () => {
+  it('leaves headroom at the end so the list can always fold the resource box', async () => {
+    resetGameStore(makeState({ era: 'quantum' }));
+    await render(<UpgradesScreen />);
+    const list = screen.getByTestId('upgrades-list');
+    const style = StyleSheet.flatten(list.props.contentContainerStyle);
+    expect(style.paddingBottom).toBeGreaterThanOrEqual(COLLAPSE_HEADROOM);
+  });
+
   /** Nombres de las mejoras cuánticas, en el orden en que se ven. */
   const shownOrder = () => {
     const names = quantum.map(name);

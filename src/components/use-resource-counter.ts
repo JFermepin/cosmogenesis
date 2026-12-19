@@ -99,6 +99,8 @@ export function useResourceCounter(
       clearAnchor(`resource:${id}`, owner);
       return;
     }
+    // Al recuperar el ancla (la hoja sube, o el recuadro y la tira se turnan) se mide ya, y otra vez al asentarse.
+    measure();
     const task = setTimeout(measure, SETTLE_MS);
     return () => clearTimeout(task);
   }, [inSheet, anchored, visible, id, owner, measure]);

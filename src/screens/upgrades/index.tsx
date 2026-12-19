@@ -3,7 +3,7 @@ import Animated from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { UPGRADES_BY_ERA } from '@/engine';
 import { useSelectedEra } from '@/hooks/use-selected-era';
-import { useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
+import { COLLAPSE_HEADROOM, useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
 import { useGameStore } from '@/store/game-store';
 import { spacing } from '@/theme';
 import { LockedUpgradeRow } from './locked-upgrade-row';
@@ -25,6 +25,7 @@ export function UpgradesScreen() {
   return (
     <View style={styles.container}>
       <Animated.ScrollView
+        testID="upgrades-list"
         key={era}
         contentContainerStyle={styles.content}
         onScroll={onScroll}
@@ -44,5 +45,5 @@ export function UpgradesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: spacing.md },
+  content: { padding: spacing.md, paddingBottom: spacing.md + COLLAPSE_HEADROOM },
 });

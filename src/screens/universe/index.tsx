@@ -3,7 +3,7 @@ import Animated from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { GENERATORS_BY_ERA, PROJECTS_BY_ERA } from '@/engine';
 import { useSelectedEra } from '@/hooks/use-selected-era';
-import { useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
+import { COLLAPSE_HEADROOM, useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
 import { useGameStore } from '@/store/game-store';
 import { spacing } from '@/theme';
 import { AutobuyToggle } from './autobuy-toggle';
@@ -55,5 +55,5 @@ export function UniverseScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: spacing.md },
+  content: { padding: spacing.md, paddingBottom: spacing.md + COLLAPSE_HEADROOM },
 });

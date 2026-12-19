@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ScrollView } from 'react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
+import { colors } from '@/theme';
 import { resetGameStore } from '@/store/game-store';
 import { COLLAPSE_DISTANCE, collapseProgress, sheetScrollY } from './sheet/sheet-scroll';
 import { ResourcePanel } from './resource-panel';
@@ -52,6 +53,17 @@ describe('ResourcePanel', () => {
     expect(box.props.importantForAccessibility).not.toBe('no-hide-descendants');
   });
 
+  it('paints the rate in the box with the amount color and keeps the chips muted', async () => {
+    await render(<ResourcePanel era="stellar" />);
+    const [boxRate] = within(screen.getByTestId('resource-box')).getAllByText(rate0);
+    expect(StyleSheet.flatten(boxRate.props.style).color).toBe(colors.amount);
+    const [chipRate] = within(screen.getByTestId('resource-strip', HIDDEN)).getAllByText(
+      rate0,
+      HIDDEN,
+    );
+    expect(StyleSheet.flatten(chipRate.props.style).color).not.toBe(colors.amount);
+  });
+
   it('hides the box from accessibility once collapsed', async () => {
     await render(<ResourcePanel era="stellar" />);
     expect(screen.getByTestId('resource-strip', HIDDEN).props.importantForAccessibility).toBe(
@@ -82,15 +94,19 @@ describe('ResourcePanel', () => {
 
   it('clamps the strip offset when its content gets narrower', async () => {
     const scrollTo = jest.spyOn(ScrollView.prototype as { scrollTo: () => void }, 'scrollTo');
-    await render(<ResourcePanel era="stellar" />);
-    const strip = screen.getByTestId('resource-strip-scroll', HIDDEN);
-    await fireEvent(strip, 'layout', { nativeEvent: { layout: { width: 300, height: 40 } } });
-    await fireEvent.scroll(strip, { nativeEvent: { contentOffset: { x: 400, y: 0 } } });
-    await fireEvent(strip, 'contentSizeChange', 500, 40);
-    expect(scrollTo).toHaveBeenCalledWith({ x: 200, animated: false });
-    // Dentro del rango: no se vuelve a llamar.
-    scrollTo.mockClear();
-    await fireEvent(strip, 'contentSizeChange', 700, 40);
-    expect(scrollTo).not.toHaveBeenCalled();
+    try {
+      await render(<ResourcePanel era="stellar" />);
+      const strip = screen.getByTestId('resource-strip-scroll', HIDDEN);
+      await fireEvent(strip, 'layout', { nativeEvent: { layout: { width: 300, height: 40 } } });
+      await fireEvent.scroll(strip, { nativeEvent: { contentOffset: { x: 400, y: 0 } } });
+      await fireEvent(strip, 'contentSizeChange', 500, 40);
+      expect(scrollTo).toHaveBeenCalledWith({ x: 200, animated: false });
+      // Dentro del rango: no se vuelve a llamar.
+      scrollTo.mockClear();
+      await fireEvent(strip, 'contentSizeChange', 700, 40);
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      scrollTo.mockRestore();
+    }
   });
 });

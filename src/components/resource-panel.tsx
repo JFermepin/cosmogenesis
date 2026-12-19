@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Animated, {
@@ -21,6 +21,13 @@ const FALLBACK_STRIP_HEIGHT = 46;
 /** Desde qué parte del progreso aparece la tira. */
 const STRIP_FADE_START = 0.35;
 
+/** Progreso del plegado; con movimiento reducido, un salto al cruzar la mitad (worklet). */
+function progressOf(scrollY: number, reduceMotion: boolean): number {
+  'worklet';
+  const p = collapseProgress(scrollY);
+  return reduceMotion ? (p >= 0.5 ? 1 : 0) : p;
+}
+
 /**
  * Los recursos de la era elegida en la hoja, salvo el héroe del HUD. En reposo, un recuadro con un
  * renglón por recurso; al desplazar la lista se pliega en una tira de fichas. Con una era anterior
@@ -40,6 +47,11 @@ export function ResourcePanel({ era }: { era: EraId }) {
   const [collapsed, setCollapsed] = useState(false);
   const [boxHeight, setBoxHeight] = useState(0);
   const [stripHeight, setStripHeight] = useState(FALLBACK_STRIP_HEIGHT);
+  const empty = ids.length === 0;
+  // Sin recursos no hay recuadro: al volver, se vuelve a medir en vez de usar un alto viejo.
+  useEffect(() => {
+    if (empty) setBoxHeight(0);
+  }, [empty]);
 
   // Cruzar la mitad del colapso avisa a JS: las anclas y la accesibilidad cambian de forma.
   useAnimatedReaction(
@@ -49,24 +61,21 @@ export function ResourcePanel({ era }: { era: EraId }) {
     },
   );
 
-  const progress = () => {
-    'worklet';
-    const p = collapseProgress(sheetScrollY.get());
-    return reduceMotion ? (p >= 0.5 ? 1 : 0) : p;
-  };
   const containerStyle = useAnimatedStyle(() => {
     if (boxHeight === 0) return {};
-    return { height: boxHeight + (stripHeight - boxHeight) * progress() };
+    return {
+      height: boxHeight + (stripHeight - boxHeight) * progressOf(sheetScrollY.get(), reduceMotion),
+    };
   });
   const boxStyle = useAnimatedStyle(() => {
-    const p = progress();
+    const p = progressOf(sheetScrollY.get(), reduceMotion);
     return {
       opacity: 1 - p,
       transform: [{ scaleY: 1 - 0.6 * p }],
     };
   });
   const stripStyle = useAnimatedStyle(() => {
-    const p = progress();
+    const p = progressOf(sheetScrollY.get(), reduceMotion);
     const e = Math.min(1, Math.max(0, (p - STRIP_FADE_START) / (1 - STRIP_FADE_START)));
     return { opacity: e, transform: [{ translateY: 6 * (1 - e) }] };
   });
@@ -76,7 +85,7 @@ export function ResourcePanel({ era }: { era: EraId }) {
     <Animated.View style={[styles.container, containerStyle]}>
       <Animated.View
         testID="resource-box"
-        style={[styles.box, boxStyle]}
+        style={[styles.box, boxHeight > 0 && styles.boxFloating, boxStyle]}
         onLayout={({ nativeEvent }) => setBoxHeight(nativeEvent.layout.height)}
         pointerEvents={collapsed ? 'none' : 'auto'}
         importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}
@@ -160,7 +169,7 @@ function BoxRow({ id, anchor }: { id: ResourceId; anchor: boolean }) {
       <Text style={[type.number, styles.boxAmount]} numberOfLines={1}>
         {amount}
       </Text>
-      <Text style={[type.muted, styles.boxRate]} numberOfLines={1}>
+      <Text style={[type.muted, styles.boxRate, { color: colors.amount }]} numberOfLines={1}>
         {t('resourceBar.rate', { value: rate })}
       </Text>
     </Animated.View>
@@ -200,10 +209,6 @@ function StripItem({ id, anchor }: { id: ResourceId; anchor: boolean }) {
 const styles = StyleSheet.create({
   container: { marginHorizontal: spacing.md, marginVertical: spacing.sm },
   box: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
     backgroundColor: colors.scrim,
     borderColor: colors.border,
     borderWidth: 2,
@@ -212,6 +217,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     transformOrigin: 'top',
   },
+  // Ya medido, el recuadro flota sobre el contenedor (cuyo alto anima el progreso).
+  boxFloating: { position: 'absolute', left: 0, right: 0, top: 0 },
   boxRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   boxName: { flex: 1 },
   boxAmount: { fontSize: 20, height: 24, fontVariant: ['tabular-nums'] },
