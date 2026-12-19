@@ -55,7 +55,7 @@ El mensaje de recursos obtenidos al volver muestra únicamente los de la era act
 
 ### 6. El planeta de la era planetaria se ve mal por momentos
 
-- **Síntoma:** cortes bruscos, "como si el modelado de los píxeles no estuviera bien hecho". Lo vio en Expo Go.
+- **Síntoma:** cortes bruscos, "como si el modelado de los píxeles no estuviera bien hecho". Lo vio en Expo Go, **no** en el APK `perf` (dato del autor, 19/12). Expo Go corre en modo desarrollo, mucho más lento: la calidad automática pudo bajar a Baja (4 dp) y eso explicaría los escalones. **A confirmar en el APK `perf`** antes de depurar; si ahí se ve bien, se cierra como falso positivo de Expo Go.
 - **Sospechas, a verificar:** el píxel de 3 dp de la calidad elegida (si dibuja el globo con escalones al girar), el borde del globo con la luna pasando por delante y por detrás, los cráteres que giran con el planeta, el programa nuevo a distinta calidad.
 - **Cómo:** `superpowers:systematic-debugging` (opus) antes de proponer arreglo. Datos que faltan del autor: la calidad con que lo vio (Automática, Alta, Media o Baja), si pasa en el APK `perf` y qué estaba pasando en ese momento (luna, grietas, un meteorito, una transición).
 
