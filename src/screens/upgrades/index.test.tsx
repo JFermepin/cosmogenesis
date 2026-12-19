@@ -1,11 +1,11 @@
 import { StyleSheet } from 'react-native';
-import { act, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { stripHighlight } from '@/components/highlight-text';
 import { D, UPGRADES, UPGRADES_BY_ERA } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
-import { COLLAPSE_HEADROOM } from '@/components/sheet/sheet-scroll';
+import { COLLAPSE_DISTANCE, sheetScrollY, useHeaderShrink } from '@/components/sheet/sheet-scroll';
 import { colors } from '@/theme';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { resetUiStore } from '@/store/ui-store';
@@ -33,12 +33,27 @@ const quantum = UPGRADES_BY_ERA.quantum;
 const name = (id: keyof typeof es.upgrade) => es.upgrade[id].name;
 
 describe('UpgradesScreen', () => {
-  it('leaves headroom at the end so the list can always fold the resource box', async () => {
+  it('gives the list a min content height so it can always fold the header', async () => {
     resetGameStore(makeState({ era: 'quantum' }));
+    sheetScrollY.set(0);
+    useHeaderShrink.setState({ shrink: 90 });
     await render(<UpgradesScreen />);
     const list = screen.getByTestId('upgrades-list');
-    const style = StyleSheet.flatten(list.props.contentContainerStyle);
-    expect(style.paddingBottom).toBeGreaterThanOrEqual(COLLAPSE_HEADROOM);
+    // Sin medir todavía: sin mínimo.
+    expect(StyleSheet.flatten(list.props.contentContainerStyle).minHeight).toBeUndefined();
+    // Viewport V0 con el recuadro abierto: debe poder desplazar hasta V0 + S + COLLAPSE_DISTANCE.
+    await fireEvent(list, 'layout', { nativeEvent: { layout: { width: 360, height: 400 } } });
+    expect(StyleSheet.flatten(list.props.contentContainerStyle).minHeight).toBe(
+      400 + 90 + COLLAPSE_DISTANCE,
+    );
+    // Medido ya plegado (el viewport ya ganó S): la cuenta da lo mismo.
+    sheetScrollY.set(COLLAPSE_DISTANCE);
+    await fireEvent(list, 'layout', { nativeEvent: { layout: { width: 360, height: 490 } } });
+    expect(StyleSheet.flatten(list.props.contentContainerStyle).minHeight).toBe(
+      400 + 90 + COLLAPSE_DISTANCE,
+    );
+    useHeaderShrink.setState({ shrink: 0 });
+    sheetScrollY.set(0);
   });
 
   /** Nombres de las mejoras cuánticas, en el orden en que se ven. */

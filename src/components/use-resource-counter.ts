@@ -93,17 +93,24 @@ export function useResourceCounter(
   );
   // Con la hoja baja el contador está fuera de pantalla: sin ancla, solo salta. Al subirla se
   // mide otra vez cuando el resorte se asienta.
+  const prevAnchored = useRef(anchored);
+  const prevSheetLow = useRef(sheetLow);
   useEffect(() => {
+    const regained = anchored && !prevAnchored.current;
+    const wasLow = prevSheetLow.current;
+    prevAnchored.current = anchored;
+    prevSheetLow.current = sheetLow;
     if (!inSheet && anchored) return;
     if (!visible) {
       clearAnchor(`resource:${id}`, owner);
       return;
     }
-    // Al recuperar el ancla (la hoja sube, o el recuadro y la tira se turnan) se mide ya, y otra vez al asentarse.
-    measure();
+    // Recuadro y tira se turnan el ancla: al recuperarla se mide ya (las estelas salen enseguida) y
+    // otra vez al asentarse. Si la hoja sube desde abajo, no: en pleno resorte el rect sería falso.
+    if (regained && !wasLow) measure();
     const task = setTimeout(measure, SETTLE_MS);
     return () => clearTimeout(task);
-  }, [inSheet, anchored, visible, id, owner, measure]);
+  }, [inSheet, anchored, sheetLow, visible, id, owner, measure]);
 
   const anchor = useTutorialAnchor(tutorial && id === 'energy' ? 'hud:rate' : null, ref);
   const onLayout = () => {

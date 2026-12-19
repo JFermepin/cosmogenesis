@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { makeState } from '@/engine/testing';
 import type { ResourceId } from '@/engine';
@@ -68,5 +68,15 @@ describe('useResourceCounter anchor option', () => {
     const second = (setAnchor as jest.Mock).mock.calls.at(-1)?.[2];
     expect(second).toBeDefined();
     expect(second).not.toBe(first);
+  });
+
+  it('does not measure right away when the sheet rises from low', async () => {
+    useUiStore.getState().setSheet({ ...useUiStore.getState().sheet, height: 'low' });
+    await render(<Counter id="star" anchor />);
+    (setAnchor as jest.Mock).mockClear();
+    await act(async () => {
+      useUiStore.getState().setSheet({ ...useUiStore.getState().sheet, height: 'mid' });
+    });
+    expect(setAnchor).not.toHaveBeenCalled();
   });
 });

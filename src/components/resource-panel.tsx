@@ -12,7 +12,7 @@ import { ERA_RESOURCES, visibleResources, type EraId, type ResourceId } from '@/
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
 import { heroResource, stripResources } from './hud-model';
-import { collapseProgress, sheetScrollY } from './sheet/sheet-scroll';
+import { collapseProgress, sheetScrollY, useHeaderShrink } from './sheet/sheet-scroll';
 import { clampStripOffset } from './strip-offset';
 import { useResourceCounter } from './use-resource-counter';
 
@@ -79,6 +79,13 @@ export function ResourcePanel({ era }: { era: EraId }) {
     const e = Math.min(1, Math.max(0, (p - STRIP_FADE_START) / (1 - STRIP_FADE_START)));
     return { opacity: e, transform: [{ translateY: 6 * (1 - e) }] };
   });
+
+  // La lista de abajo necesita saber cuánto se achica la cabecera para poder plegarla del todo.
+  const setShrink = useHeaderShrink((st) => st.setShrink);
+  useEffect(() => {
+    setShrink(empty || boxHeight === 0 ? 0 : Math.max(0, boxHeight - stripHeight));
+    return () => setShrink(0);
+  }, [empty, boxHeight, stripHeight, setShrink]);
 
   if (ids.length === 0) return null;
   return (

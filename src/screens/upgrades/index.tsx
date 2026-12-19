@@ -3,7 +3,7 @@ import Animated from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { UPGRADES_BY_ERA } from '@/engine';
 import { useSelectedEra } from '@/hooks/use-selected-era';
-import { COLLAPSE_HEADROOM, useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
+import { useFoldMinHeight, useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
 import { useGameStore } from '@/store/game-store';
 import { spacing } from '@/theme';
 import { LockedUpgradeRow } from './locked-upgrade-row';
@@ -12,6 +12,7 @@ import { UpgradeRow } from './upgrade-row';
 export function UpgradesScreen() {
   const era = useSelectedEra();
   const onScroll = useSheetScrollHandler();
+  const fold = useFoldMinHeight();
   // Un desbloqueo es permanente: manda `unlocked.upgrades`, no el saldo actual.
   const locked = useGameStore(
     useShallow((s) =>
@@ -27,7 +28,8 @@ export function UpgradesScreen() {
       <Animated.ScrollView
         testID="upgrades-list"
         key={era}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { minHeight: fold.minHeight }]}
+        onLayout={fold.onLayout}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
@@ -45,5 +47,5 @@ export function UpgradesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: spacing.md, paddingBottom: spacing.md + COLLAPSE_HEADROOM },
+  content: { padding: spacing.md },
 });

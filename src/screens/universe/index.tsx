@@ -3,7 +3,7 @@ import Animated from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { GENERATORS_BY_ERA, PROJECTS_BY_ERA } from '@/engine';
 import { useSelectedEra } from '@/hooks/use-selected-era';
-import { COLLAPSE_HEADROOM, useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
+import { useFoldMinHeight, useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
 import { useGameStore } from '@/store/game-store';
 import { spacing } from '@/theme';
 import { AutobuyToggle } from './autobuy-toggle';
@@ -18,6 +18,7 @@ import { ProjectRow } from './project-row';
 export function UniverseScreen() {
   const era = useSelectedEra();
   const onScroll = useSheetScrollHandler();
+  const fold = useFoldMinHeight();
   const generators = useGameStore(
     useShallow((s) =>
       GENERATORS_BY_ERA[era].filter((id) => s.game.unlocked.generators.includes(id)),
@@ -32,7 +33,8 @@ export function UniverseScreen() {
     <View style={styles.container}>
       <Animated.ScrollView
         key={era}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { minHeight: fold.minHeight }]}
+        onLayout={fold.onLayout}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
@@ -55,5 +57,5 @@ export function UniverseScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: spacing.md, paddingBottom: spacing.md + COLLAPSE_HEADROOM },
+  content: { padding: spacing.md },
 });

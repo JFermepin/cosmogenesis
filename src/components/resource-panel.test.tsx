@@ -5,7 +5,12 @@ import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { colors } from '@/theme';
 import { resetGameStore } from '@/store/game-store';
-import { COLLAPSE_DISTANCE, collapseProgress, sheetScrollY } from './sheet/sheet-scroll';
+import {
+  COLLAPSE_DISTANCE,
+  collapseProgress,
+  sheetScrollY,
+  useHeaderShrink,
+} from './sheet/sheet-scroll';
 import { ResourcePanel } from './resource-panel';
 
 jest.setTimeout(30_000);
@@ -62,6 +67,17 @@ describe('ResourcePanel', () => {
       HIDDEN,
     );
     expect(StyleSheet.flatten(chipRate.props.style).color).not.toBe(colors.amount);
+  });
+
+  it('publishes the measured header shrink (box minus strip) for the lists', async () => {
+    await render(<ResourcePanel era="stellar" />);
+    await fireEvent(screen.getByTestId('resource-box'), 'layout', {
+      nativeEvent: { layout: { width: 300, height: 120 } },
+    });
+    await fireEvent(screen.getByTestId('resource-strip', HIDDEN), 'layout', {
+      nativeEvent: { layout: { width: 300, height: 40 } },
+    });
+    expect(useHeaderShrink.getState().shrink).toBe(80);
   });
 
   it('hides the box from accessibility once collapsed', async () => {
