@@ -632,4 +632,61 @@ Estructura (spec §8 y la maqueta `2026-12-19-frente-7-ajustes.html`):
 
 ## Hallazgos de la Task 9
 
-(La completa la Task 9.)
+Investigado el 19/12/2026 con `superpowers:systematic-debugging`, sin tocar código de producto.
+
+### Causa raíz (confirmada leyendo el código nativo de RN 0.88)
+
+El `ScrollView` horizontal de Android **no recorta su desplazamiento cuando el contenido se achica**. El vertical sí. La tira conserva el mismo `ScrollView` durante toda la partida, así que si el jugador la había corrido a la derecha y después el contenido queda más angosto, `scrollX` queda más allá del final y la tira se ve corrida a la izquierda, a veces del todo fuera de pantalla.
+
+Evidencia:
+
+- `node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactHorizontalScrollView.kt:1529-1551`: `onLayoutChange` del contenido solo corrige la posición en RTL (`adjustPositionForContentChangeRTL`); en LTR solo emite el evento.
+- `ReactScrollView.kt:1193-1215` (el vertical): ante el mismo evento, si `scrollY > maxScrollY` hace `scrollTo(scrollX, maxScrollY)`. Es exactamente el recorte que le falta al horizontal.
+- `ReactHorizontalScrollView.kt:490-529`: el único otro recorte (`scrollTo(scrollX, …)`, que en `HorizontalScrollView` se ajusta al ancho del hijo) ocurre en el `onLayout` **del propio ScrollView**, que solo corre si cambia su marco. El marco de la tira (ancho de la hoja, alto fijo) no cambia cuando cambian las fichas.
+- `src/components/resource-strip.tsx:27-35`: el `ScrollView` no tiene `key`, ni `ref`, ni `onContentSizeChange`; nadie lo devuelve a 0 ni lo recorta.
+- `src/components/sheet/bottom-sheet.tsx:257-266`: la tira está en la misma posición del árbol para Generar y Mejoras, y con la hoja baja solo se desvanece (`contentStyle`), no se desmonta. Sobrevive a cambios de era en los chips, de sección y de altura.
+- Reproducción en Jest (descartable, no commiteada): con un `ScrollView` espía, `ResourceStrip` con `era` stellar → nucleosynthesis → quantum registra `render:2 mount render:2 render:1` y ningún `unmount`: una sola instancia cuyo contenido baja de 2 fichas a 1. Jest no tiene el `HorizontalScrollView` nativo, así que el desplazamiento en sí no se puede medir ahí.
+
+Cuándo se achica el contenido (los "a veces" del autor):
+
+1. **Cambiar de era en los chips** a una con menos recursos (p. ej. de Estelar a Cuántica): cambian los `ids`. Es el caso que puede dejarla del todo fuera de pantalla.
+2. **Gastar o cambiar de formato un número**: las fichas no tienen ancho fijo (`amountBox` es solo `minWidth: 28`, `resource-strip.tsx:81`; el ritmo, `:62`, no tiene mínimo). Comprar algo que baja "1,23 K" a "45", o un ritmo que vuelve a "0/s", achica la ficha y corre la tira unos dp. Es el caso frecuente y parcial.
+3. Un recurso que deja de ser visible, o el reinicio por Big Crunch (la hoja no se desmonta).
+
+En todos, solo se nota si antes la tira estaba desplazada a la derecha (hace falta que no entre en el ancho). Un arrastre horizontal la acomoda, porque `overScrollBy` sí recorta al rango nuevo; por eso el error parece pasajero.
+
+### Hipótesis descartadas
+
+- **(b) `bumpStyle` (escala 1,3 y giro).** Es un `transform`: no cambia el layout ni el ancho del contenido. Como mucho una ficha del borde se recorta durante el resorte; no deja nada corrido.
+- **(c) `opacity`/`pointerEvents` de `contentStyle`.** No afectan el layout. Lo único que aportan es que la tira no se desmonta con la hoja baja, que ya está contado arriba.
+- **(d) `onLayout` de `useResourceCounter`** (`use-resource-counter.ts:102-105`). Solo mide y guarda el ancla (`setAnchor`) y el ancla del tutorial; no escribe estado que cambie el layout ni llama a `scrollTo`.
+
+### Qué no se pudo reproducir y qué probar en el celular
+
+No se pudo medir el `contentOffset` nativo (Jest no lo tiene). Para confirmarlo en el celular (build actual, antes de la Task 10):
+
+1. Con varias eras desbloqueadas, elegir en los chips la era con más recursos, deslizar la tira hasta el final a la derecha y tocar un chip de una era con menos recursos. Esperado con el error: la tira aparece corrida a la izquierda o vacía. Un arrastre corto la devuelve.
+2. Con la tira deslizada al final, comprar algo que achique una cantidad ("1,23 K" → "45"). Esperado: se corre unos dp a la izquierda.
+3. Control: sin deslizar la tira antes, ninguno de los dos casos debería mostrar el error.
+
+### Regla para la tira nueva de la Task 10
+
+La tira (el `ScrollView` horizontal de `ResourcePanel`) **nunca puede quedar con un desplazamiento mayor que `max(0, anchoContenido − anchoVisible)`**. Concretamente:
+
+1. Guardar `scrollX` (con `onScroll`, `scrollEventThrottle={16}`) y el ancho visible (con `onLayout`).
+2. En `onContentSizeChange(w)`: si `scrollX > max(0, w − anchoVisible)`, llamar a `scrollTo({ x: max(0, w − anchoVisible), animated: false })` con un `ref`. Esto cubre los números que cambian de ancho y cualquier cambio de `ids`.
+3. Además, `key={era}` **en el `ScrollView` de la tira** (no solo en la lista), para que al cambiar de era en los chips arranque en 0.
+4. La cuenta del recorte va en una función pura (p. ej. `clampStripOffset(scrollX, contentWidth, viewportWidth)`) con su test: 0 si entra, el máximo si quedó pasado y sin cambios si está dentro del rango. Más un test de componente que, tras un `scroll` y un `contentSizeChange` más chico, verifique la llamada a `scrollTo` con el valor recortado.
+
+El recuadro (columna vertical, sin desplazamiento) no tiene este problema.
+
+### ¿El diseño de la Task 10 cubre la causa?
+
+**Task 10 design covers the cause: PARTIAL.**
+
+- Lo que tiene no alcanza: `resetSheetScroll()` reinicia el desplazamiento **vertical** de la lista (`sheetScrollY`), no el horizontal de la tira. Y el `key={era}` del plan es el del `ScrollView` de la lista de Generar, no el de la tira. Tampoco cubre el caso 2 (números que cambian de ancho sin cambiar de era), que no depende de la era ni de la sección.
+- Cambios que pide en la Task 10:
+  - En "Tira (progreso 1)", aplicar la regla de arriba: puntos 1 a 3.
+  - Sumar a los tests de `resource-panel.test.tsx` el test puro de `clampStripOffset` y `clamps the strip offset when its content gets narrower`.
+  - En el Review Focus 1, aclarar que "la tira no puede quedar corrida" se fija con ese test, no con el de `sheetScrollY`.
+  - En la prueba del autor en el celular, repetir los pasos 1 y 2 de arriba con la tira nueva.
