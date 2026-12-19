@@ -4,7 +4,8 @@
     "upgrades": "Upgrades",
     "journal": "Journal",
     "constants": "Constants",
-    "constantsReadyA11y": "Constants, Big Crunch available"
+    "constantsReadyA11y": "Constants, Big Crunch available",
+    "upgradesReadyA11y": "Upgrades, one is ready to buy"
   },
   "sheet": {
     "sections": "Sections",

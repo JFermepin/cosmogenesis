@@ -21,15 +21,23 @@ const LABELS = {
   journal: 'tabs.journal',
 } as const satisfies Record<SheetSection, string>;
 
+/** Etiqueta de accesibilidad cuando la sección tiene su punto (solo Constantes y Mejoras lo usan). */
+const READY_A11Y = {
+  generate: 'tabs.generate',
+  upgrades: 'tabs.upgradesReadyA11y',
+  constants: 'tabs.constantsReadyA11y',
+  journal: 'tabs.journal',
+} as const satisfies Record<SheetSection, string>;
+
 interface SectionBarProps {
   selected: SheetSection;
   onSelect: (section: SheetSection) => void;
-  /** Punto sobre Constantes: el Big Crunch ya alcanza para comprar algo. */
-  constantsBadge: boolean;
+  /** Puntos de aviso: Constantes (el Big Crunch alcanza para comprar algo), Mejoras (hay una pagable). */
+  badges: Partial<Record<SheetSection, boolean>>;
 }
 
 /** Las 4 secciones de la hoja, siempre visibles (48 dp de alto, 8 dp entre botones). */
-export function SectionBar({ selected, onSelect, constantsBadge }: SectionBarProps) {
+export function SectionBar({ selected, onSelect, badges }: SectionBarProps) {
   const { t } = useTranslation();
   return (
     <View style={styles.bar} accessibilityRole="tablist" accessibilityLabel={t('sheet.sections')}>
@@ -39,7 +47,7 @@ export function SectionBar({ selected, onSelect, constantsBadge }: SectionBarPro
           section={section}
           selected={section === selected}
           onSelect={onSelect}
-          badge={section === 'constants' && constantsBadge}
+          badge={badges[section] === true}
         />
       ))}
     </View>
@@ -75,13 +83,18 @@ function SectionButton({
       onLayout={onLayout}
       accessibilityRole="tab"
       accessibilityState={{ selected }}
-      accessibilityLabel={badge ? t('tabs.constantsReadyA11y') : t(LABELS[section])}
+      accessibilityLabel={badge ? t(READY_A11Y[section]) : t(LABELS[section])}
       onPress={() => onSelect(section)}
       style={({ pressed }) => [styles.button, selected && styles.active, pressed && styles.pressed]}
     >
       <View>
         <PixelIcon grid={ICONS[section]} color={color} size={22} />
-        {badge && <View testID="crunch-dot" style={styles.dot} />}
+        {badge && (
+          <View
+            testID={section === 'constants' ? 'crunch-dot' : `badge-${section}`}
+            style={styles.dot}
+          />
+        )}
       </View>
       <Text style={[type.muted, styles.label, { color }]} numberOfLines={1}>
         {t(LABELS[section])}

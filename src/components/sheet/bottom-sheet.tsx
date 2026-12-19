@@ -23,6 +23,7 @@ import { crunchUnlocksPurchase } from '@/screens/constants/crunch-badge';
 import { JournalScreen } from '@/screens/journal';
 import { UniverseScreen } from '@/screens/universe';
 import { UpgradesScreen } from '@/screens/upgrades';
+import { anyUpgradeAffordable } from '@/screens/upgrades/upgrade-badge';
 import { useGameStore } from '@/store/game-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { markInteraction, useUiStore } from '@/store/ui-store';
@@ -90,7 +91,8 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
   const sheet = useUiStore((s) => s.sheet);
   const dragging = useUiStore((s) => s.sheetDragging);
   const era = useSelectedEra();
-  const badge = useGameStore((s) => crunchUnlocksPurchase(s.game));
+  const constantsBadge = useGameStore((s) => crunchUnlocksPurchase(s.game));
+  const upgradesBadge = useGameStore((s) => anyUpgradeAffordable(s.game));
   const [topHeight, setTopHeight] = useState(0);
 
   const maxHeight = Math.max(0, rootHeight - hudBottom);
@@ -244,7 +246,7 @@ export function BottomSheet({ rootHeight, hudBottom, onLowHeight }: BottomSheetP
             </Pressable>
             <SectionBar
               selected={sheet.section}
-              constantsBadge={badge}
+              badges={{ constants: constantsBadge, upgrades: upgradesBadge }}
               onSelect={(section) => commit(selectSection(useUiStore.getState().sheet, section))}
             />
             <View style={styles.gap} />
