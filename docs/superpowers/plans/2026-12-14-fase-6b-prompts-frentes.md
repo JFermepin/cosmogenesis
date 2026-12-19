@@ -1,8 +1,8 @@
 # Fase 6b — Prompts de arranque por frente
 
-Todo se trabaja en la rama **`fase-6b`**: `main` queda con el MVP y no se toca. Se fusiona a `main` recién al final de la fase, después de probar todo en el celular y de la revisión de cierre.
+Los frentes 1, 2, 5 y 7 ya están en `main` (el autor pidió fusionar `fase-6b` el 19/12/2026, tras probar el frente 7; sin push). Los frentes que quedan (3, 4, 6, sonidos, "Mi universo", pulido final) se trabajan en una rama nueva desde `main`, p. ej. `fase-6b-2`. Donde más abajo dice `fase-6b`, leer esa rama.
 
-Orden (actualizado el 2026-12-17, tras probar la parte 1 del frente 5): **1 → 2 → 5 parte 1 → estilo visual → 5 parte 2 → 7 (interfaz) → 3 → (4 ∥ 6) → sonidos → pulido final**. El diseño de un frente puede adelantarse mientras se ejecuta el anterior (solo escribe docs); el plan necesita el código del frente anterior ya integrado en `fase-6b`.
+Orden (actualizado el 2026-12-17, tras probar la parte 1 del frente 5): **1 → 2 → 5 parte 1 → estilo visual → 5 parte 2 → 7 (interfaz) → 3 → (4 ∥ 6) → sonidos → "Mi universo" (rediseño de la línea de tiempo, con maquetas; su diseño puede adelantarse) → pulido final (incluye las mecánicas con más presencia)**. Los frentes 1, 2, 5 y 7 están hechos. El diseño de un frente puede adelantarse mientras se ejecuta el anterior (solo escribe docs); el plan necesita el código del frente anterior ya integrado en `fase-6b`.
 
 Cada chat de diseño (Opus) termina con el spec y el plan aprobados, más el prompt del chat de ejecución (Sonnet). Cada chat de ejecución termina con el prompt del chat siguiente.
 
@@ -245,8 +245,8 @@ de ejecución (Sonnet). Hablame en español.
 ## Chat 5 — Frente 3: rebalanceo (Opus)
 
 ```
-Cosmogenesis, Fase 6b, frente 3 (ritmo y rebalanceo del juego completo). Rama `fase-6b`, con los frentes
-1, 2, 5 y 7 integrados. Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
+Cosmogenesis, Fase 6b, frente 3 (ritmo y rebalanceo del juego completo). Rama nueva `fase-6b-2` (creala desde `main`, que ya
+tiene los frentes 1, 2, 5 y 7; no hagas push). Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
 
 Objetivos decididos en el frente 5 (reemplazan a las 15–20 h del rumbo): final a 5–8 h activas, La Tierra a
 3,5–6 h, 5–8 Big Crunch y nunca más de 30 min sin algo nuevo;
