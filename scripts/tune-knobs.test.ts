@@ -1,5 +1,15 @@
 import { ERAS, PERMANENT_UPGRADES, PROJECTS, UPGRADES, UPGRADE_IDS } from '../src/engine/content';
-import { bisect, roundSig, scaleKnob, tapKnob, diskKnob, rockyPlanetKnob } from './tune-knobs';
+import {
+  bisect,
+  roundDown,
+  roundSig,
+  vacuumResonanceKnob,
+  costTargets,
+  scaleKnob,
+  tapKnob,
+  diskKnob,
+  rockyPlanetKnob,
+} from './tune-knobs';
 import type { Knob } from './tune-knobs';
 
 const amountOf = (id: keyof typeof UPGRADES) => Number(UPGRADES[id].cost.amount);
@@ -66,6 +76,45 @@ describe('bisect', () => {
       log: false,
     });
     expect(knob.get()).toBe(result.value);
+  });
+});
+
+describe('bisect (casos borde)', () => {
+  const make = () => {
+    let value = 0;
+    return { get: () => value, set: (v: number) => (value = v), name: 'x' };
+  };
+
+  it('con una función decreciente y el signo invertido encuentra la raíz', () => {
+    const knob = make();
+    // t = 100 − valor decrece; el llamador pasa −t y −objetivo para que crezca.
+    const result = bisect(knob, 0, 100, () => -(100 - knob.get()), -40, {
+      tolerance: 0.01,
+      maxSteps: 40,
+      log: false,
+    });
+    expect(result.converged).toBe(true);
+    expect(100 - result.value).toBeCloseTo(40, 0);
+  });
+
+  it('si todas las medidas son NaN no converge y deja la perilla como estaba', () => {
+    const knob = make();
+    knob.set(7);
+    const result = bisect(knob, 1, 100, () => Number.NaN, 5, {
+      tolerance: 0.01,
+      maxSteps: 5,
+      log: true,
+    });
+    expect(result.converged).toBe(false);
+    expect(knob.get()).toBe(7);
+  });
+});
+
+describe('roundDown', () => {
+  it('redondea hacia abajo a 2 cifras', () => {
+    expect(roundDown(12999)).toBe(12000);
+    expect(roundDown(0.4299)).toBeCloseTo(0.42, 10);
+    expect(roundDown(0.42)).toBeCloseTo(0.42, 10);
   });
 });
 
@@ -138,5 +187,26 @@ describe('otras perillas', () => {
     const knob = track(rockyPlanetKnob());
     knob.set(1234);
     expect(Number(PROJECTS.rockyPlanet.cost.amount)).toBe(1234);
+  });
+});
+
+describe('costos de Tierra viva y vacuumResonance', () => {
+  it('costTargets de livingEarth incluye firstCell y no una era siguiente', () => {
+    const labels = costTargets('livingEarth').map((t) => t.label);
+    expect(labels).toContain('PROJECTS.firstCell');
+    expect(labels.some((l) => l.startsWith('ERAS.'))).toBe(false);
+  });
+
+  it('costTargets de la cuántica no incluye vacuumResonance', () => {
+    expect(costTargets('quantum').map((t) => t.label)).not.toContain('UPGRADES.vacuumResonance');
+  });
+
+  it('vacuumResonanceKnob escribe y se restaura', () => {
+    const knob = track(vacuumResonanceKnob());
+    const before = knob.get();
+    knob.set(before / 2);
+    expect(amountOf('vacuumResonance')).toBe(before / 2);
+    knob.set(before);
+    expect(amountOf('vacuumResonance')).toBe(before);
   });
 });

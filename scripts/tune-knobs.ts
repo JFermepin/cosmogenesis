@@ -98,6 +98,21 @@ export function diskKnob(): Knob {
   };
 }
 
+/**
+ * Costo de `vacuumResonance`, la primera mejora de la cuántica. `scaleKnob` no la toca: solo se
+ * baja (con esta perilla) si hace falta para comprarla antes de 60 s.
+ */
+export function vacuumResonanceKnob(): Knob {
+  const cost = mutableCost(UPGRADES.vacuumResonance);
+  return {
+    name: 'vacuumResonance',
+    get: () => Number(cost.amount),
+    set: (value) => {
+      cost.amount = value;
+    },
+  };
+}
+
 /** Costo de La Tierra (`rockyPlanet`). */
 export function rockyPlanetKnob(): Knob {
   const cost = mutableCost(PROJECTS.rockyPlanet);
@@ -120,7 +135,10 @@ export interface BisectOptions {
 
 /**
  * Bisección sobre una perilla. Supone que `measure` crece con el valor; si decrece, el llamador
- * invierte el signo. Deja la perilla en el mejor valor probado (el más cercano al objetivo).
+ * invierte el signo. Un `measured` no finito (NaN: sin dato) cuenta como "demasiado alto".
+ * Deja la perilla en el mejor valor probado: el más cercano al objetivo en valor ABSOLUTO, así
+ * que si no converge puede quedar del lado malo de una restricción unilateral (p. ej. un tope):
+ * el llamador tiene que verificarlo. Si ningún paso dio dato, la perilla vuelve a su valor inicial.
  */
 export function bisect(
   knob: Knob,
@@ -148,6 +166,13 @@ export function bisect(
   }
   knob.set(best.value);
   return { value: best.value, measured: best.measured, converged };
+}
+
+/** Redondea hacia abajo a `digits` cifras significativas (para no pasar un tope). */
+export function roundDown(value: number, digits = 2): number {
+  if (value <= 0 || !Number.isFinite(value)) return value;
+  const scale = 10 ** (Math.floor(Math.log10(value)) - digits + 1);
+  return Math.floor(value / scale + 1e-9) * scale;
 }
 
 /** Redondea a `digits` cifras significativas. */
