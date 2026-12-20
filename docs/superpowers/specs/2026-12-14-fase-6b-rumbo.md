@@ -43,6 +43,7 @@ Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games
 | 4   | **Diario progresivo**: 2–3 entradas rápidas y después espaciadas, ligadas a hitos más profundos                                       | Diario que se agota enseguida | 2, 5       |
 | 5   | **Eras nuevas y más duración** (p. ej. galaxias, sistema solar)                                                                       | Pocas eras, termina rápido    | 1, 2       |
 | 6   | **Final animado**: el planeta rocoso se vuelve la Tierra, paso del tiempo                                                             | Falta un cierre               | 5          |
+| 8   | **Contenido de la Tierra viva y reafinado**: novedad en el último universo para bajar el hueco de 36 min a ≤ 30, y volver a afinar    | Hueco sin novedad (frente 3)  | 3          |
 
 ## Decisiones de rumbo (aprobadas por el autor el 14/12/2026)
 

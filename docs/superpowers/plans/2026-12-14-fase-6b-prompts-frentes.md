@@ -2,7 +2,7 @@
 
 Los frentes 1, 2, 5 y 7 ya están en `main` (el autor pidió fusionar `fase-6b` el 19/12/2026, tras probar el frente 7; sin push). Los frentes que quedan (3, 4, 6, sonidos, "Mi universo", pulido final) se trabajan en una rama nueva desde `main`, p. ej. `fase-6b-2`. Donde más abajo dice `fase-6b`, leer esa rama.
 
-Orden (actualizado el 2026-12-17, tras probar la parte 1 del frente 5): **1 → 2 → 5 parte 1 → estilo visual → 5 parte 2 → 7 (interfaz) → 3 → (4 ∥ 6) → sonidos → "Mi universo" (rediseño de la línea de tiempo, con maquetas; su diseño puede adelantarse) → pulido final (incluye las mecánicas con más presencia)**. Los frentes 1, 2, 5 y 7 están hechos. El diseño de un frente puede adelantarse mientras se ejecuta el anterior (solo escribe docs); el plan necesita el código del frente anterior ya integrado en `fase-6b`.
+Orden (actualizado el 2026-12-17, tras probar la parte 1 del frente 5): **1 → 2 → 5 parte 1 → estilo visual → 5 parte 2 → 7 (interfaz) → 3 (hecho, 20/12/2026, con un objetivo pendiente) → 8 (contenido de la Tierra viva y reafinado) → (4 ∥ 6) → sonidos → "Mi universo" (rediseño de la línea de tiempo, con maquetas; su diseño puede adelantarse) → pulido final (incluye las mecánicas con más presencia)**. Los frentes 1, 2, 5 y 7 están en `main`; el 3 está hecho en `fase-6b-2` (sin fusionar ni push). El diseño de un frente puede adelantarse mientras se ejecuta el anterior (solo escribe docs); el plan necesita el código del frente anterior ya integrado en `fase-6b`.
 
 Cada chat de diseño (Opus) termina con el spec y el plan aprobados, más el prompt del chat de ejecución (Sonnet). Cada chat de ejecución termina con el prompt del chat siguiente.
 
@@ -273,11 +273,48 @@ Las guardas de `src/engine/sim/balance.test.ts` se actualizan. Hablame en españ
 
 ---
 
+## Chat 5b — Frente 8: contenido de la Tierra viva y reafinado del ritmo (Opus)
+
+El frente 3 quedó cerrado el 20/12/2026 con todos los objetivos cumplidos salvo uno: el mayor hueco sin novedad mide 36 min (desde las 4,32 h) y el objetivo es ≤ 30. Está en el último universo, que rejuega ~36 min hasta llegar a la Tierra viva con todos los permanentes ya comprados. El autor decidió no relajar el 30 ni sumar el contenido dentro del frente 3: va en este frente y después se vuelve a afinar.
+
+```
+Cosmogenesis, Fase 6b, frente 8 (contenido nuevo para cerrar el hueco sin novedad y reafinar el ritmo). Rama nueva
+desde `fase-6b-2` (frente 3 hecho pero sin fusionar a `main`; no hagas push ni merge sin pedirme OK). Leé `CLAUDE.md`,
+el rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`, línea del frente 3), el spec del frente 3
+(`docs/superpowers/specs/2026-12-19-frente-3-ritmo-design.md`) y `docs/balance/report.json` / `npm run balance`.
+
+Problema: el mayor hueco sin novedad es de 36 min desde las 4,32 h (objetivo ≤ 30). Pasa en el último universo antes de
+la Tierra viva: ya compraste todos los permanentes (4114 ✦ ganadas contra 3260 ✦ de precio total) y nada nuevo puede
+ocurrir hasta llegar a la Tierra viva. La guarda `noveltyGapMinutes` de `src/engine/sim/balance.test.ts` es
+`it.failing`: al bajar de 30 se pone roja y hay que pasarla a `it` normal.
+
+Decidido por el autor: no relajar el 30; sumar contenido nuevo (mecánica, hito o desbloqueo) que dé novedad en ese
+tramo, y después volver a afinar el ritmo. Pregunta abierta para el brainstorming: qué contenido (el frente 5 pide
+preguntar si Nucleosíntesis y Estelar suman una mecánica; puede aprovecharse) y dónde ponerlo (Tierra viva ~4,3–4,9 h
+o antes), con su cambio visible en el universo.
+
+Medición base del frente 3 (jugador base): eras 4,6 · 8,1 · 16,8 · 65,5 · 54,8 · 100,7 · 121,1 min (objetivos 4,5 · 8 ·
+15 · 62 · 55 · 100 · 120); final 6,19 h; Tierra 3,95 h; primer crunch real 1,02 h (disponible a 0,58 h; rango 1,0–1,5);
+8 crunches; atento 0,767 (mínimo 0,75); compra automática por era 0,42–0,69 (< 0,70).
+
+Cuidado: el primer crunch real tiene margen fino (1,02 contra 1,0) por los costos estelares ×2,75 sin redondear
+(comentario en `upgrades.ts`); el contenido nuevo puede moverlo. `npm run balance` tarda ~6 min y `npm run balance:tune`
+20–60 min: corrélos en segundo plano. Palancas de afinado: `scripts/tune-knobs.ts` y `scripts/balance-tune.ts`.
+Pendiente de medir en el celular: autocompra offline de 8 h (Hermes, estimado 0,5–3 s).
+
+Tarea: `superpowers:brainstorming` (con maquetas si hay algo visual), spec, `superpowers:writing-plans`; el plan debe
+incluir una tarea final de reafinado con las guardas de `balance.test.ts` (pasar el hueco a `it`). Reglas de
+arquitectura de CLAUDE.md (engine puro, Decimal, i18n es/en). Al terminar, dame el prompt del chat de ejecución
+(Sonnet). Hablame en español.
+```
+
+---
+
 ## Chat 6 — Frentes 4 y 6: diario y final (Opus)
 
 ```
 Cosmogenesis, Fase 6b, frentes 4 (diario progresivo) y 6 (final animado). Rama `fase-6b`, con los frentes
-1, 2, 5 y 3 integrados. Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
+1, 2, 5, 3 y 8 integrados. Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
 
 Decidido:
 - Diario: ~3–4 entradas por era (~25) más arquetipos; 2–3 rápidas y después espaciadas, ligadas a hitos
