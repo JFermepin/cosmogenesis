@@ -313,7 +313,7 @@ describe('simulate', () => {
   it('is deterministic across a crunch and reports the full profile', () => {
     // Una segunda corrida hasta poco después del primer crunch tiene que repetir, en lo que se
     // superponen, lo mismo que la compartida (más corta que repetir la corrida entera).
-    const cut = report.universes[1].startedAt + 600;
+    const cut = report.universes[1].startedAt + 120;
     const short = simulate({ ...OPTIONS, maxHours: cut / 3600 });
     expect(short.crunches).toBe(1);
     expect(JSON.stringify(short.universes[0])).toBe(JSON.stringify(report.universes[0]));

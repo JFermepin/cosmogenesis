@@ -25,9 +25,9 @@ export const TIERED_UPGRADES: Readonly<Record<TieredUpgradeId, Readonly<TieredUp
     id: 'phenomenonFrequency',
     effect: 'phenomenonInterval',
     tiers: [
-      { cost: 15, value: 0.8 },
-      { cost: 45, value: 0.65 },
-      { cost: 170, value: 0.5 },
+      { cost: 15, value: 0.9 },
+      { cost: 45, value: 0.82 },
+      { cost: 170, value: 0.74 },
     ],
   },
 };

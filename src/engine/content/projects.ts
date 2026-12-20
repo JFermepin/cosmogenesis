@@ -6,14 +6,14 @@ export const PROJECTS: Readonly<Record<ProjectId, Readonly<ProjectDef>>> = {
   rockyPlanet: {
     id: 'rockyPlanet',
     era: 'planet',
-    cost: { resource: 'rock', amount: 30000 },
+    cost: { resource: 'rock', amount: 450000 },
     unlock: { type: 'resourceAtLeast', resource: 'rock', amount: 1 },
   },
-  /** Final del juego: se completa cerca de las 6 h con el perfil base del simulador. */
+  /** Final del juego: se completa cerca de las 6,1 h con el perfil base del simulador. */
   firstCell: {
     id: 'firstCell',
     era: 'livingEarth',
-    cost: { resource: 'protocell', amount: 600000 },
+    cost: { resource: 'protocell', amount: 1200000 },
     unlock: { type: 'resourceAtLeast', resource: 'protocell', amount: 1 },
   },
 };

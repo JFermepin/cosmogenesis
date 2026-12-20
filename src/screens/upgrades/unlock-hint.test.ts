@@ -19,12 +19,12 @@ describe('unlockHint', () => {
 
   it('reports resource progress against the target', () => {
     if (resourceCond.type !== 'resourceAtLeast') throw new Error('content changed');
-    const state = makeState({ resources: { [resourceCond.resource]: 120 } });
+    const state = makeState({ resources: { [resourceCond.resource]: 3 } });
     const hint = unlockHint(state, resourceCond);
     expect(hint.type).toBe('resource');
     if (hint.type !== 'resource') return;
     expect(hint.resource).toBe(resourceCond.resource);
-    expect(hint.current.toNumber()).toBe(120);
+    expect(hint.current.toNumber()).toBe(3);
     expect(hint.target.eq(D(resourceCond.amount))).toBe(true);
   });
 

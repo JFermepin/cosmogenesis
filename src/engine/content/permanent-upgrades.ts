@@ -10,6 +10,8 @@ import type { PermanentUpgradeDef } from './types';
  * que un Big Crunch tardío siempre pague algo (ver el reporte).
  * El mar de bariones acorta mucho el universo pero baja un poco la ganancia (con la regla del
  * pico del simulador se crunchea antes); las cunas y la resonancia la suben.
+ * Frente 3: el disco cuesta 180 ✦ (lo fija el afinador para que la galáctica dure ~62 min) y los ecos
+ * primordiales 20 ✦, para que cada universo corto llegue a la galáctica antes que el anterior.
  */
 export const PERMANENT_UPGRADES: Readonly<
   Record<PermanentUpgradeId, Readonly<PermanentUpgradeDef>>
@@ -26,7 +28,7 @@ export const PERMANENT_UPGRADES: Readonly<
   },
   primordialEchoes: {
     id: 'primordialEchoes',
-    cost: 29,
+    cost: 20,
     effect: { type: 'tapMultiplier', factor: 5 },
   },
   baryonSea: {
@@ -52,7 +54,7 @@ export const PERMANENT_UPGRADES: Readonly<
   /** Sin el disco no se abre la Era solar: un solo universo no alcanza para terminar el juego. */
   protoplanetaryDisk: {
     id: 'protoplanetaryDisk',
-    cost: 60,
+    cost: 180,
     effect: { type: 'unlocksEra', era: 'solar' },
   },
   darkScaffolding: {

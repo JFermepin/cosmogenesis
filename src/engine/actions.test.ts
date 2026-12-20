@@ -47,12 +47,15 @@ import { isStateValid } from './validate';
 
 describe('tap', () => {
   it('adds tapValue energy', () => {
-    expect(tap(makeState()).resources.energy.toNumber()).toBe(1);
-    expect(tap(makeState({ upgrades: ['vacuumResonance'] })).resources.energy.toNumber()).toBe(3);
+    const base = Number(TAP_BASE_BY_ERA.quantum);
+    expect(tap(makeState()).resources.energy.toNumber()).toBeCloseTo(base, 12);
+    expect(
+      tap(makeState({ upgrades: ['vacuumResonance'] })).resources.energy.toNumber(),
+    ).toBeCloseTo(3 * base, 12);
   });
 
   it('can unlock things', () => {
-    const s = tap(makeState({ resources: { energy: 199 } }));
+    const s = tap(makeState({ resources: { energy: 200 - Number(TAP_BASE_BY_ERA.quantum) / 2 } }));
     expect(s.unlocked.generators).toContain('quarkField');
   });
 });
@@ -97,7 +100,7 @@ describe('tap in every unlocked era', () => {
     const glowing = makeState({ upgrades: ['vacuumResonance', 'glowingVacuum'] });
     const hot = tap(glowing, 1);
     const expected = base('quantum').mul(factor('vacuumResonance')).mul(factor('glowingVacuum'));
-    expect(hot.resources.energy.eq(expected)).toBe(true);
+    expect(hot.resources.energy.sub(expected).abs().lt(1e-9)).toBe(true);
   });
 });
 
@@ -165,7 +168,8 @@ describe('buyGenerator (extra)', () => {
 });
 
 describe('buyUpgrade', () => {
-  const ready = makeState({ resources: { energy: 400 }, generators: { fluctuation: 5 } });
+  const cost = Number(UPGRADES.strongerFluctuations.cost?.amount);
+  const ready = makeState({ resources: { energy: cost }, generators: { fluctuation: 5 } });
 
   it('spends the cost and records the upgrade', () => {
     expect(canBuyUpgrade(ready, 'strongerFluctuations')).toBe(true);
@@ -176,7 +180,7 @@ describe('buyUpgrade', () => {
 
   it('cannot be bought twice', () => {
     const once = buyUpgrade(
-      makeState({ resources: { energy: 2000 }, generators: { fluctuation: 5 } }),
+      makeState({ resources: { energy: 5 * cost }, generators: { fluctuation: 5 } }),
       'strongerFluctuations',
     );
     expect(canBuyUpgrade(once, 'strongerFluctuations')).toBe(false);
@@ -186,7 +190,7 @@ describe('buyUpgrade', () => {
   it('returns the same state when locked or unaffordable', () => {
     const locked = makeState({ resources: { energy: 1000 } });
     expect(buyUpgrade(locked, 'strongerFluctuations')).toBe(locked);
-    const poor = makeState({ resources: { energy: 399 }, generators: { fluctuation: 5 } });
+    const poor = makeState({ resources: { energy: cost - 1 }, generators: { fluctuation: 5 } });
     expect(buyUpgrade(poor, 'strongerFluctuations')).toBe(poor);
   });
 });
@@ -238,7 +242,10 @@ describe('buying with floating-point noise', () => {
   });
 
   it('buys an upgrade when the balance is the cost minus 1e-12 and leaves zero', () => {
-    const s = makeState({ resources: { energy: 400 - 1e-12 }, generators: { fluctuation: 5 } });
+    const s = makeState({
+      resources: { energy: Number(UPGRADES.strongerFluctuations.cost?.amount) - 1e-12 },
+      generators: { fluctuation: 5 },
+    });
     expect(canBuyUpgrade(s, 'strongerFluctuations')).toBe(true);
     const r = buyUpgrade(s, 'strongerFluctuations');
     expect(r.upgrades).toEqual(['strongerFluctuations']);
@@ -386,7 +393,7 @@ describe('tap with heat', () => {
   it('with the forge, the tap grows linearly with heat up to the cap', () => {
     const s = makeState({ prestige: { tieredLevels: { stellarForge: 2 } } });
     const cap = D(TIERED_UPGRADES.stellarForge.tiers[1].value);
-    const base = tapValue(s);
+    const base = tapValue(s).mul(TAP_BASE_BY_ERA.quantum ?? 0);
     expect(tap(s, 0).resources.energy.eq(base)).toBe(true);
     expect(tap(s, 1).resources.energy.eq(base.mul(cap))).toBe(true);
     const half = cap.sub(1).mul(0.5).add(1);

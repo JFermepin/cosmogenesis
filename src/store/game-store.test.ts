@@ -3,6 +3,7 @@ import {
   ERAS,
   GENERATORS_BY_ERA,
   PROJECTS,
+  TAP_BASE_BY_ERA,
   canBuyGenerator,
   constantLevels,
   createInitialState,
@@ -32,7 +33,9 @@ function brokenState() {
 describe('game store', () => {
   it('tap adds energy', () => {
     useGameStore.getState().tap();
-    expect(useGameStore.getState().game.resources.energy.toNumber()).toBe(1);
+    expect(useGameStore.getState().game.resources.energy.toNumber()).toBe(
+      Number(TAP_BASE_BY_ERA.quantum),
+    );
   });
 
   it('buyGenerator delegates to the engine', () => {

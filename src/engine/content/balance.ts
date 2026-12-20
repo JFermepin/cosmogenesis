@@ -4,17 +4,18 @@ import type { EraId } from './ids';
 /**
  * Lo que paga un toque sin mejoras, en el recurso de toque de cada era (`TAP_RESOURCE_BY_ERA`).
  * Valor fijo: domina al entrar a la era y pierde peso a medida que crecen sus generadores.
- * Calibrado con el simulador (frente 1): la fracción mínima del toque en el recurso de cada era
- * queda por debajo del 15 % (cuántica 0 %, nucleosíntesis 0 %, estelar ~11 %).
+ * Calibrado con `npm run balance:tune` (frente 3): el mayor toque por era con el que, tocando con
+ * calor al máximo a 5 toques/s en la primera visita, pesa como mucho 25 % a la mitad de la era y
+ * 10 % al salir. Baja con las eras porque la producción de cada una crece más que la anterior.
  */
 export const TAP_BASE_BY_ERA: Readonly<Partial<Record<EraId, DecimalSource>>> = {
-  quantum: 1,
-  nucleosynthesis: 4,
-  stellar: 4,
-  galactic: 4,
-  solar: 4,
-  planet: 4,
-  livingEarth: 4,
+  quantum: 0.42,
+  nucleosynthesis: 1.3,
+  stellar: 0.37,
+  galactic: 0.14,
+  solar: 0.041,
+  planet: 0.057,
+  livingEarth: 0.058,
 };
 
 /**

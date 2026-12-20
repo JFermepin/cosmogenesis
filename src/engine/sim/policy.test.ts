@@ -11,7 +11,7 @@ import {
 } from '../content';
 import { canBuyGenerator, canBuyProject, canBuyUpgrade } from '../actions';
 import { tapGains } from '../formulas';
-import { constantLevels } from '../state';
+import { constantLevels, type GameState } from '../state';
 import { eraResources, makeState } from '../testing';
 import {
   SIM_TAP_HEAT,
@@ -248,13 +248,17 @@ describe('describeStuck', () => {
   });
 });
 
+/** Fenómenos cazados en todas las eras (el simulador compra eras mientras juega). */
+const totalCaught = (s: GameState) =>
+  Object.values(s.prestige.phenomenaCaught).reduce((n, c) => n + (c ?? 0), 0);
+
 describe('playStep and phenomena', () => {
   it('catches the odd ones and lets the even ones expire', () => {
     let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
     let evenSeen = false;
     for (
       let i = 0;
-      i < 1500 && !(s.stats.phenomenaSeen >= 4 && s.stats.phenomena.length === 0);
+      i < 6000 && !(s.stats.phenomenaSeen >= 4 && s.stats.phenomena.length === 0);
       i++
     ) {
       s = playStep(s, 1);
@@ -267,13 +271,13 @@ describe('playStep and phenomena', () => {
     expect(evenSeen).toBe(true);
     expect(s.stats.phenomenaSeen).toBeGreaterThanOrEqual(4);
     // Cazó solo los impares (los que alcanzaron lugar: aparecidos menos los pares).
-    expect(s.prestige.phenomenaCaught.quantum).toBe(Math.ceil(s.stats.phenomenaSeen / 2));
+    expect(totalCaught(s)).toBe(Math.ceil(s.stats.phenomenaSeen / 2));
   });
 
   it('catches every phenomenon with the catch-all policy', () => {
     let s = makeState({ upgrades: ['quantumFoamBursts'], generators: { fluctuation: 10 } });
-    for (let i = 0; i < 400; i++) s = playStep(s, 1, catchesEveryPhenomenon);
-    expect(s.prestige.phenomenaCaught.quantum).toBe(s.stats.phenomenaSeen);
+    for (let i = 0; i < 1500; i++) s = playStep(s, 1, catchesEveryPhenomenon);
+    expect(totalCaught(s)).toBe(s.stats.phenomenaSeen);
     expect(s.stats.phenomenaSeen).toBeGreaterThan(2);
   });
 });

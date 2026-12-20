@@ -1,4 +1,4 @@
-import { D, TIERED_UPGRADES, buyTier, tap, tapValue } from '@/engine';
+import { D, TAP_BASE_BY_ERA, TIERED_UPGRADES, buyTier, tap, tapValue } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { currentTapGain } from './tap-gain';
 
@@ -44,6 +44,8 @@ describe('currentTapGain', () => {
 
   it('with heat 0 it is the base tap value', () => {
     const state = forgedState(1);
-    expect(currentTapGain(state, 0)?.amount.eq(tapValue(state))).toBe(true);
+    expect(
+      currentTapGain(state, 0)?.amount.eq(tapValue(state).mul(TAP_BASE_BY_ERA.quantum ?? 0)),
+    ).toBe(true);
   });
 });

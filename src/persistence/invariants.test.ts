@@ -138,7 +138,7 @@ describe('Phase 6b actions: random play with save round trips', () => {
   };
 
   it.each([7, 11, 2024])('seed %i keeps the state valid and the save stable', (seed) => {
-    const { counters } = run(seed, 1500, starts[seed]);
+    const { counters } = run(seed, 3000, starts[seed]);
     all.push(counters);
     expect(counters.roundTrips).toBeGreaterThan(50);
     expect(counters.autobuyToggles).toBeGreaterThan(0);

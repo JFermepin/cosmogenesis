@@ -1,0 +1,570 @@
+{
+  "generatedAt": "2026-12-20T21:00:30.921Z",
+  "runs": 175,
+  "seconds": 463,
+  "eras": [
+    {
+      "era": "quantum",
+      "target": 4.5,
+      "minutes": 4.583333333333333,
+      "tapMid": 0.21826496486665506,
+      "tapEnd": 0.06619563303558963,
+      "firstUpgradeAt": 50,
+      "earthHours": null,
+      "earthFraction": null,
+      "converged": true,
+      "notes": [],
+      "knobs": [
+        {
+          "name": "tap:quantum",
+          "original": 1,
+          "value": 0.42
+        },
+        {
+          "name": "vacuumResonance",
+          "original": 100,
+          "value": 56
+        }
+      ],
+      "costs": [
+        {
+          "label": "factor scale:quantum",
+          "original": 1,
+          "value": 0.0562
+        },
+        {
+          "label": "UPGRADES.glowingVacuum",
+          "original": 600,
+          "value": 34
+        },
+        {
+          "label": "UPGRADES.redHot",
+          "original": 1500,
+          "value": 84
+        },
+        {
+          "label": "UPGRADES.strongerFluctuations",
+          "original": 400,
+          "value": 22
+        },
+        {
+          "label": "UPGRADES.quantumFoamBursts",
+          "original": 150,
+          "value": 8.4
+        },
+        {
+          "label": "UPGRADES.selfSustainingVacuum",
+          "original": 1000,
+          "value": 56
+        },
+        {
+          "label": "UPGRADES.quarkCondensation",
+          "original": 400,
+          "value": 22
+        },
+        {
+          "label": "UPGRADES.gluonBinding",
+          "original": 200,
+          "value": 11
+        },
+        {
+          "label": "UPGRADES.cosmicInflation",
+          "original": 2500,
+          "value": 140
+        },
+        {
+          "label": "UPGRADES.foamCascade",
+          "original": 600,
+          "value": 34
+        },
+        {
+          "label": "UPGRADES.materialization",
+          "original": 1200,
+          "value": 67
+        },
+        {
+          "label": "ERAS.nucleosynthesis",
+          "original": 2500,
+          "value": 140
+        }
+      ]
+    },
+    {
+      "era": "nucleosynthesis",
+      "target": 8,
+      "minutes": 8,
+      "tapMid": 0.19823784414873075,
+      "tapEnd": 0.09136869240594722,
+      "firstUpgradeAt": 50,
+      "earthHours": null,
+      "earthFraction": null,
+      "converged": true,
+      "notes": [
+        "gen base: sin converger, se suma scale:nucleosynthesis [0,1–100]"
+      ],
+      "knobs": [
+        {
+          "name": "tap:nucleosynthesis",
+          "original": 4,
+          "value": 1.3
+        },
+        {
+          "name": "gen base: nucleosynthesis",
+          "original": 1,
+          "value": 0.12,
+          "literal": "factor sobre cost.base; bases resultantes {\"protonCapture\":9.6,\"heliumSynthesis\":90,\"recombination\":45}"
+        }
+      ],
+      "costs": [
+        {
+          "label": "factor scale:nucleosynthesis",
+          "original": 1,
+          "value": 0.124
+        },
+        {
+          "label": "UPGRADES.deuteriumSpark",
+          "original": 500,
+          "value": 62
+        },
+        {
+          "label": "UPGRADES.primordialFurnace",
+          "original": 2000,
+          "value": 250
+        },
+        {
+          "label": "UPGRADES.fusionFlashes",
+          "original": 5000,
+          "value": 620
+        },
+        {
+          "label": "UPGRADES.fusionChain",
+          "original": 200000,
+          "value": 25000
+        },
+        {
+          "label": "UPGRADES.deuteriumBottleneck",
+          "original": 3000,
+          "value": 370
+        },
+        {
+          "label": "UPGRADES.neutronFreezeOut",
+          "original": 1500,
+          "value": 190
+        },
+        {
+          "label": "UPGRADES.photonDecoupling",
+          "original": 750,
+          "value": 93
+        },
+        {
+          "label": "UPGRADES.cosmicCooling",
+          "original": 3750,
+          "value": 470
+        },
+        {
+          "label": "UPGRADES.baryonAsymmetry",
+          "original": 1500,
+          "value": 190
+        },
+        {
+          "label": "UPGRADES.reactionNetwork",
+          "original": 12000,
+          "value": 1500
+        },
+        {
+          "label": "UPGRADES.primordialLithium",
+          "original": 60000,
+          "value": 7400
+        },
+        {
+          "label": "ERAS.stellar",
+          "original": 250000,
+          "value": 31000
+        }
+      ]
+    },
+    {
+      "era": "stellar",
+      "target": 15,
+      "minutes": 14.25,
+      "tapMid": 0.23641452016832906,
+      "tapEnd": 0.06876099379801486,
+      "firstUpgradeAt": 50,
+      "earthHours": null,
+      "earthFraction": null,
+      "converged": true,
+      "notes": [],
+      "knobs": [
+        {
+          "name": "tap:stellar",
+          "original": 4,
+          "value": 0.37
+        }
+      ],
+      "costs": [
+        {
+          "label": "factor scale:stellar",
+          "original": 1,
+          "value": 0.1
+        },
+        {
+          "label": "UPGRADES.stellarWind",
+          "original": 400,
+          "value": 40
+        },
+        {
+          "label": "UPGRADES.burningCores",
+          "original": 2000,
+          "value": 200
+        },
+        {
+          "label": "UPGRADES.collapsingClouds",
+          "original": 8000,
+          "value": 800
+        },
+        {
+          "label": "UPGRADES.stellarGenerations",
+          "original": 150000,
+          "value": 15000
+        },
+        {
+          "label": "UPGRADES.jeansInstability",
+          "original": 3000,
+          "value": 300
+        },
+        {
+          "label": "UPGRADES.protostellarAccretion",
+          "original": 150,
+          "value": 15
+        },
+        {
+          "label": "UPGRADES.hoyleResonance",
+          "original": 1200,
+          "value": 120
+        },
+        {
+          "label": "UPGRADES.heliumShellBurning",
+          "original": 600,
+          "value": 60
+        },
+        {
+          "label": "UPGRADES.metallicity",
+          "original": 1800,
+          "value": 180
+        },
+        {
+          "label": "UPGRADES.shockWaves",
+          "original": 80,
+          "value": 8
+        },
+        {
+          "label": "UPGRADES.reionization",
+          "original": 2000,
+          "value": 200
+        },
+        {
+          "label": "UPGRADES.starburst",
+          "original": 20000,
+          "value": 2000
+        },
+        {
+          "label": "ERAS.galactic",
+          "original": 8000,
+          "value": 800
+        }
+      ]
+    },
+    {
+      "era": "galactic",
+      "target": 62,
+      "minutes": 63.916666666666664,
+      "tapMid": 0.15203440975135776,
+      "tapEnd": 0.0868776761959029,
+      "firstUpgradeAt": 50,
+      "earthHours": null,
+      "earthFraction": null,
+      "converged": true,
+      "notes": [],
+      "knobs": [
+        {
+          "name": "tap:galactic",
+          "original": 4,
+          "value": 0.14
+        },
+        {
+          "name": "disk",
+          "original": 60,
+          "value": 180
+        }
+      ],
+      "costs": []
+    },
+    {
+      "era": "solar",
+      "target": 55,
+      "minutes": 54,
+      "tapMid": 0.048654060010403156,
+      "tapEnd": 0.09175695681482753,
+      "firstUpgradeAt": 50,
+      "earthHours": null,
+      "earthFraction": null,
+      "converged": true,
+      "notes": [],
+      "knobs": [
+        {
+          "name": "tap:solar",
+          "original": 4,
+          "value": 0.041
+        }
+      ],
+      "costs": [
+        {
+          "label": "factor scale:solar",
+          "original": 1,
+          "value": 2.21
+        },
+        {
+          "label": "UPGRADES.solarWind",
+          "original": 400,
+          "value": 880
+        },
+        {
+          "label": "UPGRADES.solarIgnition",
+          "original": 4000,
+          "value": 8800
+        },
+        {
+          "label": "UPGRADES.comets",
+          "original": 8000,
+          "value": 18000
+        },
+        {
+          "label": "UPGRADES.orbitalOrder",
+          "original": 60000,
+          "value": 130000
+        },
+        {
+          "label": "UPGRADES.nebulaCollapse",
+          "original": 15000,
+          "value": 33000
+        },
+        {
+          "label": "UPGRADES.stickyDust",
+          "original": 12000,
+          "value": 26000
+        },
+        {
+          "label": "UPGRADES.frozenGrains",
+          "original": 8000,
+          "value": 18000
+        },
+        {
+          "label": "UPGRADES.runawayGrowth",
+          "original": 1500,
+          "value": 3300
+        },
+        {
+          "label": "UPGRADES.jupiterMigration",
+          "original": 10000,
+          "value": 22000
+        },
+        {
+          "label": "UPGRADES.nearbySupernova",
+          "original": 40000,
+          "value": 88000
+        },
+        {
+          "label": "UPGRADES.splitComet",
+          "original": 30000,
+          "value": 66000
+        },
+        {
+          "label": "ERAS.planet",
+          "original": 250000,
+          "value": 550000
+        }
+      ]
+    },
+    {
+      "era": "planet",
+      "target": 100,
+      "minutes": 97.66666666666667,
+      "tapMid": 0.22469599774644472,
+      "tapEnd": 0.07596623722789873,
+      "firstUpgradeAt": 50,
+      "earthHours": 3.859722222222222,
+      "earthFraction": 0.8890784982935154,
+      "converged": true,
+      "notes": [
+        "tierra: sin converger (fracción 0.68)"
+      ],
+      "knobs": [
+        {
+          "name": "tap:planet",
+          "original": 4,
+          "value": 0.057
+        },
+        {
+          "name": "rockyPlanet",
+          "original": 30000,
+          "value": 450000
+        }
+      ],
+      "costs": [
+        {
+          "label": "factor scale:planet",
+          "original": 1,
+          "value": 2.37
+        },
+        {
+          "label": "UPGRADES.meteorRain",
+          "original": 400,
+          "value": 950
+        },
+        {
+          "label": "UPGRADES.magmaOcean",
+          "original": 4000,
+          "value": 9500
+        },
+        {
+          "label": "UPGRADES.meteorites",
+          "original": 8000,
+          "value": 19000
+        },
+        {
+          "label": "UPGRADES.livingCrust",
+          "original": 150000,
+          "value": 360000
+        },
+        {
+          "label": "UPGRADES.lateAccretion",
+          "original": 6000,
+          "value": 14000
+        },
+        {
+          "label": "UPGRADES.ironCatastrophe",
+          "original": 4000,
+          "value": 9500
+        },
+        {
+          "label": "UPGRADES.graniteRoots",
+          "original": 3000,
+          "value": 7100
+        },
+        {
+          "label": "UPGRADES.outgassing",
+          "original": 1000,
+          "value": 2400
+        },
+        {
+          "label": "UPGRADES.plateTectonics",
+          "original": 15000,
+          "value": 36000
+        },
+        {
+          "label": "UPGRADES.theia",
+          "original": 100000,
+          "value": 240000
+        },
+        {
+          "label": "UPGRADES.lateBombardment",
+          "original": 60000,
+          "value": 140000
+        },
+        {
+          "label": "ERAS.livingEarth",
+          "original": 500000,
+          "value": 1200000
+        }
+      ]
+    },
+    {
+      "era": "livingEarth",
+      "target": 120,
+      "minutes": 119.91666666666667,
+      "tapMid": 0.21375921375921372,
+      "tapEnd": 0.08191486386506762,
+      "firstUpgradeAt": 50,
+      "earthHours": 3.859722222222222,
+      "earthFraction": 0.8890784982935154,
+      "converged": true,
+      "notes": [
+        "toque: sin converger (mejor 0.0584, presión 0.859); ojo, puede pasarse del límite"
+      ],
+      "knobs": [
+        {
+          "name": "tap:livingEarth",
+          "original": 4,
+          "value": 0.058
+        }
+      ],
+      "costs": [
+        {
+          "label": "factor scale:livingEarth",
+          "original": 1,
+          "value": 2.05
+        },
+        {
+          "label": "UPGRADES.firstRain",
+          "original": 400,
+          "value": 820
+        },
+        {
+          "label": "UPGRADES.warmSeas",
+          "original": 4000,
+          "value": 8200
+        },
+        {
+          "label": "UPGRADES.storms",
+          "original": 8000,
+          "value": 16000
+        },
+        {
+          "label": "UPGRADES.selfSustainingLife",
+          "original": 500000,
+          "value": 1000000
+        },
+        {
+          "label": "UPGRADES.waterCycle",
+          "original": 6000,
+          "value": 12000
+        },
+        {
+          "label": "UPGRADES.mineralCatalysis",
+          "original": 3000,
+          "value": 6200
+        },
+        {
+          "label": "UPGRADES.ribozymes",
+          "original": 30000,
+          "value": 62000
+        },
+        {
+          "label": "UPGRADES.lipidMembranes",
+          "original": 1000,
+          "value": 2100
+        },
+        {
+          "label": "UPGRADES.cometWater",
+          "original": 60000,
+          "value": 120000
+        },
+        {
+          "label": "UPGRADES.selfCopy",
+          "original": 60000,
+          "value": 120000
+        },
+        {
+          "label": "UPGRADES.primordialSoup",
+          "original": 250000,
+          "value": 510000
+        },
+        {
+          "label": "PROJECTS.firstCell",
+          "original": 600000,
+          "value": 1200000
+        }
+      ]
+    }
+  ]
+}
