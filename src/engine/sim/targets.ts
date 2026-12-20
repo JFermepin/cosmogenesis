@@ -224,7 +224,11 @@ export function prestigeAccelerates(report: SimReport): string[] {
     if (farthest === undefined) continue;
     const reachedPrev = prev.eraReachedAt[farthest]! - prev.startedAt;
     const reachedCur = cur.eraReachedAt[farthest];
-    if (reachedCur === undefined) continue;
+    if (reachedCur === undefined) {
+      // Solo se salta el último universo si sigue en curso: uno que terminó y no llegó es más lento.
+      if (cur.endedAt !== null) lines.push(`universo ${i + 1} nunca llegó a ${farthest}`);
+      continue;
+    }
     const took = reachedCur - cur.startedAt;
     if (took > reachedPrev) {
       lines.push(
@@ -277,6 +281,10 @@ function checkPacing(report: SimReport): string[] {
   const failures: string[] = [];
   const minutes = eraMinutes(report);
   const tap = tapShareProfile(report);
+  // Sin muestras (corrida sin `trackTapShare`) los chequeos del toque pasarían en vacío.
+  if (report.tapShare === undefined) {
+    failures.push('peso del toque no medido: correr con trackTapShare');
+  }
   for (const era of ERA_IDS) {
     const target = ERA_MINUTES_TARGET[era];
     const min = minutes[era];
@@ -311,7 +319,10 @@ function checkPacing(report: SimReport): string[] {
   return failures;
 }
 
-/** El jugador muy atento (caza todo + frecuencia máxima) no puede acortar el final por debajo del 0,75. */
+/**
+ * El jugador muy atento (caza todo + frecuencia máxima) tiene que terminar antes que el base, pero
+ * no más de ~33 % antes: la razón final atento / base va de 0,75 a 1.
+ */
 export function checkAttentive(base: SimReport, attentive: SimReport): string[] {
   if (base.finalAt === null) return [];
   if (attentive.finalAt === null) return [`attentive: ${finalMissReason(attentive)}`];
@@ -319,7 +330,9 @@ export function checkAttentive(base: SimReport, attentive: SimReport): string[] 
   const range = BALANCE_TARGETS.attentiveFinalRatio;
   return inRange(ratio, range)
     ? []
-    : [`attentive: end at ${ratio.toFixed(2)}× base (target ${range.join('–')})`];
+    : [
+        `attentive: end at ${ratio.toFixed(2)}× base (must be faster than base but at most ~33 % faster: ${range.join('–')})`,
+      ];
 }
 
 /** Lista legible de los objetivos que no se cumplen (vacía si todo está bien). */

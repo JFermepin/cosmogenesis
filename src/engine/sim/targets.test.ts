@@ -26,7 +26,7 @@ import {
 const MIN = 60;
 /** Minutos en los que se abre cada era si todas duran justo su objetivo. */
 const ERA_OPENS_MIN = ERA_IDS.reduce<number[]>(
-  (acc, era, i) => [...acc, i === 0 ? 0 : acc[i - 1] + ERA_MINUTES_TARGET[ERA_IDS[i - 1]]],
+  (acc, _era, i) => [...acc, i === 0 ? 0 : acc[i - 1] + ERA_MINUTES_TARGET[ERA_IDS[i - 1]]],
   [],
 );
 const ERA_OPENS: Partial<Record<EraId, number>> = Object.fromEntries(
@@ -68,6 +68,7 @@ function fakeReport(patch: Partial<SimReport> = {}): SimReport {
     stalledAt: null,
     samples: [],
     upgradeFirstAt: autobuyAt30(),
+    tapShare: [],
     ...patch,
   };
 }
@@ -420,6 +421,40 @@ describe('prestigeAccelerates', () => {
   });
 });
 
+describe('prestigeAccelerates: universes that do not get there', () => {
+  it('flags an ended universe that never reached the previous farthest era', () => {
+    const report = fakeReport({
+      universes: [
+        universeOf(0, { quantum: 0, nucleosynthesis: 5, stellar: 14 }),
+        { ...universeOf(3000, { quantum: 0, nucleosynthesis: 4 }), endedAt: 4000 },
+      ],
+    });
+    expect(prestigeAccelerates(report)).toEqual(['universo 2 nunca llegó a stellar']);
+  });
+
+  it('skips the last universe while it is still running', () => {
+    const report = fakeReport({
+      universes: [
+        universeOf(0, { quantum: 0, nucleosynthesis: 5, stellar: 14 }),
+        universeOf(3000, { quantum: 0, nucleosynthesis: 4 }),
+      ],
+    });
+    expect(prestigeAccelerates(report)).toEqual([]);
+  });
+});
+
+describe('checkTargets: tap weight not measured', () => {
+  it('says so instead of passing when the run had no tap share samples', () => {
+    const failures = checkTargets([{ name: 'base', report: fakeReport({ tapShare: undefined }) }]);
+    expect(failures).toContain('peso del toque no medido: correr con trackTapShare');
+  });
+
+  it('does not say it when the samples exist', () => {
+    const failures = checkTargets([{ name: 'base', report: fakeReport({ tapShare: [] }) }]);
+    expect(failures.join('\n')).not.toContain('no medido');
+  });
+});
+
 describe('checkTargets: pacing per era', () => {
   it('flags an era outside the tolerance and names it', () => {
     const base = fakeReport({
@@ -464,6 +499,12 @@ describe('checkAttentive', () => {
   it('passes when the attentive player ends at 0.75 of the base time or more', () => {
     const base = fakeReport();
     expect(checkAttentive(base, fakeReport({ finalAt: 0.8 * FINAL_AT }))).toEqual([]);
+  });
+
+  it('flags an attentive player slower than the base', () => {
+    const failures = checkAttentive(fakeReport(), fakeReport({ finalAt: 1.1 * FINAL_AT }));
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('1.10');
   });
 
   it('flags an attentive player that ends too fast, or never', () => {

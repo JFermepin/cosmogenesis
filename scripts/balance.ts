@@ -243,7 +243,7 @@ console.table(
   })),
 );
 
-const attentive = catchAllVariants[catchAllVariants.length - 1].report;
+const attentive = catchAllVariants.find((v) => v.policy === 'catch all + max frequency')!.report;
 const failures = [
   ...checkTargets(results),
   ...(baseReport ? checkAttentive(baseReport, attentive) : []),
