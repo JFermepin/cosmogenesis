@@ -16,7 +16,7 @@ export const TIERED_UPGRADES: Readonly<Record<TieredUpgradeId, Readonly<TieredUp
       { cost: 10, value: 2 },
       { cost: 25, value: 5 },
       { cost: 60, value: 10 },
-      { cost: 200, value: 25 },
+      { cost: 175, value: 25 },
     ],
   },
   // Costos verificados en balance.test: el nivel 1 con las ✦ del primer crunch; el último, no

@@ -177,6 +177,10 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   },
   // Escalera estelar. Los pasos 3 y 4 se abren por cantidad de un generador y no por saldo: el
   // jugador gasta todo lo que tiene, así que un umbral de saldo alto no se alcanza nunca.
+  // Frente 3: los costos de las mejoras estelares son los del afinador x2,75 (valores exactos, sin
+  // redondear a 2 cifras). El afinador deja el primer crunch real en 0,96 h, bajo el mínimo de 1,0 h;
+  // alargar la era estelar (15,8 -> 16,8 min) lo sube a 1,02 h. Es un escalón: el margen contra 1,0 es
+  // fino y redondear estos números lo rompe (x2,7 -> 0,98 h). Si se retoca, volver a medir.
   stellarWind: {
     id: 'stellarWind',
     era: 'stellar',
