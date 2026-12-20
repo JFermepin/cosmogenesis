@@ -1,18 +1,21 @@
 import { setAutobuy } from './autobuy';
-import { GENERATOR_IDS } from './content';
+import { GENERATOR_IDS, RESOURCE_IDS, type GeneratorId, type ResourceId } from './content';
 import { D } from './decimal';
 import { offlineEfficiency, productionPerSecond } from './formulas';
 import { OFFLINE_CAP_SECONDS, OFFLINE_CHUNK_SECONDS, simulateOffline } from './offline';
 import { constantLevels, createInitialState } from './state';
 import { eraResources, makeState } from './testing';
+import * as tickModule from './tick';
 import { tick } from './tick';
 
 /**
- * Presupuesto de las 8 h offline con autocompra (480 tramos). Medido en la PC del autor (Jest,
- * era galáctica, autocompras compradas): 1285 a 1686 ms en 4 corridas, ~1400 ms típico. Umbral =
- * 3x lo medido (mínimo 250 ms), redondeado.
+ * Presupuesto de las 8 h offline con autocompra (480 tramos), medido en Jest en la PC del autor:
+ * caso galáctico 1272 a 1686 ms (típico ~1400); caso tardío (7 autocompras, ~50 de cada
+ * generador, Tierra viva) 2792 a 2894 ms. Regla: umbral = 3x el máximo medido (2894 ms), mínimo
+ * 250 ms: 8682 ms, se deja en 8700 ms. Es holgado a propósito: fuera de Jest (sin transformar
+ * ni instrumentar) la misma cuenta tarda ~110 a 300 ms.
  */
-const OFFLINE_PERF_BUDGET_MS = 4500;
+const OFFLINE_PERF_BUDGET_MS = 8700;
 
 const producing = () => makeState({ generators: { fluctuation: 10 } });
 
@@ -195,6 +198,57 @@ describe('simulateOffline with autobuy', () => {
     expect(result.summary.generatorsBought).toEqual({});
   });
 
+  it('discards the whole absence if a chunk goes invalid mid-absence', () => {
+    const s = withAutobuy();
+    const real = tickModule.tick;
+    let calls = 0;
+    const spy = jest.spyOn(tickModule, 'tick').mockImplementation((st, dt, frozen) => {
+      calls++;
+      if (calls === 3) return { state: st, discarded: true, reason: 'invalid' } as never;
+      return real(st, dt, frozen);
+    });
+    try {
+      const result = simulateOffline(s, 3600);
+      expect(calls).toBe(3);
+      expect(result.discarded).toBe(true);
+      expect(result.state).toBe(s);
+      expect(result.summary.seconds).toBe(0);
+      expect(result.summary.generatorsBought).toEqual({});
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('discards the whole absence if the final state is invalid', () => {
+    const s = withAutobuy();
+    const real = tickModule.tick;
+    let calls = 0;
+    const spy = jest.spyOn(tickModule, 'tick').mockImplementation((st, dt, frozen) => {
+      const r = real(st, dt, frozen);
+      calls++;
+      if (calls < 5) return r;
+      return { ...r, state: { ...r.state, resources: { ...r.state.resources, energy: D(NaN) } } };
+    });
+    try {
+      const result = simulateOffline(s, 300);
+      expect(calls).toBe(5);
+      expect(result.discarded).toBe(true);
+      expect(result.state).toBe(s);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('uses one single tick when no era has autobuy on', () => {
+    const spy = jest.spyOn(tickModule, 'tick');
+    try {
+      simulateOffline(producing(), 8 * 3600);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('resolves 8 h with autobuy fast enough', () => {
     const s = makeState({
       era: 'galactic',
@@ -206,6 +260,34 @@ describe('simulateOffline with autobuy', () => {
     simulateOffline(s, 8 * 3600);
     const elapsed = performance.now() - start;
     console.log(`offline 8 h con autocompra: ${elapsed.toFixed(1)} ms`);
+    expect(elapsed).toBeLessThan(OFFLINE_PERF_BUDGET_MS);
+  });
+
+  // Caso tardío: las 7 autocompras, ~50 de cada generador, era Tierra viva. Medido en Jest:
+  // 2792, 2808 y 2894 ms (3 corridas); ver el presupuesto de arriba.
+  it('resolves 8 h of late game with all autobuys fast enough', () => {
+    const generators: Partial<Record<GeneratorId, number>> = {};
+    for (const id of GENERATOR_IDS) generators[id] = 50;
+    const resources: Partial<Record<ResourceId, number>> = {};
+    for (const id of RESOURCE_IDS) resources[id] = 1e30;
+    const s = makeState({
+      era: 'livingEarth',
+      upgrades: [
+        'selfSustainingVacuum',
+        'fusionChain',
+        'stellarGenerations',
+        'cosmicWeb',
+        'orbitalOrder',
+        'livingCrust',
+        'selfSustainingLife',
+      ],
+      resources,
+      generators,
+    });
+    const start = performance.now();
+    simulateOffline(s, 8 * 3600);
+    const elapsed = performance.now() - start;
+    console.log(`offline 8 h tardío con 7 autocompras: ${elapsed.toFixed(1)} ms`);
     expect(elapsed).toBeLessThan(OFFLINE_PERF_BUDGET_MS);
   });
 });
