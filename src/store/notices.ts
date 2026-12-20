@@ -1,4 +1,5 @@
 import {
+  GENERATOR_IDS,
   MILESTONES,
   RESOURCE_IDS,
   type Decimal,
@@ -80,11 +81,17 @@ export function mergeOfflineSummaries(a: OfflineSummary, b: OfflineSummary): Off
     const gain = b.gains[id];
     if (gain) gains[id] = gains[id] ? gains[id].add(gain) : gain;
   }
+  const generatorsBought: OfflineSummary['generatorsBought'] = { ...a.generatorsBought };
+  for (const id of GENERATOR_IDS) {
+    const n = b.generatorsBought[id];
+    if (n) generatorsBought[id] = generatorsBought[id] ? generatorsBought[id].add(n) : n;
+  }
   return {
     seconds: a.seconds + b.seconds,
     absentSeconds: a.absentSeconds + b.absentSeconds,
     efficiency: b.efficiency,
     gains,
+    generatorsBought,
     eras: [...a.eras, ...b.eras.filter((id) => !a.eras.includes(id))],
     milestones: [...a.milestones, ...b.milestones.filter((id) => !a.milestones.includes(id))],
   };

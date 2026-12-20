@@ -28,7 +28,8 @@ export function autobuyEras(state: GameState): EraId[] {
 /**
  * Compra sola los generadores de las eras con autocompra: misma regla que el jugador simulado
  * (primero los de más arriba en la cadena, todo lo que alcance). Misma referencia si no compra.
- * No corre offline: la llaman el bucle de juego de la app y el simulador antes de cada tick.
+ * La llaman el bucle de juego de la app y el simulador antes de cada tick, y la ausencia offline
+ * después de cada tramo de 60 s.
  */
 export function autobuyStep(state: GameState): GameState {
   const eras = autobuyEras(state);

@@ -886,6 +886,7 @@
     "capped": "Offline progress is capped at {{value}}.",
     "efficiency": "Offline efficiency: {{value}}%",
     "gain": "+{{value}} {{resource}}",
+    "autobuy": "Generators bought by autobuy: {{value}}",
     "nothing": "Your universe wasn't producing anything yet.",
     "action": "Continue"
   },

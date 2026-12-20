@@ -29,6 +29,7 @@ const summary = (patch: Partial<OfflineSummary> = {}): OfflineSummary => ({
   absentSeconds: 20 * 3600,
   efficiency: D(0.5),
   gains: { energy: D(10) },
+  generatorsBought: {},
   eras: [],
   milestones: [],
   ...patch,
@@ -167,6 +168,29 @@ describe('offline summary', () => {
     ]);
     await render(<NoticeHost />);
     expect(screen.getByText(es.offline.nothing)).toBeOnTheScreen();
+  });
+
+  it('shows the autobuy line when it bought generators', async () => {
+    await show({
+      kind: 'offline',
+      summary: summary({ generatorsBought: { fluctuation: D(7), confinement: D(5) } }),
+    });
+    const text = es.offline.autobuy.replace('{{value}}', formatNumber(D(12), ',', 'floor'));
+    expect(screen.getByText(text)).toBeOnTheScreen();
+  });
+
+  it('does not say nothing was produced when autobuy bought things', async () => {
+    resetGameStore(makeState({ era: 'nucleosynthesis' }), [
+      {
+        kind: 'offline',
+        summary: summary({ gains: {}, generatorsBought: { fluctuation: D(3) } }),
+      },
+    ]);
+    await render(<NoticeHost />);
+    expect(screen.queryByText(es.offline.nothing)).toBeNull();
+    expect(
+      screen.getByText(es.offline.autobuy.replace('{{value}}', formatNumber(D(3), ',', 'floor'))),
+    ).toBeOnTheScreen();
   });
 
   it('keeps the content on screen while the last modal fades out', async () => {

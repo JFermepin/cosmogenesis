@@ -645,7 +645,7 @@ describe('frente 1 actions', () => {
     expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(10);
   });
 
-  it('applyOffline does not autobuy', () => {
+  it('applyOffline autobuys in chunks (the era autobuy is on)', () => {
     const changes: LiveChange[] = [];
     setLiveHandler((change) => {
       changes.push(change);
@@ -659,7 +659,7 @@ describe('frente 1 actions', () => {
       }),
     );
     useGameStore.getState().applyOffline(60);
-    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBe(10);
+    expect(useGameStore.getState().game.generators.fluctuation.toNumber()).toBeGreaterThan(10);
     expect(changes).toEqual([]);
   });
 

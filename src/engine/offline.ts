@@ -1,4 +1,12 @@
-import { RESOURCE_IDS, type EraId, type MilestoneId, type ResourceId } from './content';
+import {
+  GENERATOR_IDS,
+  RESOURCE_IDS,
+  type EraId,
+  type GeneratorId,
+  type MilestoneId,
+  type ResourceId,
+} from './content';
+import { autobuyStep } from './autobuy';
 import type { Decimal } from './decimal';
 import { offlineEfficiency } from './formulas';
 import { restartPhenomena } from './phenomena';
@@ -9,6 +17,9 @@ import { tick } from './tick';
 /** Tope de tiempo offline acreditado (spec: 8 h). */
 export const OFFLINE_CAP_SECONDS = 8 * 3600;
 
+/** Largo de cada tramo offline: entre tramo y tramo corre la autocompra. */
+export const OFFLINE_CHUNK_SECONDS = 60;
+
 export interface OfflineSummary {
   /** Segundos reales acreditados (tras el tope). */
   seconds: number;
@@ -17,6 +28,8 @@ export interface OfflineSummary {
   efficiency: Decimal;
   /** Recursos que subieron (solo los > 0). */
   gains: Partial<Record<ResourceId, Decimal>>;
+  /** Generadores que compró la autocompra durante la ausencia (solo los > 0). */
+  generatorsBought: Partial<Record<GeneratorId, Decimal>>;
   eras: EraId[];
   milestones: MilestoneId[];
 }
@@ -34,16 +47,19 @@ function emptySummary(state: GameState, absentSeconds: number): OfflineSummary {
     absentSeconds,
     efficiency: offlineEfficiency(state),
     gains: {},
+    generatorsBought: {},
     eras: [],
     milestones: [],
   };
 }
 
 /**
- * Acredita una ausencia. Un solo tick es exacto: sin el jugador no se compra nada, así que
- * las tasas de producción no cambian durante la ausencia. El tiempo de juego avanza los
- * segundos reales; la producción, los efectivos (reales × eficiencia). Un brote en curso termina
- * al irse: no corre offline. La presión y la autocopia quedan en pausa, con el valor que tenían.
+ * Acredita una ausencia en tramos de OFFLINE_CHUNK_SECONDS (el último, el resto). En cada tramo
+ * corre un tick y después la autocompra de las eras que la tengan prendida: así las compras
+ * cambian las tasas de un tramo al siguiente. Nunca se compran mejoras, eras ni proyectos. El
+ * tiempo de juego avanza los segundos reales; la producción, los efectivos (reales × eficiencia).
+ * Un brote en curso termina al irse: no corre offline. La presión y la autocopia quedan en pausa,
+ * con el valor que tenían. Si algún tramo da números inválidos se descarta toda la ausencia.
  */
 export function simulateOffline(state: GameState, seconds: number): OfflineResult {
   const absent = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
@@ -61,10 +77,16 @@ export function simulateOffline(state: GameState, seconds: number): OfflineResul
     ...state,
     stats: { ...state.stats, surgeEndsAt: eraCounts() },
   };
-  const result = tick(before, efficiency.mul(credited).toNumber(), true);
-  if (result.discarded) {
-    return { state, summary: emptySummary(state, absent), discarded: true };
+  let current = before;
+  for (let done = 0; done < credited; done += OFFLINE_CHUNK_SECONDS) {
+    const chunk = Math.min(OFFLINE_CHUNK_SECONDS, credited - done);
+    const result = tick(current, efficiency.mul(chunk).toNumber(), true);
+    if (result.discarded) {
+      return { state, summary: emptySummary(state, absent), discarded: true };
+    }
+    current = autobuyStep(result.state);
   }
+  const result = { state: current };
 
   // Sin fenómenos offline: ni se crean ni se gastan. Los visibles se fueron y el próximo conserva
   // la espera que faltaba al irse (medida antes de la ausencia), contada desde el regreso. El
@@ -91,6 +113,11 @@ export function simulateOffline(state: GameState, seconds: number): OfflineResul
     const diff = next.resources[id].sub(state.resources[id]);
     if (diff.gt(0)) gains[id] = diff;
   }
+  const generatorsBought: Partial<Record<GeneratorId, Decimal>> = {};
+  for (const id of GENERATOR_IDS) {
+    const diff = next.generators[id].sub(state.generators[id]);
+    if (diff.gt(0)) generatorsBought[id] = diff;
+  }
   const events = progressEvents(state, next);
   return {
     state: next,
@@ -99,6 +126,7 @@ export function simulateOffline(state: GameState, seconds: number): OfflineResul
       absentSeconds: absent,
       efficiency,
       gains,
+      generatorsBought,
       eras: events.eras,
       milestones: events.milestones,
     },

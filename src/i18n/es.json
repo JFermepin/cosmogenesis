@@ -886,6 +886,7 @@
     "capped": "El progreso sin conexión llega hasta {{value}}.",
     "efficiency": "Eficiencia sin conexión: {{value}} %",
     "gain": "+{{value}} {{resource}}",
+    "autobuy": "Generadores comprados por la autocompra: {{value}}",
     "nothing": "Tu universo todavía no producía nada.",
     "action": "Continuar"
   },

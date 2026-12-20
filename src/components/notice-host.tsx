@@ -17,7 +17,7 @@ import { currentEra } from '@/components/hud-model';
 import { gainsForEra } from '@/components/offline-gains';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
-import { MILESTONES, OFFLINE_CAP_SECONDS, type OfflineSummary } from '@/engine';
+import { D, MILESTONES, OFFLINE_CAP_SECONDS, type OfflineSummary } from '@/engine';
 import { useGameStore, type Notice } from '@/store/game-store';
 import { isModalNotice } from '@/store/notices';
 import { useUiStore } from '@/store/ui-store';
@@ -202,6 +202,7 @@ function OfflineBody({ summary }: { summary: OfflineSummary }) {
     id,
     text: t('offline.gain', { value: format(gain), resource: t(`resource.${id}`) }),
   }));
+  const bought = Object.values(summary.generatorsBought).reduce((total, n) => total.add(n), D(0));
   const percent = Math.round(summary.efficiency.toNumber() * 100);
   return (
     <ScrollView testID="offline-scroll" style={styles.scroll}>
@@ -215,7 +216,7 @@ function OfflineBody({ summary }: { summary: OfflineSummary }) {
       )}
       <Text style={[type.body, styles.body]}>{t('offline.efficiency', { value: percent })}</Text>
       <View style={styles.list}>
-        {gains.length === 0 ? (
+        {gains.length === 0 && bought.lte(0) ? (
           <Text style={[type.body, styles.line]}>{t('offline.nothing')}</Text>
         ) : (
           gains.map((g) => (
@@ -223,6 +224,11 @@ function OfflineBody({ summary }: { summary: OfflineSummary }) {
               {g.text}
             </Text>
           ))
+        )}
+        {bought.gt(0) && (
+          <Text style={[type.body, styles.line]}>
+            {t('offline.autobuy', { value: format(bought) })}
+          </Text>
         )}
       </View>
       {summary.eras.map((id) => (

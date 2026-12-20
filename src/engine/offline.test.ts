@@ -1,9 +1,18 @@
+import { setAutobuy } from './autobuy';
+import { GENERATOR_IDS } from './content';
 import { D } from './decimal';
 import { offlineEfficiency, productionPerSecond } from './formulas';
-import { OFFLINE_CAP_SECONDS, simulateOffline } from './offline';
+import { OFFLINE_CAP_SECONDS, OFFLINE_CHUNK_SECONDS, simulateOffline } from './offline';
 import { constantLevels, createInitialState } from './state';
 import { eraResources, makeState } from './testing';
 import { tick } from './tick';
+
+/**
+ * Presupuesto de las 8 h offline con autocompra (480 tramos). Medido en la PC del autor (Jest,
+ * era galáctica, autocompras compradas): 1285 a 1686 ms en 4 corridas, ~1400 ms típico. Umbral =
+ * 3x lo medido (mínimo 250 ms), redondeado.
+ */
+const OFFLINE_PERF_BUDGET_MS = 4500;
 
 const producing = () => makeState({ generators: { fluctuation: 10 } });
 
@@ -115,5 +124,88 @@ describe('simulateOffline', () => {
     const withGen = { ...s, generators: { ...s.generators, fluctuation: D(3) } };
     simulateOffline(withGen, 100);
     expect(withGen.resources.energy.eq(0)).toBe(true);
+  });
+});
+
+// Estado con la autocompra cuántica comprada y energía para producir.
+const withAutobuy = () =>
+  makeState({
+    upgrades: ['selfSustainingVacuum'],
+    resources: { energy: 1e3 },
+    generators: { fluctuation: 10 },
+  });
+
+describe('simulateOffline with autobuy', () => {
+  it('autobuys generators of eras with autobuy on, chunk by chunk', () => {
+    const s = withAutobuy();
+    const { state, summary } = simulateOffline(s, 8 * 3600);
+    expect(OFFLINE_CHUNK_SECONDS).toBe(60);
+    expect(state.generators.fluctuation.gt(s.generators.fluctuation)).toBe(true);
+    expect(summary.generatorsBought.fluctuation?.toNumber()).toBe(
+      state.generators.fluctuation.sub(s.generators.fluctuation).toNumber(),
+    );
+  });
+
+  it('does not autobuy eras whose autobuy is off', () => {
+    const s = setAutobuy(withAutobuy(), 'quantum', false);
+    const { state, summary } = simulateOffline(s, 8 * 3600);
+    for (const id of GENERATOR_IDS) expect(state.generators[id].eq(s.generators[id])).toBe(true);
+    expect(summary.generatorsBought).toEqual({});
+  });
+
+  it('never buys upgrades, eras or projects offline', () => {
+    const s = makeState({
+      upgrades: ['selfSustainingVacuum'],
+      resources: { energy: 1e30 },
+      generators: { fluctuation: 10 },
+    });
+    const { state } = simulateOffline(s, 8 * 3600);
+    expect(state.upgrades).toEqual(s.upgrades);
+    expect(state.unlocked.eras).toEqual(s.unlocked.eras);
+    expect(state.projects).toEqual(s.projects);
+  });
+
+  it('without autobuy, chunks match a single tick', () => {
+    const s = producing();
+    const seconds = 3 * 3600 + 17;
+    const single = tick(s, offlineEfficiency(s).mul(seconds).toNumber(), true).state;
+    const { state } = simulateOffline(s, seconds);
+    for (const id of Object.keys(s.resources) as (keyof typeof s.resources)[]) {
+      const a = state.resources[id];
+      const b = single.resources[id];
+      const rel = a.sub(b).abs().div(b.abs().max(1)).toNumber();
+      expect(rel).toBeLessThan(1e-6);
+    }
+  });
+
+  it.each([30, 90, 9 * 3600])('credits partial and capped chunks exactly (%p s)', (seconds) => {
+    const s = withAutobuy();
+    const { state, summary } = simulateOffline(s, seconds);
+    const expected = Math.min(seconds, OFFLINE_CAP_SECONDS);
+    expect(summary.seconds).toBe(expected);
+    expect(state.stats.playTimeSeconds).toBe(s.stats.playTimeSeconds + expected);
+    expect(state.prestige.lifetimeSeconds).toBe(s.prestige.lifetimeSeconds + expected);
+  });
+
+  it('discards the whole absence if a chunk goes invalid', () => {
+    const broken = { ...withAutobuy(), resources: { ...withAutobuy().resources, energy: D(NaN) } };
+    const result = simulateOffline(broken, 10 * 60);
+    expect(result.discarded).toBe(true);
+    expect(result.state).toBe(broken);
+    expect(result.summary.generatorsBought).toEqual({});
+  });
+
+  it('resolves 8 h with autobuy fast enough', () => {
+    const s = makeState({
+      era: 'galactic',
+      upgrades: ['selfSustainingVacuum'],
+      resources: { energy: 1e30, hydrogen: 1e30, helium: 1e30, star: 1e30 },
+      generators: { fluctuation: 100 },
+    });
+    const start = performance.now();
+    simulateOffline(s, 8 * 3600);
+    const elapsed = performance.now() - start;
+    console.log(`offline 8 h con autocompra: ${elapsed.toFixed(1)} ms`);
+    expect(elapsed).toBeLessThan(OFFLINE_PERF_BUDGET_MS);
   });
 });

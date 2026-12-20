@@ -96,6 +96,7 @@ describe('bootstrap', () => {
         absentSeconds: 100,
         efficiency: s.resources.energy,
         gains: {},
+        generatorsBought: {},
         eras: [],
         milestones: [],
       },

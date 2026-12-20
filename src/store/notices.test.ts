@@ -17,6 +17,7 @@ const summary = (patch: Partial<OfflineSummary> = {}): OfflineSummary => ({
   absentSeconds: 3600,
   efficiency: D(0.5),
   gains: { energy: D(10) },
+  generatorsBought: {},
   eras: ['nucleosynthesis'],
   milestones: ['firstThreeMinutes', 'lastScattering'],
   ...patch,
@@ -83,6 +84,7 @@ describe('mergeOfflineSummaries', () => {
     absentSeconds: 150,
     efficiency: D(0.5),
     gains: { energy: D(10), quark: D(2) },
+    generatorsBought: { fluctuation: D(4) },
     eras: ['nucleosynthesis'],
     milestones: ['firstThreeMinutes'],
   });
@@ -91,6 +93,7 @@ describe('mergeOfflineSummaries', () => {
     absentSeconds: 200,
     efficiency: D(0.75),
     gains: { energy: D(5), hadron: D(1) },
+    generatorsBought: { fluctuation: D(1), confinement: D(2) },
     eras: ['nucleosynthesis', 'stellar'],
     milestones: ['firstThreeMinutes', 'lastScattering'],
   });
@@ -105,6 +108,11 @@ describe('mergeOfflineSummaries', () => {
     expect(merged.gains.energy!.eq(15)).toBe(true);
     expect(merged.gains.quark!.eq(2)).toBe(true);
     expect(merged.gains.hadron!.eq(1)).toBe(true);
+  });
+
+  it('adds the generators bought by autobuy', () => {
+    expect(merged.generatorsBought.fluctuation!.eq(5)).toBe(true);
+    expect(merged.generatorsBought.confinement!.eq(2)).toBe(true);
   });
 
   it('keeps the efficiency of the latest absence', () => {
