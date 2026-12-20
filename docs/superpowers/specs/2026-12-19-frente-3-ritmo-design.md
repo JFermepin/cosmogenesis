@@ -213,3 +213,26 @@ gráficos (dentro de la skill `dataviz`).
   con el código en el plan, y queda como herramienta.
 - **C. Cambiar la forma de la curva** (fórmula de costos por era): rompe lo calibrado en los frentes 2
   y 5 y obliga a revalidar todo.
+
+## Adenda (20/12/2026): Tarea 8 bloqueada y cómo se destraba
+
+**Qué pasó.** El afinador completo (661 s, 255 corridas) no alcanzó dos eras con las palancas permitidas:
+nucleosíntesis (objetivo 8 min; piso medido 11,8 min con costos de mejoras y de la era estelar ×0,0104) y
+galáctica (objetivo 40 min; medido 49–84 min con disco 1–1000 ✦ y escala 0,01–100). Se paró y se avisó.
+
+**Diagnóstico de partida.** (1) Nucleosíntesis: con costos ~100× menores el tiempo ya no depende de ellos, y el
+objetivo de peso del toque (≤25 % / ≤10 %) obliga a bajar el toque (4 → 0,37), lo que la alarga; con toque 1,75
+llegó a 9,9 min pero rompe el objetivo del toque. (2) Galáctica: su ventana va de la primera apertura a la
+primera del sistema solar, y exige un crunch, pagar el disco con ✦ y reascender en un universo nuevo; con el
+disco a 1 ✦ sigue en 49 min.
+
+**Decisión del autor (aprobada).** Opción A, sin relajar ningún objetivo y sin contenido nuevo:
+1. Diagnóstico con el simulador: duración de cada universo dentro de la ventana galáctica, momento del primer
+   crunch, y qué generador limita la nucleosíntesis.
+2. Dos palancas nuevas, solo como datos: el **costo inicial (escala, no crecimiento ni bases) de los tres
+   generadores de nucleosíntesis** y **`COSMIC_MEMORY_FACTOR`** (hoy 5). Se suman como perillas del afinador y se
+   reafina todo en orden (la constante mueve las eras siguientes). Vigilar universos demasiado cortos y > 8 crunches.
+3. Si la galáctica sigue por encima de 46 min, se propone al autor mover solo ese objetivo (~48–50 min), con la
+   medición a la vista. No se decide solo.
+
+**Anti-objetivo.** No cambiar el crecimiento ni la forma de las curvas de costo de los generadores.
