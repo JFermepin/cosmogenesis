@@ -276,7 +276,10 @@ fs.writeFileSync(
 );
 fs.writeFileSync(
   path.join(OUT_DIR, 'report.html'),
-  renderReportHtml(results, failures, undefined, pulse),
+  renderReportHtml(results, failures, undefined, pulse, {
+    catches: catchAllVariants.map(({ policy, finalHours }) => ({ policy, finalHours })),
+    sessions: sessionResults,
+  }),
 );
 console.log(`Simulated in ${((Date.now() - startedAt) / 1000).toFixed(1)} s.`);
 console.log(

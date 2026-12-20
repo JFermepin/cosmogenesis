@@ -3,9 +3,14 @@ import { PULSE_MAX_PURCHASES, PULSE_TOLERANCE, type PulseMetric } from '../src/e
 import type { SimReport } from '../src/engine/sim/simulate';
 import {
   BALANCE_TARGETS,
+  ERA_MINUTES_TARGET,
+  ERA_TOLERANCE,
+  eraMinutes,
+  eraWindows,
   erasFirstReachedAt,
   longestNoveltyGap,
   summarize,
+  tapShareProfile,
   type BalanceResult,
 } from '../src/engine/sim/targets';
 
@@ -338,6 +343,333 @@ function universesTable(base: SimReport): string {
   return `<table><thead><tr><th scope="col">Universo</th><th scope="col">Inicio (h)</th><th scope="col">Duración (min)</th>${eraHeads}<th scope="col">✦ ganadas (al pico)</th><th scope="col">✦ si se crunchea al estar disponible</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+/** Una era contra su objetivo: la escala del gráfico es minutos / objetivo, así la banda es igual en todas. */
+export interface EraRow {
+  era: EraId;
+  minutes: number | null;
+  target: number;
+  /** minutos / objetivo; null si la era no se abrió o no terminó. */
+  ratio: number | null;
+  /** Dentro de la banda objetivo ± tolerancia. */
+  within: boolean;
+}
+
+export function eraRows(
+  minutes: Partial<Record<EraId, number>>,
+  targets: Readonly<Record<EraId, number>> = ERA_MINUTES_TARGET,
+  tolerance = ERA_TOLERANCE,
+): EraRow[] {
+  return ERA_IDS.map((era) => {
+    const m = minutes[era] ?? null;
+    const ratio = m === null ? null : m / targets[era];
+    return {
+      era,
+      minutes: m,
+      target: targets[era],
+      ratio,
+      within: ratio !== null && Math.abs(ratio - 1) <= tolerance + 1e-9,
+    };
+  });
+}
+
+/** Máximo de la escala en razón al objetivo: múltiplo de 0,5, al menos 1,5, que cubre la banda y las barras. */
+export function ratioAxisMax(
+  ratios: readonly (number | null)[],
+  tolerance = ERA_TOLERANCE,
+): number {
+  const top = Math.max(1 + tolerance, ...ratios.map((r) => r ?? 0));
+  return Math.max(1.5, Math.ceil(top * 2) / 2);
+}
+
+/**
+ * Curva del peso del toque dentro de cada era en su primera visita: promedio por tramo de la era
+ * (`bins` tramos iguales de fracción 0–1); null en los tramos sin muestras.
+ */
+export function tapShareCurves(
+  report: SimReport,
+  bins = 40,
+): Partial<Record<EraId, (number | null)[]>> {
+  const curves: Partial<Record<EraId, (number | null)[]>> = {};
+  const windows = eraWindows(report);
+  for (const era of ERA_IDS) {
+    const w = windows[era];
+    if (w === undefined) continue;
+    const sum = new Array<number>(bins).fill(0);
+    const count = new Array<number>(bins).fill(0);
+    for (const sample of report.tapShare ?? []) {
+      if (sample.era !== era || sample.t < w.from || sample.t > w.to) continue;
+      const i = Math.min(bins - 1, Math.floor(((sample.t - w.from) / (w.to - w.from)) * bins));
+      sum[i] += sample.share;
+      count[i] += 1;
+    }
+    curves[era] = sum.map((v, i) => (count[i] === 0 ? null : v / count[i]));
+  }
+  return curves;
+}
+
+const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toFixed(0)} %`);
+
+/** 1. Duración de cada era contra su objetivo. */
+function eraDurationChart(base: SimReport): string {
+  const rows = eraRows(eraMinutes(base));
+  const L = 100,
+    R = 180,
+    T = 28,
+    B = 44,
+    ROW = 32,
+    BAR = 14;
+  const iw = WIDTH - L - R;
+  const H = T + rows.length * ROW + B;
+  const xMax = ratioAxisMax(rows.map((r) => r.ratio));
+  const x = (ratio: number) => L + (ratio / xMax) * iw;
+  const xt: number[] = [];
+  const tickStep = xMax <= 3 ? 0.5 : xMax <= 8 ? 1 : 2;
+  for (let v = 0; v <= xMax + 1e-9; v += tickStep) xt.push(v);
+  const bandLo = 1 - ERA_TOLERANCE;
+  const bandHi = 1 + ERA_TOLERANCE;
+  const body = rows
+    .map((r, i) => {
+      const y0 = T + i * ROW;
+      const yBar = y0 + (ROW - BAR) / 2;
+      const textY = yBar + BAR / 2 + 4;
+      const name = `<text class="row-label" x="${L - 8}" y="${textY}" text-anchor="end">${esc(ERA_NAMES[r.era])}</text>`;
+      const band = `<rect class="band" x="${x(bandLo)}" y="${y0 + 2}" width="${x(bandHi) - x(bandLo)}" height="${ROW - 4}"/>`;
+      if (r.ratio === null || r.minutes === null) {
+        return `<g class="row">${band}${name}<text class="tick" x="${L + iw + 10}" y="${textY}">sin dato (objetivo ${r.target} min)</text></g>`;
+      }
+      const dev = (r.ratio - 1) * 100;
+      const text = `${fixed(r.minutes, 1)} min · ${dev >= 0 ? '+' : '−'}${Math.abs(dev).toFixed(0)} %`;
+      const detail = `${ERA_NAMES[r.era]} · objetivo ${r.target} min (${fixed(r.target * bandLo, 1)}–${fixed(r.target * bandHi, 1)})${r.within ? '' : ' · fuera de la banda'}`;
+      return `<g class="row">${band}${name}<path class="bar" d="${barPath(L, yBar, Math.max(1, x(r.ratio) - L), BAR)}"/><text class="value" x="${L + iw + 10}" y="${textY}">${text}</text><rect class="hit" x="0" y="${y0}" width="${WIDTH}" height="${ROW}" tabindex="0" data-value="${esc(text)}" data-label="${esc(detail)}"/></g>`;
+    })
+    .join('');
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Duración de cada era contra su objetivo, perfil base">
+    ${xt.map((v) => `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${T}" y2="${T + rows.length * ROW}"/><text class="tick" x="${x(v)}" y="${T + rows.length * ROW + 16}" text-anchor="middle">${Math.round(v * 100)} %</text>`).join('')}
+    ${body}
+    <line class="reference" x1="${x(1)}" x2="${x(1)}" y1="${T - 6}" y2="${T + rows.length * ROW}"/>
+    <text class="tick" x="${x(1)}" y="${T - 10}" text-anchor="middle">objetivo (banda ±${Math.round(ERA_TOLERANCE * 100)} %)</text>
+    <line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${T + rows.length * ROW}"/>
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">duración de la era / objetivo</text>
+  </svg>`;
+}
+
+/** 2. Peso del toque dentro de cada era, primera visita. */
+function tapShareChart(base: SimReport): string {
+  const curves = tapShareCurves(base);
+  if (Object.keys(curves).length === 0 || !base.tapShare?.length) {
+    return '<p class="sub">Sin muestras del peso del toque.</p>';
+  }
+  const profile = tapShareProfile(base);
+  const L = 48,
+    R = 110,
+    T = 32,
+    B = 44,
+    H = 320;
+  const iw = WIDTH - L - R;
+  const ih = H - T - B;
+  const x = (f: number) => L + f * iw;
+  const y = (p: number) => T + ih - (p / 100) * ih;
+  const lines = ERA_IDS.map((era, k) => {
+    const curve = curves[era];
+    if (curve === undefined) return '';
+    let d = '';
+    let pen = false;
+    curve.forEach((v, i) => {
+      if (v === null) {
+        pen = false;
+        return;
+      }
+      d += `${pen ? 'L' : 'M'}${x((i + 0.5) / curve.length).toFixed(1)},${y(Math.min(100, v * 100)).toFixed(1)}`;
+      pen = true;
+    });
+    if (d === '') return '';
+    const value = `a mitad ${pct(profile[era]?.mid ?? null)} · al salir ${pct(profile[era]?.end ?? null)}`;
+    return `<g class="row"><path class="curve" d="${d}" style="stroke: var(--series-${k + 1})"/><path class="line-hit" d="${d}" tabindex="0" data-value="${esc(value)}" data-label="${esc(`Era ${ERA_NAMES[era]}`)}"/></g>`;
+  }).join('');
+  const refs = [
+    { v: 25, label: '25 %: tope a mitad' },
+    { v: 10, label: '10 %: tope al salir' },
+  ];
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Peso del toque dentro de cada era en su primera visita, perfil base">
+    ${[0, 25, 50, 75, 100].map((v) => `<line class="grid" x1="${L}" x2="${L + iw}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v} %</text>`).join('')}
+    ${[0, 0.25, 0.5, 0.75, 1].map((f) => `<text class="tick" x="${x(f)}" y="${T + ih + 18}" text-anchor="middle">${Math.round(f * 100)} %</text>`).join('')}
+    ${refs.map((r) => `<line class="reference dashed" x1="${L}" x2="${L + iw}" y1="${y(r.v)}" y2="${y(r.v)}"/><text class="tick" x="${L + iw + 6}" y="${y(r.v) + 4}">${r.label}</text>`).join('')}
+    <line class="axis" x1="${L}" x2="${L + iw}" y1="${T + ih}" y2="${T + ih}"/>
+    <text class="axis-title" x="${L}" y="${T - 14}">Peso del toque (% del ingreso de la era)</text>
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">fracción de la era transcurrida</text>
+    ${lines}
+  </svg>`;
+}
+
+/** Era más lejana abierta por un universo (la que lo colorea en el gráfico 3). */
+function endingEra(u: SimReport['universes'][number]): EraId {
+  return [...ERA_IDS].reverse().find((era) => u.eraReachedAt[era] !== undefined) ?? ERA_IDS[0];
+}
+
+/** 3. Duración de cada universo, coloreado por la era donde terminó. */
+function universeDurationChart(base: SimReport): string {
+  const us = playedUniverses(base).map((u) => ({
+    seconds: (u.endedAt ?? base.totalSeconds) - u.startedAt,
+    era: endingEra(u),
+  }));
+  const L = 48,
+    R = 72,
+    T = 8,
+    B = 40,
+    ROW = 30,
+    BAR = 18;
+  const iw = WIDTH - L - R;
+  const H = T + us.length * ROW + B;
+  const xs = ticks(Math.max(...us.map((u) => u.seconds), 1) / 3600);
+  const xMax = xs[xs.length - 1];
+  const x = (s: number) => L + (s / 3600 / xMax) * iw;
+  const rows = us
+    .map((u, i) => {
+      const yBar = T + i * ROW + (ROW - BAR) / 2;
+      const textY = yBar + BAR / 2 + 4;
+      const slot = ERA_IDS.indexOf(u.era) + 1;
+      const w = Math.max(1, x(u.seconds) - L);
+      const label = `Universo ${i + 1} · terminó en la era ${ERA_NAMES[u.era]}`;
+      return `<g class="row"><text class="row-label" x="${L - 8}" y="${textY}" text-anchor="end">U${i + 1}</text><path class="bar" d="${barPath(L, yBar, w, BAR)}" style="fill: var(--series-${slot})"/><text class="value" x="${L + w + 6}" y="${textY}">${fixed(u.seconds / 60, 0)} min</text><rect class="hit" x="${L}" y="${T + i * ROW}" width="${iw + R}" height="${ROW}" tabindex="0" data-value="${fixed(u.seconds / 60, 0)} min" data-label="${esc(label)}"/></g>`;
+    })
+    .join('');
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Duración de cada universo coloreada por la era donde terminó, perfil base">
+    ${xs.map((h) => `<line class="grid" x1="${x(h * 3600)}" x2="${x(h * 3600)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(h * 3600)}" y="${H - B + 18}" text-anchor="middle">${h}</text>`).join('')}
+    ${rows}
+    <line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H - B}"/>
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas de duración del universo</text>
+  </svg>`;
+}
+
+/** 4. Línea de tiempo de novedades con el mayor hueco marcado. */
+function noveltyTimeline(base: SimReport): string {
+  const end = base.finalAt ?? base.totalSeconds;
+  const L = 24,
+    R = 24,
+    T = 56,
+    STRIP = 44,
+    H = 150;
+  const iw = WIDTH - L - R;
+  const xs = ticks(end / 3600);
+  const xMax = xs[xs.length - 1];
+  const x = (s: number) => L + (s / 3600 / xMax) * iw;
+  const gap = longestNoveltyGap(base);
+  const gx0 = x(gap.from);
+  const gx1 = x(gap.from + gap.seconds);
+  const mid = (gx0 + gx1) / 2;
+  const anchor = mid < L + 110 ? 'start' : mid > L + iw - 110 ? 'end' : 'middle';
+  const labelX = anchor === 'start' ? gx0 : anchor === 'end' ? gx1 : mid;
+  const marks = base.noveltyAt
+    .filter((t) => t <= end)
+    .map((t) => `<line class="novelty" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${T + STRIP}"/>`)
+    .join('');
+  const detail = `desde las ${fixed(gap.from / 3600, 2)} h hasta las ${fixed((gap.from + gap.seconds) / 3600, 2)} h`;
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Línea de tiempo de novedades del perfil base con el mayor hueco marcado">
+    <rect class="strip" x="${L}" y="${T}" width="${x(end) - L}" height="${STRIP}"/>
+    <rect class="gap" x="${gx0}" y="${T}" width="${Math.max(1, gx1 - gx0)}" height="${STRIP}"/>
+    ${marks}
+    <rect class="hit" x="${gx0}" y="${T - 4}" width="${Math.max(HIT_MIN, gx1 - gx0)}" height="${STRIP + 8}" tabindex="0" data-value="${fixed(gap.seconds / 60, 0)} min sin novedad" data-label="${esc(detail)}"/>
+    <text class="value" x="${labelX}" y="${T - 28}" text-anchor="${anchor}">Mayor hueco: ${fixed(gap.seconds / 60, 0)} min (objetivo ≤ ${BALANCE_TARGETS.noveltyGapMinutes[1]})</text>
+    <line class="axis" x1="${gx0}" x2="${gx0}" y1="${T - 22}" y2="${T}"/><line class="axis" x1="${gx1}" x2="${gx1}" y1="${T - 22}" y2="${T}"/>
+    <line class="axis" x1="${gx0}" x2="${gx1}" y1="${T - 22}" y2="${T - 22}"/>
+    ${xs.map((h) => `<text class="tick" x="${x(h * 3600)}" y="${T + STRIP + 18}" text-anchor="middle">${h}</text>`).join('')}
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas de juego (cada raya es una novedad: mejora, era, proyecto o crunch)</text>
+  </svg>`;
+}
+
+export interface CatchVariant {
+  policy: string;
+  finalHours: number | null;
+}
+
+const CATCH_NAMES: Record<string, string> = {
+  'catch 1 of 2 (guard)': 'Caza 1 de cada 2 (la guarda)',
+  'catch all': 'Caza todos',
+  'catch all + max frequency': 'Caza todos + frecuencia máxima',
+};
+
+/** Barras horizontales simples: una por fila, con banda de objetivo opcional. */
+function simpleBars(
+  rows: { name: string; value: number | null; text: string; detail: string }[],
+  opts: { L: number; unit: string; aria: string; band?: readonly [number, number]; axis: string },
+): string {
+  const { L } = opts;
+  const R = 64,
+    T = 28,
+    B = 40,
+    ROW = rows.length > 8 ? 22 : 32,
+    BAR = rows.length > 8 ? 12 : 18;
+  const iw = WIDTH - L - R;
+  const H = T + rows.length * ROW + B;
+  const xs = ticks(Math.max(opts.band?.[1] ?? 0, ...rows.map((r) => r.value ?? 0)));
+  const xMax = xs[xs.length - 1];
+  const x = (v: number) => L + (v / xMax) * iw;
+  const body = rows
+    .map((r, i) => {
+      const yBar = T + i * ROW + (ROW - BAR) / 2;
+      const textY = yBar + BAR / 2 + 4;
+      const name = `<text class="row-label" x="${L - 8}" y="${textY}" text-anchor="end">${esc(r.name)}</text>`;
+      const hit = `<rect class="hit" x="0" y="${T + i * ROW}" width="${WIDTH}" height="${ROW}" tabindex="0" data-value="${esc(r.text)}" data-label="${esc(r.detail)}"/>`;
+      if (r.value === null) {
+        return `<g class="row">${name}<text class="tick" x="${L + 4}" y="${textY}">${esc(r.text)}</text>${hit}</g>`;
+      }
+      const w = Math.max(1, x(r.value) - L);
+      return `<g class="row">${name}<path class="bar" d="${barPath(L, yBar, w, BAR)}"/><text class="value" x="${L + w + 6}" y="${textY}">${esc(r.text)}</text>${hit}</g>`;
+    })
+    .join('');
+  const band = opts.band;
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="${esc(opts.aria)}">
+    ${xs.map((v) => `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${T}" y2="${T + rows.length * ROW}"/><text class="tick" x="${x(v)}" y="${T + rows.length * ROW + 16}" text-anchor="middle">${v}</text>`).join('')}
+    ${band ? `<rect class="band" x="${x(band[0])}" y="${T}" width="${x(band[1]) - x(band[0])}" height="${rows.length * ROW}"/><text class="tick" x="${(x(band[0]) + x(band[1])) / 2}" y="${T - 8}" text-anchor="middle">objetivo ${band[0]}–${band[1]} ${opts.unit}</text>` : ''}
+    ${body}
+    <line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${T + rows.length * ROW}"/>
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">${esc(opts.axis)}</text>
+  </svg>`;
+}
+
+/** 5a. Final según cuántos fenómenos caza el jugador. */
+function huntChart(variants: readonly CatchVariant[]): string {
+  return simpleBars(
+    variants.map((v) => ({
+      name: CATCH_NAMES[v.policy] ?? v.policy,
+      value: v.finalHours,
+      text: v.finalHours === null ? 'no llega al final' : `${fixed(v.finalHours, 2)} h`,
+      detail: CATCH_NAMES[v.policy] ?? v.policy,
+    })),
+    {
+      L: 190,
+      unit: 'h',
+      aria: 'Horas hasta la primera célula según cuántos fenómenos caza el jugador, perfil base',
+      band: BALANCE_TARGETS.finalHours,
+      axis: 'horas hasta la primera célula',
+    },
+  );
+}
+
+/** 5b. Días reales hasta el final con sesiones de 1 h activa + 8 h cerrada. */
+function sessionsChart(sessionResults: readonly BalanceResult[]): string {
+  const rows = sessionResults
+    .map((r) => ({
+      name: r.name,
+      days: r.report.finalAt === null ? null : r.report.finalAt / 86400,
+    }))
+    .sort((a, b) => byHours(a.days, b.days));
+  return simpleBars(
+    rows.map((r) => ({
+      name: r.name,
+      value: r.days,
+      text: r.days === null ? 'no llega al final' : `${fixed(r.days, 1)} días`,
+      detail: `${r.name} · 1 h activa + 8 h con la app cerrada`,
+    })),
+    {
+      L: 190,
+      unit: 'días',
+      aria: 'Días reales hasta la primera célula con sesiones de 1 h activa y 8 h cerrada, por perfil',
+      axis: 'días reales hasta la primera célula',
+    },
+  );
+}
+
 const STYLE = `
 .viz-root { color-scheme: light; --surface-1: #ffffff; --page: #f9f9f9; --text-primary: #191919;
   --text-secondary: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
@@ -386,6 +718,12 @@ th:first-child { text-align: left; } thead th { color: var(--text-secondary); fo
   border-radius: 8px; padding: 6px 10px; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; }
 #tip[hidden] { display: none; }
 #tip strong { font-size: 14px; } #tip span { color: var(--text-secondary); }
+.band { fill: var(--axis); opacity: 0.5; } .reference.dashed { stroke-dasharray: 4 3; }
+.curve { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+.line-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; outline: none; }
+.row:has(.line-hit:hover, .line-hit:focus) .curve { stroke-width: 3.5; }
+.strip { fill: var(--grid); opacity: 0.5; } .gap { fill: var(--series-2); opacity: 0.35; }
+.novelty { stroke: var(--text-secondary); stroke-width: 1; }
 .failures { color: var(--text-primary); } .failures li { margin: 2px 0; }`;
 
 /**
@@ -447,6 +785,11 @@ export function renderReportHtml(
   generatedAt?: string,
   /** Métrica de pulso del primer universo del perfil base (ver `pulse.ts`). */
   pulse: readonly PulseMetric[] = [],
+  /** Final con cada política de caza y resultados con sesiones (gráficos 5a y 5b). */
+  pacing: { catches: readonly CatchVariant[]; sessions: readonly BalanceResult[] } = {
+    catches: [],
+    sessions: [],
+  },
 ): string {
   const noBaseline = pulse.filter((m) => m.baselineInterval === null).length;
   const base = results.find((r) => r.name === 'base');
@@ -466,6 +809,12 @@ export function renderReportHtml(
 <section><h2>Horas hasta la primera célula por perfil de constantes</h2><p class="sub">Cada perfil lleva una constante a −3 o +3; el resto queda en 0.</p>${finalChart(results)}</section>
 <section><h2>Tiempo en cada era por universo · perfil base</h2><p class="sub">Abrir Tierra viva no es terminar: el final del recorrido es la Primera célula.</p>${eraLegend()}${erasChart(base.report)}</section>
 <section><h2>Apertura de las eras · perfil base</h2><p class="sub">${esc(noveltyText(base.report))} Cuenta como nuevo la primera vez de una mejora, una era o un proyecto, y cada Big Crunch.</p>${pacingTable(base.report)}</section>
+<section><h2>Duración de cada era contra el objetivo · perfil base</h2><p class="sub">Escala relativa al objetivo de cada era; la banda gris es ±${Math.round(ERA_TOLERANCE * 100)} %. Cuenta desde que se abre la era por primera vez hasta que se abre la siguiente.</p>${eraDurationChart(base.report)}</section>
+<section><h2>Peso del toque dentro de cada era · perfil base, primera visita</h2><p class="sub">Qué parte del ingreso viene del toque a lo largo de la era. Tope: 25 % a la mitad y 10 % al salir.</p>${eraLegend()}${tapShareChart(base.report)}</section>
+<section><h2>Duración de cada universo · perfil base</h2><p class="sub">El color es la era más lejana que abrió el universo antes de terminar.</p>${eraLegend()}${universeDurationChart(base.report)}</section>
+<section><h2>Línea de tiempo de novedades · perfil base</h2><p class="sub">${esc(noveltyText(base.report))}</p>${noveltyTimeline(base.report)}</section>
+<section><h2>Caza de fenómenos · perfil base</h2><p class="sub">Informativo: la guarda usa la política de uno de cada dos.</p>${pacing.catches.length === 0 ? '' : huntChart(pacing.catches)}</section>
+<section><h2>Días reales con sesiones · todos los perfiles</h2><p class="sub">1 h activa + 8 h con la app cerrada, repetido. Informativo.</p>${pacing.sessions.length === 0 ? '' : sessionsChart(pacing.sessions)}</section>
 <section><h2>Tabla por perfil</h2>${profilesTable(results)}</section>
 <section><h2>Pulso de compras por umbral · perfil base, primer universo</h2><p class="sub">Cuántas compras del generador hacen falta, tras cruzar cada umbral, para que el intervalo entre compras deje de ser más de ${Math.round(PULSE_TOLERANCE * 100)} % más corto que el previo (fin de la ráfaga). Corrida aparte con dt = 1 s. ${noBaseline} umbrales sin línea base (no se juzgan).</p>${pulseChart(pulse)}${pulseTable(pulse)}</section>
 <section><h2>Tabla por universo · perfil base</h2><p class="sub">El crunch real del simulador es el óptimo de su regla del pico (no el de un jugador): el objetivo de 1–2 h mide cuándo el crunch está disponible. La última columna es solo informativa.</p>${universesTable(base.report)}</section>
