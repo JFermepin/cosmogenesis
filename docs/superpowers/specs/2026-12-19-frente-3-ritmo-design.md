@@ -236,3 +236,14 @@ disco a 1 ✦ sigue en 49 min.
    medición a la vista. No se decide solo.
 
 **Anti-objetivo.** No cambiar el crecimiento ni la forma de las curvas de costo de los generadores.
+
+**Decisión final del autor (20/12/2026): se mueven los objetivos** (opción 1). Según el diagnóstico, el primer
+crunch cae a 1,35 h porque el jugador simulado cruncha en el pico de la ganancia, y la galáctica no baja de ~65 min
+con costos ni con `COSMIC_MEMORY_FACTOR`. Cambios de objetivo:
+- Duración galáctica: **62 min** (±15 %: 52,7–71,3); antes 40.
+- Primer crunch real: **1,0–1,5 h**; antes 0,75–1,25.
+- Suma de eras: 4,5 + 8 + 15 + 62 + 55 + 100 + 120 = 364,5 min (~6,1 h de final, dentro de 5–8 h); la Tierra
+  queda ~4,0 h (dentro de 3,5–6 h).
+- Nucleosíntesis sigue en 8 min con una palanca nueva: la **escala del costo inicial** (`cost.base`) de sus tres
+  generadores (rango 0,3–1; el diagnóstico estima ~0,55–0,65). `COSMIC_MEMORY_FACTOR` no se toca (no ayuda al
+  primer crunch y satura sobre 12); queda como palanca de reserva.
