@@ -171,21 +171,44 @@ const average = (values: number[]) =>
   values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
 
 /**
- * Peso del toque por era: promedio de las muestras de la era dentro de su ventana, a mitad
- * (progreso 0,45–0,55) y al salir (0,9–1). Necesita `trackTapShare`; sin muestras da null.
+ * Muestras del peso del toque en la primera visita a una era: las del primer universo donde
+ * aparece, con el progreso (0–1) dentro de esa visita (de su primera a su última muestra, o sea
+ * hasta que abre la siguiente era o termina el universo). Las visitas posteriores se ignoran.
+ */
+export function firstVisitTapSamples(
+  report: SimReport,
+  era: EraId,
+): { progress: number; share: number }[] {
+  const own = (report.tapShare ?? []).filter((sample) => sample.era === era);
+  if (own.length === 0) return [];
+  const universe = Math.min(...own.map((sample) => sample.universe));
+  const visit = own.filter((sample) => sample.universe === universe);
+  const from = Math.min(...visit.map((sample) => sample.t));
+  const to = Math.max(...visit.map((sample) => sample.t));
+  const span = to - from;
+  return visit.map((sample) => ({
+    progress: span > 0 ? (sample.t - from) / span : 0,
+    share: sample.share,
+  }));
+}
+
+/**
+ * Peso del toque por era en su primera visita: promedio de las muestras a mitad (progreso
+ * 0,45–0,55) y al salir (0,9–1). Solo las eras con ventana (abrió la siguiente). Necesita
+ * `trackTapShare`; sin muestras da null.
  */
 export function tapShareProfile(
   report: SimReport,
 ): Partial<Record<EraId, { mid: number | null; end: number | null }>> {
   const profile: Partial<Record<EraId, { mid: number | null; end: number | null }>> = {};
-  for (const [era, w] of Object.entries(eraWindows(report)) as [EraId, Window][]) {
+  const windows = eraWindows(report);
+  for (const era of ERA_IDS) {
+    if (windows[era] === undefined) continue;
     const mid: number[] = [];
     const end: number[] = [];
-    for (const sample of report.tapShare ?? []) {
-      if (sample.era !== era || sample.t < w.from || sample.t > w.to) continue;
-      const progress = (sample.t - w.from) / (w.to - w.from);
-      if (progress >= 0.45 && progress <= 0.55) mid.push(sample.share);
-      if (progress >= 0.9) end.push(sample.share);
+    for (const { progress, share } of firstVisitTapSamples(report, era)) {
+      if (progress >= 0.45 && progress <= 0.55) mid.push(share);
+      if (progress >= 0.9) end.push(share);
     }
     profile[era] = { mid: average(mid), end: average(end) };
   }

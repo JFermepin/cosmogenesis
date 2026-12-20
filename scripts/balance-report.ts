@@ -7,6 +7,7 @@ import {
   ERA_TOLERANCE,
   eraMinutes,
   eraWindows,
+  firstVisitTapSamples,
   erasFirstReachedAt,
   longestNoveltyGap,
   summarize,
@@ -382,8 +383,8 @@ export function ratioAxisMax(
 }
 
 /**
- * Curva del peso del toque dentro de cada era en su primera visita: promedio por tramo de la era
- * (`bins` tramos iguales de fracción 0–1); null en los tramos sin muestras.
+ * Curva del peso del toque en la primera visita a cada era: promedio por tramo de la visita
+ * (`bins` tramos iguales de fracción 0–1); null en los tramos sin muestras. Solo eras con ventana.
  */
 export function tapShareCurves(
   report: SimReport,
@@ -392,14 +393,12 @@ export function tapShareCurves(
   const curves: Partial<Record<EraId, (number | null)[]>> = {};
   const windows = eraWindows(report);
   for (const era of ERA_IDS) {
-    const w = windows[era];
-    if (w === undefined) continue;
+    if (windows[era] === undefined) continue;
     const sum = new Array<number>(bins).fill(0);
     const count = new Array<number>(bins).fill(0);
-    for (const sample of report.tapShare ?? []) {
-      if (sample.era !== era || sample.t < w.from || sample.t > w.to) continue;
-      const i = Math.min(bins - 1, Math.floor(((sample.t - w.from) / (w.to - w.from)) * bins));
-      sum[i] += sample.share;
+    for (const { progress, share } of firstVisitTapSamples(report, era)) {
+      const i = Math.min(bins - 1, Math.floor(progress * bins));
+      sum[i] += share;
       count[i] += 1;
     }
     curves[era] = sum.map((v, i) => (count[i] === 0 ? null : v / count[i]));
@@ -456,7 +455,7 @@ function eraDurationChart(base: SimReport): string {
 /** 2. Peso del toque dentro de cada era, primera visita. */
 function tapShareChart(base: SimReport): string {
   const curves = tapShareCurves(base);
-  if (Object.keys(curves).length === 0 || !base.tapShare?.length) {
+  if (!Object.values(curves).some((curve) => curve?.some((v) => v !== null))) {
     return '<p class="sub">Sin muestras del peso del toque.</p>';
   }
   const profile = tapShareProfile(base);
@@ -496,7 +495,7 @@ function tapShareChart(base: SimReport): string {
     ${refs.map((r) => `<line class="reference dashed" x1="${L}" x2="${L + iw}" y1="${y(r.v)}" y2="${y(r.v)}"/><text class="tick" x="${L + iw + 6}" y="${y(r.v) + 4}">${r.label}</text>`).join('')}
     <line class="axis" x1="${L}" x2="${L + iw}" y1="${T + ih}" y2="${T + ih}"/>
     <text class="axis-title" x="${L}" y="${T - 14}">Peso del toque (% del ingreso de la era)</text>
-    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">fracción de la era transcurrida</text>
+    <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">fracción de la primera visita a la era</text>
     ${lines}
   </svg>`;
 }
@@ -810,11 +809,11 @@ export function renderReportHtml(
 <section><h2>Tiempo en cada era por universo · perfil base</h2><p class="sub">Abrir Tierra viva no es terminar: el final del recorrido es la Primera célula.</p>${eraLegend()}${erasChart(base.report)}</section>
 <section><h2>Apertura de las eras · perfil base</h2><p class="sub">${esc(noveltyText(base.report))} Cuenta como nuevo la primera vez de una mejora, una era o un proyecto, y cada Big Crunch.</p>${pacingTable(base.report)}</section>
 <section><h2>Duración de cada era contra el objetivo · perfil base</h2><p class="sub">Escala relativa al objetivo de cada era; la banda gris es ±${Math.round(ERA_TOLERANCE * 100)} %. Cuenta desde que se abre la era por primera vez hasta que se abre la siguiente.</p>${eraDurationChart(base.report)}</section>
-<section><h2>Peso del toque dentro de cada era · perfil base, primera visita</h2><p class="sub">Qué parte del ingreso viene del toque a lo largo de la era. Tope: 25 % a la mitad y 10 % al salir.</p>${eraLegend()}${tapShareChart(base.report)}</section>
+<section><h2>Peso del toque en la primera visita a cada era · perfil base</h2><p class="sub">Qué parte del ingreso viene del toque a lo largo de la primera visita a cada era (la primera vez que el jugador la juega, sin contar los universos siguientes). Tope: 25 % a la mitad y 10 % al salir.</p>${eraLegend()}${tapShareChart(base.report)}</section>
 <section><h2>Duración de cada universo · perfil base</h2><p class="sub">El color es la era más lejana que abrió el universo antes de terminar.</p>${eraLegend()}${universeDurationChart(base.report)}</section>
 <section><h2>Línea de tiempo de novedades · perfil base</h2><p class="sub">${esc(noveltyText(base.report))}</p>${noveltyTimeline(base.report)}</section>
-<section><h2>Caza de fenómenos · perfil base</h2><p class="sub">Informativo: la guarda usa la política de uno de cada dos.</p>${pacing.catches.length === 0 ? '' : huntChart(pacing.catches)}</section>
-<section><h2>Días reales con sesiones · todos los perfiles</h2><p class="sub">1 h activa + 8 h con la app cerrada, repetido. Informativo.</p>${pacing.sessions.length === 0 ? '' : sessionsChart(pacing.sessions)}</section>
+<section><h2>Caza de fenómenos · perfil base</h2><p class="sub">Informativo: la guarda usa la política de uno de cada dos.</p>${pacing.catches.length === 0 ? '<p class="sub">Sin datos.</p>' : huntChart(pacing.catches)}</section>
+<section><h2>Días reales con sesiones · todos los perfiles</h2><p class="sub">1 h activa + 8 h con la app cerrada, repetido. Informativo.</p>${pacing.sessions.length === 0 ? '<p class="sub">Sin datos.</p>' : sessionsChart(pacing.sessions)}</section>
 <section><h2>Tabla por perfil</h2>${profilesTable(results)}</section>
 <section><h2>Pulso de compras por umbral · perfil base, primer universo</h2><p class="sub">Cuántas compras del generador hacen falta, tras cruzar cada umbral, para que el intervalo entre compras deje de ser más de ${Math.round(PULSE_TOLERANCE * 100)} % más corto que el previo (fin de la ráfaga). Corrida aparte con dt = 1 s. ${noBaseline} umbrales sin línea base (no se juzgan).</p>${pulseChart(pulse)}${pulseTable(pulse)}</section>
 <section><h2>Tabla por universo · perfil base</h2><p class="sub">El crunch real del simulador es el óptimo de su regla del pico (no el de un jugador): el objetivo de 1–2 h mide cuándo el crunch está disponible. La última columna es solo informativa.</p>${universesTable(base.report)}</section>

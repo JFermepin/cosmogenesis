@@ -1,6 +1,6 @@
 import { ERA_IDS } from '../src/engine/content';
 import type { SimReport } from '../src/engine/sim/simulate';
-import { eraRows, ratioAxisMax, tapShareCurves } from './balance-report';
+import { renderReportHtml, eraRows, ratioAxisMax, tapShareCurves } from './balance-report';
 
 describe('eraRows', () => {
   it('calcula la razón al objetivo y la banda de ±15 %', () => {
@@ -39,13 +39,52 @@ describe('tapShareCurves', () => {
         { t: 20, universe: 0, era: 'quantum', share: 0.6 },
         { t: 90, universe: 0, era: 'quantum', share: 0.2 },
         { t: 150, universe: 0, era: 'nucleosynthesis', share: 0.5 },
+        // Visita posterior de la cuántica en otro universo: se ignora.
+        { t: 1000, universe: 1, era: 'quantum', share: 0.99 },
+        { t: 1100, universe: 1, era: 'quantum', share: 0.99 },
       ],
     } as unknown as SimReport;
     const curves = tapShareCurves(report, 2);
-    // Primer tramo (0–50 s): 0,8 y 0,6; segundo tramo: 0,2.
+    // La visita va de 10 a 90 s: primer tramo 0,8 y 0,6; segundo tramo 0,2.
     expect(curves.quantum?.[0]).toBeCloseTo(0.7);
     expect(curves.quantum?.[1]).toBeCloseTo(0.2);
     // Nucleosíntesis no tiene ventana (no se abrió la siguiente).
     expect(curves.nucleosynthesis).toBeUndefined();
+  });
+});
+
+describe('renderReportHtml con datos vacíos', () => {
+  const emptyReport = {
+    universes: [{ startedAt: 0, endedAt: null, eraReachedAt: { quantum: 0 } }],
+    totalSeconds: 600,
+    finalAt: null,
+    finalActiveSeconds: null,
+    firstCrunchAvailableAt: null,
+    crunches: 0,
+    milestoneAt: {},
+    noveltyAt: [],
+    upgradeFirstAt: {},
+    stalled: false,
+    stalledAt: null,
+  } as unknown as SimReport;
+
+  it('no emite NaN ni Infinity sin tapShare, con una era sin ventana y sin pacing', () => {
+    const html = renderReportHtml([{ name: 'base', report: emptyReport }], []);
+    expect(html).not.toMatch(/NaN|Infinity/);
+    expect(html).toContain('Sin muestras del peso del toque.');
+    expect(html.match(/Sin datos\./g)).toHaveLength(2);
+  });
+
+  it('muestra el aviso si todos los tramos de las curvas son null', () => {
+    const report = {
+      ...emptyReport,
+      universes: [
+        { startedAt: 0, endedAt: null, eraReachedAt: { quantum: 0, nucleosynthesis: 100 } },
+      ],
+      tapShare: [],
+    } as unknown as SimReport;
+    const html = renderReportHtml([{ name: 'base', report }], []);
+    expect(html).not.toMatch(/NaN|Infinity/);
+    expect(html).toContain('Sin muestras del peso del toque.');
   });
 });

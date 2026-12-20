@@ -20,6 +20,7 @@ import {
   longestNoveltyGap,
   prestigeAccelerates,
   summarize,
+  firstVisitTapSamples,
   tapShareProfile,
 } from './targets';
 
@@ -352,7 +353,7 @@ describe('eraWindows and eraMinutes', () => {
 describe('tapShareProfile', () => {
   const sample = (t: number, era: EraId, share: number) => ({ t, universe: 0, era, share });
 
-  it('averages only the samples of the era inside its window, at mid and at the end', () => {
+  it('averages only the samples of the first visit, at mid and at the end', () => {
     const report = fakeReport({
       universes: [universeOf(0, { quantum: 0, nucleosynthesis: 10 })],
       tapShare: [
@@ -362,12 +363,40 @@ describe('tapShareProfile', () => {
         sample(320, 'nucleosynthesis', 0.99),
         sample(580, 'quantum', 0.1),
         sample(595, 'quantum', 0.05),
-        sample(700, 'quantum', 0.5),
+        sample(600, 'quantum', 0.05),
+      ],
+    });
+    // La visita va de 0 a 600 s: mid = 290, 310; end = 580, 595, 600.
+    const quantum = tapShareProfile(report).quantum!;
+    expect(quantum.mid).toBeCloseTo(0.3);
+    expect(quantum.end).toBeCloseTo(0.0667, 3);
+  });
+
+  it('ignores the samples of an era revisited in a later universe', () => {
+    const later = (t: number, share: number) => ({
+      t,
+      universe: 1,
+      era: 'quantum' as EraId,
+      share,
+    });
+    const report = fakeReport({
+      universes: [
+        { ...universeOf(0, { quantum: 0, nucleosynthesis: 10 }), endedAt: 1000 },
+        universeOf(1000, { quantum: 0, nucleosynthesis: 5 }),
+      ],
+      tapShare: [
+        sample(0, 'quantum', 0.5),
+        sample(300, 'quantum', 0.3),
+        sample(600, 'quantum', 0.1),
+        later(1000, 0.99),
+        later(1150, 0.99),
+        later(1300, 0.99),
       ],
     });
     const quantum = tapShareProfile(report).quantum!;
     expect(quantum.mid).toBeCloseTo(0.3);
-    expect(quantum.end).toBeCloseTo(0.075);
+    expect(quantum.end).toBeCloseTo(0.1);
+    expect(firstVisitTapSamples(report, 'quantum')).toHaveLength(3);
   });
 
   it('gives null where there are no samples', () => {
