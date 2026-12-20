@@ -47,7 +47,7 @@ const DURATION_STEPS = 9;
 const DISK_STEPS = 8;
 const GEN_STEPS = 9;
 /** Rango del factor sobre `cost.base` de los generadores de nucleosíntesis. */
-const GEN_RANGE = [0.3, 1] as const;
+const GEN_RANGE = [0.1, 1] as const;
 /** Rango de la escala de costos de nucleosíntesis: sin llegar al piso 0,0104 (mejoras sin sentido). */
 const NUCLEO_SCALE_RANGE = [0.1, 100] as const;
 const EARTH_STEPS = 8;
@@ -267,7 +267,7 @@ for (const era of eras) {
         }
       }
       if (gen !== undefined) {
-        // Nucleosíntesis: palanca principal = base de sus tres generadores (factor 0,3–1).
+        // Nucleosíntesis: palanca principal = base de sus tres generadores (factor 0,1–1).
         const g = bisect(
           gen,
           GEN_RANGE[0],
