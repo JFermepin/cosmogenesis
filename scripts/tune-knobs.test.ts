@@ -1,0 +1,142 @@
+import { ERAS, PERMANENT_UPGRADES, PROJECTS, UPGRADES, UPGRADE_IDS } from '../src/engine/content';
+import { bisect, roundSig, scaleKnob, tapKnob, diskKnob, rockyPlanetKnob } from './tune-knobs';
+import type { Knob } from './tune-knobs';
+
+const amountOf = (id: keyof typeof UPGRADES) => Number(UPGRADES[id].cost.amount);
+
+// Los objetos de contenido son compartidos entre tests: cada perilla se devuelve a su valor.
+const touched: { knob: Knob; original: number }[] = [];
+function track<T extends Knob>(knob: T): T {
+  touched.push({ knob, original: knob.get() });
+  return knob;
+}
+afterEach(() => {
+  for (const { knob, original } of touched.splice(0)) knob.set(original);
+});
+
+describe('bisect', () => {
+  const make = () => {
+    let value = 0;
+    return { knob: { name: 'x', get: () => value, set: (v: number) => (value = v) } };
+  };
+
+  it('encuentra la raíz de una función monótona (escala lineal)', () => {
+    const { knob } = make();
+    const result = bisect(knob, 0, 100, () => knob.get() * 2, 50, {
+      tolerance: 0.01,
+      maxSteps: 40,
+      log: false,
+    });
+    expect(result.converged).toBe(true);
+    expect(result.value).toBeCloseTo(25, 0);
+  });
+
+  it('encuentra la raíz en escala logarítmica', () => {
+    const { knob } = make();
+    const result = bisect(knob, 0.01, 100, () => knob.get() ** 2, 9, {
+      tolerance: 0.01,
+      maxSteps: 40,
+      log: true,
+    });
+    expect(result.converged).toBe(true);
+    expect(result.value).toBeCloseTo(3, 1);
+  });
+
+  it('avisa cuando no converge (objetivo fuera del rango o pocos pasos)', () => {
+    const { knob } = make();
+    const out = bisect(knob, 1, 10, () => knob.get(), 500, {
+      tolerance: 0.01,
+      maxSteps: 10,
+      log: false,
+    });
+    expect(out.converged).toBe(false);
+    const few = bisect(knob, 0, 1000, () => knob.get(), 123.456, {
+      tolerance: 0.0001,
+      maxSteps: 3,
+      log: false,
+    });
+    expect(few.converged).toBe(false);
+  });
+
+  it('deja la perilla en el mejor valor probado', () => {
+    const { knob } = make();
+    const result = bisect(knob, 0, 100, () => knob.get(), 40, {
+      tolerance: 0.01,
+      maxSteps: 40,
+      log: false,
+    });
+    expect(knob.get()).toBe(result.value);
+  });
+});
+
+describe('roundSig', () => {
+  it('redondea a 2 cifras significativas por defecto', () => {
+    expect(roundSig(12345)).toBe(12000);
+    expect(roundSig(0.0123456)).toBe(0.012);
+    expect(roundSig(12345, 3)).toBe(12300);
+    expect(roundSig(0)).toBe(0);
+  });
+});
+
+describe('scaleKnob', () => {
+  it('duplica los costos de nucleosíntesis y de la era estelar; set(1) los devuelve exactos', () => {
+    const knob = track(scaleKnob('nucleosynthesis'));
+    const ids = UPGRADE_IDS.filter((id) => UPGRADES[id].era === 'nucleosynthesis');
+    const before = ids.map(amountOf);
+    const eraBefore = Number(ERAS.stellar.cost!.amount);
+    expect(ids.length).toBeGreaterThan(0);
+
+    knob.set(2);
+    expect(ids.map(amountOf)).toEqual(before.map((v) => v * 2));
+    expect(Number(ERAS.stellar.cost!.amount)).toBe(eraBefore * 2);
+
+    knob.set(1);
+    expect(ids.map(amountOf)).toEqual(before);
+    expect(Number(ERAS.stellar.cost!.amount)).toBe(eraBefore);
+  });
+
+  it('no acumula: set(2) dos veces sigue siendo el doble del original', () => {
+    const knob = track(scaleKnob('nucleosynthesis'));
+    const before = Number(ERAS.stellar.cost!.amount);
+    knob.set(2);
+    knob.set(2);
+    expect(Number(ERAS.stellar.cost!.amount)).toBe(before * 2);
+    knob.set(1);
+  });
+
+  it('no toca vacuumResonance en la cuántica', () => {
+    const knob = track(scaleKnob('quantum'));
+    const before = amountOf('vacuumResonance');
+    knob.set(3);
+    expect(amountOf('vacuumResonance')).toBe(before);
+    knob.set(1);
+  });
+
+  it('en Tierra viva escala firstCell en lugar de la era siguiente', () => {
+    const knob = track(scaleKnob('livingEarth'));
+    const before = Number(PROJECTS.firstCell.cost.amount);
+    knob.set(2);
+    expect(Number(PROJECTS.firstCell.cost.amount)).toBe(before * 2);
+    knob.set(1);
+  });
+});
+
+describe('otras perillas', () => {
+  it('tapKnob escribe en TAP_BASE_BY_ERA', () => {
+    const knob = track(tapKnob('stellar'));
+    knob.set(2.5);
+    expect(Number(knob.get())).toBe(2.5);
+  });
+
+  it('diskKnob redondea a entero', () => {
+    const knob = track(diskKnob());
+    knob.set(61.6);
+    expect(PERMANENT_UPGRADES.protoplanetaryDisk.cost).toBe(62);
+  });
+
+  it('rockyPlanetKnob escribe el costo del proyecto', () => {
+    const knob = track(rockyPlanetKnob());
+    knob.set(1234);
+    expect(Number(PROJECTS.rockyPlanet.cost.amount)).toBe(1234);
+  });
+});
