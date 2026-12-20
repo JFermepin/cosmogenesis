@@ -64,12 +64,15 @@ export const ALL_BALANCE_PROFILES: readonly BalanceProfile[] = [
 /** Perfil de sesiones del reporte: 1 h activa + 8 h con la app cerrada, repetido. */
 export const SESSION_PATTERN = { activeSeconds: 3600, offlineSeconds: 8 * 3600 } as const;
 
-/** Duración objetivo de cada era, en minutos (frente 3: la curva de ritmo aprobada). */
+/**
+ * Duración objetivo de cada era, en minutos (frente 3: la curva de ritmo aprobada). La galáctica
+ * pasó de 40 a 62 min por decisión del autor (exige un crunch, el disco y reascender).
+ */
 export const ERA_MINUTES_TARGET: Readonly<Record<EraId, number>> = {
   quantum: 4.5,
   nucleosynthesis: 8,
   stellar: 15,
-  galactic: 40,
+  galactic: 62,
   solar: 55,
   planet: 100,
   livingEarth: 120,
@@ -79,8 +82,8 @@ export const ERA_TOLERANCE = 0.15;
 
 /** Objetivos del balance (los verifica `npm run balance`): fase 3, frente 5 y frente 3. */
 export const BALANCE_TARGETS = {
-  /** Primer Big Crunch real del jugador simulado (no la disponibilidad). */
-  firstRealCrunchHours: [0.75, 1.25],
+  /** Primer Big Crunch real del jugador simulado (no la disponibilidad); movido de 0,75–1,25 h. */
+  firstRealCrunchHours: [1.0, 1.5],
   crunches: [5, 8],
   /** La Tierra (`rockyPlanet`). */
   earthHours: [3.5, 6],

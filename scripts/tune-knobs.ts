@@ -6,6 +6,8 @@
 import {
   ERAS,
   ERA_IDS,
+  GENERATORS,
+  GENERATOR_IDS,
   PERMANENT_UPGRADES,
   PROJECTS,
   TAP_BASE_BY_ERA,
@@ -179,4 +181,35 @@ export function roundDown(value: number, digits = 2): number {
 export function roundSig(value: number, digits = 2): number {
   if (value === 0 || !Number.isFinite(value)) return value;
   return Number(value.toPrecision(digits));
+}
+
+/**
+ * Factor (1 = como hoy) sobre el `cost.base` ORIGINAL de todos los generadores de una era. No toca
+ * `growth`. Parte siempre de las bases capturadas al crear la perilla: no acumula.
+ */
+export function generatorBaseKnob(era: EraId): Knob {
+  const targets = GENERATOR_IDS.filter((id) => GENERATORS[id].era === era).map((id) => ({
+    id,
+    cost: GENERATORS[id].cost as Mutable<(typeof GENERATORS)[typeof id]['cost']>,
+    original: Number(GENERATORS[id].cost.base),
+  }));
+  let factor = 1;
+  return {
+    name: `gen base:${era}`,
+    get: () => factor,
+    set: (value) => {
+      factor = value;
+      for (const t of targets) t.cost.base = t.original * value;
+    },
+  };
+}
+
+/** Bases actuales de los generadores de una era (para mostrar el resultado del factor). */
+export function generatorBases(era: EraId): Record<string, number> {
+  return Object.fromEntries(
+    GENERATOR_IDS.filter((id) => GENERATORS[id].era === era).map((id) => [
+      id,
+      Number(GENERATORS[id].cost.base),
+    ]),
+  );
 }

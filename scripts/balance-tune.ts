@@ -14,6 +14,8 @@ import {
   bisect,
   costTargets,
   diskKnob,
+  generatorBaseKnob,
+  generatorBases,
   rockyPlanetKnob,
   roundDown,
   roundSig,
@@ -43,6 +45,11 @@ const MAX_ROUNDS = 3;
 const TAP_STEPS = 8;
 const DURATION_STEPS = 9;
 const DISK_STEPS = 8;
+const GEN_STEPS = 9;
+/** Rango del factor sobre `cost.base` de los generadores de nucleosíntesis. */
+const GEN_RANGE = [0.3, 1] as const;
+/** Rango de la escala de costos de nucleosíntesis: sin llegar al piso 0,0104 (mejoras sin sentido). */
+const NUCLEO_SCALE_RANGE = [0.1, 100] as const;
 const EARTH_STEPS = 8;
 const VACUUM_STEPS = 8;
 /** Tope de corridas por era: si se pasa, se avisa y se sigue con la siguiente. */
@@ -195,7 +202,7 @@ interface EraResult {
   earthFraction: number | null;
   converged: boolean;
   notes: string[];
-  knobs: { name: string; original: number; value: number }[];
+  knobs: { name: string; original: number; value: number; literal?: string }[];
   costs: { label: string; original: number; value: number }[];
 }
 
@@ -209,10 +216,11 @@ for (const era of eras) {
   const tap = tapKnob(era);
   const targets = costTargets(era);
   const scale = scaleKnob(era, targets);
+  const gen = era === 'nucleosynthesis' ? generatorBaseKnob(era) : undefined;
   const disk = era === 'galactic' ? diskKnob() : undefined;
   const rocky = era === 'planet' ? rockyPlanetKnob() : undefined;
   const vacuum = era === 'quantum' ? vacuumResonanceKnob() : undefined;
-  const knobs = [tap, scale, disk, rocky, vacuum].filter((k): k is Knob => k !== undefined);
+  const knobs = [tap, scale, gen, disk, rocky, vacuum].filter((k): k is Knob => k !== undefined);
   const originals = new Map<Knob, number>(knobs.map((k) => [k, k.get()]));
   const snapshot = () => knobs.map((k) => k.get());
   let measure: Measure | undefined;
@@ -258,13 +266,28 @@ for (const era of eras) {
           disk.set(diskLapStart); // el valor del inicio de ESTA vuelta, no el original
         }
       }
+      if (gen !== undefined) {
+        // Nucleosíntesis: palanca principal = base de sus tres generadores (factor 0,3–1).
+        const g = bisect(
+          gen,
+          GEN_RANGE[0],
+          GEN_RANGE[1],
+          logged('gen base', () => run(era).minutes ?? Number.NaN, gen, ' min'),
+          target,
+          { tolerance: DURATION_TOLERANCE, maxSteps: GEN_STEPS, log: true },
+        );
+        if (g.converged) scaleNeeded = false;
+        else notes.push('gen base: sin converger, se suma scale:nucleosynthesis [0,1–100]');
+      }
       if (scaleNeeded) {
-        // Rango absoluto [0,01, 100] (el spec): un rango relativo al factor de ahora se va
-        // achicando vuelta tras vuelta cuando la duración no depende de este factor.
+        // Rango absoluto (el spec): un rango relativo al factor de ahora se va achicando vuelta
+        // tras vuelta cuando la duración no depende de este factor. Nucleosíntesis no baja de 0,1
+        // (costos 100× menores vuelven las mejoras irrelevantes) y conserva el mejor `gen`.
+        const [sLo, sHi] = era === 'nucleosynthesis' ? NUCLEO_SCALE_RANGE : ([0.01, 100] as const);
         const s = bisect(
           scale,
-          0.01,
-          100,
+          sLo,
+          sHi,
           logged('escala', () => run(era).minutes ?? Number.NaN, scale, ' min'),
           target,
           { tolerance: DURATION_TOLERANCE, maxSteps: DURATION_STEPS, log: true },
@@ -359,7 +382,7 @@ for (const era of eras) {
   targets.forEach((c, i) => {
     c.cost.amount = costs[i].value;
   });
-  for (const k of [disk, rocky, vacuum]) if (k !== undefined) k.set(roundSig(k.get()));
+  for (const k of [gen, disk, rocky, vacuum]) if (k !== undefined) k.set(roundSig(k.get()));
   tap.set(roundDown(tap.get()));
   let final = run(era, true);
   for (let i = 0; i < 4 && !tapOk(final) && final.mid !== null; i++) {
@@ -391,10 +414,23 @@ for (const era of eras) {
     earthFraction: final.earthFraction,
     converged,
     notes,
-    knobs: [tap, disk, rocky, vacuum]
+    knobs: [tap, gen, disk, rocky, vacuum]
       .filter((k): k is Knob => k !== undefined)
       .filter((k) => k === tap || k.get() !== originals.get(k))
-      .map((k) => ({ name: k.name, original: originals.get(k)!, value: k.get() })),
+      .map((k) => ({
+        name: k === gen ? `gen base: ${era}` : k.name,
+        original: originals.get(k)!,
+        value: k.get(),
+        // El factor multiplica `cost.base` (no `growth`) de los generadores de la era.
+        literal:
+          k === gen
+            ? `factor sobre cost.base; bases resultantes ${JSON.stringify(
+                Object.fromEntries(
+                  Object.entries(generatorBases(era)).map(([id, b]) => [id, roundSig(b, 4)]),
+                ),
+              )}`
+            : undefined,
+      })),
     costs: [
       ...(scale.get() === 1
         ? []
@@ -413,6 +449,8 @@ console.table(
     'medido (min)': fixed(r.minutes, 1),
     'toque mid': fixed(r.tapMid, 3),
     'toque end': fixed(r.tapEnd, 3),
+    'gen base (factor)': r.knobs.find((k) => k.name.startsWith('gen base'))?.value ?? '',
+    'escala mejoras': r.costs.find((c) => c.label === 'factor scale:nucleosynthesis')?.value ?? '',
     'primera mejora (s)': r.era === 'quantum' ? fixed(r.firstUpgradeAt, 0) : '',
     'Tierra (h)': r.era === 'planet' ? fixed(r.earthHours, 2) : '',
     'Tierra (% ventana)':
@@ -423,7 +461,10 @@ console.table(
 console.log('\nPerillas y costos (original -> nuevo; pasar a mano a src/engine/content):');
 for (const r of results) {
   console.log(`- ${r.era}`);
-  for (const k of r.knobs) console.log(`    ${k.name}: ${k.original} -> ${k.value}`);
+  for (const k of r.knobs)
+    console.log(
+      `    ${k.name}: ${k.original} -> ${k.value}${k.literal === undefined ? '' : ` (${k.literal})`}`,
+    );
   for (const c of r.costs) console.log(`    ${c.label}: ${c.original} -> ${c.value}`);
   for (const n of r.notes) console.log(`    ! ${n}`);
 }

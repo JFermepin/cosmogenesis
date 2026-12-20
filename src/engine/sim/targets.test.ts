@@ -227,7 +227,7 @@ describe('checkTargets', () => {
       },
     ]);
     expect(failures).toHaveLength(2);
-    expect(failures).toContain('base: first real crunch at 3.00 h (target 0.75–1.25)');
+    expect(failures).toContain('base: first real crunch at 3.00 h (target 1–1.5)');
   });
 
   it('flags profiles that never reach the end or drift too far from the base', () => {
@@ -283,7 +283,7 @@ describe('checkTargets', () => {
 
   it('accepts values exactly on the target edges', () => {
     const base = fakeReport({
-      universes: [{ ...fakeReport().universes[0], endedAt: 0.75 * 3600 }],
+      universes: [{ ...fakeReport().universes[0], endedAt: 1.0 * 3600 }],
     });
     expect(
       checkTargets([

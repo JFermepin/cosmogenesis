@@ -1,4 +1,11 @@
-import { ERAS, PERMANENT_UPGRADES, PROJECTS, UPGRADES, UPGRADE_IDS } from '../src/engine/content';
+import {
+  ERAS,
+  GENERATORS,
+  PERMANENT_UPGRADES,
+  PROJECTS,
+  UPGRADES,
+  UPGRADE_IDS,
+} from '../src/engine/content';
 import {
   bisect,
   roundDown,
@@ -9,6 +16,7 @@ import {
   tapKnob,
   diskKnob,
   rockyPlanetKnob,
+  generatorBaseKnob,
 } from './tune-knobs';
 import type { Knob } from './tune-knobs';
 
@@ -208,5 +216,37 @@ describe('costos de Tierra viva y vacuumResonance', () => {
     expect(amountOf('vacuumResonance')).toBe(before / 2);
     knob.set(before);
     expect(amountOf('vacuumResonance')).toBe(before);
+  });
+});
+
+describe('generatorBaseKnob', () => {
+  const NUCLEO = ['protonCapture', 'heliumSynthesis', 'recombination'] as const;
+  const baseOf = (id: (typeof NUCLEO)[number]) => Number(GENERATORS[id].cost.base);
+
+  it('el factor 0,5 reduce a la mitad la base de los tres generadores de nucleosíntesis', () => {
+    const originals = NUCLEO.map(baseOf);
+    const knob = track(generatorBaseKnob('nucleosynthesis'));
+    knob.set(0.5);
+    NUCLEO.forEach((id, i) => expect(baseOf(id)).toBeCloseTo(originals[i] * 0.5, 9));
+  });
+
+  it('set(1) restaura exacto y no acumula', () => {
+    const originals = NUCLEO.map(baseOf);
+    const knob = track(generatorBaseKnob('nucleosynthesis'));
+    knob.set(0.5);
+    knob.set(0.5);
+    knob.set(0.3);
+    knob.set(1);
+    NUCLEO.forEach((id, i) => expect(baseOf(id)).toBe(originals[i]));
+    expect(knob.get()).toBe(1);
+  });
+
+  it('no toca el crecimiento ni los generadores de otras eras', () => {
+    const growths = NUCLEO.map((id) => GENERATORS[id].cost.growth);
+    const other = GENERATORS.fluctuation.cost.base;
+    const knob = track(generatorBaseKnob('nucleosynthesis'));
+    knob.set(0.4);
+    NUCLEO.forEach((id, i) => expect(GENERATORS[id].cost.growth).toBe(growths[i]));
+    expect(GENERATORS.fluctuation.cost.base).toBe(other);
   });
 });
