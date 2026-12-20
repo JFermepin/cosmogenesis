@@ -38,6 +38,7 @@ function fakeReport(patch: Partial<SimReport> = {}): SimReport {
     stalled: false,
     stalledAt: null,
     samples: [],
+    upgradeFirstAt: {},
     ...patch,
   };
 }

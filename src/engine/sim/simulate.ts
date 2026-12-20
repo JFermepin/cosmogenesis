@@ -12,6 +12,7 @@ import {
   type MilestoneId,
   type ProjectId,
   type TieredUpgradeId,
+  type UpgradeId,
 } from '../content';
 import { simulateOffline } from '../offline';
 import { igniteBigBang, isEraLocked, nextEra } from '../actions';
@@ -24,6 +25,7 @@ import {
   playStep,
   prestigeLeftToBuy,
   spendPrestige,
+  tapShareNow,
   type CatchPolicy,
   type ConstantProfile,
 } from './policy';
@@ -76,6 +78,16 @@ export interface SimOptions {
    * la frecuencia de fenómenos al tope). Sin esto, todo en 0 y nada cambia.
    */
   tieredLevels?: Partial<Record<TieredUpgradeId, number>>;
+  /**
+   * Registra en `SimReport.tapShare` cuánto pesa el toque en cada paso de juego activo (insumo
+   * de las métricas de ritmo). Apagado por defecto; no cambia ningún otro campo del reporte.
+   */
+  trackTapShare?: boolean;
+  /**
+   * Corta la simulación en el paso en que esta era se abre por primera vez (lo usa el afinador).
+   * Si ya está abierta al empezar (la cuántica), no corta.
+   */
+  stopAtEra?: EraId;
 }
 
 /** Tiempos en segundos desde el inicio de la simulación. */
@@ -128,6 +140,10 @@ export interface SimReport {
   samples: SimSample[];
   /** Compras de generadores en orden; solo con `SimOptions.trackPurchases`. */
   purchases?: PurchaseRecord[];
+  /** Peso del toque por paso de juego activo; solo con `SimOptions.trackTapShare`. */
+  tapShare?: { t: number; universe: number; era: EraId; share: number }[];
+  /** Cuándo se compró por primera vez cada mejora (siempre registrado; solo juego activo). */
+  upgradeFirstAt: Partial<Record<UpgradeId, number>>;
 }
 
 /** Segundos que faltan para pagar la era siguiente, o el proyecto final, a la tasa de ahora. */
@@ -311,6 +327,10 @@ export function simulate(options: SimOptions = {}): SimReport {
   // Si el universo actual empezó con compras de prestige, o con hitos nuevos durante él.
   let changedSinceStart = false;
   const purchases: PurchaseRecord[] | undefined = options.trackPurchases ? [] : undefined;
+  const tapShare: NonNullable<SimReport['tapShare']> | undefined = options.trackTapShare
+    ? []
+    : undefined;
+  const upgradeFirstAt: Partial<Record<UpgradeId, number>> = {};
 
   const sample = () =>
     samples.push({
@@ -335,10 +355,18 @@ export function simulate(options: SimOptions = {}): SimReport {
       }
     }
     noteNovelties();
+    for (const id of s.upgrades) {
+      if (!prev.upgrades.includes(id)) upgradeFirstAt[id] ??= t;
+    }
+    if (tapShare) {
+      const now = tapShareNow(s);
+      if (now !== null) tapShare.push({ t, universe: universes.length - 1, ...now });
+    }
     const events = progressEvents(prev, s);
     for (const era of events.eras) current.eraReachedAt[era] ??= t;
     for (const id of events.milestones) milestoneAt[id] ??= t;
     if (events.milestones.length > 0) changedSinceStart = true;
+    if (options.stopAtEra !== undefined && events.eras.includes(options.stopAtEra)) break;
     if (s.projects.includes(FINAL_PROJECT)) {
       finalAt = t;
       finalActiveSeconds = active;
@@ -425,5 +453,7 @@ export function simulate(options: SimOptions = {}): SimReport {
     stalledAt,
     samples,
     ...(purchases ? { purchases } : {}),
+    ...(tapShare ? { tapShare } : {}),
+    upgradeFirstAt,
   };
 }

@@ -14,6 +14,7 @@ import { tapGains } from '../formulas';
 import { constantLevels } from '../state';
 import { eraResources, makeState } from '../testing';
 import {
+  SIM_TAP_HEAT,
   TAPS_PER_SECOND,
   buyEverything,
   catchesEveryPhenomenon,
@@ -23,6 +24,7 @@ import {
   prestigeLeftToBuy,
   spendPrestige,
   tapIsWorthIt,
+  tapShareNow,
 } from './policy';
 
 describe('buyEverything', () => {
@@ -70,6 +72,15 @@ describe('playStep', () => {
     const next = playStep(s, 1);
     const [gain] = tapGains(s);
     expect(next.resources.energy.eq(gain.amount.mul(TAPS_PER_SECOND))).toBe(true);
+  });
+
+  it('taps with full heat', () => {
+    const s = makeState({ upgrades: ['glowingVacuum'] });
+    expect(SIM_TAP_HEAT).toBe(1);
+    const full = tapGains(s, SIM_TAP_HEAT)[0].amount;
+    expect(full.gt(tapGains(s, 0)[0].amount)).toBe(true);
+    const next = playStep(s, 1);
+    expect(next.resources.energy.eq(full.mul(TAPS_PER_SECOND))).toBe(true);
   });
 
   it('rejects a dt that does not give a whole number of taps', () => {
@@ -264,5 +275,16 @@ describe('playStep and phenomena', () => {
     for (let i = 0; i < 400; i++) s = playStep(s, 1, catchesEveryPhenomenon);
     expect(s.prestige.phenomenaCaught.quantum).toBe(s.stats.phenomenaSeen);
     expect(s.stats.phenomenaSeen).toBeGreaterThan(2);
+  });
+});
+
+describe('tapShareNow', () => {
+  it('is 1 with no production and falls as generators grow', () => {
+    const none = tapShareNow(makeState());
+    expect(none).toEqual({ era: 'quantum', share: 1 });
+    const some = tapShareNow(makeState({ generators: { fluctuation: 20 } }));
+    const lots = tapShareNow(makeState({ generators: { fluctuation: 1e6 } }));
+    expect(some!.share).toBeLessThan(1);
+    expect(lots!.share).toBeLessThan(some!.share);
   });
 });

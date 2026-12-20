@@ -12,7 +12,7 @@ import { igniteBigBang } from '../actions';
 import { resourceRatePerSecond, tapGains } from '../formulas';
 import { frontierEra } from '../phenomena';
 import { createInitialState, type GameState } from '../state';
-import { TAPS_PER_SECOND, playStep, tapIsWorthIt } from './policy';
+import { SIM_TAP_HEAT, TAPS_PER_SECOND, playStep, tapIsWorthIt } from './policy';
 
 /**
  * Arco del primer universo (frente 1): cuándo se compra cada paso de la escalera, cuánto pesa el
@@ -74,7 +74,7 @@ export function simulateArc(maxSeconds: number, dt = 1): ArcReport {
     const resource = era === null ? undefined : TAP_RESOURCE_BY_ERA[era];
     const tapped =
       resource !== undefined && tapIsWorthIt(prev)
-        ? (tapGains(prev)
+        ? (tapGains(prev, SIM_TAP_HEAT)
             .find((g) => g.era === era)
             ?.amount.toNumber() ?? 0) *
           TAPS_PER_SECOND *

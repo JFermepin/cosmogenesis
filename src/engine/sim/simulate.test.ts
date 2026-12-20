@@ -379,3 +379,39 @@ describe('simulate with sessions', () => {
     expect(DEFAULT_DT).toBe(5);
   });
 });
+
+describe('simulate tracking options', () => {
+  it('records tap share samples only when asked', () => {
+    const off = simulate({ dt: 10, maxHours: 0.1 });
+    expect(off.tapShare).toBeUndefined();
+    const on = simulate({ dt: 10, maxHours: 0.1, trackTapShare: true });
+    expect(on.tapShare).toBeDefined();
+    expect(on.tapShare!.length).toBeGreaterThan(0);
+    expect(on.tapShare![0]).toEqual(
+      expect.objectContaining({ t: 10, universe: 0, era: 'quantum' }),
+    );
+    for (const sample of on.tapShare!) {
+      expect(sample.share).toBeGreaterThanOrEqual(0);
+      expect(sample.share).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('stops when stopAtEra opens', () => {
+    const full = simulate({ dt: 10, maxHours: 0.5 });
+    const stopped = simulate({ dt: 10, maxHours: 0.5, stopAtEra: 'nucleosynthesis' });
+    const at = stopped.universes[0].eraReachedAt.nucleosynthesis;
+    expect(at).toBeDefined();
+    expect(at).toBe(stopped.totalSeconds);
+    expect(stopped.totalSeconds).toBeLessThan(full.totalSeconds);
+  });
+
+  it('records the first purchase time of each upgrade', () => {
+    const report = simulate({ dt: 10, maxHours: 0.1 });
+    const ids = Object.keys(report.upgradeFirstAt);
+    expect(ids.length).toBeGreaterThan(0);
+    for (const t of Object.values(report.upgradeFirstAt) as number[]) {
+      expect(t).toBeGreaterThan(0);
+      expect(t).toBeLessThanOrEqual(report.totalSeconds);
+    }
+  });
+});

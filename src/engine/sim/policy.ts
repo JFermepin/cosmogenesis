@@ -7,6 +7,7 @@ import {
   PROJECT_IDS,
   UPGRADE_IDS,
   type ConstantId,
+  type EraId,
 } from '../content';
 import { buyEra, buyGenerator, buyProject, buyUpgrade, igniteBigBang, tap } from '../actions';
 import { AUTOBUY_ORDER, autobuyStep } from '../autobuy';
@@ -38,6 +39,8 @@ export const TAPS_PER_SECOND = 5;
  * que esa era produce por segundo de su recurso de toque.
  */
 export const TAP_WORTH_FRACTION = 0.1;
+/** Calor con el que toca el jugador simulado: siempre al máximo (toca sin parar). */
+export const SIM_TAP_HEAT = 1;
 
 /**
  * Si al jugador simulado le conviene tocar: `TAPS_PER_SECOND` toques en la era de frente valen
@@ -45,10 +48,24 @@ export const TAP_WORTH_FRACTION = 0.1;
  */
 export function tapIsWorthIt(state: GameState): boolean {
   const era = frontierEra(state);
-  const gain = tapGains(state).find((g) => g.era === era);
+  const gain = tapGains(state, SIM_TAP_HEAT).find((g) => g.era === era);
   if (gain === undefined) return false;
   const rate = resourceRatePerSecond(state, gain.resource);
   return gain.amount.mul(TAPS_PER_SECOND).gte(rate.mul(TAP_WORTH_FRACTION));
+}
+
+/**
+ * Cuánto pesa el toque ahora en la era de frente: toque / (toque + producción por segundo de su
+ * recurso de toque), con `TAPS_PER_SECOND` toques a calor `SIM_TAP_HEAT`. `null` si la era no
+ * tiene recurso de toque. Sin nada de los dos, 0.
+ */
+export function tapShareNow(state: GameState): { era: EraId; share: number } | null {
+  const era = frontierEra(state);
+  const gain = tapGains(state, SIM_TAP_HEAT).find((g) => g.era === era);
+  if (era === null || gain === undefined) return null;
+  const tapped = gain.amount.mul(TAPS_PER_SECOND);
+  const total = tapped.add(resourceRatePerSecond(state, gain.resource));
+  return { era, share: total.gt(0) ? tapped.div(total).toNumber() : 0 };
 }
 
 /** Política de caza: si el jugador simulado atrapa este fenómeno visible en este paso. */
@@ -105,7 +122,7 @@ export function playStep(
   let s = state;
   // El jugador simulado detona el Big Bang en cuanto empieza el universo.
   if (!s.bigBangDone) s = igniteBigBang(s);
-  if (tapIsWorthIt(s)) for (let i = 0; i < taps; i++) s = tap(s);
+  if (tapIsWorthIt(s)) for (let i = 0; i < taps; i++) s = tap(s, SIM_TAP_HEAT);
   // Ojo: `buyEverything` ya compra todo lo que alcanza antes de `autobuyStep`, así que en el
   // simulador la autocompra es casi un no-op. El paso 4 de la escalera mide cuándo se paga la
   // mejora, no su efecto (el efecto real es para el jugador de carne y hueso, que no compra a
