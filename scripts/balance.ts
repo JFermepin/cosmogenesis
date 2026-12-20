@@ -10,16 +10,22 @@ import {
   minTapShare,
   simulateArc,
 } from '../src/engine/sim/arc';
-import { TIERED_UPGRADES } from '../src/engine/content';
+import { ERA_IDS, TIERED_UPGRADES } from '../src/engine/content';
 import { catchesEveryPhenomenon } from '../src/engine/sim/policy';
 import { DEFAULT_DT, simulate } from '../src/engine/sim/simulate';
 import {
   ALL_BALANCE_PROFILES,
+  ERA_MINUTES_TARGET,
+  BALANCE_TARGETS,
   SESSION_PATTERN,
+  autobuyFraction,
+  checkAttentive,
   checkSessionTargets,
   checkTargets,
+  eraMinutes,
   erasFirstReachedAt,
   summarize,
+  tapShareProfile,
   type BalanceResult,
 } from '../src/engine/sim/targets';
 import { checkPulse, pulseMetrics, purchaseTimes } from '../src/engine/sim/pulse';
@@ -40,6 +46,8 @@ const results: BalanceResult[] = ALL_BALANCE_PROFILES.map(({ name, profile }) =>
     dt: DEFAULT_DT,
     maxHours: MAX_HOURS,
     sampleEverySeconds: SAMPLE_EVERY_SECONDS,
+    // El peso del toque solo se mide en el perfil base.
+    trackTapShare: name === 'base',
   }),
 }));
 
@@ -51,10 +59,7 @@ console.table(
       profile: name,
       'era 2 (min)': fixed(s.era2Minutes, 1),
       '1st crunch avail. (h)': fixed(s.firstCrunchHours, 2),
-      '1st crunch real (h)': fixed(
-        report.universes[0]?.endedAt == null ? null : report.universes[0].endedAt / 3600,
-        2,
-      ),
+      '1st crunch real (h)': fixed(s.firstRealCrunchHours, 2),
       crunches: s.crunches,
       'Earth (h)': fixed(s.earthHours, 2),
       'end (h)': fixed(s.finalHours, 2),
@@ -73,6 +78,47 @@ if (results[0] !== undefined) {
         fixed(at / 3600, 2),
       ]),
     ),
+  );
+}
+
+if (results[0] !== undefined) {
+  const base = results[0].report;
+  const minutes = eraMinutes(base);
+  const tap = tapShareProfile(base);
+  console.log('Era duration vs target (min), base profile');
+  console.table(
+    Object.fromEntries(
+      ERA_IDS.map((era) => [
+        era,
+        {
+          minutes: fixed(minutes[era] ?? null, 1),
+          target: ERA_MINUTES_TARGET[era],
+          'vs target':
+            minutes[era] === undefined ? '—' : fixed(minutes[era]! / ERA_MINUTES_TARGET[era], 2),
+        },
+      ]),
+    ),
+  );
+  console.log('Tap weight (share of the era income), base profile');
+  console.table(
+    Object.fromEntries(
+      ERA_IDS.map((era) => [
+        era,
+        {
+          'mid-era': fixed(tap[era]?.mid ?? null, 2),
+          'leaving the era': fixed(tap[era]?.end ?? null, 2),
+        },
+      ]),
+    ),
+  );
+  console.log('Autobuy: fraction of the era elapsed before buying it, base profile');
+  console.table(
+    Object.fromEntries(
+      ERA_IDS.map((era) => [era, { fraction: fixed(autobuyFraction(base, era), 2) }]),
+    ),
+  );
+  console.log(
+    `First real crunch (base): ${fixed(summarize(base).firstRealCrunchHours, 2)} h (target ${BALANCE_TARGETS.firstRealCrunchHours.join('–')}).`,
   );
 }
 
@@ -96,6 +142,7 @@ console.table(
     return {
       profile: name,
       crunches: s.crunches,
+      'real days (informative)': fixed(report.totalSeconds / 86400, 1),
       'end, active (h)': fixed(s.finalActiveHours, 2),
       'end, total (h)': fixed(s.finalHours, 2),
       'vs base': fixed(
@@ -178,15 +225,14 @@ const catchAllVariants = [
     },
   },
 ].map(({ policy, options }) => {
-  const s = summarize(
-    simulate({
-      dt: DEFAULT_DT,
-      maxHours: MAX_HOURS,
-      sampleEverySeconds: SAMPLE_EVERY_SECONDS,
-      ...options,
-    }),
-  );
-  return { policy, firstCrunchHours: s.firstCrunchHours, finalHours: s.finalHours };
+  const report = simulate({
+    dt: DEFAULT_DT,
+    maxHours: MAX_HOURS,
+    sampleEverySeconds: SAMPLE_EVERY_SECONDS,
+    ...options,
+  });
+  const s = summarize(report);
+  return { policy, report, firstCrunchHours: s.firstCrunchHours, finalHours: s.finalHours };
 });
 console.log('Phenomenon catching (base profile, informative: the guard is 1 of 2)');
 console.table(
@@ -197,8 +243,10 @@ console.table(
   })),
 );
 
+const attentive = catchAllVariants[catchAllVariants.length - 1].report;
 const failures = [
   ...checkTargets(results),
+  ...(baseReport ? checkAttentive(baseReport, attentive) : []),
   ...checkSessionTargets(sessionResults),
   ...checkPulse(pulse),
 ];
@@ -220,7 +268,7 @@ fs.writeFileSync(
         startWindows,
         firstTapShare: Object.fromEntries(LADDER_ERAS.map((era) => [era, firstTapShare(arc, era)])),
       },
-      catchPolicies: catchAllVariants,
+      catchPolicies: catchAllVariants.map(({ report: _report, ...rest }) => rest),
     },
     null,
     2,

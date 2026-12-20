@@ -1,19 +1,48 @@
 import { archetypeFor } from '../archetypes';
-import { ARCHETYPE_IDS } from '../content';
+import { ARCHETYPE_IDS, ERA_IDS, type EraId } from '../content';
 import { constantLevels } from '../state';
+import { ladderOf } from './arc';
 import { constantsNeeded } from './policy';
 import type { SimReport } from './simulate';
 import {
   ALL_BALANCE_PROFILES,
   ARCHETYPE_PROFILES,
   BALANCE_PROFILES,
+  ERA_MINUTES_TARGET,
+  autobuyFraction,
+  checkAttentive,
   checkSessionTargets,
   checkTargets,
+  eraMinutes,
+  eraWindows,
   erasFirstReachedAt,
   inRange,
   longestNoveltyGap,
+  prestigeAccelerates,
   summarize,
+  tapShareProfile,
 } from './targets';
+
+const MIN = 60;
+/** Minutos en los que se abre cada era si todas duran justo su objetivo. */
+const ERA_OPENS_MIN = ERA_IDS.reduce<number[]>(
+  (acc, era, i) => [...acc, i === 0 ? 0 : acc[i - 1] + ERA_MINUTES_TARGET[ERA_IDS[i - 1]]],
+  [],
+);
+const ERA_OPENS: Partial<Record<EraId, number>> = Object.fromEntries(
+  ERA_IDS.map((era, i) => [era, ERA_OPENS_MIN[i] * MIN]),
+);
+const FINAL_AT = (ERA_OPENS_MIN[ERA_IDS.length - 1] + ERA_MINUTES_TARGET.livingEarth) * MIN;
+/** La autocompra de cada era con escalera, comprada al 30 % de la ventana de la era. */
+const autobuyAt30 = () =>
+  Object.fromEntries(
+    ERA_IDS.flatMap((era, i) => {
+      const ladder = ladderOf(era);
+      if (ladder.length === 0) return [];
+      const from = ERA_OPENS_MIN[i] * MIN;
+      return [[ladder[ladder.length - 1], from + 0.3 * ERA_MINUTES_TARGET[era] * MIN]];
+    }),
+  );
 
 function fakeReport(patch: Partial<SimReport> = {}): SimReport {
   return {
@@ -21,24 +50,24 @@ function fakeReport(patch: Partial<SimReport> = {}): SimReport {
     universes: [
       {
         startedAt: 0,
-        eraReachedAt: { quantum: 0, nucleosynthesis: 12 * 60 },
-        crunchAvailableAt: 1.5 * 3600,
-        endedAt: 2 * 3600,
+        eraReachedAt: ERA_OPENS,
+        crunchAvailableAt: 0.9 * 3600,
+        endedAt: 1 * 3600,
         gain: 10,
       },
     ],
     milestoneAt: { firstWorld: 4 * 3600 },
     noveltyAt: Array.from({ length: 24 }, (_, i) => i * 1200),
-    firstCrunchAvailableAt: 1.5 * 3600,
-    finalAt: 8 * 3600,
+    firstCrunchAvailableAt: 0.9 * 3600,
+    finalAt: FINAL_AT,
     crunches: 5,
-    totalSeconds: 8 * 3600,
-    activeSeconds: 8 * 3600,
-    finalActiveSeconds: 8 * 3600,
+    totalSeconds: FINAL_AT,
+    activeSeconds: FINAL_AT,
+    finalActiveSeconds: FINAL_AT,
     stalled: false,
     stalledAt: null,
     samples: [],
-    upgradeFirstAt: {},
+    upgradeFirstAt: autobuyAt30(),
     ...patch,
   };
 }
@@ -102,14 +131,15 @@ describe('inRange', () => {
 describe('summarize', () => {
   it('converts the report into minutes and hours', () => {
     expect(summarize(fakeReport())).toEqual({
-      era2Minutes: 12,
-      firstCrunchHours: 1.5,
+      era2Minutes: 4.5,
+      firstCrunchHours: 0.9,
+      firstRealCrunchHours: 1,
       crunches: 5,
       earthHours: 4,
-      finalHours: 8,
+      finalHours: FINAL_AT / 3600,
       noveltyGapMinutes: 20,
-      finalActiveHours: 8,
-      lastUniverseHours: 8,
+      finalActiveHours: FINAL_AT / 3600,
+      lastUniverseHours: FINAL_AT / 3600,
       stalledHours: null,
     });
   });
@@ -129,6 +159,13 @@ describe('summarize', () => {
     const s = summarize(fakeReport({ finalAt: null, firstCrunchAvailableAt: null }));
     expect(s.finalHours).toBeNull();
     expect(s.firstCrunchHours).toBeNull();
+    expect(
+      summarize(
+        fakeReport({
+          universes: [{ ...fakeReport().universes[0], endedAt: null }],
+        }),
+      ).firstRealCrunchHours,
+    ).toBeNull();
   });
 
   it('reports when the run stalled', () => {
@@ -180,10 +217,15 @@ describe('checkTargets', () => {
   });
 
   it('lists every target the base profile misses', () => {
+    const universe = fakeReport().universes[0];
     const failures = checkTargets([
-      { name: 'base', report: fakeReport({ crunches: 1, firstCrunchAvailableAt: 3 * 3600 }) },
+      {
+        name: 'base',
+        report: fakeReport({ crunches: 1, universes: [{ ...universe, endedAt: 3 * 3600 }] }),
+      },
     ]);
     expect(failures).toHaveLength(2);
+    expect(failures).toContain('base: first real crunch at 3.00 h (target 0.75–1.25)');
   });
 
   it('flags profiles that never reach the end or drift too far from the base', () => {
@@ -239,15 +281,13 @@ describe('checkTargets', () => {
 
   it('accepts values exactly on the target edges', () => {
     const base = fakeReport({
-      universes: [
-        { ...fakeReport().universes[0], eraReachedAt: { quantum: 0, nucleosynthesis: 10 * 60 } },
-      ],
+      universes: [{ ...fakeReport().universes[0], endedAt: 0.75 * 3600 }],
     });
     expect(
       checkTargets([
         { name: 'base', report: base },
-        { name: 'gravity-3', report: fakeReport({ finalAt: 0.6 * 8 * 3600 }) },
-        { name: 'gravity+3', report: fakeReport({ finalAt: 1.6 * 8 * 3600 }) },
+        { name: 'gravity-3', report: fakeReport({ finalAt: 0.6 * FINAL_AT }) },
+        { name: 'gravity+3', report: fakeReport({ finalAt: 1.6 * FINAL_AT }) },
       ]),
     ).toEqual([]);
   });
@@ -261,6 +301,175 @@ describe('checkTargets', () => {
       'base: stalls at 1.40 h after 5 crunches, end never reached',
       'profile ratios not checked: the base profile never reached the end',
     ]);
+  });
+});
+
+/** Un universo que abre las eras dadas (minutos desde su inicio) y arranca en `startedAt` segundos. */
+const universeOf = (startedAt: number, opens: Partial<Record<EraId, number>>) => ({
+  startedAt,
+  eraReachedAt: Object.fromEntries(
+    Object.entries(opens).map(([era, min]) => [era, startedAt + (min as number) * MIN]),
+  ),
+  crunchAvailableAt: null,
+  endedAt: null,
+  gain: null,
+});
+
+describe('eraWindows and eraMinutes', () => {
+  it('go from the first opening of an era to the first of the next, across universes', () => {
+    const report = fakeReport({
+      universes: [
+        {
+          ...universeOf(0, { quantum: 0, nucleosynthesis: 5, stellar: 14, galactic: 30 }),
+          endedAt: 3000,
+        },
+        universeOf(3000, { quantum: 0, nucleosynthesis: 3, stellar: 8, galactic: 20, solar: 60 }),
+      ],
+      finalAt: null,
+    });
+    // La galáctica se abrió en el primer universo (1800 s) y la solar en el segundo (3000 + 3600 s).
+    expect(eraWindows(report).galactic).toEqual({ from: 1800, to: 6600 });
+    expect(eraMinutes(report)).toEqual({
+      quantum: 5,
+      nucleosynthesis: 9,
+      stellar: 16,
+      galactic: 80,
+    });
+  });
+
+  it('measures the last era up to the end and leaves out eras without both ends', () => {
+    const last = ERA_IDS[ERA_IDS.length - 1];
+    const report = fakeReport({
+      universes: [universeOf(0, { planet: 10, livingEarth: 100 })],
+      finalAt: 160 * MIN,
+    });
+    expect(eraMinutes(report)).toEqual({ planet: 90, [last]: 60 });
+    expect(eraMinutes(fakeReport({ finalAt: null })).livingEarth).toBeUndefined();
+  });
+});
+
+describe('tapShareProfile', () => {
+  const sample = (t: number, era: EraId, share: number) => ({ t, universe: 0, era, share });
+
+  it('averages only the samples of the era inside its window, at mid and at the end', () => {
+    const report = fakeReport({
+      universes: [universeOf(0, { quantum: 0, nucleosynthesis: 10 })],
+      tapShare: [
+        sample(0, 'quantum', 0.9),
+        sample(290, 'quantum', 0.4),
+        sample(310, 'quantum', 0.2),
+        sample(320, 'nucleosynthesis', 0.99),
+        sample(580, 'quantum', 0.1),
+        sample(595, 'quantum', 0.05),
+        sample(700, 'quantum', 0.5),
+      ],
+    });
+    const quantum = tapShareProfile(report).quantum!;
+    expect(quantum.mid).toBeCloseTo(0.3);
+    expect(quantum.end).toBeCloseTo(0.075);
+  });
+
+  it('gives null where there are no samples', () => {
+    const report = fakeReport({ universes: [universeOf(0, { quantum: 0, nucleosynthesis: 10 })] });
+    expect(tapShareProfile(report).quantum).toEqual({ mid: null, end: null });
+  });
+});
+
+describe('autobuyFraction', () => {
+  const autobuy = (era: EraId) => ladderOf(era)[ladderOf(era).length - 1];
+
+  it('is the share of the era window that passed before the autobuy was bought', () => {
+    const report = fakeReport({
+      universes: [universeOf(0, { quantum: 0, nucleosynthesis: 10 })],
+      upgradeFirstAt: { [autobuy('quantum')]: 300 },
+    });
+    expect(autobuyFraction(report, 'quantum')).toBeCloseTo(0.5);
+  });
+
+  it('is null when the autobuy was never bought', () => {
+    const report = fakeReport({
+      universes: [universeOf(0, { quantum: 0, nucleosynthesis: 10 })],
+      upgradeFirstAt: {},
+    });
+    expect(autobuyFraction(report, 'quantum')).toBeNull();
+  });
+});
+
+describe('prestigeAccelerates', () => {
+  it('is empty when each universe gets as far, as fast, as the one before', () => {
+    const report = fakeReport({
+      universes: [
+        universeOf(0, { quantum: 0, nucleosynthesis: 5, stellar: 14 }),
+        universeOf(3000, { quantum: 0, nucleosynthesis: 4, stellar: 10 }),
+      ],
+    });
+    expect(prestigeAccelerates(report)).toEqual([]);
+  });
+
+  it('flags a universe that takes longer to reach the previous farthest era', () => {
+    const report = fakeReport({
+      universes: [
+        universeOf(0, { quantum: 0, nucleosynthesis: 5, stellar: 14 }),
+        universeOf(3000, { quantum: 0, nucleosynthesis: 6, stellar: 20 }),
+      ],
+    });
+    const lines = prestigeAccelerates(report);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('universe 2');
+    expect(lines[0]).toContain('stellar');
+  });
+});
+
+describe('checkTargets: pacing per era', () => {
+  it('flags an era outside the tolerance and names it', () => {
+    const base = fakeReport({
+      universes: [
+        {
+          ...fakeReport().universes[0],
+          eraReachedAt: { ...ERA_OPENS, nucleosynthesis: 9 * MIN, stellar: 17 * MIN },
+        },
+      ],
+    });
+    const failures = checkTargets([{ name: 'base', report: base }]);
+    expect(failures.some((f) => f.includes('quantum') && f.includes('min'))).toBe(true);
+  });
+
+  it('passes an era within the tolerance', () => {
+    const base = fakeReport({
+      universes: [
+        {
+          ...fakeReport().universes[0],
+          eraReachedAt: { ...ERA_OPENS, nucleosynthesis: 4.5 * MIN * 1.1 },
+        },
+      ],
+    });
+    expect(checkTargets([{ name: 'base', report: base }]).join('\n')).not.toContain('quantum');
+  });
+
+  it('flags the tap weighing too much and the autobuy arriving too late', () => {
+    const base = fakeReport({
+      tapShare: [
+        { t: 135, universe: 0, era: 'quantum', share: 0.6 },
+        { t: 265, universe: 0, era: 'quantum', share: 0.4 },
+      ],
+      upgradeFirstAt: { ...autobuyAt30(), [ladderOf('quantum').slice(-1)[0]]: 0.9 * 4.5 * MIN },
+    });
+    const failures = checkTargets([{ name: 'base', report: base }]);
+    expect(failures.some((f) => f.includes('quantum') && f.includes('tap'))).toBe(true);
+    expect(failures.some((f) => f.includes('quantum') && f.includes('autobuy'))).toBe(true);
+  });
+});
+
+describe('checkAttentive', () => {
+  it('passes when the attentive player ends at 0.75 of the base time or more', () => {
+    const base = fakeReport();
+    expect(checkAttentive(base, fakeReport({ finalAt: 0.8 * FINAL_AT }))).toEqual([]);
+  });
+
+  it('flags an attentive player that ends too fast, or never', () => {
+    const base = fakeReport();
+    expect(checkAttentive(base, fakeReport({ finalAt: 0.5 * FINAL_AT }))).toHaveLength(1);
+    expect(checkAttentive(base, fakeReport({ finalAt: null }))).toHaveLength(1);
   });
 });
 

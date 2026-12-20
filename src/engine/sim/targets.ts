@@ -3,9 +3,11 @@ import {
   CONSTANT_IDS,
   CONSTANT_LEVELS,
   ERA_IDS,
+  UPGRADES,
   type ArchetypeId,
   type EraId,
 } from '../content';
+import { ladderOf } from './arc';
 import type { ConstantProfile } from './policy';
 import type { SimReport } from './simulate';
 
@@ -62,10 +64,23 @@ export const ALL_BALANCE_PROFILES: readonly BalanceProfile[] = [
 /** Perfil de sesiones del reporte: 1 h activa + 8 h con la app cerrada, repetido. */
 export const SESSION_PATTERN = { activeSeconds: 3600, offlineSeconds: 8 * 3600 } as const;
 
-/** Objetivos del balance (los verifica `npm run balance`): fase 3 y frente 5. */
+/** Duración objetivo de cada era, en minutos (frente 3: la curva de ritmo aprobada). */
+export const ERA_MINUTES_TARGET: Readonly<Record<EraId, number>> = {
+  quantum: 4.5,
+  nucleosynthesis: 8,
+  stellar: 15,
+  galactic: 40,
+  solar: 55,
+  planet: 100,
+  livingEarth: 120,
+};
+/** Tolerancia relativa sobre `ERA_MINUTES_TARGET`. */
+export const ERA_TOLERANCE = 0.15;
+
+/** Objetivos del balance (los verifica `npm run balance`): fase 3, frente 5 y frente 3. */
 export const BALANCE_TARGETS = {
-  era2Minutes: [10, 15],
-  firstCrunchHours: [1, 2],
+  /** Primer Big Crunch real del jugador simulado (no la disponibilidad). */
+  firstRealCrunchHours: [0.75, 1.25],
   crunches: [5, 8],
   /** La Tierra (`rockyPlanet`). */
   earthHours: [3.5, 6],
@@ -73,13 +88,23 @@ export const BALANCE_TARGETS = {
   finalHours: [5, 8],
   /** Mayor tramo sin nada nuevo. */
   noveltyGapMinutes: [0, 30],
+  /** Peso del toque a mitad de la era y al salir de ella. */
+  tapShareMid: [0, 0.25],
+  tapShareEnd: [0, 0.1],
+  /** Fracción de la era que pasa antes de comprar la autocompra. */
+  autobuyEraFraction: [0, 0.7],
+  /** Final del jugador muy atento / final del base. */
+  attentiveFinalRatio: [0.75, 1],
   /** Tiempo al final de cada perfil / tiempo del perfil base. */
   profileFinalRatio: [0.6, 1.6],
 } as const satisfies Record<string, readonly [number, number]>;
 
 export interface SimSummary {
   era2Minutes: number | null;
+  /** Cuándo estuvo disponible el primer crunch (informativo). */
   firstCrunchHours: number | null;
+  /** Cuándo cruncheó de verdad el jugador simulado en el primer universo (null si nunca). */
+  firstRealCrunchHours: number | null;
   crunches: number;
   /** Cuándo se completó La Tierra por primera vez. */
   earthHours: number | null;
@@ -114,14 +139,112 @@ export function erasFirstReachedAt(report: SimReport): Partial<Record<EraId, num
   return first;
 }
 
+type Window = { from: number; to: number };
+
+/**
+ * Ventana de cada era: de su primera apertura a la primera de la siguiente (la última, hasta el
+ * final). Solo las eras con las dos puntas.
+ */
+export function eraWindows(report: SimReport): Partial<Record<EraId, Window>> {
+  const opened = erasFirstReachedAt(report);
+  const windows: Partial<Record<EraId, Window>> = {};
+  ERA_IDS.forEach((era, i) => {
+    const from = opened[era];
+    const to = i === ERA_IDS.length - 1 ? report.finalAt : opened[ERA_IDS[i + 1]];
+    if (from !== undefined && to !== undefined && to !== null && to > from) {
+      windows[era] = { from, to };
+    }
+  });
+  return windows;
+}
+
+/** Duración de cada era, en minutos. */
+export function eraMinutes(report: SimReport): Partial<Record<EraId, number>> {
+  const minutes: Partial<Record<EraId, number>> = {};
+  for (const [era, w] of Object.entries(eraWindows(report)) as [EraId, Window][]) {
+    minutes[era] = (w.to - w.from) / 60;
+  }
+  return minutes;
+}
+
+const average = (values: number[]) =>
+  values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
+
+/**
+ * Peso del toque por era: promedio de las muestras de la era dentro de su ventana, a mitad
+ * (progreso 0,45–0,55) y al salir (0,9–1). Necesita `trackTapShare`; sin muestras da null.
+ */
+export function tapShareProfile(
+  report: SimReport,
+): Partial<Record<EraId, { mid: number | null; end: number | null }>> {
+  const profile: Partial<Record<EraId, { mid: number | null; end: number | null }>> = {};
+  for (const [era, w] of Object.entries(eraWindows(report)) as [EraId, Window][]) {
+    const mid: number[] = [];
+    const end: number[] = [];
+    for (const sample of report.tapShare ?? []) {
+      if (sample.era !== era || sample.t < w.from || sample.t > w.to) continue;
+      const progress = (sample.t - w.from) / (w.to - w.from);
+      if (progress >= 0.45 && progress <= 0.55) mid.push(sample.share);
+      if (progress >= 0.9) end.push(sample.share);
+    }
+    profile[era] = { mid: average(mid), end: average(end) };
+  }
+  return profile;
+}
+
+/** La autocompra de una era: el último peldaño de su escalera (undefined si la era no tiene). */
+function autobuyOf(era: EraId) {
+  const ladder = ladderOf(era);
+  const last = ladder[ladder.length - 1];
+  return last !== undefined && UPGRADES[last].effect.type === 'autobuy' ? last : undefined;
+}
+
+/**
+ * Qué parte de la ventana de la era pasó antes de la primera compra de su autocompra; null si no
+ * hay ventana, la era no tiene autocompra o nunca se compró.
+ */
+export function autobuyFraction(report: SimReport, era: EraId): number | null {
+  const window = eraWindows(report)[era];
+  const id = autobuyOf(era);
+  const boughtAt = id === undefined ? undefined : report.upgradeFirstAt[id];
+  if (window === undefined || boughtAt === undefined) return null;
+  return (boughtAt - window.from) / (window.to - window.from);
+}
+
+/**
+ * Cada universo (desde el segundo) tiene que llegar a la era más lejana del anterior en menos
+ * tiempo que el anterior. Una línea por cada uno que no lo hace; vacío = cumple.
+ */
+export function prestigeAccelerates(report: SimReport): string[] {
+  const lines: string[] = [];
+  for (let i = 1; i < report.universes.length; i++) {
+    const prev = report.universes[i - 1];
+    const cur = report.universes[i];
+    const farthest = [...ERA_IDS].reverse().find((era) => prev.eraReachedAt[era] !== undefined);
+    if (farthest === undefined) continue;
+    const reachedPrev = prev.eraReachedAt[farthest]! - prev.startedAt;
+    const reachedCur = cur.eraReachedAt[farthest];
+    if (reachedCur === undefined) continue;
+    const took = reachedCur - cur.startedAt;
+    if (took > reachedPrev) {
+      lines.push(
+        `universe ${i + 1} takes ${(took / 60).toFixed(1)} min to reach ${farthest}, universe ${i} took ${(reachedPrev / 60).toFixed(1)} min`,
+      );
+    }
+  }
+  return lines;
+}
+
 export function summarize(report: SimReport): SimSummary {
   const last = report.universes[report.universes.length - 1];
   const earthAt = report.milestoneAt.firstWorld;
   const era2 = report.universes[0]?.eraReachedAt[ERA_IDS[1]];
+  const firstEnd = report.universes[0]?.endedAt ?? null;
   return {
     era2Minutes: era2 === undefined ? null : era2 / 60,
     firstCrunchHours:
       report.firstCrunchAvailableAt === null ? null : report.firstCrunchAvailableAt / 3600,
+    firstRealCrunchHours: firstEnd === null ? null : firstEnd / 3600,
     crunches: report.crunches,
     earthHours: earthAt === undefined ? null : earthAt / 3600,
     finalHours: report.finalAt === null ? null : report.finalAt / 3600,
@@ -148,6 +271,57 @@ export function finalMissReason(report: SimReport): string {
   return `end not reached in ${(report.totalSeconds / 3600).toFixed(2)} h`;
 }
 
+/** Duración por era, peso del toque, autocompra y aceleración del prestigio del perfil base. */
+function checkPacing(report: SimReport): string[] {
+  const t = BALANCE_TARGETS;
+  const failures: string[] = [];
+  const minutes = eraMinutes(report);
+  const tap = tapShareProfile(report);
+  for (const era of ERA_IDS) {
+    const target = ERA_MINUTES_TARGET[era];
+    const min = minutes[era];
+    if (min !== undefined && Math.abs(min - target) > target * ERA_TOLERANCE) {
+      failures.push(
+        `base: era ${era} lasts ${min.toFixed(1)} min (target ${target} ±${ERA_TOLERANCE * 100} %)`,
+      );
+    }
+    const share = tap[era];
+    if (share?.mid != null && !inRange(share.mid, t.tapShareMid)) {
+      failures.push(
+        `base: era ${era} tap weight at mid-era ${share.mid.toFixed(2)} (target at most ${t.tapShareMid[1]})`,
+      );
+    }
+    if (share?.end != null && !inRange(share.end, t.tapShareEnd)) {
+      failures.push(
+        `base: era ${era} tap weight leaving the era ${share.end.toFixed(2)} (target at most ${t.tapShareEnd[1]})`,
+      );
+    }
+    if (minutes[era] !== undefined && autobuyOf(era) !== undefined) {
+      const fraction = autobuyFraction(report, era);
+      if (fraction === null) {
+        failures.push(`base: era ${era} never buys its autobuy`);
+      } else if (!inRange(fraction, t.autobuyEraFraction)) {
+        failures.push(
+          `base: era ${era} autobuy at ${(fraction * 100).toFixed(0)} % of the era (target at most ${t.autobuyEraFraction[1] * 100} %)`,
+        );
+      }
+    }
+  }
+  for (const line of prestigeAccelerates(report)) failures.push(`base: ${line}`);
+  return failures;
+}
+
+/** El jugador muy atento (caza todo + frecuencia máxima) no puede acortar el final por debajo del 0,75. */
+export function checkAttentive(base: SimReport, attentive: SimReport): string[] {
+  if (base.finalAt === null) return [];
+  if (attentive.finalAt === null) return [`attentive: ${finalMissReason(attentive)}`];
+  const ratio = attentive.finalAt / base.finalAt;
+  const range = BALANCE_TARGETS.attentiveFinalRatio;
+  return inRange(ratio, range)
+    ? []
+    : [`attentive: end at ${ratio.toFixed(2)}× base (target ${range.join('–')})`];
+}
+
 /** Lista legible de los objetivos que no se cumplen (vacía si todo está bien). */
 export function checkTargets(results: readonly BalanceResult[]): string[] {
   const base = results.find((r) => r.name === 'base');
@@ -155,12 +329,9 @@ export function checkTargets(results: readonly BalanceResult[]): string[] {
   const b = summarize(base.report);
   const t = BALANCE_TARGETS;
   const failures: string[] = [];
-  if (!inRange(b.era2Minutes, t.era2Minutes)) {
-    failures.push(`base: era 2 at ${show(b.era2Minutes)} min (target ${t.era2Minutes.join('–')})`);
-  }
-  if (!inRange(b.firstCrunchHours, t.firstCrunchHours)) {
+  if (!inRange(b.firstRealCrunchHours, t.firstRealCrunchHours)) {
     failures.push(
-      `base: first crunch at ${show(b.firstCrunchHours)} h (target ${t.firstCrunchHours.join('–')})`,
+      `base: first real crunch at ${show(b.firstRealCrunchHours)} h (target ${t.firstRealCrunchHours.join('–')})`,
     );
   }
   if (!inRange(b.crunches, t.crunches)) {
@@ -180,6 +351,7 @@ export function checkTargets(results: readonly BalanceResult[]): string[] {
   } else if (!inRange(b.finalHours, t.finalHours)) {
     failures.push(`base: end at ${show(b.finalHours)} h (target ${t.finalHours.join('–')})`);
   }
+  failures.push(...checkPacing(base.report));
   for (const r of results) {
     if (r === base) continue;
     const s = summarize(r.report);
