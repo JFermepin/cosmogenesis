@@ -69,6 +69,7 @@ Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games
 ### Frentes 3 y 5 — Duración y eras
 
 - **Actualizado el 17/12/2026 por pedido del autor:** ~6 h activas, priorizando que siempre haya algo nuevo (ver el spec del frente 5). El objetivo original era ~15–20 h activas, ~4–7 días reales con 1 h por día. Primera era en ~4–5 min; cada era siguiente ~1,5–2× más larga.
+- **Frente 3 (19/12/2026):** curva por era 4,5 · 8 · 15 · 40 · 55 · 100 · 120 min (la galáctica pasó a 62 min por decisión del autor); crunch con la primera galaxia; fenómenos cada 120 s por 60 s; autocompra offline. Ver spec del frente 3. Valores medidos finales (20/12/2026): eras 4,6 · 8,1 · 16,8 · 65,5 · 54,8 · 100,7 · 121,1 min; final 6,19 h; Tierra 3,95 h; primer crunch real 1,02 h (disponible a 0,58 h); 8 crunches; jugador atento 0,77 del base. **Pendiente:** el mayor hueco sin novedad mide 36 min (desde las 4,32 h) y el objetivo es ≤ 30; queda abierto, se agregará contenido nuevo en un frente propio y luego se vuelve a afinar. Mientras tanto la guarda `noveltyGapMinutes` de `balance.test.ts` es `it.failing`; al cerrarlo, pasarla a `it` normal.
 - **7 eras**: Cuántica → Nucleosíntesis → Estelar → **Galáctica** (nueva) → **Sistema solar** (nueva) → Planeta (pasa a tener generadores) → **Tierra viva** (nueva: océanos, química prebiótica, primera célula). Hay que actualizar el reloj cósmico.
 
 ### Frente 4 — Diario
