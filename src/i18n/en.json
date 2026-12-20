@@ -953,7 +953,7 @@
     "explain": "Collapse the universe: you lose resources, generators and upgrades, and earn Singularities based on the stars that formed.",
     "button": "Big Crunch · +{{value}} ✦",
     "buttonA11y": "Collapse the universe and earn {{value}} Singularities",
-    "locked": "You need your first galaxy to collapse the universe.",
+    "locked": "You need your first dwarf galaxy to collapse the universe.",
     "confirmTitle": "Collapse the universe?",
     "confirmGain": "You will earn {{value}} Singularities.",
     "confirmKeeps": "You keep your Singularities, constants, permanent upgrades and the Journal.",

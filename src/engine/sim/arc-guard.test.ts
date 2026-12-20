@@ -30,8 +30,8 @@ describe('first universe arc (frente 1)', () => {
   });
 
   it.each(LADDER_ERAS)('the tap share drops below 20 %% in the %s era', (era) => {
-    // Con calor al máximo (tarea 4 del frente 3) el mínimo medido es ~19 % en nucleosíntesis y
-    // estelar; la tarea 9 recalibra los números y esta cota.
+    // 0,20 es la cota calibrada en el frente 3: con calor al máximo el mínimo medido es
+    // 0,189 / 0,190 en nucleosíntesis y estelar.
     const min = minTapShare(arc, era);
     expect(min).not.toBeNull();
     expect(min!).toBeLessThan(0.2);

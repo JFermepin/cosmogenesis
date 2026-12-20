@@ -206,10 +206,10 @@ function run(
 }
 
 describe('engine invariants', () => {
-  // El Big Crunch tiene un 2% por paso pero solo se habilita con la primera estrella, así que
-  // ocurre ~1 vez por semilla y vuelve al inicio: estas corridas casi no compran prestige.
-  // Las compras de prestige las cubre el test de números grandes (arranca con 1e300
-  // Singularidades) y las eras posteriores, la corrida larga sin acciones de prestige.
+  // El Big Crunch tiene un 2% por paso pero solo se habilita con una galaxia enana
+  // (dwarfGalaxy >= 1), y estas semillas aleatorias probablemente no llegan a ella: el crunch y las
+  // compras de prestige los cubren prestige.test.ts y el test de números grandes (arranca con
+  // 1e300 Singularidades); las eras posteriores, la corrida larga sin acciones de prestige.
   it.each([1, 2, 3, 42, 1337])('random play with seed %i keeps the state valid', (seed) => {
     const state = run(makeState(), seed, 3000, 5);
     const quantumGenerators = GENERATOR_IDS.filter((id) => GENERATORS[id].era === 'quantum');
