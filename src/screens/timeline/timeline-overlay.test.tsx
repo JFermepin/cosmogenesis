@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { BackHandler, FlatList, StyleSheet } from 'react-native';
 import { D, ERAS, ERA_IDS, createInitialState, type EraId, type GameState } from '@/engine';
+import { eraResources, gateUpgrades, makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore } from '@/store/game-store';
@@ -26,6 +27,8 @@ function stateAt(era: EraId): GameState {
     ...base,
     bigBangDone: true,
     unlocked: { ...base.unlocked, eras: ERA_IDS.slice(0, ERA_IDS.indexOf(era) + 1) },
+    // Con las mejoras obligatorias de la era compradas: sin ellas la meta no muestra la barra.
+    upgrades: gateUpgrades(era),
   };
 }
 
@@ -94,6 +97,16 @@ describe('TimelineOverlay', () => {
     await render(<TimelineOverlay />);
     await open();
     expect(screen.getByText(/Necesitás/, { exact: false })).toBeTruthy();
+    expect(screen.queryByTestId('timeline-progress')).toBeNull();
+  });
+
+  it('current era card lists the missing mandatory upgrades instead of a full bar', async () => {
+    const upgrades = gateUpgrades('stellar').filter((id) => id !== 'starburst');
+    resetGameStore(makeState({ era: 'stellar', resources: eraResources('galactic'), upgrades }));
+    await render(<TimelineOverlay />);
+    await open();
+    const list = es.upgrade.starburst.name;
+    expect(screen.getByText(es.nextEra.missing.replace('{{list}}', list))).toBeTruthy();
     expect(screen.queryByTestId('timeline-progress')).toBeNull();
   });
 

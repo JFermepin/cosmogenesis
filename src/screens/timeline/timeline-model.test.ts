@@ -1,4 +1,5 @@
 import { D, ERAS, ERA_IDS, createInitialState, type EraId, type GameState } from '@/engine';
+import { gateUpgrades, makeState } from '@/engine/testing';
 import { eraDiscovered, nextEraGoal, timelinePages } from './timeline-model';
 
 function withEras(eras: EraId[], patch: Partial<GameState> = {}): GameState {
@@ -69,6 +70,14 @@ describe('nextEraGoal', () => {
     const era = ERA_IDS.find((id, i) => i > 0 && ERAS[id].unlock === undefined)!;
     const goal = nextEraGoal(withEras(ERA_IDS.slice(0, ERA_IDS.indexOf(era))))!;
     expect(goal.lockedBy).toBeNull();
+  });
+
+  it('lists the mandatory upgrades still missing, and none once they are owned', () => {
+    const upgrades = gateUpgrades('stellar').filter((id) => id !== 'starburst');
+    expect(nextEraGoal(makeState({ era: 'stellar', upgrades }))!.missing).toEqual(['starburst']);
+    expect(
+      nextEraGoal(makeState({ era: 'stellar', upgrades: gateUpgrades('stellar') }))!.missing,
+    ).toEqual([]);
   });
 
   it('in the last era is null', () => {

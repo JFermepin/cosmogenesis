@@ -97,16 +97,18 @@ function NextGoal() {
   const game = useGameStore((s) => s.game);
   const goal = nextEraGoal(game);
   if (goal === null) return null;
-  const { lockedBy } = goal;
-  const locked = lockedBy !== null;
+  const { lockedBy, missing } = goal;
+  const locked = lockedBy !== null || missing.length > 0;
   const text =
     lockedBy !== null
       ? t('nextEra.locked', { upgrade: t(`permanent.${lockedBy}.name`) })
-      : t('timeline.next', {
-          target: format(goal.target, 'ceil'),
-          resource: t(`resource.${goal.resource}`),
-          current: format(goal.current, 'floor'),
-        });
+      : missing.length > 0
+        ? t('nextEra.missing', { list: missing.map((id) => t(`upgrade.${id}.name`)).join(', ') })
+        : t('timeline.next', {
+            target: format(goal.target, 'ceil'),
+            resource: t(`resource.${goal.resource}`),
+            current: format(goal.current, 'floor'),
+          });
   const ratio = goal.current.div(goal.target).max(0).min(1).toNumber();
   return (
     <View style={styles.goal}>

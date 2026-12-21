@@ -3,12 +3,14 @@ import {
   ERA_IDS,
   D,
   isEraLocked,
+  missingGateUpgrades,
   nextEra,
   type Decimal,
   type EraId,
   type GameState,
   type PermanentUpgradeId,
   type ResourceId,
+  type UpgradeId,
 } from '@/engine';
 import { currentEra } from '@/components/hud-model';
 
@@ -46,6 +48,8 @@ export interface NextEraGoal {
   current: Decimal;
   target: Decimal;
   lockedBy: PermanentUpgradeId | null;
+  /** Mejoras obligatorias de la era actual que todavía faltan para abrir la próxima. */
+  missing: UpgradeId[];
 }
 
 /** Lo que falta para la próxima era; null si no hay (última era). */
@@ -60,5 +64,6 @@ export function nextEraGoal(game: GameState): NextEraGoal | null {
     current: game.resources[cost.resource],
     target: D(cost.amount),
     lockedBy: isEraLocked(game, next) && unlock?.type === 'permanentOwned' ? unlock.upgrade : null,
+    missing: missingGateUpgrades(game, ERA_IDS[ERA_IDS.indexOf(next) - 1]),
   };
 }
