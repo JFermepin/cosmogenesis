@@ -1,4 +1,5 @@
 import {
+  ERAS,
   ERA_IDS,
   GENERATORS,
   GENERATOR_IDS,
@@ -28,6 +29,8 @@ export function isConditionMet(state: GameState, condition: Condition): boolean 
       return state.prestige.permanentUpgrades.includes(condition.upgrade);
     case 'upgradeOwned':
       return state.upgrades.includes(condition.upgrade);
+    case 'furthestEraAtLeast':
+      return state.prestige.furthestEra >= ERAS[condition.era].order;
   }
 }
 

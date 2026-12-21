@@ -2,6 +2,7 @@ import {
   D,
   type Condition,
   type Decimal,
+  type EraId,
   type GameState,
   type GeneratorId,
   type PermanentUpgradeId,
@@ -17,7 +18,8 @@ export type UnlockHint =
   | { type: 'generator'; generator: GeneratorId; current: Decimal; target: Decimal }
   | { type: 'project'; project: ProjectId }
   | { type: 'permanent'; upgrade: PermanentUpgradeId }
-  | { type: 'upgrade'; upgrade: UpgradeId };
+  | { type: 'upgrade'; upgrade: UpgradeId }
+  | { type: 'furthestEra'; era: EraId };
 
 function capped(current: Decimal, target: Decimal): Decimal {
   return current.gt(target) ? target : current;
@@ -52,5 +54,7 @@ export function unlockHint(state: GameState, condition: Condition): UnlockHint {
       return { type: 'permanent', upgrade: condition.upgrade };
     case 'upgradeOwned':
       return { type: 'upgrade', upgrade: condition.upgrade };
+    case 'furthestEraAtLeast':
+      return { type: 'furthestEra', era: condition.era };
   }
 }

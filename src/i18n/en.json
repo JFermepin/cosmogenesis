@@ -821,7 +821,8 @@
       "generator": "Reach {{target}} of {{name}} ({{current}}/{{target}})",
       "project": "Complete {{name}} first",
       "permanent": "Get {{name}} first",
-      "upgrade": "Buy {{name}} first"
+      "upgrade": "Buy {{name}} first",
+      "furthestEra": "Reach the {{era}} and start a new universe."
     },
     "buy": "Buy · {{cost}} {{resource}}",
     "buyA11y": "Buy {{name}} for {{cost}} {{resource}}"

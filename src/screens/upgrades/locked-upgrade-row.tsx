@@ -37,6 +37,8 @@ export function hintText(hint: UnlockHint, t: TFunction, format: Format): string
       return t('upgrades.unlock.permanent', { name: t(`permanent.${hint.upgrade}.name`) });
     case 'upgrade':
       return t('upgrades.unlock.upgrade', { name: t(`upgrade.${hint.upgrade}.name`) });
+    case 'furthestEra':
+      return t('upgrades.unlock.furthestEra', { era: t(`era.${hint.era}.name`) });
   }
 }
 

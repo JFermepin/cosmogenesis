@@ -320,3 +320,19 @@ describe('upgradeOwned', () => {
     expect(isConditionMet(first, { type: 'upgradeOwned', upgrade: 'glowingVacuum' })).toBe(false);
   });
 });
+
+describe('furthestEraAtLeast', () => {
+  const livingEarth: Condition = { type: 'furthestEraAtLeast', era: 'livingEarth' };
+  it('needs the furthest era reached in a past universe', () => {
+    const before = ERAS.livingEarth.order - 1;
+    expect(isConditionMet(makeState({ prestige: { furthestEra: before } }), livingEarth)).toBe(
+      false,
+    );
+    const at = ERAS.livingEarth.order;
+    expect(isConditionMet(makeState({ prestige: { furthestEra: at } }), livingEarth)).toBe(true);
+  });
+  it('is met by an earlier era when a later one was reached', () => {
+    const s = makeState({ prestige: { furthestEra: ERAS.livingEarth.order - 1 } });
+    expect(isConditionMet(s, { type: 'furthestEraAtLeast', era: 'planet' })).toBe(true);
+  });
+});

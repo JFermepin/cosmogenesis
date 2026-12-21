@@ -21,7 +21,9 @@ export type Condition =
   /** Una mejora permanente comprada (sobrevive al Big Crunch). */
   | { type: 'permanentOwned'; upgrade: PermanentUpgradeId }
   /** Una mejora de este universo comprada (la escalera de cada era se abre paso a paso). */
-  | { type: 'upgradeOwned'; upgrade: UpgradeId };
+  | { type: 'upgradeOwned'; upgrade: UpgradeId }
+  /** Se llegó a esta era en un universo anterior (`prestige.furthestEra`, solo cambia en el Big Crunch). */
+  | { type: 'furthestEraAtLeast'; era: EraId };
 
 /**
  * Condición de un hito. Suma `eraUnlocked`, que lee `state.unlocked.eras` ya actualizado

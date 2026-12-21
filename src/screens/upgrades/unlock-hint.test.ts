@@ -51,4 +51,12 @@ describe('unlockHint', () => {
       { type: 'upgrade', upgrade: 'vacuumResonance' },
     ]);
   });
+
+  it('reports the era to reach in a past universe', () => {
+    const state = makeState({});
+    expect(unlockHint(state, { type: 'furthestEraAtLeast', era: 'livingEarth' })).toEqual({
+      type: 'furthestEra',
+      era: 'livingEarth',
+    });
+  });
 });
