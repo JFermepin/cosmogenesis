@@ -1,8 +1,17 @@
+import { EMBRYOS, embryoTurns } from '../embryo-orbit';
 import { SKSL_COMMON, SKSL_UNIFORMS } from './scene-common';
 import { CLEAR_OLD_SCENE, IDENTITY_LIGHTS, LAYER_TIME_PERIOD, PHEN_LANES } from './scene-uniforms';
 
 /** Radianes por segundo de un ciclo por período del reloj de las capas (ver `tw`). */
 export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
+
+/** Un valor por embrión (0, 1, 2) como la cadena de ternarios de SkSL sobre `fi`; los mismos de `embryo-orbit`. */
+const byEmbryo = (pick: (i: number) => number): string =>
+  `fi < 0.5 ? ${pick(0).toFixed(4)} : (fi < 1.5 ? ${pick(1).toFixed(4)} : ${pick(2).toFixed(4)})`;
+const EMB_RADIUS = byEmbryo((i) => EMBRYOS[i].radius);
+const EMB_SIZE = byEmbryo((i) => EMBRYOS[i].size);
+const EMB_PHASE = byEmbryo((i) => EMBRYOS[i].phase);
+const EMB_TURNS = byEmbryo((i) => embryoTurns(i));
 
 /**
  * El programa de las eras nuevas (galáctica, solar, planetaria, Tierra viva): los mismos uniformes que
@@ -304,9 +313,9 @@ float ringGap(float r, float c, float w) {
 // perspectiva. q0: el punto en unidades de la maqueta desde el centro; px: el píxel deep; feat, boost,
 // bp: rasgos (densidad del polvo, grumos en los anillos, escarcha afuera, protoplanetas en los surcos),
 // ×2 y pulsos. E: la entrada de la cámara; negativa, el Sol todavía apagado (la transición dawn).
-// orbit: la órbita de Júpiter, 0 adentro y 1 afuera.
+// orbit: la órbita de Júpiter, 0 adentro y 1 afuera. emb: la capa de los tres embriones (0..1).
 float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
-    float orbit) {
+    float orbit, float emb) {
   float sway = deepA.z;
   orbit = orbit * orbit * (3.0 - 2.0 * orbit);
   float sunOn = clamp(1.0 + E, 0.0, 1.0);
@@ -378,7 +387,7 @@ float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
       // planetEmbryo: protoplanetas chicos en los surcos (hasta tres, según el rasgo).
       for (int i = 0; i < 3; ++i) {
         float fi = float(i);
-        float on = clamp((feat.w + 0.3 * boost.w) * 3.0 - fi, 0.0, 1.0);
+        float on = clamp((feat.w + 0.3 * boost.w) * 3.0 - fi, 0.0, 1.0) * (1.0 - emb);
         if (on > 0.0) {
           float rr = fi < 0.5 ? 17.0 : (fi < 1.5 ? 29.0 : 42.0);
           float an = tw(floor(1719.0 / pow(rr + 6.0, 1.2))) + fi * 2.1;
@@ -425,6 +434,44 @@ float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
         v = mix(v, 0.26 + 0.42 * lit, J);
         tint = 0.0;
         if (sin(N.y * 11.0 + 0.6) > -0.1) addTint(J, float3(0.9, 0.46, 0.28));
+      }
+    }
+  }
+  // habitableZone: tres embriones dentro de la órbita interior de Júpiter, con la velocidad angular del
+  // polvo a su radio (las mismas cuentas de embryo-orbit.ts). Los de los costados, rocosos y oscuros;
+  // el del medio, más grande, con el resplandor tibio de la lava. Sin agua.
+  if (emb > 0.0) {
+    float3 nd = normalize(rd);
+    float tSun = -dot(ro, nd);
+    for (int i = 0; i < 3; ++i) {
+      float fi = float(i);
+      float er = ${EMB_RADIUS};
+      float es = ${EMB_SIZE};
+      float ea = ${EMB_PHASE} + tw(${EMB_TURNS});
+      float3 c = float3(cos(ea), 0.0, sin(ea)) * er;
+      float3 oc = ro - c;
+      float bb = dot(oc, nd);
+      float miss2 = max(dot(oc, oc) - bb * bb, 0.0);
+      float mid = (fi > 0.5 && fi < 1.5) ? 1.0 : 0.0;
+      if (mid > 0.5 && bb < 0.0) {
+        float halo = exp(-max(sqrt(miss2) - es, 0.0) / 1.1);
+        v += emb * 0.4 * halo;
+        addTint(emb * 0.8 * halo, float3(1.0, 0.55, 0.22));
+      }
+      float disc = es * es - miss2;
+      if (disc > 0.0) {
+        float tj = -bb - sqrt(disc);
+        if (tj > 0.0 && (tj < tSun || rr > 9.0)) {
+          float3 N = (ro + nd * tj - c) / es;
+          float lit = smoothstep(-0.7, 0.8, dot(N, normalize(-c)) * sunOn);
+          float rock = vnoise(N.xy * 3.2 + fi * 5.0 + N.z * 2.0);
+          float body = 0.05 + 0.3 * lit * (0.5 + 0.7 * rock);
+          float lava = mid * smoothstep(0.55, 0.78, vnoise(N.xy * 4.5 + 9.0 + N.z * 3.0 + float2(cos(tw(5.0)), sin(tw(5.0)))));
+          body += lava * 0.5;
+          v = mix(v, body, emb);
+          tint = mix(tint, 0.0, emb);
+          addTint(emb * (0.35 + 0.65 * lava) * mid, float3(1.0, 0.5, 0.2));
+        }
       }
     }
   }
@@ -480,8 +527,9 @@ float hitSphere(float3 ro, float3 rd, float3 c, float R) {
 // de corteza oscura, puntos de erupción), ×2 y pulsos. E: el tamaño del globo (la brasa de "disk" que
 // crece hasta 1). pressure: la presión (0..1); released: segundos desde que se liberó (0: nada);
 // formed: segundos desde La Tierra (0: todavía no; desde ahí, un borde azul fino). craters: cuántos.
+// aur: la capa de auroras de los polos (0..1).
 float planet(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
-    float pressure, float released, float formed, float craters) {
+    float pressure, float released, float formed, float craters, float aur) {
   float sway = deepA.z;
   float size = mix(0.1, 1.0, E);
   float Rs = 10.0 * size;
@@ -573,6 +621,20 @@ float planet(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E
     }
     // ironCore: el resplandor del borde.
     v += glowK * 0.6 * pow(1.0 - N.z, 3.0);
+    // magneticField: óvalos de auroras verdes con el borde violeta en los dos polos; las cortinas
+    // ondulan con ruido (quietas con movimiento reducido) y asoman por el limbo.
+    if (aur > 0.0) {
+      float colat = acos(clamp(abs(N.y), 0.0, 1.0));
+      float phi = atan(N.z, N.x + 0.001);
+      float2 wv = 1.5 * float2(cos(tw(37.0)), sin(tw(37.0))) * sway;
+      float cur = 0.4 + 0.6 * vnoise(float2(phi * 2.6, colat * 9.0) + wv);
+      float ag = exp(-pow((colat - 0.5) / 0.14, 2.0)) * cur;
+      float av = exp(-pow((colat - 0.7) / 0.07, 2.0)) * cur;
+      float vis = 0.35 + 0.65 * smoothstep(-0.1, 0.5, N.z);
+      v += aur * vis * (0.5 * ag + 0.28 * av);
+      addTint(aur * min(1.0, ag * 1.4), float3(0.25, 0.95, 0.55));
+      addTint(aur * min(1.0, av * 1.6), float3(0.62, 0.4, 0.95));
+    }
     // La Tierra: un pulso al nacer y un borde azul fino desde entonces.
     if (formed > 0.0) {
       float pulse = exp(-formed * 1.5);
@@ -587,6 +649,15 @@ float planet(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E
     v += deepStars(px + floor(sh * 0.25), dp * dp / 16.0) * 0.8
       + deepStars(px + 400.0 + floor(sh), dp * dp / 52.0) * 1.2;
     v += glowK * (1.2 + 2.0 * (1.0 - E)) * exp(-(r - 1.0) * Rp / 4.5) * (0.55 + 0.45 * dot(normalize(e), normalize(L.xy)));
+    // magneticField: las cortinas asoman por el limbo, sobre los polos.
+    if (aur > 0.0) {
+      float up = smoothstep(0.55, 0.9, abs(e.y) / max(r, 0.001));
+      float ax = e.x * Rp;
+      float rayN = vnoise(float2(ax * 0.55, e.y < 0.0 ? 3.0 : 8.0) + 1.5 * float2(cos(tw(29.0)), sin(tw(29.0))) * sway);
+      float c1 = aur * smoothstep(0.7, 1.0, E) * up * exp(-(r - 1.0) * Rp / 2.6) * exp(-pow(ax / (0.55 * Rp), 2.0)) * (0.35 + 0.9 * rayN);
+      v += 0.5 * c1;
+      addTint(min(1.0, c1 * 1.6), float3(0.25, 0.95, 0.55));
+    }
     if (formed > 0.0) {
       float halo = exp(-(r - 1.0) * Rp / 0.8);
       v += 0.2 * halo;
@@ -642,9 +713,10 @@ float cloudAt(float3 P, float more) {
 // unidades de la maqueta desde el centro; feat, boost, bp: rasgos (cantidad de nubes, brillos tibios en
 // el fondo del mar, verde tenue en las costas, destellos en el agua), ×2 y pulsos. E: la transición
 // "ocean" (0: el globo de lava de la era planetaria; la lava se apaga, salen las nubes, suben los mares
-// y la cámara se acerca hasta 1). copy: la autocopia (0..1); surge: el brote del caldo primordial.
+// y la cámara se acerca hasta 1). copy: la autocopia (0..1); surge: el brote del caldo primordial;
+// tides: la capa de mareas (0..1): la Luna sobre el horizonte y el mar que respira.
 float earth(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
-    float copy, float surge) {
+    float copy, float surge, float tides) {
   float sway = deepA.z;
   float cool = smoothstep(0.0, 0.45, E);
   float steam = smoothstep(0.3, 0.65, E);
@@ -681,7 +753,8 @@ float earth(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
     float3 flow = 0.6 * float3(sin(tw(23.0)), cos(tw(23.0)), 0.0);
     v = mix(crust, 0.46 + 0.46 * n3(P * 5.0 + flow), lava * (1.0 - cool));
     // cometWater: los mares ganan terreno y reflejan más luz.
-    float lv = 0.66 - 0.185 * wet - 0.035 * seas;
+    // tides: el nivel del mar respira, un ciclo cada ~7 s (171 vueltas por período), quieto sin vaivén.
+    float lv = 0.66 - 0.185 * wet - 0.035 * seas + tides * 0.008 * sin(tw(171.0)) * sway;
     float sea = smoothstep(lv, lv + 0.012, n) * step(0.001, wet);
     float deep = smoothstep(lv, lv + 0.14, n);
     float3 Hh = normalize(L + float3(0.0, 0.0, 1.0));
@@ -729,6 +802,10 @@ float earth(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
     }
     float shoreLight = exp(-pow((n - lv) / 0.01, 2.0)) * wet;
     v += 0.16 * shoreLight * lit;
+    // tides: el borde húmedo de la costa brilla, del lado del mar.
+    float wetEdge = exp(-pow((n - lv - 0.007) / 0.007, 2.0)) * wet * tides;
+    v += 0.3 * wetEdge * (0.5 + 0.5 * lit) * (0.8 + 0.2 * sin(tw(171.0)) * sway);
+    addTint(wetEdge * 0.5, float3(0.55, 0.85, 0.95));
     float cl = cloudAt(P, min(1.2, feat.x + 0.3 * boost.x) + bp.x) * steam;
     v = mix(v, 0.16 + 0.8 * lit, cl * 0.9);
     tint *= 1.0 - cl;
@@ -745,6 +822,24 @@ float earth(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
     float rimUnits = miss * 142.0 / max(-b0, 1.0);
     float3 toward = normalize(ro + rd * (-b0));
     v += 0.55 * exp(-rimUnits / 4.5) * (0.5 + 0.5 * dot(normalize(float2(toward.x, toward.y) + 0.0001), normalize(L.xy)));
+  }
+  // tides: la Luna sobre el horizonte (el mismo dibujo y tinte que la de la planetaria, con la luz de la
+  // escena), fija en la pantalla y en el cielo de arriba, con la cámara de la órbita baja.
+  if (tides > 0.0 && zoom > 0.0) {
+    float3 md = normalize(float3(-29.0, -56.0, -142.0));
+    md = spinY(float3(md.x, md.y * cp + md.z * sp, -md.y * sp + md.z * cp), yaw);
+    float3 M = ro + md * 70.0;
+    float Rm = 3.0;
+    float tm = hitSphere(ro, rd, M, Rm);
+    if (tm > 0.0 && (tg < 0.0 || tm < tg)) {
+      float3 Nm = spinY((ro + rd * tm - M) / Rm, -yaw);
+      float ml = smoothstep(-0.2, 0.9, dot(Nm, L));
+      float m = vnoise(Nm.xy * 2.3 + 4.0);
+      float mk = tides * zoom;
+      v = mix(v, 0.1 + 0.78 * ml * (0.62 + 0.55 * smoothstep(0.35, 0.6, m)), mk);
+      tint = mix(tint, 0.0, mk);
+      addTint(mk, float3(0.72, 0.74, 0.82));
+    }
   }
   return v;
 }
@@ -771,12 +866,13 @@ float deepValue(float id, float f, float2 cell0, float2 px) {
   if (id < 3.5) {
     v = galactic(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, own ? idB.z : 0.0);
   } else if (id < 4.5) {
-    v = solar(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.y);
+    v = solar(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.y, own ? idB.x : 0.0);
   } else if (id < 5.5) {
     v = planet(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.z,
-      current ? deepB.z : 0.0, deepB.w, own ? idB.w : 0.0);
+      current ? deepB.z : 0.0, deepB.w, own ? idB.w : 0.0, own ? idB.x : 0.0);
   } else {
-    v = earth(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.w, own ? idB.z : 0.0);
+    v = earth(q0, px, feat, boost, bp, current ? deepA.w : 1.0, ident, mech.w, own ? idB.z : 0.0,
+      own ? idB.x : 0.0);
   }
   v = v * (1.0 - crunch * 0.6) + heat * 0.12 + glow + ident.w;
   if (abs(id - layerB.x) < 0.5) {

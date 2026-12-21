@@ -308,6 +308,8 @@ export function fillIdentityUniforms(
     const def = SCENE_LAYERS[layers[i] as keyof typeof SCENE_LAYERS];
     if (def === undefined || def.era !== scene.era) continue;
     let slot = -1;
+    // Las de zona habitable, campo magnético y mareas no ocupan uno de los tres lugares: su fade va en idB.x.
+    let gate = false;
     switch (def.kind) {
       case 'stretchedPlasma':
       case 'furnaceCurrents':
@@ -336,12 +338,18 @@ export function fillIdentityUniforms(
       case 'warmPools':
         slot = 2;
         break;
+      case 'embryos':
+      case 'aurora':
+      case 'tides':
+        gate = true;
+        break;
     }
-    if (slot < 0) continue;
+    if (slot < 0 && !gate) continue;
     const fade = layerFade(r, layers[i], rm) * keep;
     if (fade <= 0) continue;
     any = true;
-    u[at + slot] = fade;
+    if (gate) u[at + 4] = fade;
+    else u[at + slot] = fade;
     const born = r.layerAt[layers[i]];
     if (!rm && born !== undefined) {
       const age = time - born;

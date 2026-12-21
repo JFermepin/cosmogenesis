@@ -39,7 +39,7 @@ export * from './scene-uniforms';
  * en la escena `layerB.x`. idA = (tres intensidades, pulso de compra); las intensidades son, en la
  * cuántica, inflación, materialización y poros; en la nucleosíntesis, corrientes, islas y brasas; en la
  * estelar, gas iluminado, remanentes y cúmulos. idB = (segundos de la oleada de poros, 0 = no hay; alto
- * de la zona en celdas; fuerza del brote 0..1; libre) e idC = (origen x, y, destino x, y de la oleada).
+ * de la zona en celdas; fuerza del brote 0..1; libre); en solar, planetaria y Tierra viva, idB.x es el fade de la capa de embriones, auroras o mareas) e idC = (origen x, y, destino x, y de la oleada).
  * idLights = (x, y, fuerza) de cada brasa o estrella. Los números están en `cosmos/layers/identity.ts`.
  *
  * `fxA` y `fxB` son el fondo de las transiciones (en 0, la escena de siempre): fxA = (pulso de

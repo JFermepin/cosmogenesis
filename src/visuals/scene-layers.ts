@@ -46,14 +46,17 @@ export type LayerKind =
   | 'jupiter'
   | 'radioGrains'
   | 'iceBelt'
+  | 'embryos'
   // Planetaria
   | 'cracks'
   | 'moon'
   | 'craters'
+  | 'aurora'
   // Tierra viva
   | 'bigSeas'
   | 'swirls'
   | 'warmPools'
+  | 'tides'
   // Eras nuevas: los ×2 refuerzan el rasgo de su generador (ver `slot`).
   | 'boost';
 
@@ -88,12 +91,15 @@ export const LAYER_KINDS: readonly LayerKind[] = [
   'jupiter',
   'radioGrains',
   'iceBelt',
+  'embryos',
   'cracks',
   'moon',
   'craters',
+  'aurora',
   'bigSeas',
   'swirls',
   'warmPools',
+  'tides',
   'boost',
 ];
 
@@ -158,6 +164,7 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
   jupiterMigration: { kind: 'jupiter', era: 'solar', cap: 1 },
   nearbySupernova: { kind: 'radioGrains', era: 'solar', cap: 1 },
   splitComet: { kind: 'iceBelt', era: 'solar', cap: 1 },
+  habitableZone: { kind: 'embryos', era: 'solar', cap: 1 },
   lateAccretion: { kind: 'boost', era: 'planet', cap: 1, slot: 0 },
   ironCatastrophe: { kind: 'boost', era: 'planet', cap: 1, slot: 1 },
   graniteRoots: { kind: 'boost', era: 'planet', cap: 1, slot: 2 },
@@ -165,6 +172,7 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
   plateTectonics: { kind: 'cracks', era: 'planet', cap: 1 },
   theia: { kind: 'moon', era: 'planet', cap: 1 },
   lateBombardment: { kind: 'craters', era: 'planet', cap: 25 },
+  magneticField: { kind: 'aurora', era: 'planet', cap: 1 },
   waterCycle: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 0 },
   mineralCatalysis: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 1 },
   ribozymes: { kind: 'boost', era: 'livingEarth', cap: 1, slot: 2 },
@@ -172,6 +180,7 @@ export const SCENE_LAYERS: Readonly<Partial<Record<UpgradeId, SceneLayerDef>>> =
   cometWater: { kind: 'bigSeas', era: 'livingEarth', cap: 1 },
   selfCopy: { kind: 'swirls', era: 'livingEarth', cap: 1 },
   primordialSoup: { kind: 'warmPools', era: 'livingEarth', cap: 1 },
+  tides: { kind: 'tides', era: 'livingEarth', cap: 1 },
 };
 
 /** Las mejoras que tienen capa, en el orden de `UPGRADE_IDS`. */

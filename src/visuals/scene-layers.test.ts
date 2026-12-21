@@ -21,7 +21,7 @@ describe('SCENE_LAYERS', () => {
     expect(Object.keys(SCENE_LAYERS).sort()).toEqual([...LAYERED_UPGRADE_IDS].sort());
     // 24 del frente 2, los 15 ×2 de las eras nuevas (el de kilonova ya tenía capa) y las 3 de
     // identidad de cada era nueva.
-    expect(LAYERED_UPGRADE_IDS).toHaveLength(51);
+    expect(LAYERED_UPGRADE_IDS).toHaveLength(54);
     for (const id of LAYERED_UPGRADE_IDS) expect(SCENE_LAYERS[id]!.era).toBe(UPGRADES[id].era);
   });
 

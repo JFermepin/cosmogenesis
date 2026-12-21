@@ -3,7 +3,7 @@ jest.mock('@shopify/react-native-skia', () => ({ PointMode: { Points: 0 } }));
 
 import type { UpgradeId } from '@/engine';
 import type { Actor } from '../../actors';
-import { SCENE_LAYERS } from '../../scene-layers';
+import { LAYER_FADE_SECONDS, SCENE_LAYERS } from '../../scene-layers';
 import { createBatches } from '../points';
 import {
   COSMOS_SKSL,
@@ -397,5 +397,44 @@ describe('planet identity uniforms', () => {
     fill(r, bombed(0));
     r.clock.time += 30;
     expect(light(fill(r, bombed(3)), 2)[2]).toBe(-1);
+  });
+});
+
+describe('era gate identity layers (fade in the fourth place)', () => {
+  it.each([
+    ['habitableZone', 'solar'],
+    ['magneticField', 'planet'],
+    ['tides', 'livingEarth'],
+  ] as const)('%s writes its fade in u[at + 4] and leaves the three slots alone', (id, era) => {
+    expect(SCENE_LAYERS[id]!.era).toBe(era);
+    const none = fill(target(), scene(id, { layers: [] }));
+    expect(none[4]).toBe(0);
+    const r = target();
+    r.layerAt[id] = r.clock.time - 0.3;
+    const young = fill(r, scene(id));
+    expect(young[4]).toBeCloseTo(0.3 / LAYER_FADE_SECONDS);
+    expect(young.slice(0, 3)).toEqual([0, 0, 0]);
+    const full = fill(target(), scene(id));
+    expect(full[4]).toBe(1);
+    expect(full.slice(0, 3)).toEqual([0, 0, 0]);
+    expect(full[5]).toBe(target().zh);
+    // Con movimiento reducido aparece entera; `keep` la apaga con los actores.
+    expect(fill(r, scene(id), [], true)[4]).toBe(1);
+    expect(fill(target(), scene(id), [], false, 0.5)[4]).toBeCloseTo(0.5);
+  });
+
+  it('stays at zero with the layer of another era', () => {
+    expect(fill(target(), scene('habitableZone', { era: 'planet' }))[4]).toBe(0);
+    expect(fill(target(), scene('magneticField', { era: 'solar' }))[4]).toBe(0);
+    expect(fill(target(), scene('tides', { era: 'planet' }))[4]).toBe(0);
+  });
+
+  it('does not disturb the other three layers of its era', () => {
+    const u = fill(target(), {
+      ...scene('cometWater'),
+      layers: ['cometWater', 'selfCopy', 'primordialSoup', 'tides'],
+    });
+    expect(u.slice(0, 3)).toEqual([1, 1, 1]);
+    expect(u[4]).toBe(1);
   });
 });
