@@ -34,7 +34,10 @@ const IDENTITY_EFFECTS: readonly UpgradeEffect['type'][] = [
 /** Las mejoras con identidad, en el orden del contenido: un botón cada una en Ajustes. */
 export const IDENTITY_UPGRADE_IDS: readonly UpgradeId[] = UPGRADE_IDS.filter(
   // Una de una era nueva aparece cuando su escena le da capa (parte 2 del frente 5).
-  (id) => IDENTITY_EFFECTS.includes(UPGRADES[id].effect.type) && SCENE_LAYERS[id] !== undefined,
+  (id) =>
+    SCENE_LAYERS[id] !== undefined &&
+    // Las Mareas son un ×2, pero su capa (la Luna y el mar que respira) también tiene su botón.
+    (IDENTITY_EFFECTS.includes(UPGRADES[id].effect.type) || id === 'tides'),
 );
 
 /** Cuándo nace la capa, aparece el fenómeno, se caza y termina la vista previa (ms). */

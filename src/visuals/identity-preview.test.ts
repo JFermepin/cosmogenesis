@@ -40,9 +40,10 @@ describe('identity preview', () => {
   });
 
   it('there is one per upgrade with identity, and all of them have a layer', () => {
-    // Las nueve de las eras viejas, las tres de cada era nueva y la Zona habitable y el Campo magnético
-    // (sinergias con capa propia; las Mareas son un x2 y no tienen vista previa de identidad).
-    expect(IDENTITY_UPGRADE_IDS).toHaveLength(23);
+    // Las nueve de las eras viejas, las tres de cada era nueva y las tres del frente 8 (Zona habitable,
+    // Campo magnético y Mareas).
+    expect(IDENTITY_UPGRADE_IDS).toHaveLength(24);
+    expect(IDENTITY_UPGRADE_IDS).toContain('tides');
     for (const id of IDENTITY_UPGRADE_IDS) expect(SCENE_LAYERS[id]?.era).toBe(UPGRADES[id].era);
   });
 

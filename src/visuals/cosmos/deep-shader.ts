@@ -7,11 +7,18 @@ export const DEEP_TURN = (2 * Math.PI) / LAYER_TIME_PERIOD;
 
 /** Un valor por embrión (0, 1, 2) como la cadena de ternarios de SkSL sobre `fi`; los mismos de `embryo-orbit`. */
 const byEmbryo = (pick: (i: number) => number): string =>
-  `fi < 0.5 ? ${pick(0).toFixed(4)} : (fi < 1.5 ? ${pick(1).toFixed(4)} : ${pick(2).toFixed(4)})`;
-const EMB_RADIUS = byEmbryo((i) => EMBRYOS[i].radius);
-const EMB_SIZE = byEmbryo((i) => EMBRYOS[i].size);
-const EMB_PHASE = byEmbryo((i) => EMBRYOS[i].phase);
-const EMB_TURNS = byEmbryo((i) => embryoTurns(i));
+  `(fi < 0.5 ? ${pick(0).toFixed(4)} : (fi < 1.5 ? ${pick(1).toFixed(4)} : ${pick(2).toFixed(4)}))`;
+/** Las expansiones de SkSL, entre paréntesis porque se usan dentro de sumas. Las lee el test que las ata a `embryo-orbit`. */
+export const EMB_SKSL = {
+  radius: byEmbryo((i) => EMBRYOS[i].radius),
+  size: byEmbryo((i) => EMBRYOS[i].size),
+  phase: byEmbryo((i) => EMBRYOS[i].phase),
+  turns: byEmbryo((i) => embryoTurns(i)),
+};
+const EMB_RADIUS = EMB_SKSL.radius;
+const EMB_SIZE = EMB_SKSL.size;
+const EMB_PHASE = EMB_SKSL.phase;
+const EMB_TURNS = EMB_SKSL.turns;
 
 /**
  * El programa de las eras nuevas (galáctica, solar, planetaria, Tierra viva): los mismos uniformes que
