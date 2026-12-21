@@ -251,3 +251,38 @@ con costos ni con `COSMIC_MEMORY_FACTOR`. Cambios de objetivo:
   primer crunch y satura sobre 12); queda como palanca de reserva.
 
 **Desvíos aceptados en la Tarea 8 (controlador, 20/12/2026).** (1) Costos de las mejoras estelares ×2,75 (valores exactos) para llevar el primer crunch real de 0,96 a 1,02 h; el margen contra 1,0 h es fino. (2) Umbrales de desbloqueo de las autocompras bajados (cuántica: hadrones ≥3; nucleosíntesis: heliumSynthesis ≥12; estelar: oxygenFusion ≥5; galáctica: galaxyMerger ≥5), porque el umbral, no el costo, impedía comprarlas antes del 70 % de la era. (3) `primordialEchoes` a 20 ✦ (antes 29) para que cada universo corto llegue a la galáctica antes que el anterior. Además `phenomenonFrequency` queda en 0,9 · 0,82 · 0,74 y el último nivel de la Forja en 175 ✦.
+
+## Adenda de cierre (21/12/2026): el frente 8 cierra el frente 3
+
+El frente 3 queda **cerrado por el frente 8** (Tarea 8): con el contenido nuevo y las palancas permitidas se cumplen
+todos los objetivos, sin relajar ninguno. `npm run balance` termina con "All balance targets met".
+
+**Valores medidos finales (perfil base).**
+
+- Eras: 4,6 · 8,1 · 16,8 · 67,9 · 55,9 · 100,7 · 123,2 min. Final 6,28 h; Tierra 4,01 h.
+- Primer crunch real 1,05 h (disponible a 0,58 h); 8 crunches.
+- Tres mayores huecos sin novedad: 24 min (a las 3,27 h) · 21 (3,66 h) · 20 (2,23 h); antes el mayor era de 36 min.
+- Jugador atento: 4,79 / 6,28 = 0,76 del base. Autocompra: máximo 0,67 de la era. Pulsos: máximo 4 compras.
+  Perfiles de constantes (1 h + 8 h offline): 0,80–1,01 del base.
+
+**Palancas usadas** (solo datos de contenido; el afinador `balance:tune` no se corrió: 0 de 2 corridas completas).
+
+- Cadena estelar obligatoria: `collapsingClouds` desbloquea con `stellarCollapse ≥ 12` (antes 28) y cuesta 900 ✦ (antes
+  2200); `starburst` 300 ✦ (antes 5500); el resto de las mejoras estelares ×0,8.
+- Autocompra estelar: desbloqueo con `oxygenFusion ≥ 4` (antes 5), de 0,73 a 0,67 de la era.
+- `stellarCollapse` `cost.base` 600 → 850: sostiene el primer crunch real como un escalón (750 → 0,97 h; 800 → 1,02 h;
+  850 → 1,05 h). Reemplaza a las mejoras ×2,75 como sostén.
+- `dwarfGalaxy` `cost.base` 600 → 550, por el pulso de `dwarfGalaxy ×10` (9 compras para recuperar el ritmo; ahora 2).
+- Tierra viva: `firstCell` 1,2 M → 2,6 M; el resto de las mejoras de la era ×1,6.
+- Mejoras nuevas (ubicación de los huecos): Zona habitable 400 k, Campo magnético 1,1 M, Mareas 2,2 M.
+
+**Guardas.** `noveltyGapMinutes` pasa de `it.failing` a `it`. Líneas base recalibradas a ±20 % (fecha 21/12/2026), con una
+excepción: el piso del primer crunch real es **1,0 h** (el objetivo), no base × 0,8. Es más estricto, no relaja nada.
+
+**Márgenes finos a vigilar.** El primer crunch real (0,05 h contra 1,0 h) es un escalón de ~2,5 min por cada 50 en
+`stellarCollapse.cost.base`; el jugador atento (0,76 contra 0,75) varía ±0,01 con cambios menores; la galáctica
+(67,9 min) está a 3,4 min del tope. Todo retoque estelar o de costos hay que volver a medirlo.
+
+**Detalles conocidos del simulador** (medidos, no distorsionan ningún objetivo; no se tocó su código).
+`secondsToGoal` devuelve `Infinity` mientras una mejora obligatoria está bloqueada, y usa el máximo (no la suma)
+cuando la era y la mejora se pagan con el mismo recurso (diferencia < 3 %, p. ej. 800 contra 822 de elemento pesado).

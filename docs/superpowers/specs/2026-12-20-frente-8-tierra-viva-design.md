@@ -196,3 +196,12 @@ números que fije el reafinado.
   mejoras con llave no cumplida no se exigen; la _Primera célula_ también exige las de la Tierra viva; la lista de
   obligatorias es dato explícito porque _Resonancia del vacío_ (toque de la Cuántica) tiene capa y las demás de toque no;
   el disco queda para antes de la Tierra viva y el acercamiento para después.
+
+## Desvíos (21/12/2026)
+
+- La lista de mejoras obligatorias tiene 51 ids (el "49" del plan era un error): coincide con `SCENE_LAYERS`, como pide el spec.
+- La fila de la era siguiente en la línea de tiempo y la fila de la _Primera célula_ muestran el candado y la lista de
+  faltantes (nunca un botón que no hace nada).
+- Además de las mejoras nuevas, se reajustó la cadena estelar (`collapsingClouds`, `starburst`, umbral de la autocompra,
+  `stellarCollapse`) y `dwarfGalaxy`; los costos finales y los valores medidos están en la adenda de cierre del spec del
+  frente 3. El afinador no se usó: 0 de 2 corridas completas.

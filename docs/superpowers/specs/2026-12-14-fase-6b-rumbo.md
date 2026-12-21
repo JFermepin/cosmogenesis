@@ -35,15 +35,15 @@ Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games
 
 ## Frentes (un spec y un chat cada uno, en este orden)
 
-| #   | Frente                                                                                                                                | Resuelve                      | Depende de |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------- |
-| 1   | **De manual a automático**: toque fuerte al principio, automatismos por era que lo vuelven innecesario, el toque pasa a ser otra cosa | "Tocar muchísimo en cada era" | —          |
-| 2   | **Mejoras con identidad por era**: 2–4 extra por era que cambian cómo se juega, cada una con su cambio visible en el universo         | "Todas son ×2", "no se ve"    | 1          |
-| 3   | **Ritmo y rebalanceo**: arranque con primera mejora < 1 min, eras cada vez más largas, guardas del simulador                          | Comienzo tedioso              | 1, 2       |
-| 4   | **Diario progresivo**: 2–3 entradas rápidas y después espaciadas, ligadas a hitos más profundos                                       | Diario que se agota enseguida | 2, 5       |
-| 5   | **Eras nuevas y más duración** (p. ej. galaxias, sistema solar)                                                                       | Pocas eras, termina rápido    | 1, 2       |
-| 6   | **Final animado**: el planeta rocoso se vuelve la Tierra, paso del tiempo                                                             | Falta un cierre               | 5          |
-| 8   | **Contenido de la Tierra viva y reafinado**: novedad en el último universo para bajar el hueco de 36 min a ≤ 30, y volver a afinar    | Hueco sin novedad (frente 3)  | 3          |
+| #   | Frente                                                                                                                                                                                                                                             | Resuelve                      | Depende de |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------- |
+| 1   | **De manual a automático**: toque fuerte al principio, automatismos por era que lo vuelven innecesario, el toque pasa a ser otra cosa                                                                                                              | "Tocar muchísimo en cada era" | —          |
+| 2   | **Mejoras con identidad por era**: 2–4 extra por era que cambian cómo se juega, cada una con su cambio visible en el universo                                                                                                                      | "Todas son ×2", "no se ve"    | 1          |
+| 3   | **Ritmo y rebalanceo**: arranque con primera mejora < 1 min, eras cada vez más largas, guardas del simulador                                                                                                                                       | Comienzo tedioso              | 1, 2       |
+| 4   | **Diario progresivo**: 2–3 entradas rápidas y después espaciadas, ligadas a hitos más profundos                                                                                                                                                    | Diario que se agota enseguida | 2, 5       |
+| 5   | **Eras nuevas y más duración** (p. ej. galaxias, sistema solar)                                                                                                                                                                                    | Pocas eras, termina rápido    | 1, 2       |
+| 6   | **Final animado**: el planeta rocoso se vuelve la Tierra, paso del tiempo                                                                                                                                                                          | Falta un cierre               | 5          |
+| 8   | **Contenido de la Tierra viva y reafinado** (cerrado el 21/12/2026): tres mejoras nuevas (Zona habitable, Campo magnético, Mareas), mejoras con efecto visual obligatorias para pasar de era, transición de acercamiento; hueco máximo 36 → 24 min | Hueco sin novedad (frente 3)  | 3          |
 
 ## Decisiones de rumbo (aprobadas por el autor el 14/12/2026)
 
@@ -70,7 +70,7 @@ Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games
 ### Frentes 3 y 5 — Duración y eras
 
 - **Actualizado el 17/12/2026 por pedido del autor:** ~6 h activas, priorizando que siempre haya algo nuevo (ver el spec del frente 5). El objetivo original era ~15–20 h activas, ~4–7 días reales con 1 h por día. Primera era en ~4–5 min; cada era siguiente ~1,5–2× más larga.
-- **Frente 3 (19/12/2026):** curva por era 4,5 · 8 · 15 · 40 · 55 · 100 · 120 min (la galáctica pasó a 62 min por decisión del autor); crunch con la primera galaxia; fenómenos cada 120 s por 60 s; autocompra offline. Ver spec del frente 3. Valores medidos finales (20/12/2026): eras 4,6 · 8,1 · 16,8 · 65,5 · 54,8 · 100,7 · 121,1 min; final 6,19 h; Tierra 3,95 h; primer crunch real 1,02 h (disponible a 0,58 h); 8 crunches; jugador atento 0,77 del base. **Pendiente:** el mayor hueco sin novedad mide 36 min (desde las 4,32 h) y el objetivo es ≤ 30; queda abierto, se agregará contenido nuevo en un frente propio y luego se vuelve a afinar. Mientras tanto la guarda `noveltyGapMinutes` de `balance.test.ts` es `it.failing`; al cerrarlo, pasarla a `it` normal.
+- **Frente 3 (19/12/2026):** curva por era 4,5 · 8 · 15 · 40 · 55 · 100 · 120 min (la galáctica pasó a 62 min por decisión del autor); crunch con la primera galaxia; fenómenos cada 120 s por 60 s; autocompra offline. Ver spec del frente 3. Valores medidos finales (21/12/2026, cerrado por el frente 8): eras 4,6 · 8,1 · 16,8 · 67,9 · 55,9 · 100,7 · 123,2 min; final 6,28 h; Tierra 4,01 h; primer crunch real 1,05 h (disponible a 0,58 h); 8 crunches; tres mayores huecos sin novedad 24 · 21 · 20 min; jugador atento 0,76 del base. La guarda `noveltyGapMinutes` ya es `it` normal.
 - **7 eras**: Cuántica → Nucleosíntesis → Estelar → **Galáctica** (nueva) → **Sistema solar** (nueva) → Planeta (pasa a tener generadores) → **Tierra viva** (nueva: océanos, química prebiótica, primera célula). Hay que actualizar el reloj cósmico.
 
 ### Frente 4 — Diario
