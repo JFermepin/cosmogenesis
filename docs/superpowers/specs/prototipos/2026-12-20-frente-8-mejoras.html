@@ -1,0 +1,172 @@
+<style>
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:14px 0}
+.opt{border:2px solid #7774;border-radius:14px;padding:12px;cursor:pointer}
+.opt.selected{border-color:#e0b860}
+canvas{width:100%;max-width:280px;aspect-ratio:108/156;image-rendering:pixelated;border-radius:12px;background:#04100f;display:block;margin:0 auto 10px}
+.opt p{margin:4px 0;font-size:14px}.opt h3{margin:4px 0}button.b{margin-top:6px;padding:6px 14px;border-radius:8px;border:0;background:#1a6f7c;color:#fff;cursor:pointer}
+</style>
+<h2>Ingredientes de la vida: ¿cómo se ve cada mejora?</h2>
+<p class="subtitle">Elegí A o B en cada fila. «Comprar de nuevo» repite la aparición. Son aproximaciones con el estilo de las maquetas del frente 5: en el juego usan la perspectiva y el píxel de 3 dp de cada escena.</p>
+
+<h3>1 · Zona habitable (Era solar, en la repetición)</h3>
+<p class="subtitle">La franja de órbitas donde el agua puede quedar líquida. Puente: cada Embrión planetario potencia la Lluvia.</p>
+<div class="row">
+<div class="opt" data-choice="zona-A" onclick="pick(this,0)"><canvas data-v="0"></canvas><h3>A · Franja verde azulada</h3><p>Un anillo tenue entre el Sol y Júpiter, que gira con el polvo. Adentro, un embrión con un brillo de agua.</p><button class="b" onclick="event.stopPropagation();rebuy(0)">Comprar de nuevo</button></div>
+<div class="opt" data-choice="zona-B" onclick="pick(this,0)"><canvas data-v="1"></canvas><h3>B · Tres embriones</h3><p>Sin anillo: tres embriones giran en la franja; el del medio se pone azul, con un halo de agua.</p><button class="b" onclick="event.stopPropagation();rebuy(1)">Comprar de nuevo</button></div>
+</div>
+
+<h3>2 · Campo magnético (Era planetaria, en la repetición)</h3>
+<p class="subtitle">El núcleo de hierro hace de dínamo y protege la atmósfera del viento solar. Puente: cada Núcleo de hierro potencia el Mundo de ARN.</p>
+<div class="row">
+<div class="opt" data-choice="campo-A" onclick="pick(this,1)"><canvas data-v="2"></canvas><h3>A · Auroras</h3><p>Óvalos de auroras verdes y violetas en los dos polos, con cortinas que ondulan y asoman por el borde.</p><button class="b" onclick="event.stopPropagation();rebuy(2)">Comprar de nuevo</button></div>
+<div class="opt" data-choice="campo-B" onclick="pick(this,1)"><canvas data-v="3"></canvas><h3>B · Magnetosfera</h3><p>Arcos tenues de las líneas del campo alrededor del planeta; el viento solar llega por la izquierda y se desvía.</p><button class="b" onclick="event.stopPropagation();rebuy(3)">Comprar de nuevo</button></div>
+</div>
+
+<h3>3 · Mareas (Tierra viva, tramo final)</h3>
+<p class="subtitle">La Luna de Theia mueve las mareas; las charcas que se mojan y se secan concentran el ARN. Protocélula ×N.</p>
+<div class="row">
+<div class="opt" data-choice="mareas-A" onclick="pick(this,2)"><canvas data-v="4"></canvas><h3>A · La Luna y la marea</h3><p>La Luna sale sobre el horizonte y el mar respira: sube y baja sobre las costas, con un borde que brilla.</p><button class="b" onclick="event.stopPropagation();rebuy(4)">Comprar de nuevo</button></div>
+<div class="opt" data-choice="mareas-B" onclick="pick(this,2)"><canvas data-v="5"></canvas><h3>B · Charcas de marea</h3><p>Una Luna más chica y, en las costas, charcas que se llenan y brillan con la marea alta, y se apagan al secarse.</p><button class="b" onclick="event.stopPropagation();rebuy(5)">Comprar de nuevo</button></div>
+</div>
+
+<script>
+const FS=`precision highp float;
+uniform float t;uniform float mode;uniform float born;
+const vec2 R=vec2(108.,156.);float tint=0.;vec3 tc=vec3(0.);
+float bayer2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float stars(vec2 c){float s=h(floor(c));return s>.991?.35+.35*sin(t*(.6+s)+s*900.):0.;}
+float n3(vec3 q){return (noise(q.xy+3.)+noise(q.yz+17.)+noise(q.zx+41.))/3.;}
+vec3 spin(vec3 q,float a){float c=cos(a),s=sin(a);return vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s);}
+void paint(float a,vec3 c){if(a>tint){tint=min(1.,a);tc=c;}}
+
+// ---------- Era solar ----------
+const float TILT=.62;
+float dust(float r,float a){float k=floor(r/1.6);float w=a+t*9./pow(k*1.6+6.,1.2)+h(vec2(k,2.))*6.28;
+  return noise(vec2(cos(w),sin(w))*(2.+r*.28)+k*7.3);}
+void body(vec2 d,vec2 c,float R0,float base,inout float v,vec3 col,float tintA){vec2 e=d-c;float el=length(e);
+  if(el<R0){vec2 L=-normalize(c);float lit=smoothstep(-.7,.8,dot(e/R0,L));v=mix(v,base+.5*lit,1.);tint=tintA;tc=col;}}
+float solar(vec2 p,vec2 cell,float B){
+  vec2 S0=vec2(54.,74.);vec2 d=p-S0;vec2 q=vec2(d.x,d.y/TILT);float r=length(q),a=atan(q.y,q.x+.001);
+  float v=.03+.06*noise(p*.05+t*.02)+stars(cell)*step(52.,r);
+  float prof=smoothstep(6.,11.,r)*smoothstep(56.,46.,r);
+  float rj=40.;float g=1.-.93*exp(-pow((r-rj)/6.2,4.));
+  v+=g*prof*(.18+.5*exp(-r/26.))*(.45+1.1*dust(r,a));
+  vec3 TEAL=vec3(.38,.88,.78),BLUE=vec3(.40,.70,1.);
+  float rz=25.;
+  if(mode<.5){
+    float k=floor(r/1.4);float w=a+t*9./pow(r+6.,1.2);float sh=noise(vec2(cos(w),sin(w))*9.+k);
+    float band=B*smoothstep(rz-5.,rz-2.,r)*smoothstep(rz+5.,rz+2.,r)*(.55+.45*sh);
+    v+=band*.22;paint(band*.85,TEAL);
+    float ae=t*.45;vec2 c=vec2(cos(ae),sin(ae)*TILT)*rz;float el=length(d-c);
+    v+=B*.6*exp(-el*el/9.);paint(B*exp(-el*el/14.),BLUE);
+  } else {
+    for(int i=0;i<3;i++){float f=float(i);float rr=rz-3.5+f*3.5;float ae=t*(.55-.08*f)+f*2.1;vec2 c=vec2(cos(ae),sin(ae)*TILT)*rr;
+      float el=length(d-c);float R0=2.4+.4*f;
+      if(i==1){float halo=B*exp(-pow((el-4.)/1.6,2.));v+=halo*.35;paint(halo*.9,BLUE);}
+      if(el<R0){vec2 L=-normalize(c);float lit=smoothstep(-.7,.8,dot((d-c)/R0,L));v=mix(v,.25+.55*lit,B);
+        if(i==1)paint(B,BLUE);}}
+  }
+  float rr=length(d);v+=1.2*exp(-pow(rr/6.,4.))+.55*exp(-rr/10.8);if(rr<9.)tint=0.;
+  float aj=t*.3;vec2 cj=vec2(cos(aj),sin(aj)*TILT)*rj;vec2 ej=d-cj;float elj=length(ej);
+  if(elj<5.4&&(sin(aj)>0.||rr>9.)){vec2 L=-normalize(cj);float lit=smoothstep(-.7,.8,dot(ej/5.4,L));v=.38+.5*lit;tint=sin(ej.y*1.9+.6)>-.1?1.:0.;tc=vec3(.90,.46,.28);}
+  return v;}
+
+// ---------- Era planetaria ----------
+const vec2 C0=vec2(54.,78.);const float R0=36.;
+float ground(vec3 P,float lit){float n=n3(P*2.2)*.62+n3(P*6.+5.)*.38;
+  float lava=smoothstep(.56,.64,n);float crust=.10+.34*lit*(.45+n3(P*13.));
+  return mix(crust,.40+.40*n3(P*5.+vec3(t*.12)),lava);}
+float planet(vec2 p,vec2 cell,float B){
+  vec3 L=normalize(vec3(-.55,-.6,.45));vec2 e=(p-C0)/R0;float r=length(e);float v=.02+.04*noise(p*.05);
+  vec3 GRN=vec3(.42,1.,.62),VIO=vec3(.74,.50,1.);
+  if(r<1.){vec3 N=vec3(e,sqrt(1.-r*r));float lit=smoothstep(-.15,.9,dot(N,L));vec3 P=spin(N,t*.09);
+    v=ground(P,lit)*(.50+.5*smoothstep(0.,.35,N.z));v+=.22*pow(1.-N.z,3.);
+    if(mode<2.5){vec3 M=normalize(vec3(N.x*.95+N.z*.31,N.y,N.z));
+      float lat=abs(M.y);float lon=atan(M.x,M.z);
+      float curt=.55+.45*noise(vec2(lon*5.+t*.6,t*.25+sign(M.y)*7.));
+      float ov=B*exp(-pow((lat-.86)/.045,2.))*curt;
+      float hi=B*exp(-pow((lat-.92)/.05,2.))*(.5+.5*noise(vec2(lon*9.-t*.4,3.)));
+      v+=ov*.55+hi*.2;paint(ov*1.2,GRN);paint(hi*.7,VIO);}
+  } else {
+    v+=stars(cell)+.50*exp(-(r-1.)*R0/4.5)*(.55+.45*dot(normalize(e),normalize(L.xy)));
+    if(mode<2.5){float lat=abs(e.y)/r;float up=(r-1.)*R0;
+      float lon=atan(e.x,abs(e.y));
+      float c=B*smoothstep(.80,.93,lat)*exp(-up/6.)*(.5+.5*noise(vec2(lon*14.+t*.7,up*.25-t*.5)));
+      v+=c*.6;paint(c*1.4,GRN);}
+    else{
+      float lat=asin(clamp(e.y/r,-1.,1.));float cl=cos(lat);float Lsh=r/(cl*cl+.0001);
+      float lines=0.;for(int k=0;k<3;k++){float Lk=1.55+float(k)*.6;float m=exp(-pow((Lsh-Lk)/(.035*Lk),2.));
+        float flow=pow(.5+.5*sin(lat*10.-t*2.2+float(k)*2.),8.);lines+=m*(.35+.9*flow);}
+      lines*=B*smoothstep(1.0,1.08,r)*(e.x>-.2?1.:smoothstep(-1.9,-.6,e.x)+.25);
+      v+=lines*.22;paint(lines*.75,VIO);
+      float bow=1.85+.25*e.y*e.y;
+      float wind=0.;for(int k=0;k<6;k++){float f=float(k);float y=(h(vec2(f,4.))-.5)*3.2;float x=-3.+fract(t*.35+h(vec2(f,9.)))*2.6;
+        float yy=y+sign(y+.001)*max(0.,x+bow)*1.6*step(abs(y),1.4);
+        vec2 pp=vec2(x,yy);vec2 dd=e-pp;wind+=exp(-pow(dd.y*R0/1.1,2.))*step(0.,dd.x)*exp(-dd.x*R0/7.)*step(dd.x*R0,9.);}
+      wind*=B*step(-bow,e.x+.0)*(e.x<-bow+.4?1.:.35);v+=wind*.35;paint(wind*.8,vec3(1.,.85,.55));}
+  }
+  return v;}
+
+// ---------- Tierra viva ----------
+const vec3 LAND=vec3(.78,.52,.30);
+float terr(vec3 P){return n3(P*2.2)*.62+n3(P*6.+5.)*.38;}
+float cloudAt(vec3 P){vec3 w=P*2.6+vec3(t*.015,0.,0.);w+=.55*vec3(n3(P*3.1+9.),n3(P*2.7+21.),n3(P*3.3+2.));return smoothstep(.56,.71,n3(w*vec3(1.,1.9,1.))*.7+n3(w*3.1)*.3);}
+float earth(vec2 p,vec2 cell,float B){
+  vec2 c=vec2(54.,170.);float RR=122.;vec2 e=(p-c)/RR;float r=length(e);float v=.02+.04*noise(p*.05);vec3 L=normalize(vec3(-.55,-.6,.45));
+  float tide=B*sin(t*.9);
+  if(r<1.){vec3 N=vec3(e,sqrt(1.-r*r));float lit=smoothstep(-.15,.9,dot(N,L));vec3 P=spin(N,t*.022)*2.1;
+    float n=terr(P);float crust=.10+.34*lit*(.45+n3(P*13.));v=crust;
+    float lv=.475+(mode<4.5?.022*tide:.008*tide);
+    float sea=smoothstep(lv,lv+.012,n);
+    float deep=smoothstep(lv,lv+.14,n);
+    float w=.13+.40*lit*(1.-.45*deep)+.05*noise(p*.6+t*.6)*lit;vec3 Hh=normalize(L+vec3(0.,0.,1.));w+=.55*pow(max(dot(N,Hh),0.),38.);
+    v=mix(v,w,sea);paint((1.-sea)*(.35+.65*lit),LAND);if(sea>.5)tint=0.;
+    float sh=exp(-pow((n-lv)/.010,2.));v+=.16*sh*lit;
+    if(mode<4.5){float wet=B*exp(-pow((n-lv)/.006,2.))*(.6+.4*sin(t*.9+1.6));v+=wet*.35*lit;paint(wet*.9,vec3(.85,.95,1.));}
+    else{float band=smoothstep(lv-.09,lv-.004,n)*(1.-sea);float cellp=n3(P*18.+11.);float full=.5+.5*sin(t*.9);
+      float pool=B*band*smoothstep(.52,.56,cellp);v=mix(v,.15+.75*full,pool*.9);paint(pool*(.6+.4*full),vec3(.36,.90,.86));}
+    float cl=cloudAt(P);v=mix(v,.16+.80*lit,cl*.9);tint*=1.-cl;
+    v=v*(.55+.45*smoothstep(0.,.35,N.z))+.26*pow(1.-N.z,3.)*(.35+lit);}
+  else{v+=stars(cell)+.55*exp(-(r-1.)*RR/4.5)*(.50+.50*dot(normalize(e),normalize(L.xy)));
+    float rise=smoothstep(0.,1.,B);vec2 mc=mode<4.5?vec2(82.,mix(44.,20.,rise)):vec2(84.,mix(40.,18.,rise));float mr=mode<4.5?8.:4.5;
+    vec2 d=(p-mc)/mr;float dm=length(d);if(dm<1.&&r>1.){vec3 M=vec3(d,sqrt(1.-dm*dm));float lt=smoothstep(-.2,.9,dot(M,L));
+      float m=noise(d*2.3+4.);v=.10+.78*lt*(.62+.55*smoothstep(.35,.6,m));tint=0.;}}
+  return v;}
+
+float scene(vec2 p,vec2 cell){
+  if(mode<1.5)return solar(p,cell,born);
+  if(mode<3.5)return planet(p,cell,born);
+  return earth(p,cell,born);}
+
+void main(){vec2 cell=floor(vec2(gl_FragCoord.x,R.y-gl_FragCoord.y));
+  float v=clamp(scene(cell+.5,cell),0.,.999);
+  float th=bayer2(.5*cell)*.25+bayer2(cell)+.03125;
+  float s=v*5.99,l=floor(s);if(fract(s)>th)l+=1.;l=min(l,5.);
+  vec3 c0,c1,c2,c3,c4,c5;
+  if(mode<1.5){c0=vec3(.0431,.0392,.0392);c1=vec3(.1647,.1255,.0980);c2=vec3(.3608,.2667,.1490);c3=vec3(.6275,.4706,.2039);c4=vec3(.9176,.7373,.2980);c5=vec3(1.,.9647,.8235);}
+  else if(mode<3.5){c0=vec3(.0275,.0275,.0431);c1=vec3(.1137,.1020,.1333);c2=vec3(.3294,.1333,.1647);c3=vec3(.7098,.2118,.1216);c4=vec3(1.,.4902,.1725);c5=vec3(1.,.9137,.6588);}
+  else{c0=vec3(.0196,.0392,.0784);c1=vec3(.0431,.1490,.3137);c2=vec3(.0824,.3333,.5608);c3=vec3(.1843,.5765,.7686);c4=vec3(.6235,.8627,.8392);c5=vec3(.9843,.9922,.9412);}
+  vec3 c=c0;if(l>.5)c=c1;if(l>1.5)c=c2;if(l>2.5)c=c3;if(l>3.5)c=c4;if(l>4.5)c=c5;
+  if(tint>th)c=l>4.5?mix(tc,vec3(1.),.75):(l>2.5?tc:tc*.55);
+  gl_FragColor=vec4(c,1.);}`;
+const born=[];function rebuy(i){born[i]=performance.now()}
+for(let i=0;i<6;i++)born[i]=performance.now()+1500;
+function pick(el,row){const c=el.dataset.choice;
+  el.parentNode.querySelectorAll('.opt').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');
+  if(window.brainstorm&&brainstorm.choice)brainstorm.choice(c)}
+const views=[...document.querySelectorAll('canvas')].map(cv=>{const i=+cv.dataset.v;cv.width=108;cv.height=156;
+  const g=cv.getContext('webgl',{preserveDrawingBuffer:true}),pr=g.createProgram();
+  for(const [k,s] of [[g.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);
+    if(!g.getShaderParameter(o,g.COMPILE_STATUS))document.body.insertAdjacentHTML('afterbegin','<pre>'+g.getShaderInfoLog(o)+'</pre>');g.attachShader(pr,o)}
+  g.linkProgram(pr);g.useProgram(pr);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+  const l=g.getAttribLocation(pr,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+  const u=n=>g.getUniformLocation(pr,n);return {g,i,t:u('t'),m:u('mode'),b:u('born')}});
+const T0=performance.now();
+function draw(now){for(const {g,i,t,m,b} of views){
+  g.uniform1f(t,(now-T0)/1000);g.uniform1f(m,i);g.uniform1f(b,Math.min(1,Math.max(0,(now-born[i])/1800)));g.drawArrays(g.TRIANGLES,0,3)}requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script>

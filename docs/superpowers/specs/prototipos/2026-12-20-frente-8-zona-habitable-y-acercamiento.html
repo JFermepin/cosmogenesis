@@ -1,0 +1,87 @@
+<style>
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:14px 0}
+.opt{border:2px solid #7774;border-radius:14px;padding:12px}
+canvas{width:100%;max-width:300px;aspect-ratio:108/156;image-rendering:pixelated;border-radius:12px;background:#04100f;display:block;margin:0 auto 10px}
+.opt p{margin:4px 0;font-size:14px}.opt h3{margin:4px 0}button.b{margin-top:6px;padding:6px 14px;border-radius:8px;border:0;background:#1a6f7c;color:#fff;cursor:pointer}
+</style>
+<h2>Zona habitable, versión 2b</h2>
+<p class="subtitle">Elegidas: 2A (Auroras) y 3A (La Luna y la marea). Acá va la 1 con tus cambios.</p>
+<div class="row">
+<div class="opt"><canvas data-v="1"></canvas><h3>Tres embriones</h3><p>Giran por dentro de la órbita interior de Júpiter, que va y viene cada 12 s como en la mecánica, sin cruzarse con ellos. El del medio (la futura Tierra) tiene un resplandor tibio de lava; sin agua.</p><button class="b" onclick="rebuy(0)">Comprar de nuevo</button></div>
+<div class="opt"><canvas data-v="6"></canvas><h3>Borrador de la transición a la Planetaria</h3><p>La cámara sigue a la futura Tierra mientras gira alrededor del Sol, se acerca y el embrión se vuelve el globo de lava de la era planetaria. Se repite cada 11 s.</p></div>
+</div>
+<script>
+const FS=`precision highp float;
+uniform float t;uniform float mode;uniform float born;
+const vec2 R=vec2(108.,156.);float tint=0.;vec3 tc=vec3(0.);
+float bayer2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float stars(vec2 c){float s=h(floor(c));return s>.991?.35+.35*sin(t*(.6+s)+s*900.):0.;}
+float n3(vec3 q){return (noise(q.xy+3.)+noise(q.yz+17.)+noise(q.zx+41.))/3.;}
+vec3 spin(vec3 q,float a){float c=cos(a),s=sin(a);return vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s);}
+void paint(float a,vec3 c){if(a>tint){tint=min(1.,a);tc=c;}}
+const float TILT=.62;const vec2 S0=vec2(54.,74.);const vec3 EMB=vec3(1.,.50,.22);
+float dust(float r,float a){float k=floor(r/1.6);float w=a+t*9./pow(k*1.6+6.,1.2)+h(vec2(k,2.))*6.28;
+  return noise(vec2(cos(w),sin(w))*(2.+r*.28)+k*7.3);}
+float rJup(){float cyc=fract(t/12.)*12.;float pos=smoothstep(1.,3.,cyc)*(1.-smoothstep(7.,9.,cyc));return mix(27.,42.,pos);}
+vec2 embPos(int i){float f=float(i);float rr=13.+f*3.8;float ae=t*(.62-.1*f)+f*2.1;return vec2(cos(ae),sin(ae)*TILT)*rr;}
+float solar(vec2 p,vec2 cell,float B,float zoom){
+  vec2 d=p-S0;vec2 q=vec2(d.x,d.y/TILT);float r=length(q),a=atan(q.y,q.x+.001);
+  float v=.03+.06*noise(p*.05+t*.02)+stars(cell*zoom)*step(52.,r)/zoom;
+  float prof=smoothstep(6.,11.,r)*smoothstep(56.,46.,r);
+  float rj=rJup();float g=1.-.93*exp(-pow((r-rj)/6.2,4.));
+  v+=g*prof*(.18+.5*exp(-r/26.))*(.45+1.1*dust(r,a));
+  for(int i=0;i<3;i++){vec2 c=embPos(i);float el=length(d-c);float R0=i==1?2.8:2.1;
+    if(i==1){float glow=B*exp(-pow(el/5.,2.));v+=glow*.18;paint(glow*.9,EMB);}
+    if(el<R0){vec2 e=(d-c)/R0;vec2 L=-normalize(c);float lit=smoothstep(-.7,.8,dot(e,L));
+      float lava=i==1?.35*noise(e*4.+t):0.;v=mix(v,.06+.50*lit+lava,B);if(i==1)paint(B*(.5+.5*lit),EMB);else tint=0.;}}
+  float rr=length(d);v+=1.2*exp(-pow(rr/5.,4.))+.45*exp(-rr/6.5);if(rr<7.)tint=0.;
+  float aj=t*.3;vec2 cj=vec2(cos(aj),sin(aj)*TILT)*rj;vec2 ej=d-cj;float elj=length(ej);
+  if(elj<5.4&&(sin(aj)>0.||rr>9.)){vec2 L=-normalize(cj);float lit=smoothstep(-.7,.8,dot(ej/5.4,L));v=.38+.5*lit;tint=sin(ej.y*1.9+.6)>-.1?1.:0.;tc=vec3(.90,.46,.28);}
+  return v;}
+const vec2 C0=vec2(54.,78.);const float RP=36.;
+float lavaGlobe(vec2 p,vec2 cell,float Rg){
+  vec3 L=normalize(vec3(-.55,-.6,.45));vec2 e=(p-C0)/Rg;float r=length(e);float v=.02+.04*noise(p*.05);
+  if(r<1.){vec3 N=vec3(e,sqrt(1.-r*r));float lit=smoothstep(-.15,.9,dot(N,L));vec3 P=spin(N,t*.09);
+    float n=n3(P*2.2)*.62+n3(P*6.+5.)*.38;float lava=smoothstep(.50,.60,n);float crust=.10+.34*lit*(.45+n3(P*13.));
+    v=mix(crust,.46+.46*n3(P*5.+vec3(t*.12)),lava)*(.50+.5*smoothstep(0.,.35,N.z))+.22*pow(1.-N.z,3.);}
+  else v+=stars(cell)+.50*exp(-(r-1.)*Rg/4.5)*(.55+.45*dot(normalize(e),normalize(L.xy)));
+  return v;}
+float PAL=0.;
+float scene(vec2 p,vec2 cell){
+  if(mode<1.5)return solar(p,cell,born,1.);
+  float u=fract(t/11.)*11.;
+  float k=smoothstep(2.5,7.,u);float z=exp(k*k*log(14.));
+  vec2 E=S0+embPos(1);vec2 c=mix(S0,E,smoothstep(2.5,5.,u));vec2 o=mix(S0,C0,smoothstep(2.5,5.,u));
+  vec2 q=c+(p-o)/z;float vs=solar(q,floor(q),1.,z);
+  float sw=smoothstep(6.6,7.4,u);float flash=exp(-pow((u-7.)/.35,2.));
+  float vg=lavaGlobe(p,cell,mix(36.,36.,1.));
+  PAL=sw;
+  float v=mix(vs,vg,sw)+.55*flash*exp(-length(p-C0)/40.);
+  if(sw>.5)tint=0.;
+  return v;}
+void main(){vec2 cell=floor(vec2(gl_FragCoord.x,R.y-gl_FragCoord.y));
+  float v=clamp(scene(cell+.5,cell),0.,.999);
+  float th=bayer2(.5*cell)*.25+bayer2(cell)+.03125;
+  float s=v*5.99,l=floor(s);if(fract(s)>th)l+=1.;l=min(l,5.);
+  vec3 a0=vec3(.0431,.0392,.0392),a1=vec3(.1647,.1255,.0980),a2=vec3(.3608,.2667,.1490),a3=vec3(.6275,.4706,.2039),a4=vec3(.9176,.7373,.2980),a5=vec3(1.,.9647,.8235);
+  vec3 b0=vec3(.0275,.0275,.0431),b1=vec3(.1137,.1020,.1333),b2=vec3(.3294,.1333,.1647),b3=vec3(.7098,.2118,.1216),b4=vec3(1.,.4902,.1725),b5=vec3(1.,.9137,.6588);
+  bool pb=PAL>th;
+  vec3 c=pb?b0:a0;if(l>.5)c=pb?b1:a1;if(l>1.5)c=pb?b2:a2;if(l>2.5)c=pb?b3:a3;if(l>3.5)c=pb?b4:a4;if(l>4.5)c=pb?b5:a5;
+  if(tint>th)c=l>4.5?mix(tc,vec3(1.),.75):(l>2.5?tc:tc*.55);
+  gl_FragColor=vec4(c,1.);}`;
+const born=[performance.now()+1500];function rebuy(i){born[i]=performance.now()}
+const views=[...document.querySelectorAll('canvas')].map(cv=>{const i=+cv.dataset.v;cv.width=108;cv.height=156;
+  const g=cv.getContext('webgl',{preserveDrawingBuffer:true}),pr=g.createProgram();
+  for(const [k,s] of [[g.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);
+    if(!g.getShaderParameter(o,g.COMPILE_STATUS))document.body.insertAdjacentHTML('afterbegin','<pre>'+g.getShaderInfoLog(o)+'</pre>');g.attachShader(pr,o)}
+  g.linkProgram(pr);g.useProgram(pr);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+  const l=g.getAttribLocation(pr,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+  const u=n=>g.getUniformLocation(pr,n);return {g,i,t:u('t'),m:u('mode'),b:u('born')}});
+const T0=performance.now();
+function draw(now){for(const {g,i,t,m,b} of views){
+  g.uniform1f(t,(now-T0)/1000);g.uniform1f(m,i);g.uniform1f(b,i==6?1:Math.min(1,Math.max(0,(now-born[0])/1800)));g.drawArrays(g.TRIANGLES,0,3)}requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script>
