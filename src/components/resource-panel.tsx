@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Animated, {
@@ -79,7 +86,8 @@ export function ResourcePanel({ era }: { era: EraId }) {
 
   // Las listas de abajo necesitan el alto de la tira para poder plegar la cabecera del todo.
   const publishStrip = useFoldMetrics((st) => st.setStripHeight);
-  useEffect(() => {
+  // Layout effect: la lista toma el relleno en este mismo commit y no un cuadro después.
+  useLayoutEffect(() => {
     publishStrip(empty ? null : stripHeight);
     return () => publishStrip(null);
   }, [empty, stripHeight, publishStrip]);
@@ -87,7 +95,7 @@ export function ResourcePanel({ era }: { era: EraId }) {
   // La lista reserva arriba lo que el recuadro sobresale de la tira.
   const publishOverflow = useFoldMetrics((st) => st.setBoxOverflow);
   const overflow = empty || boxHeight === 0 ? 0 : Math.max(0, Math.ceil(boxHeight - stripHeight));
-  useEffect(() => {
+  useLayoutEffect(() => {
     publishOverflow(overflow);
     return () => publishOverflow(0);
   }, [overflow, publishOverflow]);

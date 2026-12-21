@@ -1,4 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { useFoldMetrics } from '@/components/sheet/sheet-scroll';
+import { spacing } from '@/theme';
 import { UPGRADE_IDS, UPGRADES } from '@/engine';
 import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
@@ -31,6 +34,18 @@ const autobuyUpgrade = UPGRADE_IDS.find(
 )!;
 
 describe('UniverseScreen', () => {
+  it('reserves the floating resource box as top padding of the list', async () => {
+    resetGameStore(makeState({}));
+    useFoldMetrics.setState({ boxOverflow: 40 });
+    try {
+      await render(<UniverseScreen />);
+      const style = screen.getByTestId('universe-list').props.contentContainerStyle;
+      expect(StyleSheet.flatten(style).paddingTop).toBe(spacing.md + 40);
+    } finally {
+      useFoldMetrics.setState({ boxOverflow: 0 });
+    }
+  });
+
   it('puts the autobuy switch before the amount selector, so it does not move when the selector comes and goes', async () => {
     // Autocompra comprada pero apagada: el interruptor y el selector se ven a la vez.
     resetGameStore(

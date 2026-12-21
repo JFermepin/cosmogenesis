@@ -7,7 +7,7 @@ import { makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { COLLAPSE_DISTANCE, sheetScrollY, useFoldMetrics } from '@/components/sheet/sheet-scroll';
-import { colors } from '@/theme';
+import { colors, spacing } from '@/theme';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { resetUiStore } from '@/store/ui-store';
 import { resetTutorialStore } from '@/tutorial/tutorial-store';
@@ -34,6 +34,18 @@ const quantum = UPGRADES_BY_ERA.quantum;
 const name = (id: keyof typeof es.upgrade) => es.upgrade[id].name;
 
 describe('UpgradesScreen', () => {
+  it('reserves the floating resource box as top padding of the list', async () => {
+    resetGameStore(makeState({ era: 'quantum' }));
+    useFoldMetrics.setState({ boxOverflow: 40 });
+    try {
+      await render(<UpgradesScreen />);
+      const style = screen.getByTestId('upgrades-list').props.contentContainerStyle;
+      expect(StyleSheet.flatten(style).paddingTop).toBe(spacing.md + 40);
+    } finally {
+      useFoldMetrics.setState({ boxOverflow: 0 });
+    }
+  });
+
   describe('min content height to fold the header', () => {
     // Cuerpo B = 600 compartido por panel y lista; tira T = 40: plegada, la lista ve 560 y necesita
     // 560 + COLLAPSE_DISTANCE para llegar al final del plegado.

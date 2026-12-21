@@ -38,6 +38,7 @@ export function UniverseScreen() {
     <View style={styles.container}>
       <Animated.ScrollView
         key={era}
+        testID="universe-list"
         contentContainerStyle={[styles.content, { minHeight, paddingTop: spacing.md + topInset }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
