@@ -9,7 +9,7 @@ import {
   eraWindows,
   firstVisitTapSamples,
   erasFirstReachedAt,
-  longestNoveltyGap,
+  longestNoveltyGaps,
   summarize,
   tapShareProfile,
   type BalanceResult,
@@ -322,9 +322,19 @@ function pacingTable(base: SimReport): string {
   return `<table><thead><tr><th scope="col">Era</th><th scope="col">Se abre (h)</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+/** Cuántos de los mayores huecos sin novedad se muestran. */
+const NOVELTY_GAPS_SHOWN = 3;
+
+/** Formato de consola: minutos y hora de inicio de cada hueco ("36 @4.32h · 24 @3.21h"). */
+export function formatNoveltyGaps(gaps: readonly { from: number; seconds: number }[]): string {
+  return gaps.map((g) => `${fixed(g.seconds / 60, 0)} @${fixed(g.from / 3600, 2)}h`).join(' · ');
+}
+
 function noveltyText(base: SimReport): string {
-  const { from, seconds } = longestNoveltyGap(base);
-  return `Mayor tramo sin nada nuevo: ${fixed(seconds / 60, 0)} min, desde las ${fixed(from / 3600, 2)} h (objetivo: hasta ${BALANCE_TARGETS.noveltyGapMinutes[1]} min).`;
+  const gaps = longestNoveltyGaps(base, NOVELTY_GAPS_SHOWN)
+    .map((g) => `${fixed(g.seconds / 60, 0)} min, desde las ${fixed(g.from / 3600, 2)} h`)
+    .join('; ');
+  return `Mayores tramos sin nada nuevo: ${gaps} (objetivo: hasta ${BALANCE_TARGETS.noveltyGapMinutes[1]} min).`;
 }
 
 function universesTable(base: SimReport): string {
@@ -540,37 +550,51 @@ function universeDurationChart(base: SimReport): string {
   </svg>`;
 }
 
-/** 4. Línea de tiempo de novedades con el mayor hueco marcado. */
+/** 4. Línea de tiempo de novedades con los tres mayores huecos marcados. */
 function noveltyTimeline(base: SimReport): string {
   const end = base.finalAt ?? base.totalSeconds;
   const L = 24,
     R = 24,
-    T = 56,
+    T = 92,
     STRIP = 44,
-    H = 150;
+    H = 186;
   const iw = WIDTH - L - R;
   const xs = ticks(end / 3600);
   const xMax = xs[xs.length - 1];
   const x = (s: number) => L + (s / 3600 / xMax) * iw;
-  const gap = longestNoveltyGap(base);
-  const gx0 = x(gap.from);
-  const gx1 = x(gap.from + gap.seconds);
-  const mid = (gx0 + gx1) / 2;
-  const anchor = mid < L + 110 ? 'start' : mid > L + iw - 110 ? 'end' : 'middle';
-  const labelX = anchor === 'start' ? gx0 : anchor === 'end' ? gx1 : mid;
+  const gaps = longestNoveltyGaps(base, NOVELTY_GAPS_SHOWN);
   const marks = base.noveltyAt
     .filter((t) => t <= end)
     .map((t) => `<line class="novelty" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${T + STRIP}"/>`)
     .join('');
-  const detail = `desde las ${fixed(gap.from / 3600, 2)} h hasta las ${fixed((gap.from + gap.seconds) / 3600, 2)} h`;
-  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Línea de tiempo de novedades del perfil base con el mayor hueco marcado">
+  const bands = gaps
+    .map((gap) => {
+      const gx0 = x(gap.from);
+      const gx1 = x(gap.from + gap.seconds);
+      return `<rect class="gap" x="${gx0}" y="${T}" width="${Math.max(1, gx1 - gx0)}" height="${STRIP}"/>`;
+    })
+    .join('\n    ');
+  // Cada hueco lleva su corchete a una altura distinta para que las etiquetas no se pisen.
+  const brackets = gaps
+    .map((gap, i) => {
+      const gx0 = x(gap.from);
+      const gx1 = x(gap.from + gap.seconds);
+      const mid = (gx0 + gx1) / 2;
+      const anchor = mid < L + 110 ? 'start' : mid > L + iw - 110 ? 'end' : 'middle';
+      const labelX = anchor === 'start' ? gx0 : anchor === 'end' ? gx1 : mid;
+      const by = T - 14 - 22 * i;
+      const detail = `desde las ${fixed(gap.from / 3600, 2)} h hasta las ${fixed((gap.from + gap.seconds) / 3600, 2)} h`;
+      return `<rect class="hit" x="${gx0}" y="${T - 4}" width="${Math.max(HIT_MIN, gx1 - gx0)}" height="${STRIP + 8}" tabindex="0" data-value="${fixed(gap.seconds / 60, 0)} min sin novedad" data-label="${esc(detail)}"/>
+    <text class="value" x="${labelX}" y="${by - 6}" text-anchor="${anchor}">${i + 1}.º hueco: ${fixed(gap.seconds / 60, 0)} min${i === 0 ? ` (objetivo ≤ ${BALANCE_TARGETS.noveltyGapMinutes[1]})` : ''}</text>
+    <line class="axis" x1="${gx0}" x2="${gx0}" y1="${by}" y2="${T}"/><line class="axis" x1="${gx1}" x2="${gx1}" y1="${by}" y2="${T}"/>
+    <line class="axis" x1="${gx0}" x2="${gx1}" y1="${by}" y2="${by}"/>`;
+    })
+    .join('\n    ');
+  return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Línea de tiempo de novedades del perfil base con los tres mayores huecos marcados">
     <rect class="strip" x="${L}" y="${T}" width="${x(end) - L}" height="${STRIP}"/>
-    <rect class="gap" x="${gx0}" y="${T}" width="${Math.max(1, gx1 - gx0)}" height="${STRIP}"/>
+    ${bands}
     ${marks}
-    <rect class="hit" x="${gx0}" y="${T - 4}" width="${Math.max(HIT_MIN, gx1 - gx0)}" height="${STRIP + 8}" tabindex="0" data-value="${fixed(gap.seconds / 60, 0)} min sin novedad" data-label="${esc(detail)}"/>
-    <text class="value" x="${labelX}" y="${T - 28}" text-anchor="${anchor}">Mayor hueco: ${fixed(gap.seconds / 60, 0)} min (objetivo ≤ ${BALANCE_TARGETS.noveltyGapMinutes[1]})</text>
-    <line class="axis" x1="${gx0}" x2="${gx0}" y1="${T - 22}" y2="${T}"/><line class="axis" x1="${gx1}" x2="${gx1}" y1="${T - 22}" y2="${T}"/>
-    <line class="axis" x1="${gx0}" x2="${gx1}" y1="${T - 22}" y2="${T - 22}"/>
+    ${brackets}
     ${xs.map((h) => `<text class="tick" x="${x(h * 3600)}" y="${T + STRIP + 18}" text-anchor="middle">${h}</text>`).join('')}
     <text class="axis-title" x="${L + iw / 2}" y="${H - 4}" text-anchor="middle">horas de juego (cada raya es una novedad: mejora, era, proyecto o crunch)</text>
   </svg>`;

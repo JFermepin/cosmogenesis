@@ -18,6 +18,7 @@ import {
   erasFirstReachedAt,
   inRange,
   longestNoveltyGap,
+  longestNoveltyGaps,
   prestigeAccelerates,
   summarize,
   firstVisitTapSamples,
@@ -197,6 +198,28 @@ describe('longestNoveltyGap', () => {
   it('ends where the run was cut when it never reached the end', () => {
     const report = fakeReport({ noveltyAt: [100], finalAt: null, totalSeconds: 5000 });
     expect(longestNoveltyGap(report).seconds).toBe(4900);
+  });
+});
+
+describe('longestNoveltyGaps', () => {
+  it('lists the n longest, longest first, and ties start earliest first', () => {
+    const report = fakeReport({ noveltyAt: [100, 400, 700], finalAt: 1000 });
+    expect(longestNoveltyGaps(report, 3)).toEqual([
+      { from: 100, seconds: 300 },
+      { from: 400, seconds: 300 },
+      { from: 700, seconds: 300 },
+    ]);
+  });
+
+  it('puts the longest first and returns fewer when there are fewer gaps', () => {
+    const report = fakeReport({ noveltyAt: [0, 50, 400], finalAt: 1000 });
+    const gaps = longestNoveltyGaps(report, 3);
+    expect(gaps[0]).toEqual({ from: 400, seconds: 600 });
+    expect(gaps).toHaveLength(3);
+    expect(longestNoveltyGaps(report, 1)).toEqual([{ from: 400, seconds: 600 }]);
+    expect(longestNoveltyGaps(fakeReport({ noveltyAt: [], finalAt: 500 }), 3)).toEqual([
+      { from: 0, seconds: 500 },
+    ]);
   });
 });
 

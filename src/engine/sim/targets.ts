@@ -124,13 +124,22 @@ export interface SimSummary {
 
 /** El mayor tramo sin nada nuevo: cuándo empieza y cuánto dura, en segundos. */
 export function longestNoveltyGap(report: SimReport): { from: number; seconds: number } {
+  return longestNoveltyGaps(report, 1)[0] ?? { from: 0, seconds: 0 };
+}
+
+/** Los n mayores tramos sin nada nuevo, de mayor a menor (con empate, el que empieza antes). */
+export function longestNoveltyGaps(
+  report: SimReport,
+  n: number,
+): { from: number; seconds: number }[] {
+  const gaps: { from: number; seconds: number }[] = [];
   let from = 0;
-  let longest = { from: 0, seconds: 0 };
   for (const at of [...report.noveltyAt, report.finalAt ?? report.totalSeconds]) {
-    if (at - from > longest.seconds) longest = { from, seconds: at - from };
+    if (at - from > 0) gaps.push({ from, seconds: at - from });
     from = at;
   }
-  return longest;
+  // El orden es estable: a igual duración queda primero el que empieza antes.
+  return gaps.sort((a, b) => b.seconds - a.seconds).slice(0, n);
 }
 
 /** Cuándo se abrió cada era por primera vez (segundos desde el inicio). */

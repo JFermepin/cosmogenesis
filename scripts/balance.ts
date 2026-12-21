@@ -24,12 +24,13 @@ import {
   checkTargets,
   eraMinutes,
   erasFirstReachedAt,
+  longestNoveltyGaps,
   summarize,
   tapShareProfile,
   type BalanceResult,
 } from '../src/engine/sim/targets';
 import { checkPulse, pulseMetrics, purchaseTimes } from '../src/engine/sim/pulse';
-import { renderReportHtml } from './balance-report';
+import { formatNoveltyGaps, renderReportHtml } from './balance-report';
 
 /** Corre todos los perfiles, imprime una tabla y escribe docs/balance/report.{json,html}. */
 const MAX_HOURS = 30;
@@ -70,6 +71,9 @@ console.table(
 );
 
 if (results[0] !== undefined) {
+  console.log(
+    `Novelty gaps (min @ start), base profile: ${formatNoveltyGaps(longestNoveltyGaps(results[0].report, 3))}`,
+  );
   console.log('Eras opened for the first time (h), base profile');
   console.table(
     Object.fromEntries(
