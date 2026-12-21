@@ -44,6 +44,7 @@ export const ERA_GATE_UPGRADES: readonly UpgradeId[] = [
   'jupiterMigration',
   'nearbySupernova',
   'splitComet',
+  'habitableZone',
   'lateAccretion',
   'ironCatastrophe',
   'graniteRoots',
@@ -51,6 +52,7 @@ export const ERA_GATE_UPGRADES: readonly UpgradeId[] = [
   'plateTectonics',
   'theia',
   'lateBombardment',
+  'magneticField',
   'waterCycle',
   'mineralCatalysis',
   'ribozymes',
@@ -58,4 +60,5 @@ export const ERA_GATE_UPGRADES: readonly UpgradeId[] = [
   'cometWater',
   'selfCopy',
   'primordialSoup',
+  'tides',
 ];

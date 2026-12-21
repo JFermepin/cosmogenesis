@@ -450,6 +450,13 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     effect: { type: 'phenomenonEcho', era: 'solar' },
     unlock: { type: 'upgradeOwned', upgrade: 'comets' },
   },
+  habitableZone: {
+    id: 'habitableZone',
+    era: 'solar',
+    cost: { resource: 'planetesimal', amount: 88000 },
+    effect: { type: 'generatorSynergy', source: 'planetEmbryo', target: 'rainfall', perUnit: 0.02 },
+    unlock: { type: 'furthestEraAtLeast', era: 'livingEarth' },
+  },
   meteorRain: {
     id: 'meteorRain',
     era: 'planet',
@@ -526,6 +533,13 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     cost: { resource: 'rock', amount: 300000 },
     effect: { type: 'phenomenonTrace', era: 'planet', perCatch: 0.01, maxCatches: 25 },
     unlock: { type: 'upgradeOwned', upgrade: 'meteorites' },
+  },
+  magneticField: {
+    id: 'magneticField',
+    era: 'planet',
+    cost: { resource: 'iron', amount: 240000 },
+    effect: { type: 'generatorSynergy', source: 'ironCore', target: 'rnaWorld', perUnit: 0.02 },
+    unlock: { type: 'furthestEraAtLeast', era: 'livingEarth' },
   },
   firstRain: {
     id: 'firstRain',
@@ -610,5 +624,12 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     cost: { resource: 'organic', amount: 510000 },
     effect: { type: 'phenomenonSurge', era: 'livingEarth', factor: 2, seconds: 20 },
     unlock: { type: 'upgradeOwned', upgrade: 'storms' },
+  },
+  tides: {
+    id: 'tides',
+    era: 'livingEarth',
+    cost: { resource: 'rna', amount: 120000 },
+    effect: { type: 'generatorMultiplier', generator: 'protocell', factor: 2 },
+    unlock: { type: 'generatorAtLeast', generator: 'protocell', count: 10 },
   },
 };

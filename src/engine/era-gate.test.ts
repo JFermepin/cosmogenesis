@@ -56,7 +56,9 @@ describe('ERA_GATE_UPGRADES', () => {
   it('no unlock chain reaches an upgrade that waits for a later universe', () => {
     for (const id of ERA_GATE_UPGRADES) {
       const seen = new Set<UpgradeId>();
-      let current: UpgradeId | null = id;
+      // Se sigue la cadena de lo que la mejora pide, no su propio desbloqueo.
+      const own: Condition = UPGRADES[id].unlock;
+      let current: UpgradeId | null = own.type === 'upgradeOwned' ? own.upgrade : null;
       while (current !== null && !seen.has(current)) {
         seen.add(current);
         const unlock: Condition = UPGRADES[current].unlock;
@@ -105,22 +107,19 @@ describe('missingGateUpgrades', () => {
   });
 
   it('skips one whose unlock is a furthestEraAtLeast not met, and asks for it once met', () => {
-    const id = 'starburst';
-    const original = UPGRADES[id];
-    const patched = { ...original, unlock: { type: 'furthestEraAtLeast', era: 'livingEarth' } };
-    (UPGRADES as Record<string, unknown>)[id] = patched;
-    try {
-      const fresh = makeState({ era: 'stellar', upgrades: all(id) });
-      expect(missingGateUpgrades(fresh, 'stellar')).toEqual([]);
-      const veteran = makeState({
-        era: 'stellar',
-        upgrades: all(id),
-        prestige: { furthestEra: order('livingEarth') },
-      });
-      expect(missingGateUpgrades(veteran, 'stellar')).toEqual([id]);
-    } finally {
-      (UPGRADES as Record<string, unknown>)[id] = original;
-    }
+    const id: UpgradeId = 'habitableZone';
+    expect(UPGRADES[id].unlock).toEqual({ type: 'furthestEraAtLeast', era: 'livingEarth' });
+    const fresh = makeState({
+      era: 'solar',
+      upgrades: gateUpgrades('solar').filter((u) => u !== id),
+    });
+    expect(missingGateUpgrades(fresh, 'solar')).toEqual([]);
+    const veteran = makeState({
+      era: 'solar',
+      upgrades: gateUpgrades('solar').filter((u) => u !== id),
+      prestige: { furthestEra: order('livingEarth') },
+    });
+    expect(missingGateUpgrades(veteran, 'solar')).toEqual([id]);
   });
 });
 

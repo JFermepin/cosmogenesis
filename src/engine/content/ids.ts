@@ -129,6 +129,7 @@ export const UPGRADE_IDS = [
   'jupiterMigration',
   'nearbySupernova',
   'splitComet',
+  'habitableZone',
   'meteorRain',
   'magmaOcean',
   'meteorites',
@@ -140,6 +141,7 @@ export const UPGRADE_IDS = [
   'plateTectonics',
   'theia',
   'lateBombardment',
+  'magneticField',
   'firstRain',
   'warmSeas',
   'storms',
@@ -151,6 +153,7 @@ export const UPGRADE_IDS = [
   'cometWater',
   'selfCopy',
   'primordialSoup',
+  'tides',
 ] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
 

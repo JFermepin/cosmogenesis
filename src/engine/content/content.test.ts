@@ -123,7 +123,13 @@ describe('content integrity', () => {
       ...MECHANICS,
     ];
     for (const era of ERA_IDS) {
-      const ids = UPGRADE_IDS.filter((id) => UPGRADES[id].era === era);
+      // Las tres de los ingredientes de la vida (frente 8) van aparte: esperan un universo que llegó a la Tierra viva.
+      const ids = UPGRADE_IDS.filter(
+        (id) =>
+          UPGRADES[id].era === era &&
+          UPGRADES[id].unlock.type !== 'furthestEraAtLeast' &&
+          id !== 'tides',
+      );
       const own = ids.filter((id) => identity.includes(UPGRADES[id].effect.type));
       expect(own).toHaveLength(3);
       expect(ids.slice(-3)).toEqual(own);

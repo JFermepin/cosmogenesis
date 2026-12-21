@@ -395,6 +395,10 @@
       "name": "Split comet",
       "description": "Catching a comet sends another one by, bringing <hl>{{value}} s</hl> of production forward."
     },
+    "habitableZone": {
+      "name": "Habitable Zone",
+      "description": "Between the Sun and Jupiter, a belt where water can stay liquid: rainfall produces <hl>+{{value}}%</hl> per planetary embryo."
+    },
     "meteorRain": {
       "name": "Meteor rain",
       "description": "Each tap generates <hl>×{{value}}</hl> magma."
@@ -439,6 +443,10 @@
       "name": "Late bombardment",
       "description": "Each meteorite caught adds <hl>+{{value}}%</hl> to the planetary era in this universe, up to <hl>+{{limit}}%</hl>."
     },
+    "magneticField": {
+      "name": "Magnetic Field",
+      "description": "The iron core turns into a dynamo and shields the solar wind: the RNA world produces <hl>+{{value}}%</hl> per iron core."
+    },
     "firstRain": {
       "name": "First rain",
       "description": "Each tap generates <hl>×{{value}}</hl> water."
@@ -482,6 +490,10 @@
     "primordialSoup": {
       "name": "Primordial soup",
       "description": "Catching a storm also gives <hl>×{{value}}</hl> to the Living Earth for <hl>{{seconds}} s</hl>."
+    },
+    "tides": {
+      "name": "Tides",
+      "description": "The Moon raises and lowers the sea; pools that flood and dry concentrate RNA: protocells produce <hl>×{{value}}</hl>."
     }
   },
   "project": {

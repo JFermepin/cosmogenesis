@@ -395,6 +395,10 @@
       "name": "Cometa partido",
       "description": "Atrapar un cometa hace pasar otro, que adelanta <hl>{{value}} s</hl> de producción."
     },
+    "habitableZone": {
+      "name": "Zona habitable",
+      "description": "Entre el Sol y Júpiter, una franja donde el agua podrá ser líquida: la lluvia produce <hl>+{{value}} %</hl> por cada embrión planetario."
+    },
     "meteorRain": {
       "name": "Lluvia de rocas",
       "description": "Cada toque genera <hl>×{{value}}</hl> de magma."
@@ -439,6 +443,10 @@
       "name": "Bombardeo tardío",
       "description": "Cada meteorito atrapado suma <hl>+{{value}} %</hl> a la era planetaria en este universo, hasta <hl>+{{limit}} %</hl>."
     },
+    "magneticField": {
+      "name": "Campo magnético",
+      "description": "El núcleo de hierro se vuelve un dínamo y aparta el viento solar: el mundo de ARN produce <hl>+{{value}} %</hl> por cada núcleo de hierro."
+    },
     "firstRain": {
       "name": "Primera lluvia",
       "description": "Cada toque genera <hl>×{{value}}</hl> de agua."
@@ -482,6 +490,10 @@
     "primordialSoup": {
       "name": "Caldo primordial",
       "description": "Atrapar una tormenta da además <hl>×{{value}}</hl> a la Tierra viva durante <hl>{{seconds}} s</hl>."
+    },
+    "tides": {
+      "name": "Mareas",
+      "description": "La Luna levanta y baja el mar; las charcas que se mojan y se secan concentran el ARN: las protocélulas producen <hl>×{{value}}</hl>."
     }
   },
   "project": {
