@@ -6,6 +6,11 @@ frente 3 (`2026-12-19-frente-3-ritmo-design.md`), spec del frente 5 (`2026-12-16
 Maquetas: `prototipos/2026-12-20-frente-8-mejoras.html` (filas 2 y 3) y
 `prototipos/2026-12-20-frente-8-zona-habitable-y-acercamiento.html` (fila 1 y la transición).
 
+**Este frente es el cierre del frente 3 (ritmo y rebalanceo), no un frente aparte** (pedido del autor, 20/12/2026). El
+contenido nuevo existe para que el rebalanceo pueda cumplir todos sus objetivos; el frente termina recién cuando el
+rebalanceo del frente 3, retomado con todo el contenido junto, cumple todas sus guardas (sección 6). Esa última parte
+puede ejecutarse en otro chat, pero sigue este mismo spec y plan.
+
 ## Por qué
 
 El frente 3 dejó todo el balance en objetivo salvo el mayor tramo sin novedad: 36 min contra un máximo de 30. El autor
@@ -146,10 +151,14 @@ transiciones actuales, se puede saltear, con movimiento reducido es una disoluci
 `SequenceKind` nuevo, que reusa el título y el sonido de la era planetaria. Suma su botón en Ajustes > Ver animaciones
 (`DEV_PREVIEWS`, solo `__DEV__`).
 
-### 6. Reafinado (tarea final del plan)
+### 6. Cierre del rebalanceo del frente 3 (últimas tareas del plan)
 
-Con el contenido y la regla aplicados, `npm run balance` (~6 min, en segundo plano) y, si hace falta,
-`npm run balance:tune` (20–60 min, en segundo plano). Palancas permitidas, solo datos:
+No es un retoque local: se retoma el rebalanceo del frente 3 donde quedó (spec del frente 3, secciones 5 y 7 y su
+adenda) y se lo corre **con todo el contenido junto** (las mejoras nuevas, la regla de obligatorias y la transición ya
+implementadas). Primero una medición completa (`npm run balance`, ~6 min, en segundo plano) contra **todos** los
+objetivos y guardas del frente 3, no solo la novedad; después, el afinador era por era (`npm run balance:tune`, 20–60
+min, en segundo plano) y los arreglos a mano que el frente 3 permite, hasta que todo cumpla. Puede ir en un chat de
+ejecución aparte, con este mismo plan. Palancas permitidas, solo datos:
 
 - Costo y desbloqueo de las tres mejoras nuevas, para ubicarlas en su tramo: la Zona habitable y el Campo magnético
   espacian la repetición (huecos esperados ~16 y ~15 min); las Mareas parten el final en dos tramos de ~18 min.
@@ -166,6 +175,10 @@ lista los **tres mayores huecos**, no solo el primero, para que un hueco empatad
 permitidas no se llega, se para y se le informa al autor con la medición; no se relaja ningún objetivo por cuenta propia.
 _Decisión del controlador:_ como mucho dos corridas completas de `balance:tune` más ajustes a mano; si después de eso
 algo sigue fuera, se para y se informa.
+
+Al cerrar: el documento de rumbo (línea de los frentes 3 y 8) y el spec del frente 3 registran los valores medidos
+finales y que el frente 3 queda cerrado; y se le recuerda al autor la decisión pendiente sobre mecánicas para
+Nucleosíntesis y Estelar.
 
 ## Lo que queda al builder
 
