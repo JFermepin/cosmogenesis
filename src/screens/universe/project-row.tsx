@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
   FINAL_PROJECT,
@@ -11,7 +11,9 @@ import {
   type UpgradeId,
 } from '@/engine';
 import { Card } from '@/components/card';
+import { LOCK_ICON } from '@/components/lock-icon';
 import { PixelButton } from '@/components/pixel-button';
+import { PixelIcon } from '@/components/pixel-icon';
 import { useFormat } from '@/hooks/use-format';
 import { useGameStore } from '@/store/game-store';
 import { purchaseFx } from '@/visuals/fx/purchase-fx';
@@ -54,11 +56,14 @@ export function ProjectRow({ id, index }: { id: ProjectId; index: number }) {
           {t('projects.completed')}
         </Text>
       ) : missing.length > 0 ? (
-        <Text style={[type.body, { marginTop: spacing.md }]}>
-          {t('projects.missing', {
-            list: missing.map((m) => t(`upgrade.${m as UpgradeId}.name`)).join(', '),
-          })}
-        </Text>
+        <View style={styles.missing}>
+          <PixelIcon testID="project-lock-icon" grid={LOCK_ICON} color={colors.accent} size={18} />
+          <Text style={[type.body, styles.missingText]}>
+            {t('projects.missing', {
+              list: missing.map((m) => t(`upgrade.${m as UpgradeId}.name`)).join(', '),
+            })}
+          </Text>
+        </View>
       ) : (
         <View ref={buttonRef} collapsable={false}>
           <PixelButton
@@ -74,3 +79,8 @@ export function ProjectRow({ id, index }: { id: ProjectId; index: number }) {
     </Card>
   );
 }
+
+const styles = StyleSheet.create({
+  missing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
+  missingText: { flex: 1 },
+});
