@@ -18,13 +18,15 @@ describe('life ingredient upgrades', () => {
     expect(ERA_GATE_UPGRADES).toContain(id);
   });
 
-  it('copies the cost of the upgrade it is modelled on', () => {
+  it('is paid with the resource of the upgrade it is modelled on (the amount was rebalanced in front 8)', () => {
     const same: [UpgradeId, UpgradeId][] = [
       ['habitableZone', 'nearbySupernova'],
       ['magneticField', 'theia'],
       ['tides', 'selfCopy'],
     ];
-    for (const [id, model] of same) expect(UPGRADES[id].cost).toEqual(UPGRADES[model].cost);
+    for (const [id, model] of same) {
+      expect(UPGRADES[id].cost?.resource).toBe(UPGRADES[model].cost?.resource);
+    }
   });
 
   it('habitableZone adds 2% of rainfall per planetary embryo', () => {

@@ -575,21 +575,23 @@ function noveltyTimeline(base: SimReport): string {
     })
     .join('\n    ');
   // Cada hueco lleva su corchete a una altura distinta para que las etiquetas no se pisen.
-  const brackets = gaps
-    .map((gap, i) => {
-      const gx0 = x(gap.from);
-      const gx1 = x(gap.from + gap.seconds);
-      const mid = (gx0 + gx1) / 2;
-      const anchor = mid < L + 110 ? 'start' : mid > L + iw - 110 ? 'end' : 'middle';
-      const labelX = anchor === 'start' ? gx0 : anchor === 'end' ? gx1 : mid;
-      const by = T - 14 - 22 * i;
-      const detail = `desde las ${fixed(gap.from / 3600, 2)} h hasta las ${fixed((gap.from + gap.seconds) / 3600, 2)} h`;
-      return `<rect class="hit" x="${gx0}" y="${T - 4}" width="${Math.max(HIT_MIN, gx1 - gx0)}" height="${STRIP + 8}" tabindex="0" data-value="${fixed(gap.seconds / 60, 0)} min sin novedad" data-label="${esc(detail)}"/>
-    <text class="value" x="${labelX}" y="${by - 6}" text-anchor="${anchor}">${i + 1}.º hueco: ${fixed(gap.seconds / 60, 0)} min${i === 0 ? ` (objetivo ≤ ${BALANCE_TARGETS.noveltyGapMinutes[1]})` : ''}</text>
+  const placed = gaps.map((gap, i) => {
+    const gx0 = x(gap.from);
+    const gx1 = x(gap.from + gap.seconds);
+    const mid = (gx0 + gx1) / 2;
+    const anchor = mid < L + 110 ? 'start' : mid > L + iw - 110 ? 'end' : 'middle';
+    const labelX = anchor === 'start' ? gx0 : anchor === 'end' ? gx1 : mid;
+    const by = T - 14 - 22 * i;
+    const detail = `desde las ${fixed(gap.from / 3600, 2)} h hasta las ${fixed((gap.from + gap.seconds) / 3600, 2)} h`;
+    const lines = `<rect class="hit" x="${gx0}" y="${T - 4}" width="${Math.max(HIT_MIN, gx1 - gx0)}" height="${STRIP + 8}" tabindex="0" data-value="${fixed(gap.seconds / 60, 0)} min sin novedad" data-label="${esc(detail)}"/>
     <line class="axis" x1="${gx0}" x2="${gx0}" y1="${by}" y2="${T}"/><line class="axis" x1="${gx1}" x2="${gx1}" y1="${by}" y2="${T}"/>
     <line class="axis" x1="${gx0}" x2="${gx1}" y1="${by}" y2="${by}"/>`;
-    })
-    .join('\n    ');
+    // El texto va con un halo del color de la tarjeta y después de todas las líneas: la pata de
+    // un corchete más alto atraviesa la etiqueta de uno más bajo y, sin halo, la tacha.
+    const label = `<text class="value halo" x="${labelX}" y="${by - 6}" text-anchor="${anchor}">${i + 1}.º hueco: ${fixed(gap.seconds / 60, 0)} min${i === 0 ? ` (objetivo ≤ ${BALANCE_TARGETS.noveltyGapMinutes[1]})` : ''}</text>`;
+    return { lines, label };
+  });
+  const brackets = [...placed.map((p) => p.lines), ...placed.map((p) => p.label)].join('\n    ');
   return `<svg viewBox="0 0 ${WIDTH} ${H}" role="img" aria-label="Línea de tiempo de novedades del perfil base con los tres mayores huecos marcados">
     <rect class="strip" x="${L}" y="${T}" width="${x(end) - L}" height="${STRIP}"/>
     ${bands}
@@ -722,7 +724,7 @@ section > svg { width: 100%; height: auto; display: block; overflow: visible; }
 .legend svg { width: 12px; height: 12px; flex: none; }
 .grid { stroke: var(--grid); stroke-width: 1; } .axis, .reference { stroke: var(--axis); stroke-width: 1; }
 .tick, .axis-title, .row-label { fill: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
-.value { fill: var(--text-primary); font-size: 12px; } .inside { font-size: 12px; font-weight: 600; pointer-events: none; }
+.value { fill: var(--text-primary); font-size: 12px; } .halo { paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; } .inside { font-size: 12px; font-weight: 600; pointer-events: none; }
 .line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .dot, .hover-dot { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
 .dot, .seg, .bar, .line { pointer-events: none; }

@@ -15,30 +15,30 @@ import {
 } from './targets';
 
 /**
- * Cotas amplias alrededor de la línea base medida (frente 3, 20/12/2026): un cambio de contenido
+ * Cotas amplias alrededor de la línea base medida (cierre del frente 3 con el frente 8, 21/12/2026): un cambio de contenido
  * que rompa el ritmo del juego falla en CI. Los objetivos finos los verifica `npm run balance`.
  */
 const GUARD = {
-  /** Línea base 1,02 h ± 20 % (el primer crunch real; la disponibilidad es 0,58 h). */
-  firstRealCrunchHours: [0.82, 1.22],
+  /** Línea base 1,05 h ± 20 % (el primer crunch real; la disponibilidad es 0,58 h). */
+  firstRealCrunchHours: [0.84, 1.26],
   crunches: [5, 8],
-  /** Línea base 3,95 h ± 20 %. */
-  earthHours: [3.16, 4.74],
-  /** Línea base 6,19 h ± 20 %. */
-  finalHours: [4.95, 7.43],
-  /** Línea base 1,88 h ± 20 %: acota el último universo, la inflación de un costo tardío no se esconde en el total. */
-  lastUniverseHours: [1.5, 2.25],
+  /** Línea base 4,01 h ± 20 %. */
+  earthHours: [3.21, 4.81],
+  /** Línea base 6,28 h ± 20 %. */
+  finalHours: [5.02, 7.54],
+  /** Línea base 1,91 h ± 20 %: acota el último universo, la inflación de un costo tardío no se esconde en el total. */
+  lastUniverseHours: [1.53, 2.29],
 } as const;
 
-/** Duración de cada era en la línea base (min, 20/12/2026) ± 20 %. */
+/** Duración de cada era en la línea base (min, 21/12/2026) ± 20 %. */
 const ERA_BASELINE_MINUTES: Readonly<Record<EraId, number>> = {
   quantum: 4.6,
   nucleosynthesis: 8.1,
   stellar: 16.8,
-  galactic: 65.5,
-  solar: 54.8,
+  galactic: 67.9,
+  solar: 55.9,
   planet: 100.7,
-  livingEarth: 121.1,
+  livingEarth: 123.2,
 };
 const ERA_GUARD_TOLERANCE = 0.2;
 
@@ -85,12 +85,11 @@ describe('balance guard (base profile)', () => {
   });
 
   /**
-   * Es el objetivo (≤ 30 min), no una cota amplia: siempre hay algo nuevo para hacer. Hoy el mayor
-   * hueco mide 36 min (desde las 4,32 h), así que el objetivo está pendiente: el frente de
-   * contenido nuevo lo baja a <= 30. Al cerrarlo, pasar `it.failing` a `it` normal (con
-   * `it.failing`, Jest se pone rojo en cuanto la aserción deja de fallar, para no olvidarse).
+   * Es el objetivo (≤ 30 min), no una cota amplia: siempre hay algo nuevo para hacer. El frente 8
+   * (mejoras obligatorias y las tres de los ingredientes de la vida) lo cerró: el mayor hueco mide
+   * 24 min (21/12/2026).
    */
-  it.failing('noveltyGapMinutes within the target (pending: 36 min measured)', () => {
+  it('noveltyGapMinutes within the target', () => {
     const gap = summary.noveltyGapMinutes;
     const range = BALANCE_TARGETS.noveltyGapMinutes;
     expect(

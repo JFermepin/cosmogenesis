@@ -177,84 +177,87 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   },
   // Escalera estelar. Los pasos 3 y 4 se abren por cantidad de un generador y no por saldo: el
   // jugador gasta todo lo que tiene, así que un umbral de saldo alto no se alcanza nunca.
-  // Frente 3: los costos de las mejoras estelares son los del afinador x2,75 (valores exactos, sin
-  // redondear a 2 cifras). El afinador deja el primer crunch real en 0,96 h, bajo el mínimo de 1,0 h;
-  // alargar la era estelar (15,8 -> 16,8 min) lo sube a 1,02 h. Es un escalón: el margen contra 1,0 es
-  // fino y redondear estos números lo rompe (x2,7 -> 0,98 h). Si se retoca, volver a medir.
+  // Frente 8 (cierre del rebalanceo): la regla de obligatorias exige `starburst`, que a su vez exige
+  // `collapsingClouds`; con los costos del frente 3 esa cadena alargaba la era estelar a 28 min. Ahora los
+  // costos estelares son los del frente 3 x0,8 (redondeados a 3 cifras), `collapsingClouds` se abre con 12
+  // `stellarCollapse` (antes 28) y cuesta 900, `starburst` cuesta 300 y la autocompra se abre con 4
+  // `oxygenFusion`. El primer crunch real (1,0 h de m�nimo) ya no lo sostienen los costos de las mejoras
+  // sino el costo base de `stellarCollapse` (850, en generators.ts): es un escal�n y el margen es fino
+  // (800 -> 1,02 h, 750 -> 0,97 h). Si se retoca algo estelar, volver a medir.
   stellarWind: {
     id: 'stellarWind',
     era: 'stellar',
-    cost: { resource: 'gas', amount: 110 },
+    cost: { resource: 'gas', amount: 88 },
     effect: { type: 'eraTapMultiplier', era: 'stellar', factor: 3 },
     unlock: { type: 'always' },
   },
   burningCores: {
     id: 'burningCores',
     era: 'stellar',
-    cost: { resource: 'gas', amount: 550 },
+    cost: { resource: 'gas', amount: 440 },
     effect: { type: 'eraHeatCap', era: 'stellar', factor: 3 },
     unlock: { type: 'upgradeOwned', upgrade: 'stellarWind' },
   },
   collapsingClouds: {
     id: 'collapsingClouds',
     era: 'stellar',
-    cost: { resource: 'star', amount: 2200 },
+    cost: { resource: 'star', amount: 900 },
     effect: { type: 'phenomena', era: 'stellar' },
-    unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 28 },
+    unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 12 },
   },
   stellarGenerations: {
     id: 'stellarGenerations',
     era: 'stellar',
-    cost: { resource: 'oxygen', amount: 302.5 },
+    cost: { resource: 'oxygen', amount: 242 },
     effect: { type: 'autobuy', era: 'stellar' },
-    unlock: { type: 'generatorAtLeast', generator: 'oxygenFusion', count: 5 },
+    unlock: { type: 'generatorAtLeast', generator: 'oxygenFusion', count: 4 },
   },
   jeansInstability: {
     id: 'jeansInstability',
     era: 'stellar',
-    cost: { resource: 'gas', amount: 825 },
+    cost: { resource: 'gas', amount: 660 },
     effect: { type: 'generatorMultiplier', generator: 'gasCloud', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'gasCloud', count: 5 },
   },
   protostellarAccretion: {
     id: 'protostellarAccretion',
     era: 'stellar',
-    cost: { resource: 'star', amount: 41.25 },
+    cost: { resource: 'star', amount: 33 },
     effect: { type: 'generatorMultiplier', generator: 'stellarCollapse', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 5 },
   },
   hoyleResonance: {
     id: 'hoyleResonance',
     era: 'stellar',
-    cost: { resource: 'carbon', amount: 330 },
+    cost: { resource: 'carbon', amount: 264 },
     effect: { type: 'generatorMultiplier', generator: 'tripleAlpha', factor: 3 },
     unlock: { type: 'generatorAtLeast', generator: 'tripleAlpha', count: 5 },
   },
   heliumShellBurning: {
     id: 'heliumShellBurning',
     era: 'stellar',
-    cost: { resource: 'oxygen', amount: 165 },
+    cost: { resource: 'oxygen', amount: 132 },
     effect: { type: 'generatorMultiplier', generator: 'oxygenFusion', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'oxygenFusion', count: 5 },
   },
   metallicity: {
     id: 'metallicity',
     era: 'stellar',
-    cost: { resource: 'oxygen', amount: 495 },
+    cost: { resource: 'oxygen', amount: 396 },
     effect: { type: 'eraMultiplier', era: 'stellar', factor: 2 },
     unlock: { type: 'resourceAtLeast', resource: 'oxygen', amount: 900 },
   },
   shockWaves: {
     id: 'shockWaves',
     era: 'stellar',
-    cost: { resource: 'heavyElement', amount: 22 },
+    cost: { resource: 'heavyElement', amount: 17.6 },
     effect: { type: 'generatorSynergy', source: 'supernova', target: 'gasCloud', perUnit: 0.03 },
     unlock: { type: 'generatorAtLeast', generator: 'supernova', count: 5 },
   },
   reionization: {
     id: 'reionization',
     era: 'stellar',
-    cost: { resource: 'star', amount: 550 },
+    cost: { resource: 'star', amount: 440 },
     effect: {
       type: 'generatorSynergy',
       source: 'stellarCollapse',
@@ -266,7 +269,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   starburst: {
     id: 'starburst',
     era: 'stellar',
-    cost: { resource: 'star', amount: 5500 },
+    cost: { resource: 'star', amount: 300 },
     effect: { type: 'phenomenonSurge', era: 'stellar', factor: 2, seconds: 20 },
     unlock: { type: 'upgradeOwned', upgrade: 'collapsingClouds' },
   },
@@ -453,7 +456,7 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   habitableZone: {
     id: 'habitableZone',
     era: 'solar',
-    cost: { resource: 'planetesimal', amount: 88000 },
+    cost: { resource: 'planetesimal', amount: 400000 },
     effect: { type: 'generatorSynergy', source: 'planetEmbryo', target: 'rainfall', perUnit: 0.02 },
     unlock: { type: 'furthestEraAtLeast', era: 'livingEarth' },
   },
@@ -537,77 +540,77 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   magneticField: {
     id: 'magneticField',
     era: 'planet',
-    cost: { resource: 'iron', amount: 240000 },
+    cost: { resource: 'iron', amount: 1100000 },
     effect: { type: 'generatorSynergy', source: 'ironCore', target: 'rnaWorld', perUnit: 0.02 },
     unlock: { type: 'furthestEraAtLeast', era: 'livingEarth' },
   },
   firstRain: {
     id: 'firstRain',
     era: 'livingEarth',
-    cost: { resource: 'water', amount: 820 },
+    cost: { resource: 'water', amount: 1310 },
     effect: { type: 'eraTapMultiplier', era: 'livingEarth', factor: 3 },
     unlock: { type: 'always' },
   },
   warmSeas: {
     id: 'warmSeas',
     era: 'livingEarth',
-    cost: { resource: 'water', amount: 8200 },
+    cost: { resource: 'water', amount: 13100 },
     effect: { type: 'eraHeatCap', era: 'livingEarth', factor: 3 },
     unlock: { type: 'upgradeOwned', upgrade: 'firstRain' },
   },
   storms: {
     id: 'storms',
     era: 'livingEarth',
-    cost: { resource: 'organic', amount: 16000 },
+    cost: { resource: 'organic', amount: 25600 },
     effect: { type: 'phenomena', era: 'livingEarth' },
     unlock: { type: 'generatorAtLeast', generator: 'hydrothermalVent', count: 10 },
   },
   selfSustainingLife: {
     id: 'selfSustainingLife',
     era: 'livingEarth',
-    cost: { resource: 'rna', amount: 200000 },
+    cost: { resource: 'rna', amount: 320000 },
     effect: { type: 'autobuy', era: 'livingEarth' },
     unlock: { type: 'generatorAtLeast', generator: 'rnaWorld', count: 15 },
   },
   waterCycle: {
     id: 'waterCycle',
     era: 'livingEarth',
-    cost: { resource: 'water', amount: 12000 },
+    cost: { resource: 'water', amount: 19200 },
     effect: { type: 'generatorMultiplier', generator: 'rainfall', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'rainfall', count: 5 },
   },
   mineralCatalysis: {
     id: 'mineralCatalysis',
     era: 'livingEarth',
-    cost: { resource: 'organic', amount: 6200 },
+    cost: { resource: 'organic', amount: 9920 },
     effect: { type: 'generatorMultiplier', generator: 'hydrothermalVent', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'hydrothermalVent', count: 5 },
   },
   ribozymes: {
     id: 'ribozymes',
     era: 'livingEarth',
-    cost: { resource: 'rna', amount: 62000 },
+    cost: { resource: 'rna', amount: 99200 },
     effect: { type: 'generatorMultiplier', generator: 'rnaWorld', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'rnaWorld', count: 5 },
   },
   lipidMembranes: {
     id: 'lipidMembranes',
     era: 'livingEarth',
-    cost: { resource: 'protocell', amount: 2100 },
+    cost: { resource: 'protocell', amount: 3360 },
     effect: { type: 'generatorMultiplier', generator: 'protocell', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'protocell', count: 5 },
   },
   cometWater: {
     id: 'cometWater',
     era: 'livingEarth',
-    cost: { resource: 'water', amount: 120000 },
+    cost: { resource: 'water', amount: 192000 },
     effect: { type: 'generatorSynergy', source: 'iceLine', target: 'rainfall', perUnit: 0.02 },
     unlock: { type: 'generatorAtLeast', generator: 'rainfall', count: 10 },
   },
   selfCopy: {
     id: 'selfCopy',
     era: 'livingEarth',
-    cost: { resource: 'rna', amount: 120000 },
+    cost: { resource: 'rna', amount: 192000 },
     effect: {
       type: 'selfCopy',
       generator: 'rnaWorld',
@@ -621,14 +624,14 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   primordialSoup: {
     id: 'primordialSoup',
     era: 'livingEarth',
-    cost: { resource: 'organic', amount: 510000 },
+    cost: { resource: 'organic', amount: 816000 },
     effect: { type: 'phenomenonSurge', era: 'livingEarth', factor: 2, seconds: 20 },
     unlock: { type: 'upgradeOwned', upgrade: 'storms' },
   },
   tides: {
     id: 'tides',
     era: 'livingEarth',
-    cost: { resource: 'rna', amount: 120000 },
+    cost: { resource: 'rna', amount: 2200000 },
     effect: { type: 'generatorMultiplier', generator: 'protocell', factor: 2 },
     unlock: { type: 'generatorAtLeast', generator: 'protocell', count: 10 },
   },

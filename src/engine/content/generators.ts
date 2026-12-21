@@ -54,7 +54,7 @@ export const GENERATORS: Readonly<Record<GeneratorId, Readonly<GeneratorDef>>> =
   stellarCollapse: {
     id: 'stellarCollapse',
     era: 'stellar',
-    cost: { resource: 'gas', base: 600, growth: 1.18 },
+    cost: { resource: 'gas', base: 850, growth: 1.18 },
     produces: { resource: 'star', perSecond: 0.1 },
     unlock: { type: 'resourceAtLeast', resource: 'gas', amount: 300 },
   },
@@ -89,7 +89,7 @@ export const GENERATORS: Readonly<Record<GeneratorId, Readonly<GeneratorDef>>> =
   dwarfGalaxy: {
     id: 'dwarfGalaxy',
     era: 'galactic',
-    cost: { resource: 'darkMatter', base: 600, growth: 1.17 },
+    cost: { resource: 'darkMatter', base: 550, growth: 1.17 },
     produces: { resource: 'dwarfGalaxy', perSecond: 0.5 },
     unlock: { type: 'resourceAtLeast', resource: 'darkMatter', amount: 240 },
   },
