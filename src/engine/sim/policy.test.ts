@@ -12,7 +12,7 @@ import {
 import { canBuyGenerator, canBuyProject, canBuyUpgrade } from '../actions';
 import { tapGains } from '../formulas';
 import { constantLevels, type GameState } from '../state';
-import { eraResources, makeState } from '../testing';
+import { eraResources, gateUpgrades, makeState } from '../testing';
 import {
   SIM_TAP_HEAT,
   TAPS_PER_SECOND,
@@ -49,10 +49,11 @@ describe('buyEverything', () => {
       makeState({
         resources,
         generators: { fluctuation: 5 },
+        upgrades: gateUpgrades('planet'),
         prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
       }),
     );
-    expect(s.upgrades).toContain('strongerFluctuations');
+    expect(s.upgrades).toContain('glowingVacuum');
     expect(s.unlocked.eras).toContain('planet');
     expect(s.projects).toEqual(['rockyPlanet']);
     expect(UPGRADE_IDS.some((id) => canBuyUpgrade(s, id))).toBe(false);

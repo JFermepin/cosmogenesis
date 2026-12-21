@@ -17,3 +17,6 @@ export const PROJECTS: Readonly<Record<ProjectId, Readonly<ProjectDef>>> = {
     unlock: { type: 'resourceAtLeast', resource: 'protocell', amount: 1 },
   },
 };
+
+/** El proyecto que termina el juego (y la simulación). */
+export const FINAL_PROJECT: ProjectId = 'firstCell';

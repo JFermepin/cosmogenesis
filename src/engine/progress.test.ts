@@ -2,7 +2,7 @@ import { D } from './decimal';
 import { ERAS, PROJECTS } from './content';
 import { buyEra, buyGenerator, buyProject } from './actions';
 import { progressEvents, updateProgress } from './progress';
-import { eraResources, makeState } from './testing';
+import { eraResources, gateUpgrades, makeState } from './testing';
 import { tick } from './tick';
 
 /** Lo que cuesta comprar la nucleosíntesis (sale del contenido: se recalibra). */
@@ -40,7 +40,10 @@ describe('milestones', () => {
   });
 
   it('era milestones see the era unlocked in the same pass', () => {
-    const s = buyEra(makeState({ resources: { hadron: NUCLEO_COST } }), 'nucleosynthesis');
+    const s = buyEra(
+      makeState({ resources: { hadron: NUCLEO_COST }, upgrades: gateUpgrades('quantum') }),
+      'nucleosynthesis',
+    );
     expect(s.unlocked.eras).toContain('nucleosynthesis');
     expect(s.milestones).toContain('firstThreeMinutes');
   });
@@ -58,6 +61,7 @@ describe('milestones', () => {
   it('buying the Earth and the first cell reaches their milestones', () => {
     const s = makeState({
       era: 'livingEarth',
+      upgrades: gateUpgrades('livingEarth'),
       resources: {
         rock: PROJECTS.rockyPlanet.cost.amount,
         protocell: PROJECTS.firstCell.cost.amount,
@@ -89,7 +93,10 @@ describe('progressEvents', () => {
   });
 
   it('lists the eras and milestones added between two states', () => {
-    const prev = makeState({ resources: { hadron: NUCLEO_COST } });
+    const prev = makeState({
+      resources: { hadron: NUCLEO_COST },
+      upgrades: gateUpgrades('quantum'),
+    });
     const next = buyEra(prev, 'nucleosynthesis');
     expect(progressEvents(prev, next)).toEqual({
       eras: ['nucleosynthesis'],

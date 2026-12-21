@@ -93,6 +93,7 @@ export {
   type PressureStatus,
   type SelfCopyStatus,
 } from './mechanics';
+export { missingGateUpgrades } from './era-gate';
 export { AUTOBUY_ORDER, autobuyEras, autobuyStep, hasAutobuy, setAutobuy } from './autobuy';
 export {
   buyEra,

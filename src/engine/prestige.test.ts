@@ -28,7 +28,7 @@ import {
   unlockConstant,
 } from './prestige';
 import { constantLevels, createInitialState, type PrestigeState } from './state';
-import { eraResources, makeState } from './testing';
+import { eraResources, gateUpgrades, makeState } from './testing';
 import { isStateValid } from './validate';
 
 /** floor(k · n^p) con el mismo redondeo a 15 cifras que snapDecimal. */
@@ -193,6 +193,7 @@ describe('bigCrunch', () => {
     const regrown = buyEra(
       {
         ...lit,
+        upgrades: gateUpgrades('quantum'),
         resources: { ...lit.resources, ...makeState({ resources: eraResources(era) }).resources },
       },
       era,
@@ -374,6 +375,7 @@ describe('buying the protoplanetary disk', () => {
     const s = makeState({
       era: 'galactic',
       resources: { rareElement: ERAS.solar.cost!.amount },
+      upgrades: gateUpgrades('galactic'),
       prestige: { singularities: D(PERMANENT_UPGRADES.protoplanetaryDisk.cost) },
     });
     expect(canBuyEra(s, 'solar')).toBe(false);

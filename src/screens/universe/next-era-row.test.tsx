@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { D, ERAS } from '@/engine';
-import { eraResources, makeState } from '@/engine/testing';
+import { eraResources, gateUpgrades, makeState } from '@/engine/testing';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore, useGameStore } from '@/store/game-store';
@@ -46,6 +46,28 @@ describe('NextEraRow', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('shows what is missing, and no button, when a mandatory upgrade was not bought', async () => {
+    const upgrades = gateUpgrades('stellar').filter((id) => id !== 'starburst');
+    resetGameStore(makeState({ era: 'stellar', resources: eraResources('galactic'), upgrades }));
+    await render(<NextEraRow index={0} />);
+    const list = es.upgrade.starburst.name;
+    expect(screen.getByText(es.nextEra.missing.replace('{{list}}', list))).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('shows the open button once every mandatory upgrade is owned', async () => {
+    resetGameStore(
+      makeState({
+        era: 'stellar',
+        resources: eraResources('galactic'),
+        upgrades: gateUpgrades('stellar'),
+      }),
+    );
+    await render(<NextEraRow index={0} />);
+    expect(screen.queryByText(/^Te faltan/)).toBeNull();
+    expect(screen.getByRole('button')).toBeTruthy();
+  });
+
   it('locked next era row also shows its cost', async () => {
     resetGameStore(makeState({ era: 'galactic', resources: eraResources('solar') }));
     await render(<NextEraRow index={0} />);
@@ -65,6 +87,7 @@ describe('NextEraRow', () => {
       makeState({
         era: 'galactic',
         resources: eraResources('solar'),
+        upgrades: gateUpgrades('galactic'),
         prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
       }),
     );
@@ -87,7 +110,7 @@ describe('NextEraRow', () => {
   });
 
   it('does not buy when it is unaffordable', async () => {
-    resetGameStore(makeState({ era: 'quantum' }));
+    resetGameStore(makeState({ era: 'quantum', upgrades: gateUpgrades('quantum') }));
     await render(<NextEraRow index={0} />);
     expect(screen.getByRole('button').props.accessibilityState).toEqual({ disabled: true });
     await fireEvent.press(screen.getByRole('button'));
@@ -98,6 +121,7 @@ describe('NextEraRow', () => {
     resetGameStore(
       makeState({
         era: 'quantum',
+        upgrades: gateUpgrades('quantum'),
         resources: { [nucleosynthesisCost.resource]: D(nucleosynthesisCost.amount) },
       }),
     );

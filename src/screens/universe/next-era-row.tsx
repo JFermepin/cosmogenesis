@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { D, ERAS, canBuyEra, isEraLocked, nextEra } from '@/engine';
+import {
+  D,
+  ERAS,
+  ERA_IDS,
+  canBuyEra,
+  isEraLocked,
+  missingGateUpgrades,
+  nextEra,
+  type UpgradeId,
+} from '@/engine';
 import { feedback } from '@/audio';
 import { Card } from '@/components/card';
 import { LOCK_ICON } from '@/components/lock-icon';
@@ -31,8 +40,8 @@ const NEXT_ERA_ICON = [
 /**
  * La card de la era siguiente, al final de la lista de la última era desbloqueada: dice cuándo
  * ocurrió en el universo real, cuánto cuesta abrirla y la compra. No se muestra sin era por
- * abrir ni mirando una era anterior. Si además pide una mejora permanente que falta, en vez del
- * botón hay un candado y dónde conseguirla.
+ * abrir ni mirando una era anterior. Si además pide una mejora permanente que falta, o faltan
+ * mejoras obligatorias de la era de ahora, en vez del botón hay un candado y qué falta.
  */
 export function NextEraRow({ index }: { index: number }) {
   const { t } = useTranslation();
@@ -42,6 +51,10 @@ export function NextEraRow({ index }: { index: number }) {
   const next = useGameStore((s) => nextEra(s.game));
   const affordable = useGameStore((s) => next !== null && canBuyEra(s.game, next));
   const locked = useGameStore((s) => next !== null && isEraLocked(s.game, next));
+  // Los ids unidos en un string: un array nuevo en cada render dispara renders infinitos.
+  const missingIds = useGameStore((s) =>
+    next === null ? '' : missingGateUpgrades(s.game, ERA_IDS[ERA_IDS.indexOf(next) - 1]).join(','),
+  );
   const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
   const cost = next === null ? null : ERAS[next].cost;
   if (next === null || cost === null || selected !== newest) return null;
@@ -52,8 +65,16 @@ export function NextEraRow({ index }: { index: number }) {
   const resource = t(`resource.${cost.resource}`);
 
   const { unlock } = ERAS[next];
-  if (locked && unlock?.type === 'permanentOwned') {
-    const need = t('nextEra.locked', { upgrade: t(`permanent.${unlock.upgrade}.name`) });
+  const missing = missingIds === '' ? [] : missingIds.split(',');
+  const need =
+    locked && unlock?.type === 'permanentOwned'
+      ? t('nextEra.locked', { upgrade: t(`permanent.${unlock.upgrade}.name`) })
+      : missing.length > 0
+        ? t('nextEra.missing', {
+            list: missing.map((id) => t(`upgrade.${id as UpgradeId}.name`)).join(', '),
+          })
+        : null;
+  if (need !== null) {
     const costText = t('nextEra.buy', { cost: amount, resource });
     return (
       <Card index={index} borderColor={colors.accent}>

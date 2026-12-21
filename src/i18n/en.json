@@ -745,7 +745,8 @@
     "buy": "Open · {{cost}} {{resource}}",
     "buyA11y": "Open {{name}}, {{time}} after the Big Bang, for {{cost}} {{resource}}",
     "locked": "You need {{upgrade}}. Get it with Singularities, in the Constants tab.",
-    "lockedA11y": "{{name}}, locked era."
+    "lockedA11y": "{{name}}, locked era.",
+    "missing": "Still missing: {{list}}."
   },
   "timeline": {
     "back": "◂ Back",
@@ -838,7 +839,8 @@
   "projects": {
     "buy": "Complete · {{cost}} {{resource}}",
     "buyA11y": "Complete {{name}} for {{cost}} {{resource}}",
-    "completed": "Completed"
+    "completed": "Completed",
+    "missing": "Still missing: {{list}}."
   },
   "hud": {
     "sinceBigBang": "{{time}} since the Big Bang",

@@ -1,6 +1,7 @@
 import {
   ERAS,
   ERA_IDS,
+  FINAL_PROJECT,
   GENERATOR_IDS,
   PERMANENT_UPGRADES,
   PERMANENT_UPGRADE_IDS,
@@ -10,7 +11,6 @@ import {
   type ConstantId,
   type EraId,
   type MilestoneId,
-  type ProjectId,
   type TieredUpgradeId,
   type UpgradeId,
 } from '../content';
@@ -30,8 +30,6 @@ import {
   type ConstantProfile,
 } from './policy';
 
-/** El proyecto que termina el juego (y la simulación). */
-const FINAL_PROJECT: ProjectId = 'firstCell';
 /** Con la era siguiente (o el final) más cerca que esto, en segundos, no conviene reiniciar. */
 export const NEAR_GOAL_SECONDS = 2700;
 /** Crunchea cuando la tasa de Singularidades/s cae por debajo de esta fracción de su pico. */

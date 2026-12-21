@@ -8,7 +8,7 @@ import {
 import { ERAS, type Condition } from './content';
 import { buyEra } from './actions';
 import { createInitialState } from './state';
-import { eraResources, makeState } from './testing';
+import { eraResources, gateUpgrades, makeState } from './testing';
 
 describe('makeState', () => {
   it('copies the prestige overrides instead of sharing them', () => {
@@ -217,7 +217,10 @@ describe('era gating', () => {
   });
 
   it('opens the eras one by one as they are bought, never all at once', () => {
-    let s = makeState({ resources: eraResources('galactic') });
+    let s = makeState({
+      resources: eraResources('galactic'),
+      upgrades: gateUpgrades('stellar'),
+    });
     expect(s.unlocked.eras).toEqual(['quantum']);
     s = buyEra(s, 'nucleosynthesis');
     expect(s.unlocked.eras).toEqual(['quantum', 'nucleosynthesis']);
@@ -276,6 +279,7 @@ describe('era gating', () => {
     const rich = makeState({
       era: 'nucleosynthesis',
       resources: { atom: ERAS.stellar.cost!.amount },
+      upgrades: gateUpgrades('nucleosynthesis'),
     });
     expect(rich.unlocked.eras).not.toContain('stellar');
     expect(rich.unlocked.generators).not.toContain('gasCloud');

@@ -1,6 +1,7 @@
 import { D, type DecimalSource } from './decimal';
 import {
   ERAS,
+  ERA_GATE_UPGRADES,
   ERA_IDS,
   UPGRADES,
   type EraId,
@@ -128,4 +129,10 @@ export function effectOf<T extends UpgradeEffect['type']>(
   const { effect } = UPGRADES[id];
   if (effect.type !== type) throw new Error(`${id} is not ${type}`);
   return effect as Extract<UpgradeEffect, { type: T }>;
+}
+
+/** Las mejoras obligatorias de las eras hasta `era` inclusive: con ellas se puede pasar a la siguiente. */
+export function gateUpgrades(era: EraId): UpgradeId[] {
+  const last = ERAS[era].order;
+  return ERA_GATE_UPGRADES.filter((id) => ERAS[UPGRADES[id].era].order <= last);
 }

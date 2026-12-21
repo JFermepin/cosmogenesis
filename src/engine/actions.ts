@@ -1,6 +1,7 @@
 import {
   ERAS,
   ERA_IDS,
+  FINAL_PROJECT,
   GENERATORS,
   PROJECTS,
   PROLOGUE_TAPS,
@@ -14,6 +15,7 @@ import {
 } from './content';
 import { canAfford, spend } from './afford';
 import { isConditionMet } from './conditions';
+import { missingGateUpgrades } from './era-gate';
 import { updateProgress } from './progress';
 import { bulkCost, hasUpgradeEffect, maxAffordable, projectCost, tapGains } from './formulas';
 import type { Decimal } from './decimal';
@@ -117,6 +119,8 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
 export function canBuyProject(state: GameState, id: ProjectId): boolean {
   if (!state.unlocked.projects.includes(id)) return false;
   if (state.projects.includes(id)) return false;
+  // El proyecto final pide las mejoras con efecto visual de su era, como una era pide las de la anterior.
+  if (id === FINAL_PROJECT && missingGateUpgrades(state, PROJECTS[id].era).length > 0) return false;
   const { resource } = PROJECTS[id].cost;
   return canAfford(state.resources[resource], projectCost(state, id));
 }
@@ -164,6 +168,9 @@ export function isEraLocked(state: GameState, id: EraId): boolean {
 export function canBuyEra(state: GameState, id: EraId): boolean {
   const cost = ERAS[id].cost;
   if (cost === null || nextEra(state) !== id || isEraLocked(state, id)) return false;
+  // La primera era no tiene anterior (y `nextEra` nunca la devuelve), pero se cubre el borde.
+  const previous = ERA_IDS[ERA_IDS.indexOf(id) - 1];
+  if (previous !== undefined && missingGateUpgrades(state, previous).length > 0) return false;
   return canAfford(state.resources[cost.resource], cost.amount);
 }
 

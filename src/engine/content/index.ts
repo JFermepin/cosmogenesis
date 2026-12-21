@@ -6,7 +6,8 @@ export { RESOURCES } from './resources';
 export { GENERATORS } from './generators';
 export { UPGRADES } from './upgrades';
 export { MECHANIC_CLOCK_LIMITS } from './mechanics';
-export { PROJECTS } from './projects';
+export { FINAL_PROJECT, PROJECTS } from './projects';
+export { ERA_GATE_UPGRADES } from './era-gate';
 export {
   COSMIC_MEMORY_FACTOR,
   GENERATOR_THRESHOLDS,

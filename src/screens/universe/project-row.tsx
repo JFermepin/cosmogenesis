@@ -1,7 +1,15 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { PROJECTS, canBuyProject, projectCost, type ProjectId } from '@/engine';
+import {
+  FINAL_PROJECT,
+  PROJECTS,
+  canBuyProject,
+  missingGateUpgrades,
+  projectCost,
+  type ProjectId,
+  type UpgradeId,
+} from '@/engine';
 import { Card } from '@/components/card';
 import { PixelButton } from '@/components/pixel-button';
 import { useFormat } from '@/hooks/use-format';
@@ -16,12 +24,18 @@ export function ProjectRow({ id, index }: { id: ProjectId; index: number }) {
   const def = PROJECTS[id];
   const owned = useGameStore((s) => s.game.projects.includes(id));
   const affordable = useGameStore((s) => canBuyProject(s.game, id));
+  // Los ids unidos en un string: un array nuevo en cada render dispara renders infinitos.
+  const missingIds = useGameStore((s) =>
+    id === FINAL_PROJECT ? missingGateUpgrades(s.game, def.era).join(',') : '',
+  );
   const buttonRef = useRef<ComponentRef<typeof View>>(null);
   const [kicks, setKicks] = useState({ ok: 0, nope: 0 });
   // El costo real: el arquetipo activo puede abaratarlo.
   const cost = useGameStore((s) => format(projectCost(s.game, id), 'ceil'));
   const name = t(`project.${id}.name`);
   const resource = t(`resource.${def.cost.resource}`);
+
+  const missing = missingIds === '' ? [] : missingIds.split(',');
 
   const onBuy = () => {
     // `from`: centro del botón, o del cosmos si no se pudo medir.
@@ -38,6 +52,12 @@ export function ProjectRow({ id, index }: { id: ProjectId; index: number }) {
       {owned ? (
         <Text style={[type.number, { marginTop: spacing.md, textAlign: 'center' }]}>
           {t('projects.completed')}
+        </Text>
+      ) : missing.length > 0 ? (
+        <Text style={[type.body, { marginTop: spacing.md }]}>
+          {t('projects.missing', {
+            list: missing.map((m) => t(`upgrade.${m as UpgradeId}.name`)).join(', '),
+          })}
         </Text>
       ) : (
         <View ref={buttonRef} collapsable={false}>

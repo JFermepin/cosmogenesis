@@ -745,7 +745,8 @@
     "buy": "Abrir · {{cost}} {{resource}}",
     "buyA11y": "Abrir {{name}}, {{time}} después del Big Bang, por {{cost}} {{resource}}",
     "locked": "Necesitás {{upgrade}}. Se consigue con Singularidades, en la pestaña Constantes.",
-    "lockedA11y": "{{name}}, era bloqueada."
+    "lockedA11y": "{{name}}, era bloqueada.",
+    "missing": "Te faltan: {{list}}."
   },
   "timeline": {
     "back": "◂ Atrás",
@@ -838,7 +839,8 @@
   "projects": {
     "buy": "Completar · {{cost}} {{resource}}",
     "buyA11y": "Completar {{name}} por {{cost}} {{resource}}",
-    "completed": "Completado"
+    "completed": "Completado",
+    "missing": "Te faltan: {{list}}."
   },
   "hud": {
     "sinceBigBang": "{{time}} desde el Big Bang",

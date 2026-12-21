@@ -42,7 +42,7 @@ import {
   tap,
 } from './actions';
 import { createInitialState } from './state';
-import { eraResources, makeState } from './testing';
+import { eraResources, gateUpgrades, makeState } from './testing';
 import { isStateValid } from './validate';
 
 describe('tap', () => {
@@ -340,7 +340,10 @@ describe('buyEra', () => {
 
   it('buys the next era and spends its cost', () => {
     const cost = ERAS.nucleosynthesis.cost!;
-    const s = makeState({ resources: { [cost.resource]: D(cost.amount).mul(3) } });
+    const s = makeState({
+      resources: { [cost.resource]: D(cost.amount).mul(3) },
+      upgrades: gateUpgrades('quantum'),
+    });
     expect(canBuyEra(s, 'nucleosynthesis')).toBe(true);
     const next = buyEra(s, 'nucleosynthesis');
     expect(next.unlocked.eras).toEqual(['quantum', 'nucleosynthesis']);
@@ -348,7 +351,11 @@ describe('buyEra', () => {
   });
 
   it('a locked era cannot be bought, however rich, until its permanent upgrade is owned', () => {
-    const rich = makeState({ era: 'galactic', resources: { rareElement: 1e12 } });
+    const rich = makeState({
+      era: 'galactic',
+      resources: { rareElement: 1e12 },
+      upgrades: gateUpgrades('galactic'),
+    });
     expect(nextEra(rich)).toBe('solar');
     expect(isEraLocked(rich, 'solar')).toBe(true);
     expect(canBuyEra(rich, 'solar')).toBe(false);
@@ -356,6 +363,7 @@ describe('buyEra', () => {
     const withDisk = makeState({
       era: 'galactic',
       resources: { rareElement: 1e12 },
+      upgrades: gateUpgrades('galactic'),
       prestige: { permanentUpgrades: ['protoplanetaryDisk'] },
     });
     expect(isEraLocked(withDisk, 'solar')).toBe(false);
@@ -370,7 +378,10 @@ describe('buyEra', () => {
   it('cannot buy an era it cannot afford, out of order, twice or the first one', () => {
     const poor = makeState();
     expect(buyEra(poor, 'nucleosynthesis')).toBe(poor);
-    const rich = makeState({ resources: eraResources('planet') });
+    const rich = makeState({
+      resources: eraResources('planet'),
+      upgrades: gateUpgrades('quantum'),
+    });
     expect(canBuyEra(rich, 'stellar')).toBe(false);
     expect(canBuyEra(rich, 'quantum')).toBe(false);
     const bought = buyEra(rich, 'nucleosynthesis');
@@ -379,7 +390,10 @@ describe('buyEra', () => {
 
   it('buying an era unlocks its generators', () => {
     const cost = ERAS.nucleosynthesis.cost!;
-    const s = buyEra(makeState({ resources: { [cost.resource]: cost.amount } }), 'nucleosynthesis');
+    const s = buyEra(
+      makeState({ resources: { [cost.resource]: cost.amount }, upgrades: gateUpgrades('quantum') }),
+      'nucleosynthesis',
+    );
     expect(s.unlocked.generators).toContain('protonCapture');
   });
 });
