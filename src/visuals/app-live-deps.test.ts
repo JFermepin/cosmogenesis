@@ -1,7 +1,7 @@
 import i18n from '@/i18n';
 import { useFxStore } from './fx/fx-store';
 import { D, ERAS } from '@/engine';
-import { eraResources, makeState } from '@/engine/testing';
+import { eraResources, gateUpgrades, makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
 import { createAppLiveDeps } from './app-live-deps';
@@ -63,6 +63,7 @@ afterEach(() => {
 function stardustAndGalaxy() {
   const base = makeState({
     era: 'stellar',
+    upgrades: gateUpgrades('stellar'),
     resources: { ...eraResources('stellar'), heavyElement: D(ERAS.galactic.cost!.amount).add(2) },
     starsProduced: 10_000,
     generators: { dwarfGalaxy: 1 },

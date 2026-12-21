@@ -10,7 +10,7 @@ import {
   singularityGain,
   type GameState,
 } from '@/engine';
-import { eraResources, makeState } from '@/engine/testing';
+import { eraResources, gateUpgrades, makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore, type Notice } from './game-store';
 import { liveEffects } from '@/visuals/live-effects';
 import { setLiveHandler, type LiveChange } from './live-handler';
@@ -211,13 +211,17 @@ describe('notices', () => {
 
   /** Un tick que alcanza un hito y después la compra de la era: tres avisos, en orden. */
   function threeNotices() {
-    resetGameStore(makeState({ generators: { confinement: 4000 } }));
+    resetGameStore(
+      makeState({ generators: { confinement: 4000 }, upgrades: gateUpgrades('quantum') }),
+    );
     useGameStore.getState().advance(1);
     useGameStore.getState().buyEra('nucleosynthesis');
   }
 
   it('a tick queues milestones in order, without repeating', () => {
-    resetGameStore(makeState({ generators: { confinement: 4000 } }));
+    resetGameStore(
+      makeState({ generators: { confinement: 4000 }, upgrades: gateUpgrades('quantum') }),
+    );
     useGameStore.getState().advance(1);
     const expected = [{ kind: 'milestone', id: 'firstHadron' }];
     expect(useGameStore.getState().notices).toEqual(expected);
@@ -236,7 +240,12 @@ describe('notices', () => {
 
   it('a new era makes the UI follow the newest era again', () => {
     useUiStore.getState().selectEra('quantum');
-    resetGameStore(makeState({ resources: eraResources('nucleosynthesis') }));
+    resetGameStore(
+      makeState({
+        resources: eraResources('nucleosynthesis'),
+        upgrades: gateUpgrades('quantum'),
+      }),
+    );
     useGameStore.getState().buyEra('nucleosynthesis');
     expect(useUiStore.getState().selectedEra).toBeNull();
   });
@@ -246,7 +255,12 @@ describe('notices', () => {
     const before = useGameStore.getState().game;
     useGameStore.getState().buyEra('nucleosynthesis');
     expect(useGameStore.getState().game).toBe(before);
-    resetGameStore(makeState({ resources: eraResources('nucleosynthesis') }));
+    resetGameStore(
+      makeState({
+        resources: eraResources('nucleosynthesis'),
+        upgrades: gateUpgrades('quantum'),
+      }),
+    );
     useGameStore.getState().buyEra('nucleosynthesis');
     expect(useGameStore.getState().game.unlocked.eras).toEqual(['quantum', 'nucleosynthesis']);
   });
@@ -318,7 +332,12 @@ describe('notices', () => {
     );
     useGameStore.getState().bigCrunch();
     useGameStore.setState({ notices: [] });
-    useGameStore.setState({ game: makeState({ resources: eraResources('nucleosynthesis') }) });
+    useGameStore.setState({
+      game: makeState({
+        resources: eraResources('nucleosynthesis'),
+        upgrades: gateUpgrades('quantum'),
+      }),
+    });
     useGameStore.getState().buyEra('nucleosynthesis');
     expect(useGameStore.getState().notices[0]).toEqual({ kind: 'era', id: 'nucleosynthesis' });
   });
@@ -427,7 +446,10 @@ it('resetGameStore can restore queued notices', () => {
  * mano para que lo alcance esta misma compra).
  */
 const onTheEdge = () => {
-  const base = makeState({ resources: { hadron: Number(ERAS.nucleosynthesis.cost!.amount) + 1 } });
+  const base = makeState({
+    resources: { hadron: Number(ERAS.nucleosynthesis.cost!.amount) + 1 },
+    upgrades: gateUpgrades('quantum'),
+  });
   return { ...base, milestones: base.milestones.filter((m) => m !== 'firstHadron') };
 };
 

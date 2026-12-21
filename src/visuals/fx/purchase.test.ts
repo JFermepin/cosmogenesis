@@ -8,7 +8,7 @@ import {
   type Decimal,
   type GameState,
 } from '@/engine';
-import { makeState } from '@/engine/testing';
+import { gateUpgrades, makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import * as purchasePlan from '../purchase-plan';
 import { createPurchaseFx, type PurchaseDeps } from './purchase';
@@ -181,10 +181,12 @@ describe('celebrations', () => {
   it('shows what a project really costs with the active archetype', () => {
     const base = makeState({
       era: 'livingEarth',
+      upgrades: gateUpgrades('livingEarth'),
       resources: { protocell: 1e12 },
     });
     const fineTuned = makeState({
       era: 'livingEarth',
+      upgrades: gateUpgrades('livingEarth'),
       resources: { protocell: 1e12 },
       prestige: { activeArchetype: 'fineTuned' },
     });
