@@ -3,7 +3,11 @@ import Animated from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { GENERATORS_BY_ERA, PROJECTS_BY_ERA } from '@/engine';
 import { useSelectedEra } from '@/hooks/use-selected-era';
-import { useFoldMinHeight, useSheetScrollHandler } from '@/components/sheet/sheet-scroll';
+import {
+  useFoldMinHeight,
+  useFoldTopInset,
+  useSheetScrollHandler,
+} from '@/components/sheet/sheet-scroll';
 import { useGameStore } from '@/store/game-store';
 import { spacing } from '@/theme';
 import { AutobuyToggle } from './autobuy-toggle';
@@ -19,6 +23,7 @@ export function UniverseScreen() {
   const era = useSelectedEra();
   const onScroll = useSheetScrollHandler();
   const minHeight = useFoldMinHeight();
+  const topInset = useFoldTopInset();
   const generators = useGameStore(
     useShallow((s) =>
       GENERATORS_BY_ERA[era].filter((id) => s.game.unlocked.generators.includes(id)),
@@ -33,7 +38,7 @@ export function UniverseScreen() {
     <View style={styles.container}>
       <Animated.ScrollView
         key={era}
-        contentContainerStyle={[styles.content, { minHeight }]}
+        contentContainerStyle={[styles.content, { minHeight, paddingTop: spacing.md + topInset }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >

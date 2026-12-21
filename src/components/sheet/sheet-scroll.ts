@@ -51,9 +51,15 @@ export function resetSheetScroll(reduceMotion = false): void {
 interface FoldMetrics {
   /** Alto de la tira si hay panel de recursos en la cabecera; `null` si no lo hay. */
   stripHeight: number | null;
+  /**
+   * Cuánto del recuadro sobresale de la tira (su alto menos el de la tira): flota sobre el comienzo de la
+   * lista, que lo reserva como relleno arriba. 0 sin panel o sin medir.
+   */
+  boxOverflow: number;
   /** Alto que comparten el panel y la lista (todo lo que queda bajo los chips de era): no depende del plegado. */
   body: number;
   setStripHeight: (stripHeight: number | null) => void;
+  setBoxOverflow: (boxOverflow: number) => void;
   setBody: (body: number) => void;
 }
 
@@ -64,15 +70,17 @@ interface FoldMetrics {
  */
 export const useFoldMetrics = create<FoldMetrics>((set) => ({
   stripHeight: null,
+  boxOverflow: 0,
   body: 0,
   setStripHeight: (stripHeight) => set({ stripHeight }),
+  setBoxOverflow: (boxOverflow) => set({ boxOverflow }),
   setBody: (body) => set({ body }),
 }));
 
 /**
  * Alto mínimo del contenido de una lista de la hoja para que siempre pueda plegar la cabecera del todo.
- * Panel y lista comparten un cuerpo de alto fijo B (no depende del progreso p); con el recuadro
- * plegado el panel mide T (la tira), así que la lista ve B − T. Llegar a `COLLAPSE_DISTANCE` de
+ * Panel y lista comparten un cuerpo de alto fijo B; el panel ocupa siempre T (la tira) en el layout, y
+ * el recuadro flota sobre la lista, así que esta ve siempre B − T y su marco no se mueve al plegar. Llegar a `COLLAPSE_DISTANCE` de
  * desplazamiento exige un contenido de al menos B − T + COLLAPSE_DISTANCE. Con ese mínimo no hay
  * listas que se muevan pero queden a medio plegar (Android recorta el desplazamiento cuando la lista
  * gana alto). No lee el progreso, así que no cambia con el movimiento reducido ni cuadro a cuadro.
@@ -84,4 +92,12 @@ export function useFoldMinHeight(): number | undefined {
       ? undefined
       : Math.ceil(s.body - s.stripHeight + COLLAPSE_DISTANCE),
   );
+}
+
+/**
+ * Relleno extra arriba del contenido de una lista de la hoja: el recuadro de recursos flota sobre su
+ * comienzo (el panel solo ocupa la tira en el layout), y el contenido arranca justo debajo de él.
+ */
+export function useFoldTopInset(): number {
+  return useFoldMetrics((s) => s.boxOverflow);
 }

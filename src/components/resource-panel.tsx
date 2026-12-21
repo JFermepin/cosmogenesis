@@ -60,13 +60,10 @@ export function ResourcePanel({ era }: { era: EraId }) {
     },
   );
 
-  const containerStyle = useAnimatedStyle(() => {
-    if (boxHeight === 0) return {};
-    return {
-      height:
-        boxHeight + (stripHeight - boxHeight) * foldProgress(sheetScrollY.get(), reduceMotion),
-    };
-  });
+  // El plegado es solo visual: en el layout el panel ocupa siempre el alto de la tira y el recuadro
+  // flota sobre la lista. Si el alto animado moviera la lista bajo un dedo apoyado, Android leería ese
+  // movimiento como arrastre en contra y el panel parpadearía entre recuadro y tira.
+  const containerStyle = boxHeight > 0 ? { height: stripHeight } : undefined;
   const boxStyle = useAnimatedStyle(() => {
     const p = foldProgress(sheetScrollY.get(), reduceMotion);
     return {
@@ -87,9 +84,17 @@ export function ResourcePanel({ era }: { era: EraId }) {
     return () => publishStrip(null);
   }, [empty, stripHeight, publishStrip]);
 
+  // La lista reserva arriba lo que el recuadro sobresale de la tira.
+  const publishOverflow = useFoldMetrics((st) => st.setBoxOverflow);
+  const overflow = empty || boxHeight === 0 ? 0 : Math.max(0, Math.ceil(boxHeight - stripHeight));
+  useEffect(() => {
+    publishOverflow(overflow);
+    return () => publishOverflow(0);
+  }, [overflow, publishOverflow]);
+
   if (ids.length === 0) return null;
   return (
-    <Animated.View style={[styles.container, containerStyle]}>
+    <Animated.View testID="resource-panel" style={[styles.container, containerStyle]}>
       <Animated.View
         testID="resource-box"
         style={[styles.box, boxHeight > 0 && styles.boxFloating, boxStyle]}
@@ -224,7 +229,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     transformOrigin: 'top',
   },
-  // Ya medido, el recuadro flota sobre el contenedor (cuyo alto anima el progreso).
+  // Ya medido, el recuadro flota sobre el contenedor (de alto fijo) y sobre el comienzo de la lista.
   boxFloating: { position: 'absolute', left: 0, right: 0, top: 0 },
   boxRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   boxName: { flex: 1 },

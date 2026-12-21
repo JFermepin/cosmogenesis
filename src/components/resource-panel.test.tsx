@@ -95,6 +95,28 @@ describe('ResourcePanel', () => {
     );
   });
 
+  it('keeps its layout footprint fixed while folding so the list never moves', async () => {
+    await render(<ResourcePanel era="stellar" />);
+    await fireEvent(screen.getByTestId('resource-box'), 'layout', {
+      nativeEvent: { layout: { width: 300, height: 120 } },
+    });
+    await fireEvent(screen.getByTestId('resource-strip', HIDDEN), 'layout', {
+      nativeEvent: { layout: { width: 300, height: 34 } },
+    });
+    const footprint = () =>
+      StyleSheet.flatten(screen.getByTestId('resource-panel', HIDDEN).props.style).height;
+    // Alto fijo (el de la tira), no animado: el recuadro flota sobre la lista, que no se mueve.
+    expect(footprint()).toBe(34);
+    sheetScrollY.set(30);
+    await screen.rerender(<ResourcePanel era="stellar" />);
+    expect(footprint()).toBe(34);
+    sheetScrollY.set(COLLAPSE_DISTANCE);
+    await screen.rerender(<ResourcePanel era="stellar" />);
+    expect(footprint()).toBe(34);
+    // La parte del recuadro que sobra de la tira la reserva la lista como relleno arriba.
+    expect(useFoldMetrics.getState().boxOverflow).toBe(120 - 34);
+  });
+
   it('renders nothing when the hero is the only resource', async () => {
     resetGameStore(makeState({ era: 'stellar', resources: { gas: 10 } }));
     await render(<ResourcePanel era="stellar" />);
