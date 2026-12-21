@@ -1,10 +1,10 @@
 /** Las tres mejoras de los ingredientes de la vida: Zona habitable, Campo magnético y Mareas. */
-import { ERAS, ERA_GATE_UPGRADES, UPGRADES, UPGRADE_IDS, type UpgradeId } from './content';
-import { buyUpgrade } from './actions';
+import { ERAS, ERA_GATE_UPGRADES, ERA_IDS, UPGRADES, UPGRADE_IDS, type UpgradeId } from './content';
+import { buyEra, buyUpgrade, igniteBigBang } from './actions';
 import { generatorMultiplier } from './formulas';
 import { missingGateUpgrades } from './era-gate';
 import { bigCrunch } from './prestige';
-import { effectOf, gateUpgrades, makeState } from './testing';
+import { effectOf, eraResources, gateUpgrades, makeState } from './testing';
 
 const order = (era: keyof typeof ERAS) => ERAS[era].order;
 
@@ -51,14 +51,36 @@ describe('habitableZone waits for a universe that reached the Living Earth', () 
     expect(first.unlocked.upgrades).not.toContain('habitableZone');
     expect(missingGateUpgrades(first, 'solar')).not.toContain('habitableZone');
 
+    // Crunch real, big bang real y se vuelve a abrir cada era hasta la Solar por las acciones.
     const crunched = bigCrunch(first);
-    expect(crunched.prestige.furthestEra).toBe(order('livingEarth'));
-    const next = makeState({
-      era: 'solar',
-      upgrades: gateUpgrades('solar').filter((id) => id !== 'habitableZone'),
-      prestige: { furthestEra: crunched.prestige.furthestEra },
+    // La Solar exige el permanente del disco protoplanetario: ya lo tiene el jugador que llegó hasta acá.
+    let next = igniteBigBang({
+      ...crunched,
+      prestige: {
+        ...crunched.prestige,
+        permanentUpgrades: [...crunched.prestige.permanentUpgrades, 'protoplanetaryDisk'],
+      },
     });
+    expect(next.prestige.furthestEra).toBe(order('livingEarth'));
+    for (let i = 1; i <= ERA_IDS.indexOf('solar'); i++) {
+      const era = ERA_IDS[i];
+      next = buyEra(
+        {
+          ...next,
+          upgrades: gateUpgrades(ERA_IDS[i - 1]),
+          resources: {
+            ...next.resources,
+            ...makeState({ resources: eraResources(era) }).resources,
+          },
+        },
+        era,
+      );
+      expect(next.unlocked.eras).toContain(era);
+    }
     expect(next.unlocked.upgrades).toContain('habitableZone');
+    expect(missingGateUpgrades(next, 'solar')).toContain('habitableZone');
+    // Con el resto de la Solar comprado, solo falta ella.
+    next = { ...next, upgrades: gateUpgrades('solar').filter((id) => id !== 'habitableZone') };
     expect(missingGateUpgrades(next, 'solar')).toEqual(['habitableZone']);
     const cost = UPGRADES.habitableZone.cost;
     const rich = {
