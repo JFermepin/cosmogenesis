@@ -9,7 +9,10 @@ export const PROJECTS: Readonly<Record<ProjectId, Readonly<ProjectDef>>> = {
     cost: { resource: 'rock', amount: 450000 },
     unlock: { type: 'resourceAtLeast', resource: 'rock', amount: 1 },
   },
-  /** Final del juego: se completa cerca de las 6,3 h con el perfil base del simulador (frente 8: el costo reparte la �ltima era en ~120 min). */
+  /**
+   * Final del juego: se completa cerca de las 6,3 h con el perfil base del simulador (frente 8: el
+   * costo reparte la última era en ~120 min).
+   */
   firstCell: {
     id: 'firstCell',
     era: 'livingEarth',

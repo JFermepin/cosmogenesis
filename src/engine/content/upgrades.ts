@@ -178,12 +178,13 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   // Escalera estelar. Los pasos 3 y 4 se abren por cantidad de un generador y no por saldo: el
   // jugador gasta todo lo que tiene, así que un umbral de saldo alto no se alcanza nunca.
   // Frente 8 (cierre del rebalanceo): la regla de obligatorias exige `starburst`, que a su vez exige
-  // `collapsingClouds`; con los costos del frente 3 esa cadena alargaba la era estelar a 28 min. Ahora los
-  // costos estelares son los del frente 3 x0,8 (redondeados a 3 cifras), `collapsingClouds` se abre con 12
-  // `stellarCollapse` (antes 28) y cuesta 900, `starburst` cuesta 300 y la autocompra se abre con 4
-  // `oxygenFusion`. El primer crunch real (1,0 h de m�nimo) ya no lo sostienen los costos de las mejoras
-  // sino el costo base de `stellarCollapse` (850, en generators.ts): es un escal�n y el margen es fino
-  // (800 -> 1,02 h, 750 -> 0,97 h). Si se retoca algo estelar, volver a medir.
+  // `collapsingClouds`; con los costos del frente 3 esa cadena alargaba la era estelar a 28 min. Ahora las
+  // demás mejoras estelares cuestan los del frente 3 x0,8 (redondeados a 3 cifras); `collapsingClouds` y
+  // `starburst` tienen costo propio (900 y 300, no x0,8), `collapsingClouds` se abre con 12 `stellarCollapse`
+  // (antes 28) y la autocompra se abre con 4 `oxygenFusion`. El primer crunch real (1,0 h de mínimo) ya no
+  // lo sostienen los costos de las mejoras sino el costo base de `stellarCollapse` (850, en generators.ts):
+  // es un escalón y el margen es fino (750 -> 0,97 h, 800 -> 1,02 h, 850 -> 1,05 h). Si se retoca algo
+  // estelar, volver a medir.
   stellarWind: {
     id: 'stellarWind',
     era: 'stellar',

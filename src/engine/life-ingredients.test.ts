@@ -25,6 +25,8 @@ describe('life ingredient upgrades', () => {
       ['tides', 'selfCopy'],
     ];
     for (const [id, model] of same) {
+      expect(UPGRADES[id].cost).toBeDefined();
+      expect(UPGRADES[model].cost).toBeDefined();
       expect(UPGRADES[id].cost?.resource).toBe(UPGRADES[model].cost?.resource);
     }
   });

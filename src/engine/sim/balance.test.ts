@@ -19,8 +19,12 @@ import {
  * que rompa el ritmo del juego falla en CI. Los objetivos finos los verifica `npm run balance`.
  */
 const GUARD = {
-  /** Línea base 1,05 h ± 20 % (el primer crunch real; la disponibilidad es 0,58 h). */
-  firstRealCrunchHours: [0.84, 1.26],
+  /**
+   * Línea base 1,05 h (la disponibilidad es 0,58 h). Piso = objetivo duro del frente 3 (1,0 h), no la
+   * línea base x0,8: el primer crunch es un escalón en `stellarCollapse.cost.base` (750 -> 0,97 h), y una
+   * deriva por debajo de 1,0 h tiene que fallar en CI. Techo: línea base + 20 %.
+   */
+  firstRealCrunchHours: [1.0, 1.26],
   crunches: [5, 8],
   /** Línea base 4,01 h ± 20 %. */
   earthHours: [3.21, 4.81],
