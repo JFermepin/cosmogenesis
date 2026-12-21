@@ -341,7 +341,7 @@ describe('scene ids and the deep program block', () => {
 
   it('puts the deep block, float4 by float4, right after the common uniforms', () => {
     expect(DEEP_UNIFORM_AT).toBe(UNIFORM_COUNT);
-    expect(DEEP_UNIFORM_COUNT).toBe(UNIFORM_COUNT + 36);
+    expect(DEEP_UNIFORM_COUNT).toBe(UNIFORM_COUNT + 40);
     expect([DEEP_A_AT, DEEP_B_AT, FEAT_A_AT, BOOST_A_AT, BOOST_P_AT, MECH_A_AT]).toEqual(
       [0, 4, 8, 12, 16, 20].map((i) => UNIFORM_COUNT + i),
     );

@@ -9,6 +9,7 @@ import {
   eraTransition,
   galaxySpec,
   oceanSpec,
+  approachSpec,
   liveEffects,
 } from './live-effects';
 import { CRUNCH_PULSES, DISK_MERGE_MS, phaseStart, totalMs } from './sequence/timeline';
@@ -181,13 +182,55 @@ describe('liveEffects', () => {
   });
 
   it('maps each era to its transition sequence', () => {
-    expect(eraTransition('quantum')).toBeNull();
-    expect(eraTransition('nucleosynthesis')).toBe('cooling');
-    expect(eraTransition('stellar')).toBe('darkAges');
-    expect(eraTransition('planet')).toBe('disk');
-    expect(eraTransition('galactic')).toBe('galaxy');
-    expect(eraTransition('solar')).toBe('dawn');
-    expect(eraTransition('livingEarth')).toBe('ocean');
+    expect(eraTransition('quantum', base)).toBeNull();
+    expect(eraTransition('nucleosynthesis', base)).toBe('cooling');
+    expect(eraTransition('stellar', base)).toBe('darkAges');
+    expect(eraTransition('planet', base)).toBe('disk');
+    expect(eraTransition('galactic', base)).toBe('galaxy');
+    expect(eraTransition('solar', base)).toBe('dawn');
+    expect(eraTransition('livingEarth', base)).toBe('ocean');
+  });
+
+  describe('the approach to the future Earth', () => {
+    const withZone: GameState = { ...base, upgrades: [...base.upgrades, 'habitableZone'] };
+
+    it('opens the planetary era with the approach only if the habitable zone is owned', () => {
+      expect(eraTransition('planet', withZone)).toBe('approach');
+      expect(eraTransition('planet', base)).toBe('disk');
+      // La Tierra viva sigue con sus mares, tenga lo que tenga.
+      expect(eraTransition('livingEarth', withZone)).toBe('ocean');
+      expect(eraTransition('livingEarth', base)).toBe('ocean');
+    });
+
+    it('opening the planetary era with the habitable zone starts one approach sequence', () => {
+      const { steps } = liveEffects(
+        { prev: base, next: withZone, events: { eras: ['planet'], milestones: [] }, crunch: false },
+        false,
+      );
+      expect(steps).toHaveLength(1);
+      expect(steps[0].sequence?.kind).toBe('approach');
+      expect(steps[0].sequence?.labels).toEqual(['solar', 'planet']);
+    });
+
+    it('without the habitable zone the planetary era still opens with the disk', () => {
+      const { steps } = liveEffects(
+        { prev: base, next: base, events: { eras: ['planet'], milestones: [] }, crunch: false },
+        false,
+      );
+      expect(steps[0].sequence?.kind).toBe('disk');
+    });
+
+    it('titles the planetary era when the ember settles; reduced motion is a short dissolve', () => {
+      const spec = approachSpec('planet', false);
+      expect(spec.cues).toHaveLength(1);
+      expect(spec.cues[0].atMs).toBe(phaseStart('approach', 'ember'));
+      expect(spec.cues[0].title).toEqual({ key: 'fx.newEra', era: 'planet', subtitleEra: 'planet' });
+      expect(spec.cues[0].sound).toEqual({ kind: 'newEra', era: 'planet' });
+      const reduced = approachSpec('planet', true);
+      expect(reduced.labels).toEqual(['planet']);
+      expect(reduced.cues).toHaveLength(1);
+      expect(reduced.cues[0].atMs).toBe(totalMs('approach', true));
+    });
   });
 
   describe('the first seas into the living Earth', () => {

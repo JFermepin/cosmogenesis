@@ -41,6 +41,7 @@ uniform float4 mechA;
 uniform float4 featB;
 uniform float4 boostB;
 uniform float4 mechB;
+uniform float4 apprA;
 ${SKSL_COMMON}
 // Ángulo de m vueltas por período del reloj de las capas.
 float tw(float m) {
@@ -320,7 +321,9 @@ float ringGap(float r, float c, float w) {
 // perspectiva. q0: el punto en unidades de la maqueta desde el centro; px: el píxel deep; feat, boost,
 // bp: rasgos (densidad del polvo, grumos en los anillos, escarcha afuera, protoplanetas en los surcos),
 // ×2 y pulsos. E: la entrada de la cámara; negativa, el Sol todavía apagado (la transición dawn).
-// orbit: la órbita de Júpiter, 0 adentro y 1 afuera. emb: la capa de los tres embriones (0..1).
+// orbit: la órbita de Júpiter, 0 adentro y 1 afuera. emb: la capa de los tres embriones (0..1). apprA: la
+// cámara de la transición approach: zoom (telefoto, el ángulo se cierra) sobre el punto (x, z) del disco que
+// sigue; con zoom 0 (sin transición) es la cámara de siempre, mirando al Sol.
 float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E, float4 ident,
     float orbit, float emb) {
   float sway = deepA.z;
@@ -337,8 +340,10 @@ float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
   float2 s0 = rotm(q0, 0.015 * sin(tw(28.0)) * sway);
   float3 fw = float3(0.0, -sin(el), cos(el));
   float3 uu = float3(0.0, cos(el), sin(el));
-  float3 ro = -fw * dist;
-  float3 rd = fw * 142.0 + float3(s0.x, 0.0, 0.0) - uu * s0.y;
+  float zoomA = max(apprA.x, 1.0);
+  float3 ro = float3(apprA.y, 0.0, apprA.z) - fw * dist;
+  float3 rd = fw * 142.0 + (float3(s0.x, 0.0, 0.0) - uu * s0.y) / zoomA;
+  emb = max(emb, apprA.w);
   float2 drift = 3.0 * float2(cos(tw(1.0)), sin(tw(1.0)));
   float v = 0.03 + 0.06 * vnoise((q0 + float2(54.0, 74.0)) * 0.05 + drift);
   float r = 1000.0;
@@ -422,6 +427,12 @@ float solar(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
   v += bg * smoothstep(50.0, 58.0, r);
   // El Sol, en el centro de la mira: tapa lo que hay detrás.
   float rr = length(s0) * dist / 142.0;
+  if (apprA.x > 0.0) {
+    // La cámara sigue a otro punto: el Sol ya no está en la mira, sino a lo que pasa el rayo de su centro.
+    float3 ndS = normalize(rd);
+    float bS = dot(ro, ndS);
+    rr = bS < 0.0 ? sqrt(max(dot(ro, ro) - bS * bS, 0.0)) : 1000.0;
+  }
   float sun = sunOn * (1.2 * exp(-pow(rr / 6.0, 4.0)) + 0.55 * exp(-rr / 10.8));
   v += sun;
   if (rr < 9.0) tint *= 1.0 - sunOn;

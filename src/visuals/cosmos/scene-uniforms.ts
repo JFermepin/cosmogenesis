@@ -155,6 +155,8 @@ export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
  *   rocoso; 0 = no hay).
  * - featA, boostA, boostP, mechA: generadores, mejoras ×2, sus pulsos de compra y mecánica de la
  *   escena actual; featB, boostB, mechB: los mismos de la escena de la que viene una disolución.
+ * - apprA = (zoom de la cámara solar, x y z del punto que sigue, embriones forzados 0..1): la transición
+ *   `approach`. En 0 (o con zoom 0) la cámara es la de siempre.
  */
 export const DEEP_UNIFORM_ORDER = [
   'deepA',
@@ -166,6 +168,7 @@ export const DEEP_UNIFORM_ORDER = [
   'featB',
   'boostB',
   'mechB',
+  'apprA',
 ] as const;
 export const DEEP_UNIFORM_FLOATS = DEEP_UNIFORM_ORDER.length * 4;
 /** El bloque deep empieza donde terminan los uniformes comunes. */
@@ -182,3 +185,4 @@ export const MECH_A_AT = deepAt('mechA');
 export const FEAT_B_AT = deepAt('featB');
 export const BOOST_B_AT = deepAt('boostB');
 export const MECH_B_AT = deepAt('mechB');
+export const APPROACH_A_AT = deepAt('apprA');

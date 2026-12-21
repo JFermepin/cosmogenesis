@@ -31,6 +31,9 @@ export const DISK_MERGE_MS = [225, 450, 675, 975] as const;
 /** Cuánto después de entrar a `ember` llega el pico del destello (y arranca la disolución). */
 export const DISK_SWAP_AFTER_MS = 80;
 
+/** Cuánto después de entrar a `ember` llega el pico del destello de `approach` (y arranca la disolución). */
+export const APPROACH_SWAP_AFTER_MS = 80;
+
 /** En `detonation`, cuánto después de entrar a `blast` llega el pico del destello (y arranca la disolución). */
 export const DETONATION_PEAK_AFTER_MS = 90;
 
@@ -84,6 +87,13 @@ export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
     { name: 'zoom', ms: 1100 },
     { name: 'debris', ms: 1100 },
     { name: 'clump', ms: 1500 },
+    { name: 'ember', ms: 1300 },
+  ],
+  // "El acercamiento": la cámara se centra en la futura Tierra y la sigue mientras gira (follow), se zambulle
+  // hasta ×14 (dive) y el destello la vuelve el globo de lava de la planetaria (ember).
+  approach: [
+    { name: 'follow', ms: 1200 },
+    { name: 'dive', ms: 2600 },
     { name: 'ember', ms: 1300 },
   ],
   // "La gran galaxia": la cámara se aleja y las estrellas se juntan (pull) en un punto de luz (point),

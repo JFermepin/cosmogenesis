@@ -35,21 +35,25 @@ export const EARTH_EMBRYO = 1;
 
 /** Vueltas enteras por período del reloj de las capas a ese radio (la misma cuenta que `ringDust`). */
 export function turnsAtRadius(radius: number): number {
+  'worklet';
   return Math.floor(1719 / Math.pow(radius + 6, 1.2));
 }
 
 /** Vueltas por período del embrión `i`. */
 export function embryoTurns(i: number): number {
+  'worklet';
   return turnsAtRadius(EMBRYOS[i].radius);
 }
 
 /** Ángulo del embrión `i` en el reloj de las capas `time` (segundos, ya con el módulo del período). */
 export function embryoAngle(i: number, time: number): number {
+  'worklet';
   return EMBRYOS[i].phase + ((embryoTurns(i) * 2 * Math.PI) / LAYER_TIME_PERIOD) * time;
 }
 
 /** Posición del embrión `i` en el plano del disco (x, z). Es la misma cuenta que hace el shader. */
 export function embryoPosition(i: number, time: number): { x: number; z: number } {
+  'worklet';
   const a = embryoAngle(i, time);
   return { x: EMBRYOS[i].radius * Math.cos(a), z: EMBRYOS[i].radius * Math.sin(a) };
 }

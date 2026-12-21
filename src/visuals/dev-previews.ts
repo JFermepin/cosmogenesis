@@ -1,5 +1,6 @@
 import type { EraId } from '@/engine';
 import {
+  approachSpec,
   coolingSpec,
   crunchSpec,
   darkAgesSpec,
@@ -28,6 +29,7 @@ export const DEV_PREVIEWS: readonly DevPreview[] = [
   { kind: 'galaxy', era: 'galactic', spec: galaxySpec },
   { kind: 'dawn', era: 'solar', spec: dawnSpec },
   { kind: 'disk', era: 'planet', spec: diskSpec },
+  { kind: 'approach', era: 'planet', spec: approachSpec },
   { kind: 'ocean', era: 'livingEarth', spec: oceanSpec },
   // Solo visual: no hay crunch en la partida, el universo vuelve a la vista al terminar.
   { kind: 'crunch', era: 'quantum', spec: (_era, reduceMotion) => crunchSpec(reduceMotion) },

@@ -1,4 +1,4 @@
-import type { EraId, MilestoneId, ProgressEvents } from '@/engine';
+import type { EraId, GameState, MilestoneId, ProgressEvents } from '@/engine';
 import type { LiveChange } from '@/store/live-handler';
 import { cosmosStage } from './cosmos-stage';
 import type { FlashKind } from './flash-limiter';
@@ -78,14 +78,15 @@ export interface LiveStep {
 /**
  * La secuencia que abre cada era; `quantum` no tiene: la abre el Big Bang.
  */
-export function eraTransition(era: EraId): SequenceKind | null {
+export function eraTransition(era: EraId, state: GameState): SequenceKind | null {
   switch (era) {
     case 'nucleosynthesis':
       return 'cooling';
     case 'stellar':
       return 'darkAges';
     case 'planet':
-      return 'disk';
+      // Con la Zona habitable, la cámara se acerca a la futura Tierra en vez de ver el disco juntarse.
+      return state.upgrades.includes('habitableZone') ? 'approach' : 'disk';
     case 'galactic':
       return 'galaxy';
     case 'solar':
@@ -246,6 +247,14 @@ export function oceanSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
 }
 
 /**
+ * "El acercamiento": la cámara sigue a la futura Tierra entre los tres embriones y se zambulle en ella; el
+ * título de la era planetaria y su fanfarria entran cuando el destello la vuelve el globo de lava.
+ */
+export function approachSpec(era: EraId, reduceMotion: boolean): SequenceSpec {
+  return cameraSpec('approach', era, 'solar', phaseStart('approach', 'ember'), reduceMotion);
+}
+
+/**
  * "El universo se contrae": todo cae en espiral a un punto y llega el silencio. No trae título: el
  * prólogo que sigue es la pantalla. La vibración es un crescendo que sigue a las ondas que llegan al
  * centro (cada una antes que la anterior); la última, al empezar el silencio, es el golpe seco. Son
@@ -385,7 +394,7 @@ export function liveEffects(
   for (const id of milestones) steps.push(milestoneStep(id, holdMs));
   for (const era of events.eras) {
     // Las eras sin secuencia propia usan la disolución de siempre.
-    const transition = eraTransition(era);
+    const transition = eraTransition(era, next);
     if (transition !== null) {
       const spec =
         transition === 'cooling'
@@ -398,7 +407,9 @@ export function liveEffects(
                 ? dawnSpec
                 : transition === 'ocean'
                   ? oceanSpec
-                  : diskSpec;
+                  : transition === 'approach'
+                    ? approachSpec
+                    : diskSpec;
       steps.push(step({ delayMs: holdMs, sequence: spec(era, reduceMotion) }));
       continue;
     }

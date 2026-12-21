@@ -16,6 +16,8 @@ export type SequenceKind =
   | 'darkAges'
   /** Solar → planetaria: los grumos chocan y la brasa crece hasta ser el globo de lava. */
   | 'disk'
+  /** Solar → planetaria con la Zona habitable: la cámara sigue a la futura Tierra, se zambulle en ella y es el globo de lava. */
+  | 'approach'
   /** Estelar → galáctica: las estrellas se juntan en un punto de luz, que es el núcleo de la galaxia. */
   | 'galaxy'
   /** Galáctica → solar: se entra al disco, el Sol se enciende y la cámara sube. */

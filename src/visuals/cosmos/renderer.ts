@@ -119,6 +119,14 @@ import {
 import { DAWN_DISSOLVE_SECONDS, DAWN_IGNITE_AT, dawnBackdrop, dawnEntry } from './sequences/dawn';
 import { OCEAN_DISSOLVE_SECONDS, OCEAN_SWAP_AT, oceanEntry } from './sequences/ocean';
 import {
+  APPROACH_DISSOLVE_SECONDS,
+  APPROACH_SWAP_AT,
+  approachActorKeep,
+  approachBackdrop,
+  approachCamera,
+  approachEntry,
+} from './sequences/approach';
+import {
   GALAXY_DISSOLVE_SECONDS,
   GALAXY_UNFOLD_AT,
   galaxyBackdrop,
@@ -175,6 +183,7 @@ import {
   DEEP_UNIFORM_COUNT,
   isDeepScene,
   CRUNCH_UNIFORM_AT,
+  APPROACH_A_AT,
   DEEP_A_AT,
   DEEP_B_AT,
   FEAT_A_AT,
@@ -895,7 +904,7 @@ function beginTransition(
   }
   if (kind === 'darkAges') {
     buildWeb(r);
-  } else if (kind !== 'galaxy' && kind !== 'dawn' && kind !== 'ocean') {
+  } else if (kind !== 'galaxy' && kind !== 'dawn' && kind !== 'ocean' && kind !== 'approach') {
     captureSeeds(r, r.frozen !== null ? r.frozen.actors : r.lastActors);
   }
 }
@@ -946,7 +955,9 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
   const galaxy = seq.kind === 'galaxy';
   const dawn = seq.kind === 'dawn';
   const ocean = seq.kind === 'ocean';
-  if (!cooling && !disk && !galaxy && !dawn && !ocean && seq.kind !== 'darkAges') return;
+  const approach = seq.kind === 'approach';
+  if (!cooling && !disk && !galaxy && !dawn && !ocean && !approach && seq.kind !== 'darkAges')
+    return;
   if ((seq.fired & FIRED_WARM) !== 0) return;
   const warmMs = cooling
     ? COOLING_WARM_MS
@@ -958,7 +969,9 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
           ? DAWN_IGNITE_AT
           : ocean
             ? OCEAN_SWAP_AT
-            : DARK_AGES_WARM_MS;
+            : approach
+              ? APPROACH_SWAP_AT
+              : DARK_AGES_WARM_MS;
   if (seq.t * 1000 < warmMs) return;
   seq.fired |= FIRED_WARM;
   r.transitionWarmed = true;
@@ -975,7 +988,9 @@ function stepTransition(r: CosmosRenderer, input: SceneInput): void {
           ? DAWN_DISSOLVE_SECONDS
           : ocean
             ? OCEAN_DISSOLVE_SECONDS
-            : DARK_AGES_WARM_SECONDS;
+            : approach
+              ? APPROACH_DISSOLVE_SECONDS
+              : DARK_AGES_WARM_SECONDS;
   r.fromPrologue = false;
   r.drawnEra = input.era;
   // La última fusión es el golpe más fuerte.
@@ -1113,7 +1128,8 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
         event.kind === 'disk' ||
         event.kind === 'galaxy' ||
         event.kind === 'dawn' ||
-        event.kind === 'ocean'
+        event.kind === 'ocean' ||
+        event.kind === 'approach'
       ) {
         beginTransition(r, input, now, event.kind);
       }
@@ -1216,8 +1232,15 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
 }
 
 /** Cuánto de lo que sale de los actores (y de las capas) se ve en una transición: 1 si no hay. */
-function actorKeep(coolingMs: number, darkMs: number, diskMs: number, galaxyMs: number): number {
+function actorKeep(
+  coolingMs: number,
+  darkMs: number,
+  diskMs: number,
+  galaxyMs: number,
+  approachMs: number,
+): number {
   'worklet';
+  if (approachMs >= 0) return approachActorKeep(approachMs);
   return coolingMs >= 0
     ? coolingActorKeep(coolingMs)
     : darkMs >= 0
@@ -1425,12 +1448,15 @@ function renderBackground(
   galaxyMs: number,
   dawnMs: number,
   oceanMs: number,
+  approachMs: number,
 ): void {
   'worklet';
   const c = r.clock;
   const u = r.uniforms;
   // Las capas del fondo se apagan y vuelven con los actores (y se van del todo en el apagón).
-  const layerKeep = isQuiet(coolingMs, darkMs) ? 0 : actorKeep(coolingMs, darkMs, diskMs, galaxyMs);
+  const layerKeep = isQuiet(coolingMs, darkMs)
+    ? 0
+    : actorKeep(coolingMs, darkMs, diskMs, galaxyMs, approachMs);
   // El fondo vive la secuencia: calor, oscuridad y pulsos de `cooling`; apagón, telaraña y luz de
   // `darkAges`; zoom, anillo de polvo, fusiones y brasa de `disk`.
   let shakeX = 0;
@@ -1461,6 +1487,8 @@ function renderBackground(
     galaxyBackdrop(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, galaxyMs, r.cx, r.cy);
   } else if (dawnMs >= 0) {
     dawnBackdrop(u, FX_UNIFORM_AT, CRUNCH_UNIFORM_AT, dawnMs, r.cx, r.cy);
+  } else if (approachMs >= 0) {
+    approachBackdrop(u, FX_UNIFORM_AT, approachMs, r.cx, r.cy);
   } else if (diskMs >= 0) {
     diskBackdrop(u, FX_UNIFORM_AT, DISK_UNIFORM_AT, diskMs, r.cx, r.cy, r.wCells);
   } else if (darkMs >= 0) {
@@ -1533,6 +1561,12 @@ function renderBackground(
   // `ocean`: la lava se apaga, salen las nubes, suben los mares y la cámara se acerca.
   if (oceanMs >= 0 && scene.era === 'livingEarth') {
     r.deepUniforms[DEEP_A_AT + 3] = oceanEntry(oceanMs);
+  }
+  // `approach`: la cámara de la escena solar sigue a la futura Tierra y se zambulle (la planetaria, que la
+  // reemplaza, nace del tamaño del embrión y se asienta). El reloj es el mismo que mueve a los embriones.
+  if (approachMs >= 0) {
+    approachCamera(r.deepUniforms, APPROACH_A_AT, approachMs, r.deepUniforms[DEEP_A_AT + 1]);
+    if (scene.era === 'planet') r.deepUniforms[DEEP_A_AT + 3] = approachEntry(approachMs);
   }
   // `disk`: el globo de lava nace del tamaño de la brasa y crece (solo en su escena, no en la solar).
   if (diskMs >= 0 && scene.era === 'planet') r.deepUniforms[DEEP_A_AT + 3] = diskEntry(diskMs);
@@ -1867,6 +1901,14 @@ function oceanElapsed(r: CosmosRenderer, rm: boolean): number {
   return seq.t * 1000;
 }
 
+/** Milisegundos de `approach` en curso (con dibujo), o -1. */
+function approachElapsed(r: CosmosRenderer, rm: boolean): number {
+  'worklet';
+  const seq = r.seq;
+  if (seq === null || seq.kind !== 'approach' || seq.done || rm) return -1;
+  return seq.t * 1000;
+}
+
 /** Milisegundos de `dawn` en curso (con dibujo), o -1. */
 function dawnElapsed(r: CosmosRenderer, rm: boolean): number {
   'worklet';
@@ -2026,6 +2068,7 @@ export function renderCosmos(
   const galaxyMs = galaxyElapsed(r, rm);
   const dawnMs = dawnElapsed(r, rm);
   const oceanMs = oceanElapsed(r, rm);
+  const approachMs = approachElapsed(r, rm);
   const crunchMs = crunchElapsed(r, rm);
   const crunchFadeAt = crunchFadeU(r, rm);
   stepClock(r.clock, dt, {
@@ -2082,6 +2125,7 @@ export function renderCosmos(
     galaxyMs >= 0 ||
     dawnMs >= 0 ||
     oceanMs >= 0 ||
+    approachMs >= 0 ||
     crunchMs >= 0 ||
     crunchFadeAt >= 0 ||
     r.rebirth < 1 ||
@@ -2105,6 +2149,7 @@ export function renderCosmos(
       galaxyMs,
       dawnMs,
       oceanMs,
+      approachMs,
     );
   }
   stepDetonation(r, input);
@@ -2170,7 +2215,7 @@ export function renderCosmos(
       drawStars(r, starAlpha(scene.stage, r.clock.fog) * fade, t);
     }
     if (!input.dimmed && !quiet) {
-      const keep = actorKeep(coolingMs, darkMs, diskMs, galaxyMs);
+      const keep = actorKeep(coolingMs, darkMs, diskMs, galaxyMs, approachMs);
       const zoom = diskMs >= 0 ? diskActorScale(diskMs) : 1;
       r.grey = kindFade(r, scene.layers, 'greyDrift', rm);
       r.starHue = kindFade(r, scene.layers, 'starColors', rm);

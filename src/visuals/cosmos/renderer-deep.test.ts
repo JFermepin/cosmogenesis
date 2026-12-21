@@ -19,6 +19,7 @@ import type { EraId } from '@/engine';
 import {
   CLEAR_OLD_SCENE,
   CRUNCH_UNIFORM_AT,
+  APPROACH_A_AT,
   DEEP_A_AT,
   DEEP_B_AT,
   DEEP_UNIFORM_COUNT,
@@ -79,7 +80,7 @@ function harness(withDeep = true) {
     return { classic: [...classic], deep: [...deep] };
   };
   /** Encola una secuencia como lo hace el director (el evento llega antes que la era nueva). */
-  const start = (kind: 'galaxy' | 'dawn' | 'disk' | 'ocean') => {
+  const start = (kind: 'galaxy' | 'dawn' | 'disk' | 'ocean' | 'approach') => {
     queue.items.push({
       id: queue.nextId++,
       event: { type: 'sequence', kind, durationMs: totalMs(kind, false) },
@@ -353,6 +354,63 @@ describe('the renderer with two background programs', () => {
       expect(planetEntries[0]).toBeLessThan(0.2);
       expect(planetEntries[planetEntries.length - 1]).toBeGreaterThan(0.9);
       expect(h.frame('planet').deep[0][DEEP_A_AT + 3]).toBe(1);
+    });
+  });
+
+  describe('the approach to the future Earth', () => {
+    it('keeps the solar scene, follows the future Earth and dives, with the embryos forced in', () => {
+      const h = harness();
+      h.frame('solar');
+      h.start('approach');
+      let f = h.frame('planet');
+      const zooms: number[] = [];
+      let forced = 0;
+      while (h.r.seq !== null) {
+        const u = f.deep[0];
+        if (u[6] === SCENE_IDS.solar) {
+          zooms.push(u[APPROACH_A_AT]);
+          forced = Math.max(forced, u[APPROACH_A_AT + 3]);
+          expect(u[DEEP_A_AT + 3]).toBe(1);
+        }
+        f = h.frame('planet');
+      }
+      expect(zooms.length).toBeGreaterThan(10);
+      expect(zooms[0]).toBeCloseTo(1, 1);
+      expect(zooms[zooms.length - 1]).toBeGreaterThan(13);
+      for (let i = 1; i < zooms.length; i++) expect(zooms[i]).toBeGreaterThanOrEqual(zooms[i - 1]);
+      expect(forced).toBe(1);
+    });
+
+    it('the planetary globe is born the size of the embryo and grows, and nothing is left at the end', () => {
+      const h = harness();
+      h.frame('solar');
+      h.start('approach');
+      let f = h.frame('planet');
+      const planetEntries: number[] = [];
+      while (h.r.seq !== null) {
+        const u = f.deep[0];
+        if (u[6] === SCENE_IDS.planet) planetEntries.push(u[DEEP_A_AT + 3]);
+        f = h.frame('planet');
+      }
+      expect(planetEntries.length).toBeGreaterThan(3);
+      expect(planetEntries[0]).toBeGreaterThan(0.2);
+      expect(planetEntries[0]).toBeLessThan(0.7);
+      expect(planetEntries[planetEntries.length - 1]).toBeGreaterThan(0.9);
+      const after = h.frame('planet').deep[0];
+      expect(after[DEEP_A_AT + 3]).toBe(1);
+      for (let i = 0; i < 4; i++) expect(after[APPROACH_A_AT + i]).toBe(0);
+      expect(after[FX_UNIFORM_AT]).toBe(0);
+      expect(after[10]).toBe(1);
+    });
+
+    it('with reduced motion there is no camera travel: a short dissolve', () => {
+      const h = harness();
+      h.frame('solar', { reduceMotion: true });
+      h.start('approach');
+      for (let i = 0; i < 6; i++) {
+        const u = h.frame('planet', { reduceMotion: true }).deep[0];
+        for (let k = 0; k < 4; k++) expect(u[APPROACH_A_AT + k]).toBe(0);
+      }
     });
   });
 

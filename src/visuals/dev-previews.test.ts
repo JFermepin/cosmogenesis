@@ -10,10 +10,18 @@ describe('dev previews', () => {
         'galaxy',
         'dawn',
         'disk',
+        'approach',
         'ocean',
         'crunch',
       ]),
     );
+  });
+
+  it('previews the approach to the future Earth as the opening of the planetary era', () => {
+    expect(DEV_PREVIEWS).toContainEqual(
+      expect.objectContaining({ kind: 'approach', era: 'planet' }),
+    );
+    expect(previewSpec('approach', false)?.era).toBe('planet');
   });
 
   it('the galaxy preview announces the galactic era', () => {

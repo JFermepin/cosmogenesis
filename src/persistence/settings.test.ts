@@ -2,6 +2,7 @@ import { createMemoryStorage } from './storage';
 import {
   DEFAULT_TOGGLES,
   MAX_TUTORIAL_STEP,
+  SEEN_ANIMATIONS,
   SETTINGS_KEY,
   loadSettings,
   saveSettings,
@@ -74,6 +75,10 @@ describe('settings', () => {
 });
 
 describe('seenAnimations', () => {
+  it('cuenta la transición de acercamiento como una animación que se ve una vez', () => {
+    expect(SEEN_ANIMATIONS).toContain('approach');
+  });
+
   it('guarda las animaciones vistas y descarta ids desconocidos o un valor que no es lista', () => {
     const storage = createMemoryStorage();
     saveSettings(storage, { ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'cooling', 'galaxy'] });

@@ -19,6 +19,7 @@ export const TRANSITION_ROUTES = {
   galaxy: { from: 'stellar', to: 'galactic' },
   dawn: { from: 'galactic', to: 'solar' },
   disk: { from: 'solar', to: 'planet' },
+  approach: { from: 'solar', to: 'planet' },
   ocean: { from: 'planet', to: 'livingEarth' },
 } as const satisfies Record<string, { from: EraId; to: EraId }>;
 
