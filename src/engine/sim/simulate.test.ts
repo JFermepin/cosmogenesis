@@ -3,12 +3,14 @@ import {
   PERMANENT_UPGRADE_IDS,
   PHENOMENON,
   PROJECTS,
+  UPGRADES,
   UPGRADES_BY_ERA,
 } from '../content';
 import { D, type DecimalSource } from '../decimal';
 import { buyPermanentUpgrade, canBigCrunch, singularityGain } from '../prestige';
+import { resourceRatePerSecond } from '../formulas';
 import { constantLevels } from '../state';
-import { eraResources, makeState, type StateOverrides } from '../testing';
+import { eraResources, gateUpgrades, makeState, type StateOverrides } from '../testing';
 import {
   CRUNCH_RATE_DROP,
   DEFAULT_DT,
@@ -63,7 +65,11 @@ describe('considersCrunch', () => {
   });
 
   it('does not crunch with the next era already affordable', () => {
-    const near = makeState({ ...farFromSolar, resources: eraResources('solar') });
+    const near = makeState({
+      ...farFromSolar,
+      resources: eraResources('solar'),
+      upgrades: gateUpgrades('galactic'),
+    });
     expect(secondsToGoal(near)).toBe(0);
     expect(considersCrunch(near)).toBe(false);
   });
@@ -73,10 +79,43 @@ describe('considersCrunch', () => {
     expect(secondsToGoal(locked)).toBe(Infinity);
   });
 
+  it('waits for the mandatory upgrades of the era, not just for the era cost', () => {
+    const quantumGate = gateUpgrades('quantum');
+    const gated = (upgrades: typeof quantumGate) =>
+      makeState({
+        era: 'quantum',
+        resources: eraResources('nucleosynthesis'),
+        generators: { fluctuation: 5 },
+        upgrades,
+      });
+    // Con la era pagable y todas las mejoras compradas, el objetivo está a mano.
+    expect(secondsToGoal(gated(quantumGate))).toBe(0);
+    // Falta una mejora ya desbloqueada pero que todavía no alcanza: se espera a juntarla.
+    const missing = gated(quantumGate.filter((id) => id !== 'strongerFluctuations'));
+    expect(missing.unlocked.upgrades).toContain('strongerFluctuations');
+    const rate = resourceRatePerSecond(missing, UPGRADES.strongerFluctuations.cost.resource);
+    const expected = D(UPGRADES.strongerFluctuations.cost.amount)
+      .sub(missing.resources[UPGRADES.strongerFluctuations.cost.resource])
+      .div(rate)
+      .toNumber();
+    expect(expected).toBeGreaterThan(0);
+    expect(secondsToGoal(missing)).toBeCloseTo(expected, 6);
+    // Falta una que ni siquiera se desbloqueó: no se alcanza esperando.
+    const locked = gated(quantumGate.filter((id) => id !== 'quarkCondensation'));
+    expect(locked.unlocked.upgrades).not.toContain('quarkCondensation');
+    expect(secondsToGoal(locked)).toBe(Infinity);
+  });
+
   it('measures the way to the final project in the last era', () => {
     const { resource, amount } = PROJECTS.firstCell.cost;
     const at = (value: DecimalSource) =>
-      secondsToGoal(makeState({ era: 'livingEarth', resources: { [resource]: value } }));
+      secondsToGoal(
+        makeState({
+          era: 'livingEarth',
+          resources: { [resource]: value },
+          upgrades: gateUpgrades('livingEarth'),
+        }),
+      );
     expect(at(amount)).toBe(0);
     expect(at(0)).toBe(Infinity);
   });

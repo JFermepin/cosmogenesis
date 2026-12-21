@@ -7,15 +7,19 @@ import {
   PERMANENT_UPGRADE_IDS,
   PHENOMENON,
   PROJECTS,
+  UPGRADES,
   UPGRADES_BY_ERA,
   type ConstantId,
   type EraId,
   type MilestoneId,
+  type ResourceId,
   type TieredUpgradeId,
   type UpgradeId,
 } from '../content';
 import { simulateOffline } from '../offline';
 import { igniteBigBang, isEraLocked, nextEra } from '../actions';
+import type { DecimalSource } from '../decimal';
+import { missingGateUpgrades } from '../era-gate';
 import { resourceRatePerSecond } from '../formulas';
 import { bigCrunch, canBigCrunch, singularityGain, singularityGainExact } from '../prestige';
 import { progressEvents } from '../progress';
@@ -144,17 +148,35 @@ export interface SimReport {
   upgradeFirstAt: Partial<Record<UpgradeId, number>>;
 }
 
-/** Segundos que faltan para pagar la era siguiente, o el proyecto final, a la tasa de ahora. */
+/** Segundos que faltan para juntar `cost` a la tasa de ahora (0 si ya alcanza, Infinity sin tasa). */
+function secondsToAfford(
+  state: GameState,
+  cost: { resource: ResourceId; amount: DecimalSource },
+): number {
+  const missing = state.resources[cost.resource].neg().add(cost.amount);
+  if (missing.lte(0)) return 0;
+  const rate = resourceRatePerSecond(state, cost.resource);
+  return rate.gt(0) ? missing.div(rate).toNumber() : Infinity;
+}
+
+/**
+ * Segundos que faltan para pagar la era siguiente, o el proyecto final, a la tasa de ahora. Si faltan
+ * mejoras obligatorias de la era de ahora, también hay que comprarlas: cuenta lo que tarda la más
+ * lenta, o Infinity si alguna todavía no se desbloqueó.
+ */
 export function secondsToGoal(state: GameState): number {
   const next = nextEra(state);
   // Una era cerrada no se alcanza esperando.
   if (next !== null && isEraLocked(state, next)) return Infinity;
   const cost = next === null ? PROJECTS[FINAL_PROJECT].cost : ERAS[next].cost;
   if (cost === null) return 0;
-  const missing = state.resources[cost.resource].neg().add(cost.amount);
-  if (missing.lte(0)) return 0;
-  const rate = resourceRatePerSecond(state, cost.resource);
-  return rate.gt(0) ? missing.div(rate).toNumber() : Infinity;
+  const gateEra = next === null ? PROJECTS[FINAL_PROJECT].era : ERA_IDS[ERA_IDS.indexOf(next) - 1];
+  let seconds = secondsToAfford(state, cost);
+  for (const id of missingGateUpgrades(state, gateEra)) {
+    if (!state.unlocked.upgrades.includes(id)) return Infinity;
+    seconds = Math.max(seconds, secondsToAfford(state, UPGRADES[id].cost));
+  }
+  return seconds;
 }
 
 /** Las ✦ que tendría para gastar si cruncheara ahora. */

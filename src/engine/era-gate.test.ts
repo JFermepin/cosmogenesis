@@ -12,7 +12,7 @@ import {
   type EraId,
   type UpgradeId,
 } from './content';
-import { buyEra, buyProject, canBuyEra, canBuyProject } from './actions';
+import { buyEra, buyProject, buyUpgrade, canBuyEra, canBuyProject, canBuyUpgrade } from './actions';
 import { missingGateUpgrades } from './era-gate';
 import { eraResources, gateUpgrades, makeState } from './testing';
 
@@ -26,31 +26,63 @@ describe('ERA_GATE_UPGRADES', () => {
     expect(ERA_GATE_UPGRADES).toEqual(UPGRADE_IDS.filter((id) => ERA_GATE_UPGRADES.includes(id)));
   });
 
-  it('every upgrade needs only its own era or an earlier one, and is reachable without opening the next', () => {
-    const eraOf = {
-      generator: (id: keyof typeof GENERATORS) => GENERATORS[id].era,
-      resource: (id: keyof typeof RESOURCES) => RESOURCES[id].era,
-      upgrade: (id: UpgradeId) => UPGRADES[id].era,
-    };
-    const condition = (c: Condition): EraId | null => {
-      switch (c.type) {
-        case 'generatorAtLeast':
-          return eraOf.generator(c.generator);
-        case 'resourceAtLeast':
-          return eraOf.resource(c.resource);
-        case 'upgradeOwned':
-          return eraOf.upgrade(c.upgrade);
-        default:
-          return null;
-      }
-    };
+  /** La era que pide una condición (null si no depende de contenido de una era). Exhaustivo. */
+  const conditionEra = (c: Condition): EraId | null => {
+    switch (c.type) {
+      case 'generatorAtLeast':
+        return GENERATORS[c.generator].era;
+      case 'resourceAtLeast':
+        return RESOURCES[c.resource].era;
+      case 'upgradeOwned':
+        return UPGRADES[c.upgrade].era;
+      case 'always':
+      case 'permanentOwned':
+      case 'projectOwned':
+      case 'furthestEraAtLeast':
+        return null;
+    }
+  };
+
+  it('every upgrade needs only its own era or an earlier one, and no permanent or project', () => {
     for (const id of ERA_GATE_UPGRADES) {
       const def = UPGRADES[id];
       expect(['permanentOwned', 'projectOwned']).not.toContain(def.unlock.type);
-      const unlockEra = condition(def.unlock);
+      const unlockEra = conditionEra(def.unlock);
       if (unlockEra !== null) expect(order(unlockEra)).toBeLessThanOrEqual(order(def.era));
-      expect(order(eraOf.resource(def.cost.resource))).toBeLessThanOrEqual(order(def.era));
+      expect(order(RESOURCES[def.cost.resource].era)).toBeLessThanOrEqual(order(def.era));
     }
+  });
+
+  it('no unlock chain reaches an upgrade that waits for a later universe', () => {
+    for (const id of ERA_GATE_UPGRADES) {
+      const seen = new Set<UpgradeId>();
+      let current: UpgradeId | null = id;
+      while (current !== null && !seen.has(current)) {
+        seen.add(current);
+        const unlock: Condition = UPGRADES[current].unlock;
+        expect(unlock.type).not.toBe('furthestEraAtLeast');
+        current = unlock.type === 'upgradeOwned' ? unlock.upgrade : null;
+      }
+    }
+  });
+
+  it('a gate upgrade that is still locked is listed, becomes buyable inside its era, and then opens the next', () => {
+    const id: UpgradeId = 'strongerFluctuations';
+    const cost = UPGRADES[id].cost;
+    const rest = gateUpgrades('quantum').filter((u) => u !== id);
+    const resources = { ...eraResources('nucleosynthesis'), [cost.resource]: cost.amount };
+    // Sin su desbloqueo (5 fluctuaciones): se pide igual, y no se puede comprar.
+    let s = makeState({ era: 'quantum', resources, upgrades: rest });
+    expect(s.unlocked.upgrades).not.toContain(id);
+    expect(missingGateUpgrades(s, 'quantum')).toEqual([id]);
+    expect(canBuyEra(s, 'nucleosynthesis')).toBe(false);
+    expect(canBuyUpgrade(s, id)).toBe(false);
+    // Se cumple su desbloqueo sin salir de la era: se puede comprar, y con eso se abre la siguiente.
+    s = makeState({ era: 'quantum', resources, upgrades: rest, generators: { fluctuation: 5 } });
+    expect(canBuyUpgrade(s, id)).toBe(true);
+    s = buyUpgrade(s, id);
+    expect(missingGateUpgrades(s, 'quantum')).toEqual([]);
+    expect(canBuyEra(s, 'nucleosynthesis')).toBe(true);
   });
 });
 
