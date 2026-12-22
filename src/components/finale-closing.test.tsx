@@ -111,6 +111,17 @@ describe('FinaleClosing', () => {
     expect(newUniverse()).toBeOnTheScreen();
   });
 
+  it('explains what is kept below the new universe button, outside the scroll', async () => {
+    resetGameStore(finished());
+    await render(<FinaleClosing onStay={jest.fn()} />);
+    const scroll = screen.getByTestId('finale-scroll');
+    expect(within(scroll).queryByText(es.crunch.confirmKeeps)).toBeNull();
+    const shown = JSON.stringify(screen.toJSON());
+    expect(shown.indexOf(es.crunch.confirmKeeps)).toBeGreaterThan(
+      shown.indexOf(gameComplete.newUniverse),
+    );
+  });
+
   it('offers no new universe without a Big Crunch available', async () => {
     resetGameStore({ ...makeState(), milestones: reached });
     await render(<FinaleClosing onStay={jest.fn()} />);

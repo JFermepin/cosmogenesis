@@ -140,10 +140,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
         gain: singularityGain(prev),
         crunch: next.prestige.crunches,
       };
-      // Los avisos de era pendientes de un universo que ya no existe se descartan. Las eras que
-      // se desbloqueen dentro del propio crunch no se avisan: followNewestEra las muestra.
+      // Los avisos de un universo que ya no existe se descartan: las eras y el resumen offline
+      // (taparía el crunch). Las eras que se desbloqueen dentro del propio crunch no se avisan:
+      // followNewestEra las muestra.
       const kept = get().notices.filter(
-        (n) => n.kind !== 'era' || next.unlocked.eras.includes(n.id),
+        (n) => n.kind !== 'offline' && (n.kind !== 'era' || next.unlocked.eras.includes(n.id)),
       );
       set({
         game: next,

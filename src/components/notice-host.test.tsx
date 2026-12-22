@@ -275,6 +275,31 @@ describe('NoticeHost and the finale', () => {
     expect(queued()).toEqual([]);
   });
 
+  const completed = () => makeState({ starsProduced: D(1e10), generators: { dwarfGalaxy: 1 } });
+  const pressModalBack = async () => {
+    const [modal] = screen.container.queryAll((node) => node.type === 'Modal');
+    await fireEvent(modal, 'requestClose');
+  };
+
+  it('starts a new universe once, taking the notice out of the queue', async () => {
+    resetGameStore(completed(), noticesFromPendingEvents(['firstLife']));
+    await render(<NoticeHost />);
+    await fireEvent.press(screen.getByText(closing.newUniverse));
+    await fireEvent.press(screen.getByText(closing.newUniverse));
+    expect(queued().map((n) => n.kind)).toEqual(['crunch']);
+    expect(useGameStore.getState().game.prestige.crunches).toBe(1);
+  });
+
+  it('after the Back button, the fading screen no longer starts a new universe', async () => {
+    resetGameStore(completed(), noticesFromPendingEvents(['firstLife']));
+    await render(<NoticeHost />);
+    const game = useGameStore.getState().game;
+    await pressModalBack();
+    await fireEvent.press(screen.getByText(closing.newUniverse));
+    expect(queued()).toEqual([]);
+    expect(useGameStore.getState().game).toBe(game);
+  });
+
   it('the Back button stays in this universe', async () => {
     await show(...noticesFromPendingEvents(['firstLife']));
     const game = useGameStore.getState().game;

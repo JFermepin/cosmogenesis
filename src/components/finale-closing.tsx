@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +8,19 @@ import { useDuration } from '@/hooks/use-duration';
 import { useGameStore } from '@/store/game-store';
 import { colors, radius, spacing, type } from '@/theme';
 
+export interface FinaleClosingHandle {
+  stay: () => void;
+}
+
 /** Pantalla de cierre: agradece, resume la partida y deja quedarse o empezar otro universo. */
-export function FinaleClosing({ onStay }: { onStay: () => void }) {
+export function FinaleClosing({
+  onStay,
+  ref,
+}: {
+  onStay: () => void;
+  /** Para el botón Atrás del Modal, que cuenta como elegir quedarse. */
+  ref?: Ref<FinaleClosingHandle>;
+}) {
   const { t } = useTranslation();
   const duration = useDuration();
   const bigCrunch = useGameStore((s) => s.bigCrunch);
@@ -31,6 +42,7 @@ export function FinaleClosing({ onStay }: { onStay: () => void }) {
     chosen.current = true;
     action();
   };
+  useImperativeHandle(ref, () => ({ stay: choose(onStay) }));
   // Mismo orden que la confirmación del Big Crunch: cerrar el Modal, ir a Universo y colapsar.
   const newUniverse = () => {
     onStay();
@@ -48,7 +60,6 @@ export function FinaleClosing({ onStay }: { onStay: () => void }) {
           </Text>
           <Text style={[type.body, styles.body]}>{t('notices.gameComplete.body')}</Text>
           <Text style={[type.body, styles.data]}>{data}</Text>
-          {available && <Text style={[type.body, styles.body]}>{t('crunch.confirmKeeps')}</Text>}
         </ScrollView>
         <PixelButton
           ready
@@ -57,13 +68,16 @@ export function FinaleClosing({ onStay }: { onStay: () => void }) {
           style={styles.action}
         />
         {available && (
-          <PixelButton
-            ready
-            secondary
-            label={t('notices.gameComplete.newUniverse')}
-            onPress={choose(newUniverse)}
-            style={styles.secondary}
-          />
+          <>
+            <PixelButton
+              ready
+              secondary
+              label={t('notices.gameComplete.newUniverse')}
+              onPress={choose(newUniverse)}
+              style={styles.secondary}
+            />
+            <Text style={[type.body, styles.body]}>{t('crunch.confirmKeeps')}</Text>
+          </>
         )}
       </View>
     </View>
