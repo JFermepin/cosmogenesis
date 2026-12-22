@@ -1,0 +1,100 @@
+/**
+ * @jest-environment node
+ */
+// Las escenas de "Mi universo" compiladas y dibujadas por Skia (CanvasKit).
+import path from 'path';
+import type { CanvasKit, RuntimeEffect } from 'canvaskit-wasm';
+import { ERA_IDS } from '@/engine';
+import { UNIVERSE_UNIFORM_COUNT, universeSksl, type UniverseSceneId } from './scenes';
+
+jest.setTimeout(120_000);
+
+const W = 120;
+const H = 160;
+const IDS: readonly UniverseSceneId[] = ['bigBang', ...ERA_IDS, 'unknown'];
+
+let ck: CanvasKit;
+const effects = new Map<UniverseSceneId, RuntimeEffect | null>();
+const compileErrors = new Map<UniverseSceneId, string>();
+
+beforeAll(async () => {
+  const bin = path.join(path.dirname(require.resolve('canvaskit-wasm/package.json')), 'bin');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const init = require(path.join(bin, 'canvaskit.js')) as (opts: {
+    locateFile: (file: string) => string;
+  }) => Promise<CanvasKit>;
+  ck = await init({ locateFile: (file) => path.join(bin, file) });
+  for (const id of IDS) {
+    let error = '';
+    effects.set(
+      id,
+      ck.RuntimeEffect.Make(universeSksl(id), (err) => {
+        error += err;
+      }),
+    );
+    compileErrors.set(id, error);
+  }
+});
+
+/** Los píxeles RGBA de una escena a los `t` segundos, con la visibilidad `fade` en la página `par`. */
+function draw(id: UniverseSceneId, t: number, fade: number, par = 3.5): Uint8Array {
+  const surface = ck.MakeSurface(W, H)!;
+  const paint = new ck.Paint();
+  const shader = effects.get(id)!.makeShader([60, 75, 1, t, fade, par]);
+  paint.setShader(shader);
+  surface.getCanvas().clear(ck.TRANSPARENT);
+  surface.getCanvas().drawPaint(paint);
+  const image = surface.makeImageSnapshot();
+  const pixels = image.readPixels(0, 0, {
+    width: W,
+    height: H,
+    colorType: ck.ColorType.RGBA_8888,
+    alphaType: ck.AlphaType.Unpremul,
+    colorSpace: ck.ColorSpace.SRGB,
+  }) as Uint8Array;
+  image.delete();
+  shader.delete();
+  paint.delete();
+  surface.delete();
+  return pixels;
+}
+
+/** La fracción de píxeles que cambian entre dos cuadros. */
+function changed(a: Uint8Array, b: Uint8Array): number {
+  let count = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) count++;
+  }
+  return count / (a.length / 4);
+}
+
+describe('universeSksl', () => {
+  it.each(IDS)('compiles %s with its six uniform floats', (id) => {
+    expect(compileErrors.get(id)).toBe('');
+    expect(effects.get(id)).not.toBeNull();
+    expect(effects.get(id)!.getUniformFloatCount()).toBe(UNIVERSE_UNIFORM_COUNT);
+    expect(UNIVERSE_UNIFORM_COUNT).toBe(6);
+  });
+
+  it.each(IDS)('draws %s over the sky', (id) => {
+    expect(changed(draw(id, 20, 1), draw(id, 20, 0))).toBeGreaterThan(0.03);
+  });
+
+  it('draws the same sky in all nine while faded out', () => {
+    const sky = draw('bigBang', 20, 0);
+    for (const id of IDS) expect(changed(draw(id, 20, 0), sky)).toBe(0);
+  });
+
+  it.each(IDS)('keeps %s moving', (id) => {
+    expect(changed(draw(id, 20, 1), draw(id, 21, 1))).toBeGreaterThan(0);
+  });
+
+  it.each(IDS)('still draws %s after four hours', (id) => {
+    expect(changed(draw(id, 14400, 1), draw(id, 14400, 0))).toBeGreaterThan(0.03);
+  });
+
+  it.each(IDS)('avoids smoothstep and sin noise in %s', (id) => {
+    expect(universeSksl(id)).not.toContain('smoothstep');
+    expect(universeSksl(id)).not.toContain('fract(sin');
+  });
+});
