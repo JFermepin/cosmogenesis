@@ -994,6 +994,33 @@ describe('the living Earth scene', () => {
     expect(count(after, brown)).toBeLessThan(20);
   });
 
+  it('keeps its city lights amber under the RNA coasts and the warm pools', () => {
+    const city = [1, 0.74, 0.32];
+    const amber = [city.map((c) => c * 0.55), city, city.map((c) => c + (1 - c) * 0.75)].map(
+      (rgb) => rgb.map((c) => Math.round(c * 255)),
+    );
+    const lights = (px: number[]) => {
+      const found: number[] = [];
+      for (let i = 0; i < px.length; i += 4) {
+        if (amber.some((c) => c.every((v, j) => Math.abs(px[i + j] - v) <= 1))) found.push(i / 4);
+      }
+      return found;
+    };
+    const lit = (rna: number, pools: number) => (u: number[]) => {
+      own(u, 0, 0, pools);
+      u[EARTH_A_AT] = 1;
+      u[FEAT_A_AT + 2] = rna;
+    };
+    let seen = 0;
+    for (const time of [30, 200, 500, 900]) {
+      const plain = lights(at(time, lit(0, 0)));
+      const covered = lights(at(time, lit(1, 1)));
+      for (const pixel of plain) expect(covered).toContain(pixel);
+      seen += plain.length;
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
   it('each generator grows its own feature', () => {
     const none = at(30);
     for (const k of [0, 1, 2, 3]) {
