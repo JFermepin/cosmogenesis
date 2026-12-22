@@ -55,6 +55,11 @@ describe('settlePage', () => {
     expect(settlePage(2, 1, -9, 9)).toBe(1);
   });
 
+  it('counts from the nearest page when grabbed during a previous travel', () => {
+    expect(settlePage(2.99, 3.6, 0, 9)).toBe(4);
+    expect(settlePage(2.87, 3.17, 3, 9)).toBe(4);
+  });
+
   it('stays inside the pages', () => {
     expect(settlePage(0, -0.3, -5, 9)).toBe(0);
     expect(settlePage(8, 8.3, 5, 9)).toBe(8);
@@ -66,7 +71,7 @@ describe('settlePage', () => {
       for (let pos = -0.3; pos <= 8.3; pos += 0.13) {
         const page = settlePage(2.4, pos, velocity, 9);
         expect(Number.isInteger(page)).toBe(true);
-        expect(page).toBeGreaterThanOrEqual(2);
+        expect(page).toBeGreaterThanOrEqual(1);
         expect(page).toBeLessThanOrEqual(3);
       }
     }

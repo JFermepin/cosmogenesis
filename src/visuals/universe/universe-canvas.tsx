@@ -115,6 +115,8 @@ export const UniverseCanvas = memo(function UniverseCanvas({
       commitScene(state.renderer, next);
     } catch (error) {
       state.failed = true;
+      // Fondo liso: un cuadro congelado dejaría la escena vieja detrás del texto de otra era.
+      picture.set(empty);
       scheduleOnRN(reportFailure, String(error));
     }
   }, false);

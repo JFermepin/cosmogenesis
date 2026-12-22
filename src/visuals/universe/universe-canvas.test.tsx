@@ -214,6 +214,18 @@ describe('UniverseCanvas', () => {
     expect(renderScene).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the plain background if the renderer fails mid-session', async () => {
+    const { tick } = await open();
+    tick();
+    const shown = mockPictures[0] as { value: unknown };
+    expect(shown.value).toBe('picture');
+    jest.mocked(renderScene).mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    tick();
+    expect(shown.value).toBe('empty');
+  });
+
   it('frees the renderer when it closes and draws no more', async () => {
     const { view, tick } = await open();
     tick();
