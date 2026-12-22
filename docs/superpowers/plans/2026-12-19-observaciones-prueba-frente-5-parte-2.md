@@ -6,17 +6,17 @@ Lo que ya anda bien, según el autor: la app en el APK `perf` "funciona todo per
 
 ## Resumen: qué va dónde
 
-| #   | Observación                                                                                   | Tipo                         | Va en                                                                 |
-| --- | --------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
-| 1a  | Los botones de Ver animaciones deben mostrar la transición real (era de origen → era destino) | Arreglo chico de herramienta | **Hecho** (`8391e34`, `751e968`)                                    |
-| 1b  | Ordenar el menú de Ajustes                                                                    | Interfaz                     | **Hecho** (`5151d49`, `0ca4116`), frente 7                            |
-| 1c  | La transición a la Galáctica se trabó un poco                                                 | Rendimiento                  | Se mide en el APK `perf`; hipótesis en 1a                             |
-| 2   | Llevar el estilo nuevo a las eras y transiciones anteriores (incluye Big Bang y Big Crunch); rehacer la transición a la planetaria | Gráficos                     | Frente nuevo "Eras viejas y transiciones", junto al repaso gráfico     |
-| 3   | Los fenómenos no siguen en las eras siguientes; cada era arranca de cero                      | Mecánica y balance           | Brainstorming (frente 1, paso 3) y rebalanceo (frente 3)              |
-| 4   | La card de mecánica de la era anterior no tiene que aparecer                                  | Interfaz                     | **Hecho** (`7a52b60`, `44e2f39`), frente 7                            |
-| 5   | El mensaje de progreso sin conexión muestra solo los recursos de la era actual                | Interfaz / presentación      | **Hecho** (`fc48203`), frente 7                                       |
-| 6   | El planeta de la era planetaria se ve mal dibujado por momentos (cortes bruscos)              | Error visual                 | **Hecho** (`0ea956f`), a confirmar en el teléfono                     |
-| 7   | Sacar o rehacer el "ya adquirida" de las cards (quizá solo la card en verde)                  | Interfaz                     | **Hecho** (`e9b6c55`, `e737f9b`), frente 7                            |
+| #   | Observación                                                                                                                        | Tipo                         | Va en                                                              |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------ |
+| 1a  | Los botones de Ver animaciones deben mostrar la transición real (era de origen → era destino)                                      | Arreglo chico de herramienta | **Hecho** (`8391e34`, `751e968`)                                   |
+| 1b  | Ordenar el menú de Ajustes                                                                                                         | Interfaz                     | **Hecho** (`5151d49`, `0ca4116`), frente 7                         |
+| 1c  | La transición a la Galáctica se trabó un poco                                                                                      | Rendimiento                  | Se mide en el APK `perf`; hipótesis en 1a                          |
+| 2   | Llevar el estilo nuevo a las eras y transiciones anteriores (incluye Big Bang y Big Crunch); rehacer la transición a la planetaria | Gráficos                     | Frente nuevo "Eras viejas y transiciones", junto al repaso gráfico |
+| 3   | Los fenómenos no siguen en las eras siguientes; cada era arranca de cero                                                           | Mecánica y balance           | **Hecho** (22/12/2026, `fase-6b-5`), a confirmar en el teléfono    |
+| 4   | La card de mecánica de la era anterior no tiene que aparecer                                                                       | Interfaz                     | **Hecho** (`7a52b60`, `44e2f39`), frente 7                         |
+| 5   | El mensaje de progreso sin conexión muestra solo los recursos de la era actual                                                     | Interfaz / presentación      | **Hecho** (`fc48203`), frente 7                                    |
+| 6   | El planeta de la era planetaria se ve mal dibujado por momentos (cortes bruscos)                                                   | Error visual                 | **Hecho** (`0ea956f`), a confirmar en el teléfono                  |
+| 7   | Sacar o rehacer el "ya adquirida" de las cards (quizá solo la card en verde)                                                       | Interfaz                     | **Hecho** (`e9b6c55`, `e737f9b`), frente 7                         |
 
 ## Detalle
 

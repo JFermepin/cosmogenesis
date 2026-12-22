@@ -15,34 +15,34 @@ import {
 } from './targets';
 
 /**
- * Cotas amplias alrededor de la línea base medida (cierre del frente 3 con el frente 8, 21/12/2026): un cambio de contenido
- * que rompa el ritmo del juego falla en CI. Los objetivos finos los verifica `npm run balance`.
+ * Cotas amplias alrededor de la línea base medida (cada era empieza sin fenómenos,
+ * 22/12/2026): un cambio de contenido que rompa el ritmo del juego falla en CI. Los objetivos finos los verifica `npm run balance`.
  */
 const GUARD = {
   /**
-   * Línea base 1,05 h (la disponibilidad es 0,58 h). Piso = objetivo duro del frente 3 (1,0 h), no la
-   * línea base x0,8: el primer crunch es un escalón en `stellarCollapse.cost.base` (750 -> 0,97 h), y una
+   * Línea base 1,10 h (la disponibilidad es 0,58 h). Piso = objetivo duro del frente 3 (1,0 h), no la
+   * línea base x0,8: el primer crunch es sensible a los costos estelares y va por escalones, y una
    * deriva por debajo de 1,0 h tiene que fallar en CI. Techo: línea base + 20 %.
    */
-  firstRealCrunchHours: [1.0, 1.26],
+  firstRealCrunchHours: [1.0, 1.32],
   crunches: [5, 8],
-  /** Línea base 4,01 h ± 20 %. */
-  earthHours: [3.21, 4.81],
-  /** Línea base 6,28 h ± 20 %. */
-  finalHours: [5.02, 7.54],
-  /** Línea base 1,91 h ± 20 %: acota el último universo, la inflación de un costo tardío no se esconde en el total. */
-  lastUniverseHours: [1.53, 2.29],
+  /** Línea base 4,17 h ± 20 %. */
+  earthHours: [3.34, 5.01],
+  /** Línea base 6,44 h ± 20 %. */
+  finalHours: [5.15, 7.73],
+  /** Línea base 1,94 h ± 20 %: acota el último universo, la inflación de un costo tardío no se esconde en el total. */
+  lastUniverseHours: [1.55, 2.33],
 } as const;
 
-/** Duración de cada era en la línea base (min, 21/12/2026) ± 20 %. */
+/** Duración de cada era en la línea base (min, 22/12/2026) ± 20 %. */
 const ERA_BASELINE_MINUTES: Readonly<Record<EraId, number>> = {
   quantum: 4.6,
-  nucleosynthesis: 8.1,
-  stellar: 16.8,
-  galactic: 67.9,
-  solar: 55.9,
-  planet: 100.7,
-  livingEarth: 123.2,
+  nucleosynthesis: 8.3,
+  stellar: 15.8,
+  galactic: 69.3,
+  solar: 60.9,
+  planet: 103.7,
+  livingEarth: 124.3,
 };
 const ERA_GUARD_TOLERANCE = 0.2;
 
@@ -91,7 +91,7 @@ describe('balance guard (base profile)', () => {
   /**
    * Es el objetivo (≤ 30 min), no una cota amplia: siempre hay algo nuevo para hacer. El frente 8
    * (mejoras obligatorias y las tres de los ingredientes de la vida) lo cerró: el mayor hueco mide
-   * 24 min (21/12/2026).
+   * 24 min (22/12/2026).
    */
   it('noveltyGapMinutes within the target', () => {
     const gap = summary.noveltyGapMinutes;

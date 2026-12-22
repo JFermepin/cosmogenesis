@@ -102,12 +102,14 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
     effect: { type: 'eraHeatCap', era: 'nucleosynthesis', factor: 3 },
     unlock: { type: 'upgradeOwned', upgrade: 'deuteriumSpark' },
   },
+  // Cada era empieza sin fenómenos, así que la mejora que los trae es barata y se abre con pocos
+  // generadores en las eras 2 a 5 (22/12/2026): más tarde, la era y sus repeticiones se alargan.
   fusionFlashes: {
     id: 'fusionFlashes',
     era: 'nucleosynthesis',
-    cost: { resource: 'helium', amount: 620 },
+    cost: { resource: 'helium', amount: 300 },
     effect: { type: 'phenomena', era: 'nucleosynthesis' },
-    unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 10 },
+    unlock: { type: 'generatorAtLeast', generator: 'heliumSynthesis', count: 5 },
   },
   fusionChain: {
     id: 'fusionChain',
@@ -180,11 +182,10 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   // Frente 8 (cierre del rebalanceo): la regla de obligatorias exige `starburst`, que a su vez exige
   // `collapsingClouds`; con los costos del frente 3 esa cadena alargaba la era estelar a 28 min. Ahora las
   // demás mejoras estelares cuestan los del frente 3 x0,8 (redondeados a 3 cifras); `collapsingClouds` y
-  // `starburst` tienen costo propio (900 y 300, no x0,8), `collapsingClouds` se abre con 12 `stellarCollapse`
-  // (antes 28) y la autocompra se abre con 4 `oxygenFusion`. El primer crunch real (1,0 h de mínimo) ya no
-  // lo sostienen los costos de las mejoras sino el costo base de `stellarCollapse` (850, en generators.ts):
-  // es un escalón y el margen es fino (750 -> 0,97 h, 800 -> 1,02 h, 850 -> 1,05 h). Si se retoca algo
-  // estelar, volver a medir.
+  // `starburst` tienen costo propio (30 y 300, no x0,8), `collapsingClouds` se abre con 3 `stellarCollapse`
+  // y la autocompra con 3 `oxygenFusion`. El primer crunch real (1,0 h de mínimo) lo sostiene el costo
+  // base de `stellarCollapse` (850, en generators.ts), y va por escalones: hoy mide 1,10 h. Si se retoca
+  // algo estelar, volver a medir.
   stellarWind: {
     id: 'stellarWind',
     era: 'stellar',
@@ -202,16 +203,16 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   collapsingClouds: {
     id: 'collapsingClouds',
     era: 'stellar',
-    cost: { resource: 'star', amount: 900 },
+    cost: { resource: 'star', amount: 30 },
     effect: { type: 'phenomena', era: 'stellar' },
-    unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 12 },
+    unlock: { type: 'generatorAtLeast', generator: 'stellarCollapse', count: 3 },
   },
   stellarGenerations: {
     id: 'stellarGenerations',
     era: 'stellar',
-    cost: { resource: 'oxygen', amount: 242 },
+    cost: { resource: 'oxygen', amount: 120 },
     effect: { type: 'autobuy', era: 'stellar' },
-    unlock: { type: 'generatorAtLeast', generator: 'oxygenFusion', count: 4 },
+    unlock: { type: 'generatorAtLeast', generator: 'oxygenFusion', count: 3 },
   },
   jeansInstability: {
     id: 'jeansInstability',
@@ -298,9 +299,9 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   quasars: {
     id: 'quasars',
     era: 'galactic',
-    cost: { resource: 'dwarfGalaxy', amount: 5000 },
+    cost: { resource: 'dwarfGalaxy', amount: 600 },
     effect: { type: 'phenomena', era: 'galactic' },
-    unlock: { type: 'generatorAtLeast', generator: 'dwarfGalaxy', count: 10 },
+    unlock: { type: 'generatorAtLeast', generator: 'dwarfGalaxy', count: 3 },
   },
   cosmicWeb: {
     id: 'cosmicWeb',
@@ -387,9 +388,9 @@ export const UPGRADES: Readonly<Record<UpgradeId, Readonly<UpgradeDef>>> = {
   comets: {
     id: 'comets',
     era: 'solar',
-    cost: { resource: 'planetesimal', amount: 18000 },
+    cost: { resource: 'planetesimal', amount: 6000 },
     effect: { type: 'phenomena', era: 'solar' },
-    unlock: { type: 'generatorAtLeast', generator: 'accretion', count: 10 },
+    unlock: { type: 'generatorAtLeast', generator: 'accretion', count: 5 },
   },
   orbitalOrder: {
     id: 'orbitalOrder',

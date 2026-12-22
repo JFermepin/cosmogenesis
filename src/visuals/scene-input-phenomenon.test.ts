@@ -129,7 +129,7 @@ describe('scenePhenomenon in the planet era', () => {
     } as GameState;
     expect(sceneInputFrom(state, flags).era).toBe('planet');
     expect(scenePhenomenon(state)).toEqual(expect.objectContaining({ era: 'stellar', elapsed: 5 }));
-    // Uno de una era anterior también sigue (hasta comprar los de la nueva).
+    // Uno de una era anterior también se dibuja, hasta que el engine lo borra.
     const old = {
       ...state,
       stats: {

@@ -26,21 +26,13 @@ export function frontierEra(state: GameState): EraId | null {
 }
 
 /**
- * La era cuyos fenómenos aparecen ahora: la más avanzada desbloqueada cuya mejora de fenómenos
- * está comprada. Al abrir una era nueva siguen los de la anterior hasta comprar los de la nueva.
+ * La era cuyos fenómenos aparecen ahora: la que se está jugando, si su mejora de fenómenos está
+ * comprada. Cada era empieza sin fenómenos: los de la anterior no siguen.
  */
 export function phenomenaEra(state: GameState): EraId | null {
-  if (state.unlocked.eras.length === 0) return null;
-  for (let i = ERA_IDS.length - 1; i >= 0; i--) {
-    const era = ERA_IDS[i];
-    if (
-      state.unlocked.eras.includes(era) &&
-      hasUpgradeEffect(state, (e) => e.type === 'phenomena' && e.era === era)
-    ) {
-      return era;
-    }
-  }
-  return null;
+  const era = frontierEra(state);
+  if (era === null) return null;
+  return hasUpgradeEffect(state, (e) => e.type === 'phenomena' && e.era === era) ? era : null;
 }
 
 /** Intervalo medio entre fenómenos: el base por la mejora de frecuencia (×1 en el nivel 0). */
@@ -144,10 +136,11 @@ function freeSlot(
 
 /**
  * Avanza el ciclo de fenómenos después de un tick de `dt` segundos (con `playTimeSeconds` ya
- * actualizado): se van los vencidos y los de una era cerrada, brotan los ecos a su hora (en el
+ * actualizado): se van los vencidos y los de otra era, brotan los ecos a su hora (en el
  * cuadrante que tenían reservado) y aparece el próximo si le toca (como mucho uno por llamada).
  * Cada fenómeno llega por su cuenta: el próximo se programa cuando aparece uno, no cuando se va,
- * y un eco no lo mueve. Misma referencia si no cambia nada.
+ * y un eco no lo mueve. El primero de cada era llega a los `firstDelaySeconds` de comprar su mejora:
+ * al abrir la era el ciclo se borró. Misma referencia si no cambia nada.
  */
 export function advancePhenomena(state: GameState, dt: number): GameState {
   const era = phenomenaEra(state);
@@ -161,22 +154,24 @@ export function advancePhenomena(state: GameState, dt: number): GameState {
   if (dt > PHENOMENON.visibleSeconds) return restartPhenomena(state, dt);
   const now = state.stats.playTimeSeconds;
   const alive = phenomena.filter(
-    (p) => now < p.appearedAt + PHENOMENON.visibleSeconds && state.unlocked.eras.includes(p.era),
+    (p) => now < p.appearedAt + PHENOMENON.visibleSeconds && p.era === era,
   );
   let visible = alive.length === phenomena.length ? phenomena : alive;
   let next = nextPhenomenonAt;
   let seen = phenomenaSeen;
   let pending = echoes;
   if (echoes.length > 0) {
-    pending = echoes.filter((e) => now < e.at && state.unlocked.eras.includes(e.era));
+    pending = echoes.filter((e) => now < e.at && e.era === era);
     if (pending.length === echoes.length) pending = echoes;
     for (const e of echoes) {
-      if (now < e.at || !state.unlocked.eras.includes(e.era)) continue;
+      if (now < e.at || e.era !== era) continue;
       seen += 1;
       visible = [...visible, { era: e.era, appearedAt: now, n: seen, slot: e.slot, echo: true }];
     }
   }
-  if (next === null || !Number.isFinite(next) || next > now + maxDelay(state)) {
+  if (next === null) {
+    next = now + PHENOMENON.firstDelaySeconds;
+  } else if (!Number.isFinite(next) || next > now + maxDelay(state)) {
     // Un próximo imposible se trata como ninguno: un guardado corrupto o editado, o uno de antes
     // de que los números cambiaran (su próximo puede quedar más lejos que la espera máxima).
     // `playTimeSeconds` no retrocede en el juego.

@@ -33,9 +33,10 @@ const SCENE_RANK: Readonly<Record<EraId, number>> = {
 
 /**
  * Si un fenómeno de `era` se dibuja (y se caza) en la escena de `sceneEra`: cuando su era es
- * igual o anterior a la de la escena. Al abrir una era nueva siguen los fenómenos de la anterior
- * (el engine los mantiene hasta comprar los de la nueva). Es LA regla de "lo que se ve es lo que se caza": la usan el renderer (dibujo) y
- * `scenePhenomena` (toque y botones accesibles).
+ * igual o anterior a la de la escena. El engine solo genera los de la era actual y borra los de la
+ * anterior al abrir una nueva; aceptar los anteriores cubre el cuadro en que todavía no los borró.
+ * Es LA regla de "lo que se ve es lo que se caza": la usan el renderer (dibujo) y `scenePhenomena`
+ * (toque y botones accesibles).
  */
 export function phenomenonOnScene(era: EraId, sceneEra: EraId): boolean {
   'worklet';

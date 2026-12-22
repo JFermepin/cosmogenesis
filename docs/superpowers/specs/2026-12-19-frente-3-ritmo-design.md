@@ -286,3 +286,29 @@ excepción: el piso del primer crunch real es **1,0 h** (el objetivo), no base �
 **Detalles conocidos del simulador** (medidos, no distorsionan ningún objetivo; no se tocó su código).
 `secondsToGoal` devuelve `Infinity` mientras una mejora obligatoria está bloqueada, y usa el máximo (no la suma)
 cuando la era y la mejora se pagan con el mismo recurso (diferencia < 3 %, p. ej. 800 contra 822 de elemento pesado).
+
+## Adenda (22/12/2026): cada era empieza sin fenómenos
+
+Pedido del autor (observación 3 del 19/12): los fenómenos de una era ya no siguen en la siguiente; aparecen recién al
+comprar la mejora de la era nueva, y el primero llega a los 10 s. La regla está en el spec del frente 1, sección 3.
+
+**Efecto sin retocar costos:** estelar 21,4 min, galáctica 78,8 y solar 65,7, las tres fuera de ±15 %, y un tramo de
+3 minutos sin compras antes de la estelar.
+
+**Palancas usadas** (solo costos y umbrales; ningún objetivo cambió).
+
+| Dato                                      | Antes                       | Ahora                      |
+| ----------------------------------------- | --------------------------- | -------------------------- |
+| `fusionFlashes` (fenómenos)               | 620, `heliumSynthesis` ≥ 10 | 300, `heliumSynthesis` ≥ 5 |
+| `collapsingClouds` (fenómenos)            | 900, `stellarCollapse` ≥ 12 | 30, `stellarCollapse` ≥ 3  |
+| `quasars` (fenómenos)                     | 5000, `dwarfGalaxy` ≥ 10    | 600, `dwarfGalaxy` ≥ 3     |
+| `comets` (fenómenos)                      | 18000, `accretion` ≥ 10     | 6000, `accretion` ≥ 5      |
+| `stellarGenerations` (autocompra estelar) | 242, `oxygenFusion` ≥ 4     | 120, `oxygenFusion` ≥ 3    |
+| `protoplanetaryDisk` (Singularidades)     | 180                         | 140                        |
+
+**Valores medidos (perfil base; reemplazan a los de la adenda anterior).** Eras 4,6 · 8,3 · 15,8 · 69,3 · 60,9 · 103,7 ·
+124,3 min; final 6,44 h; Tierra 4,17 h; primer crunch real 1,10 h (disponible a 0,58 h); 8 crunches; mayores huecos
+24 · 24 · 21 min; jugador atento 0,77 del base; autocompra, máximo 0,67 de la era.
+
+**Márgenes finos a vigilar:** galáctica (69,3 contra 71,3 min), solar (60,9 contra 63,3) y jugador atento (0,77 contra
+0,75).

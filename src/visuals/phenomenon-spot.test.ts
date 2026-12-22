@@ -235,15 +235,15 @@ describe('phenomenonOnScene', () => {
         )!;
         const state = makeState({ era: sceneEra, upgrades: [upgrade.id] });
         const generated = phenomenaEra(state);
-        if (state.unlocked.eras.includes(era)) {
-          // Con la mejora de `era` como única, el engine genera esos fenómenos en esa escena...
+        if (era === sceneEra) {
+          // El engine genera los fenómenos de la era en juego...
           expect(generated).toBe(era);
           // ...y la escena los dibuja y los caza.
           expect(phenomenonOnScene(era, sceneEra)).toBe(true);
         } else {
-          // Una era que todavía no se abrió no genera nada, y su fenómeno no se dibuja antes.
+          // Los de otra era no se generan, y los de una que no se abrió tampoco se dibujan.
           expect(generated).toBeNull();
-          expect(phenomenonOnScene(era, sceneEra)).toBe(false);
+          expect(phenomenonOnScene(era, sceneEra)).toBe(state.unlocked.eras.includes(era));
         }
       }
     }

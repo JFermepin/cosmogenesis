@@ -66,8 +66,7 @@ function sceneOf(state: GameState, p: ActivePhenomenon, sceneEra: EraId): SceneP
 /**
  * Los fenómenos visibles como los dibuja la escena, por orden de aparición. Es LA regla de "lo que
  * se ve es lo que se caza": el dibujo, el toque y los botones accesibles salen de esta lista. Solo
- * se dibujan los de una era igual o anterior a la de la escena (al abrir una era siguen los de la
- * anterior) y nunca en el prólogo; uno de una era posterior es invisible y tampoco se puede cazar.
+ * se dibujan los de una era igual o anterior a la de la escena (ver `phenomenonOnScene`) y nunca en el prólogo; uno de una era posterior es invisible y tampoco se puede cazar.
  */
 export function scenePhenomena(state: GameState, sceneEra?: EraId): readonly ScenePhenomenon[] {
   const era = sceneEra ?? cosmosStage(state).era;

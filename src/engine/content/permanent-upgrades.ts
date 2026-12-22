@@ -54,7 +54,7 @@ export const PERMANENT_UPGRADES: Readonly<
   /** Sin el disco no se abre la Era solar: un solo universo no alcanza para terminar el juego. */
   protoplanetaryDisk: {
     id: 'protoplanetaryDisk',
-    cost: 180,
+    cost: 140,
     effect: { type: 'unlocksEra', era: 'solar' },
   },
   darkScaffolding: {

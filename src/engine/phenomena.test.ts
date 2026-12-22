@@ -5,6 +5,7 @@ import {
   PHENOMENON_ECHO,
   PHENOMENON_SLOTS,
   TIERED_UPGRADES,
+  UPGRADES,
   type EraId,
   type ResourceId,
   ERA_IDS,
@@ -86,8 +87,8 @@ describe('frontierEra and phenomenaEra', () => {
   it('needs the phenomena upgrade of the frontier era', () => {
     expect(phenomenaEra(makeState())).toBeNull();
     expect(phenomenaEra(withFoam())).toBe('quantum');
-    // Al abrir la nucleosíntesis siguen los cuánticos, hasta comprar los de la era nueva.
-    expect(phenomenaEra(withFoam({ era: 'nucleosynthesis' }))).toBe('quantum');
+    // Cada era empieza sin fenómenos: los de la anterior no siguen.
+    expect(phenomenaEra(withFoam({ era: 'nucleosynthesis' }))).toBeNull();
     expect(phenomenaEra(makeState({ era: 'nucleosynthesis', upgrades: ['fusionFlashes'] }))).toBe(
       'nucleosynthesis',
     );
@@ -96,17 +97,21 @@ describe('frontierEra and phenomenaEra', () => {
         makeState({ era: 'nucleosynthesis', upgrades: ['quantumFoamBursts', 'fusionFlashes'] }),
       ),
     ).toBe('nucleosynthesis');
-    // Los de la nucleosíntesis siguen en la estelar hasta comprar `collapsingClouds`.
-    expect(phenomenaEra(makeState({ era: 'stellar', upgrades: ['fusionFlashes'] }))).toBe(
-      'nucleosynthesis',
-    );
+    expect(phenomenaEra(makeState({ era: 'stellar', upgrades: ['fusionFlashes'] }))).toBeNull();
     expect(phenomenaEra(makeState({ era: 'stellar', upgrades: ['collapsingClouds'] }))).toBe(
       'stellar',
     );
-    // Al abrir una era nueva siguen los de la anterior.
-    expect(phenomenaEra(makeState({ era: 'galactic', upgrades: ['collapsingClouds'] }))).toBe(
-      'stellar',
-    );
+  });
+
+  it('every era starts without phenomena, whatever was bought in the earlier ones', () => {
+    const sources = Object.values(UPGRADES).filter((u) => u.effect.type === 'phenomena');
+    for (const era of ERA_IDS) {
+      const own = sources.filter((u) => u.effect.type === 'phenomena' && u.effect.era === era);
+      const others = sources.filter((u) => !own.includes(u)).map((u) => u.id);
+      expect(own).toHaveLength(1);
+      expect(phenomenaEra(makeState({ era, upgrades: others }))).toBeNull();
+      expect(phenomenaEra(makeState({ era, upgrades: [...others, own[0].id] }))).toBe(era);
+    }
   });
 });
 
@@ -355,27 +360,43 @@ describe('phenomenon cycle in tick', () => {
     expect(next.stats.nextPhenomenonAt).toBe(200);
   });
 
-  it('unlocking a newer era keeps the visible phenomena and the cycle going', () => {
-    const shown = shownAt(100, [phen(1, 0, 98), phen(2, 2, 99)], 150);
+  it('unlocking a newer era clears the visible phenomena, the echoes and the schedule', () => {
+    const shown = withStats(shownAt(100, [phen(1, 0, 98), phen(2, 2, 99)], 150), {
+      echoes: [{ era: 'quantum', at: 100.5, slot: 1 }],
+    });
     const moved: GameState = {
       ...shown,
-      unlocked: { ...shown.unlocked, eras: [...shown.unlocked.eras, 'nucleosynthesis'] },
-    };
-    expect(advancePhenomena(moved, 0.1)).toBe(moved);
-  });
-
-  it('buying the newer era upgrade does not evict the visible ones; the next come from the new era', () => {
-    const shown = shownAt(100, [phen(1, 0, 98)], 100);
-    const moved: GameState = {
-      ...shown,
-      upgrades: [...shown.upgrades, 'fusionFlashes'],
       unlocked: { ...shown.unlocked, eras: [...shown.unlocked.eras, 'nucleosynthesis'] },
     };
     const next = advancePhenomena(moved, 0.1);
-    expect(next.stats.phenomena.map((p) => [p.n, p.era])).toEqual([
-      [1, 'quantum'],
-      [2, 'nucleosynthesis'],
-    ]);
+    expect(next.stats.phenomena).toEqual([]);
+    expect(next.stats.echoes).toEqual([]);
+    expect(next.stats.nextPhenomenonAt).toBeNull();
+    expect(next.stats.phenomenaSeen).toBe(shown.stats.phenomenaSeen);
+  });
+
+  it('buying the upgrade of the newer era brings its first phenomenon after firstDelaySeconds', () => {
+    const waiting = withStats(
+      withFoam({ era: 'nucleosynthesis', upgrades: ['quantumFoamBursts', 'fusionFlashes'] }),
+      { playTimeSeconds: 100, phenomenaSeen: 7, nextPhenomenonAt: null },
+    );
+    const scheduled = advancePhenomena(waiting, 0.1);
+    expect(scheduled.stats.nextPhenomenonAt).toBe(100 + PHENOMENON.firstDelaySeconds);
+    const shown = cycle(scheduled, PHENOMENON.firstDelaySeconds);
+    expect(shown.stats.phenomena.map((p) => [p.n, p.era])).toEqual([[8, 'nucleosynthesis']]);
+  });
+
+  it('leftovers of an earlier era (old save) leave and only the current era shows', () => {
+    const s = withStats(
+      shownAt(100, [phen(1, 0, 99), phen(2, 1, 99, 'nucleosynthesis')], 150, {
+        era: 'nucleosynthesis',
+        upgrades: ['quantumFoamBursts', 'fusionFlashes'],
+      }),
+      { echoes: [{ era: 'quantum', at: 99.5, slot: 2 }] },
+    );
+    const next = advancePhenomena(s, 0.1);
+    expect(next.stats.phenomena.map((p) => p.n)).toEqual([2]);
+    expect(next.stats.echoes).toEqual([]);
   });
 
   it('drops a visible phenomenon of an era that is not open', () => {
@@ -384,9 +405,8 @@ describe('phenomenon cycle in tick', () => {
     expect(next.stats.phenomena.map((p) => p.n)).toEqual([2]);
   });
 
-  it('counts a carried-over phenomenon in its own era, not the frontier one', () => {
-    const shown = shownFrom(withFoam({ era: 'nucleosynthesis' }));
-    expect(shown.stats.phenomena[0].era).toBe('quantum');
+  it('catching one just before the new era clears it counts in its own era', () => {
+    const shown = shownAt(100, [phen(1, 0, 99)], 150, { era: 'nucleosynthesis' });
     const caught = catchPhenomenon(shown, shown.stats.phenomena[0].n);
     expect(caught.prestige.phenomenaCaught.quantum).toBe(1);
     expect(caught.prestige.phenomenaCaught.nucleosynthesis).toBe(0);
