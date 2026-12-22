@@ -7,8 +7,6 @@ import { startSceneMeter, stopSceneMeter, useSceneMeter } from '@/visuals/perf/s
 import { getDirector } from '@/visuals/sequence/instance';
 import { useTransitionPreview } from '@/visuals/transition-preview';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
-import es from '@/i18n/es.json';
-import { setLanguage } from '@/i18n';
 import { MainScreen } from './index';
 
 let mockPathname = '/';
@@ -39,10 +37,7 @@ jest.mock('@/visuals/fx/skip-layer', () => ({
   SkipLayer: () => mockSkipLayer(),
   skipGraceMs: () => 0,
 }));
-const mockTutorial = jest.fn((_props: { hidden?: boolean }) => null);
-jest.mock('@/tutorial/tutorial-overlay', () => ({
-  TutorialOverlay: (props: { hidden?: boolean }) => mockTutorial(props),
-}));
+jest.mock('@/tutorial/tutorial-overlay', () => ({ TutorialOverlay: () => null }));
 jest.mock('@/tutorial/use-tutorial', () => ({ useTutorial: () => ({ skip: jest.fn() }) }));
 
 const mockKeepAwake = jest.fn();
@@ -68,38 +63,17 @@ beforeEach(() => {
 });
 
 describe('MainScreen', () => {
-  it('shows the timeline layer over the sheet and drops it when a sequence starts', async () => {
-    setLanguage('es');
-    mockPathname = '/';
-    await render(<MainScreen />);
-    await fireEvent(screen.getByTestId('main-root'), 'layout', {
-      nativeEvent: { layout: { width: 400, height: 800 } },
-    });
-    expect(mockTutorial.mock.lastCall?.[0].hidden).toBe(false);
-    expect(screen.queryByText(es.timeline.back)).toBeNull();
-    const chrome = () => screen.getByTestId('main-chrome', { includeHiddenElements: true });
-    const cosmos = () => screen.getByTestId('main-cosmos', { includeHiddenElements: true });
-    expect(chrome().props.importantForAccessibility).toBe('auto');
-    expect(cosmos().props.importantForAccessibility).toBe('auto');
-    expect(cosmos().props.accessibilityElementsHidden).toBe(false);
-    await act(async () => useUiStore.getState().setTimelineOpen(true));
-    expect(screen.getByText(es.timeline.back)).toBeTruthy();
-    // El HUD y la hoja quedan fuera del alcance de TalkBack y el tutorial se esconde.
-    expect(chrome().props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(chrome().props.accessibilityElementsHidden).toBe(true);
-    expect(cosmos().props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(cosmos().props.accessibilityElementsHidden).toBe(true);
-    expect(mockTutorial.mock.lastCall?.[0].hidden).toBe(true);
-    await act(async () => useUiStore.getState().setSequence('galaxy'));
-    expect(useUiStore.getState().timelineOpen).toBe(false);
-    expect(screen.queryByText(es.timeline.back)).toBeNull();
-  });
-
   it('tells the cosmos host whether the canvas is in view, so it refreshes on return', async () => {
     mockPathname = '/';
     const view = await render(<MainScreen />);
     expect(jest.mocked(useCosmosHost).mock.lastCall?.[1]).toBe(true);
     mockPathname = '/settings';
+    await view.rerender(<MainScreen />);
+    expect(jest.mocked(useCosmosHost).mock.lastCall?.[1]).toBe(false);
+    // "Mi universo" tapa el cosmos igual que Ajustes.
+    mockPathname = '/';
+    await view.rerender(<MainScreen />);
+    mockPathname = '/my-universe';
     await view.rerender(<MainScreen />);
     expect(jest.mocked(useCosmosHost).mock.lastCall?.[1]).toBe(false);
   });

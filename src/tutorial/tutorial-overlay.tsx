@@ -81,13 +81,10 @@ export function TutorialOverlay({
   width,
   height,
   onSkip,
-  hidden = false,
 }: {
   width: number;
   height: number;
   onSkip: () => void;
-  /** Algo cubre la pantalla (la línea de tiempo): se desvanece y no se anuncia, pero no se desmonta. */
-  hidden?: boolean;
 }) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -231,13 +228,8 @@ export function TutorialOverlay({
     );
   }, [reduceMotion, pulse]);
 
-  const coverOpacity = useSharedValue(hidden ? 0 : 1);
-  useEffect(() => {
-    const to = hidden ? 0 : 1;
-    coverOpacity.set(reduceMotion ? to : withTiming(to, { duration: FADE_OUT_MS }));
-  }, [hidden, reduceMotion, coverOpacity]);
   const containerStyle = useAnimatedStyle(() => ({
-    opacity: opacity.get() * holdOpacity.get() * coverOpacity.get(),
+    opacity: opacity.get() * holdOpacity.get(),
   }));
   // Solo `transform`: mover `left`/`top` obliga a recalcular el layout en cada cuadro.
   const bubbleStyle = useAnimatedStyle(() => ({
@@ -262,9 +254,7 @@ export function TutorialOverlay({
     <Animated.View
       testID="tutorial-root"
       style={[StyleSheet.absoluteFill, containerStyle]}
-      pointerEvents={hidden ? 'none' : 'box-none'}
-      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
-      accessibilityElementsHidden={hidden}
+      pointerEvents="box-none"
     >
       <Animated.View
         style={[styles.arrow, arrowStyle]}

@@ -20,7 +20,6 @@ import { detonate } from '@/screens/prologue/detonate';
 import { StudioLogo } from '@/screens/logo/studio-logo';
 import { PrologueScreen } from '@/screens/prologue/prologue-screen';
 import { useCrunchFall } from '@/screens/prologue/use-crunch-fall';
-import { TimelineOverlay } from '@/screens/timeline/timeline-overlay';
 import { CosmosZone } from '@/screens/universe/cosmos-zone';
 import { useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
@@ -74,7 +73,7 @@ function FinaleKeepAwake() {
 
 /**
  * La pantalla única (ruta `/`): el cosmos a pantalla completa, el HUD arriba y la hoja inferior con
- * las secciones. De atrás hacia adelante: canvas, toque del cosmos, HUD, hoja, línea de tiempo, efectos, CRT.
+ * las secciones. De atrás hacia adelante: canvas, toque del cosmos, HUD, hoja, efectos, CRT.
  * Aquí viven también el live handler y el modo contemplar.
  */
 export function MainScreen() {
@@ -237,7 +236,6 @@ export function MainScreen() {
   // transiciones de era) y recién después aparece el prólogo.
   const bigBangDone = useGameStore((s) => s.game.bigBangDone);
   const sequence = useUiStore((s) => s.sequence);
-  const timelineOpen = useUiStore((s) => s.timelineOpen);
   // La primera vez de cada secuencia no se puede saltear; las vistas previas de desarrollo sí.
   const { skippable, markPreview } = useFirstViewLock(sequence, reduceMotion);
   const falling = useCrunchFall(bigBangDone, reduceMotion, sequence);
@@ -312,11 +310,8 @@ export function MainScreen() {
               testID="main-cosmos"
               style={StyleSheet.absoluteFill}
               pointerEvents={cosmosBlocked ? 'none' : 'box-none'}
-              // Android ignora `accessibilityViewIsModal`: con la línea de tiempo encima se oculta a mano.
-              importantForAccessibility={
-                cosmosBlocked || timelineOpen ? 'no-hide-descendants' : 'auto'
-              }
-              accessibilityElementsHidden={cosmosBlocked || timelineOpen}
+              importantForAccessibility={cosmosBlocked ? 'no-hide-descendants' : 'auto'}
+              accessibilityElementsHidden={cosmosBlocked}
             >
               <CosmosZone />
             </View>
@@ -324,11 +319,10 @@ export function MainScreen() {
               testID="main-chrome"
               style={[StyleSheet.absoluteFill, chromeStyle]}
               pointerEvents={sequence === null && !falling ? 'box-none' : 'none'}
-              // Con la línea de tiempo encima, TalkBack no debe llegar al HUD ni a la hoja.
               importantForAccessibility={
-                sequence === null && !falling && !timelineOpen ? 'auto' : 'no-hide-descendants'
+                sequence === null && !falling ? 'auto' : 'no-hide-descendants'
               }
-              accessibilityElementsHidden={sequence !== null || falling || timelineOpen}
+              accessibilityElementsHidden={sequence !== null || falling}
             >
               <Hud />
               {hudBottom !== null && (
@@ -342,18 +336,11 @@ export function MainScreen() {
           </>
         )}
       </Animated.View>
-      {/* La línea de tiempo cubre la hoja y el HUD (y les quita los toques) pero queda bajo secuencias y efectos. */}
-      <TimelineOverlay />
       {sequence !== null && skippable && (
         <SkipLayer graceMs={skipGraceMs(sequence, reduceMotion)} />
       )}
       {size.width > 0 && !prologue && (
-        <TutorialOverlay
-          width={size.width}
-          height={size.height}
-          onSkip={skipTutorial}
-          hidden={timelineOpen}
-        />
+        <TutorialOverlay width={size.width} height={size.height} onSkip={skipTutorial} />
       )}
       <FxLayer />
       {size.width > 0 && <CrtOverlay width={size.width} height={size.height} />}

@@ -58,8 +58,6 @@ interface UiStore {
   identityPreview: IdentityPreviewRequest | null;
   /** Vista previa del logo del estudio pedida desde Ajustes (solo desarrollo); no toca la puerta del arranque. */
   logoPreview: IntroProfile | null;
-  /** La capa de la línea de tiempo está abierta (se abre tocando el título de la era). */
-  timelineOpen: boolean;
   selectEra: (era: EraId) => void;
   followNewestEra: () => void;
   setDevSpeed: (speed: DevSpeed) => void;
@@ -79,14 +77,13 @@ interface UiStore {
   /** Devuelve la mejora pedida y la borra: se consume una sola vez. */
   takeIdentityPreview: () => IdentityPreviewRequest | null;
   setLogoPreview: (profile: IntroProfile | null) => void;
-  setTimelineOpen: (open: boolean) => void;
 }
 
-/** El modo contemplar no baja la hoja si algo lo bloquea, corre una secuencia o está la línea de tiempo. */
+/** El modo contemplar no baja la hoja si algo lo bloquea o corre una secuencia. */
 export function contemplationBlocked(
-  state: Pick<UiStore, 'contemplateBlocked' | 'sequence' | 'timelineOpen'>,
+  state: Pick<UiStore, 'contemplateBlocked' | 'sequence'>,
 ): boolean {
-  return state.contemplateBlocked || state.sequence !== null || state.timelineOpen;
+  return state.contemplateBlocked || state.sequence !== null;
 }
 
 export const useUiStore = create<UiStore>()((set, get) => ({
@@ -102,7 +99,6 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   phenomenonPreview: null,
   identityPreview: null,
   logoPreview: null,
-  timelineOpen: false,
   // Si el valor no cambia, no se llama a set: así no se notifica a nadie.
   selectEra: (era) => {
     if (get().selectedEra !== era) set({ selectedEra: era });
@@ -153,9 +149,6 @@ export const useUiStore = create<UiStore>()((set, get) => ({
   setLogoPreview: (logoPreview) => {
     if (get().logoPreview !== logoPreview) set({ logoPreview });
   },
-  setTimelineOpen: (timelineOpen) => {
-    if (get().timelineOpen !== timelineOpen) set({ timelineOpen });
-  },
 }));
 
 /** Vuelve al estado inicial (tests). */
@@ -174,6 +167,5 @@ export function resetUiStore(): void {
     phenomenonPreview: null,
     identityPreview: null,
     logoPreview: null,
-    timelineOpen: false,
   });
 }

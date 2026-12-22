@@ -43,8 +43,6 @@ const contentKeys = [
   ...myUniverseKeys,
   ...ERA_IDS.map((id) => `myUniverse.caught.${id}`),
   ...ERA_IDS.flatMap((id) => [`era.${id}.name`, `era.${id}.time`]),
-  'timeline.bigBang.summary',
-  ...ERA_IDS.map((id) => `timeline.${id}.summary`),
   ...RESOURCE_IDS.map((id) => `resource.${id}`),
   ...GENERATOR_IDS.flatMap((id) => [`generator.${id}.name`, `generator.${id}.description`]),
   ...UPGRADE_IDS.flatMap((id) => [`upgrade.${id}.name`, `upgrade.${id}.description`]),
@@ -68,6 +66,14 @@ const contentKeys = [
 describe('translations', () => {
   it('es and en have exactly the same keys', () => {
     expect(Object.keys(flatEs).sort()).toEqual(Object.keys(flatEn).sort());
+  });
+
+  it('dropped the texts of the old timeline layer', () => {
+    const old = [
+      'timeline.pageA11y',
+      ...['bigBang', ...ERA_IDS].map((page) => `timeline.${page}.summary`),
+    ];
+    expect(old.filter((key) => flatEs[key] !== undefined || flatEn[key] !== undefined)).toEqual([]);
   });
 
   it('no translation is empty', () => {

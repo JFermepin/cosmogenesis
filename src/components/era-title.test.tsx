@@ -1,11 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { D, ERA_IDS, createInitialState } from '@/engine';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { timelinePages } from '@/screens/timeline/timeline-model';
 import { resetGameStore } from '@/store/game-store';
-import { contemplationBlocked, resetUiStore, useUiStore } from '@/store/ui-store';
+import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { colors, hardShadow, outline } from '@/theme';
 import { EraDots } from './era-dots';
 import { EraTitle } from './era-title';
@@ -24,8 +25,16 @@ jest.mock('./era-dots', () => {
   };
 });
 
+let mockPathname = '/';
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  usePathname: () => mockPathname,
+}));
+
 beforeAll(() => setLanguage('es'));
 beforeEach(() => {
+  mockPathname = '/';
+  jest.mocked(router.push).mockClear();
   resetUiStore();
   resetGameStore(createInitialState());
 });
@@ -37,11 +46,40 @@ const styleOf = (id: string) =>
   StyleSheet.flatten(screen.getByTestId(`era-dot-${id}`, HIDDEN).props.style as never);
 
 describe('EraTitle', () => {
-  it('era title opens the timeline', async () => {
+  it('opens Mi universo, once even if pressed twice', async () => {
     await render(<EraTitle />);
-    expect(useUiStore.getState().timelineOpen).toBe(false);
-    fireEvent.press(screen.getByRole('button'));
-    expect(useUiStore.getState().timelineOpen).toBe(true);
+    await fireEvent.press(screen.getByRole('button'));
+    await fireEvent.press(screen.getByRole('button'));
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/my-universe');
+  });
+
+  it('can be opened again after coming back', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(10_000);
+    const view = await render(<EraTitle />);
+    await fireEvent.press(screen.getByRole('button'));
+    mockPathname = '/my-universe';
+    await view.rerender(<EraTitle />);
+    mockPathname = '/';
+    await view.rerender(<EraTitle />);
+    now.mockReturnValue(10_800);
+    await fireEvent.press(screen.getByRole('button'));
+    expect(router.push).toHaveBeenCalledTimes(2);
+    now.mockRestore();
+  });
+
+  it('does nothing away from the main screen', async () => {
+    mockPathname = '/settings';
+    await render(<EraTitle />);
+    await fireEvent.press(screen.getByRole('button'));
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('does nothing during a sequence', async () => {
+    useUiStore.getState().setSequence('galaxy');
+    await render(<EraTitle />);
+    await fireEvent.press(screen.getByRole('button'));
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('era title label names the era and the time', async () => {
@@ -118,15 +156,5 @@ describe('EraDots', () => {
     expect(styleOf(third).width).toBeGreaterThan(styleOf(second).width as number);
     expect(styleOf(third).borderColor).toBe(colors.shadow);
     expect(screen.getByTestId('era-dot-bigBang', HIDDEN)).toBeTruthy();
-  });
-});
-
-describe('ui store timeline', () => {
-  it('contemplation is blocked while the timeline is open', () => {
-    expect(contemplationBlocked(useUiStore.getState())).toBe(false);
-    useUiStore.getState().setTimelineOpen(true);
-    expect(contemplationBlocked(useUiStore.getState())).toBe(true);
-    resetUiStore();
-    expect(useUiStore.getState().timelineOpen).toBe(false);
   });
 });

@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { router, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { cosmicTimeSeconds } from '@/engine';
 import { EraDots } from '@/components/era-dots';
 import { useCurrentEra } from '@/hooks/use-current-era';
+import { useTapGuard } from '@/screens/my-universe/use-tap-guard';
 import { timelinePages } from '@/screens/timeline/timeline-model';
 import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
@@ -20,7 +22,7 @@ function useSinceBigBang(): string {
 }
 
 /**
- * Páginas de las eras (sin el Big Bang: es una página de la línea de tiempo, no un puntito del
+ * Páginas de las eras (sin el Big Bang: es una página de "Mi universo", no un puntito del
  * título). Depende solo de las eras abiertas y de la más lejana alcanzada; se selecciona esa clave
  * (un string) y no `game`, que cambia en cada tick. Así `EraDots` se renderiza únicamente cuando
  * cambia alguna era.
@@ -73,7 +75,7 @@ function OutlinedText({
 
 /**
  * Título de la era del HUD: nombre, años desde el Big Bang y puntitos de las eras, todo en un solo
- * botón con barra rosa a la izquierda. Al tocarlo se abre la línea de tiempo.
+ * botón con barra rosa a la izquierda. Al tocarlo se abre "Mi universo".
  */
 export function EraTitle() {
   const { t } = useTranslation();
@@ -81,11 +83,17 @@ export function EraTitle() {
   const time = useSinceBigBang();
   const pages = useEraPages();
   const name = t(`era.${era}.name`);
+  const pathname = usePathname();
+  const push = useTapGuard(() => router.push('/my-universe'));
+  // Solo desde la pantalla principal y sin una secuencia en curso.
+  const open = () => {
+    if (pathname === '/' && useUiStore.getState().sequence === null) push();
+  };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('hud.eraA11y', { era: name, time })}
-      onPress={() => useUiStore.getState().setTimelineOpen(true)}
+      onPress={open}
       style={({ pressed }) => [styles.block, pressed && styles.pressed]}
     >
       <OutlinedText style={type.eraTitle} testID="era-title-name">
