@@ -37,10 +37,16 @@ beforeAll(async () => {
 });
 
 /** Los píxeles RGBA de una escena a los `t` segundos, con la visibilidad `fade` en la página `par`. */
-function draw(id: UniverseSceneId, t: number, fade: number, par = 3.5): Uint8Array {
+function draw(
+  id: UniverseSceneId,
+  t: number,
+  fade: number,
+  par = 3.5,
+  effect = effects.get(id)!,
+): Uint8Array {
   const surface = ck.MakeSurface(W, H)!;
   const paint = new ck.Paint();
-  const shader = effects.get(id)!.makeShader([60, 75, 1, t, fade, par]);
+  const shader = effect.makeShader([60, 75, 1, t, fade, par]);
   paint.setShader(shader);
   surface.getCanvas().clear(ck.TRANSPARENT);
   surface.getCanvas().drawPaint(paint);
@@ -73,7 +79,6 @@ describe('universeSksl', () => {
     expect(compileErrors.get(id)).toBe('');
     expect(effects.get(id)).not.toBeNull();
     expect(effects.get(id)!.getUniformFloatCount()).toBe(UNIVERSE_UNIFORM_COUNT);
-    expect(UNIVERSE_UNIFORM_COUNT).toBe(6);
   });
 
   it.each(IDS)('draws %s over the sky', (id) => {
@@ -85,8 +90,15 @@ describe('universeSksl', () => {
     for (const id of IDS) expect(changed(draw(id, 20, 0), sky)).toBe(0);
   });
 
+  // Las estrellas también usan `t`: se apaga el cielo para que solo pueda moverse la escena.
   it.each(IDS)('keeps %s moving', (id) => {
-    expect(changed(draw(id, 20, 1), draw(id, 21, 1))).toBeGreaterThan(0);
+    const sksl = universeSksl(id);
+    expect(sksl).toContain('+sky(cell)*');
+    const alone = ck.RuntimeEffect.Make(sksl.replace('+sky(cell)*', '+0.*'))!;
+    expect(changed(draw(id, 20, 1, 3.5, alone), draw(id, 21, 1, 3.5, alone))).toBeGreaterThan(
+      0.005,
+    );
+    alone.delete();
   });
 
   it.each(IDS)('still draws %s after four hours', (id) => {
