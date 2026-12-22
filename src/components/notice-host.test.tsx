@@ -286,7 +286,11 @@ describe('NoticeHost and the finale', () => {
     await render(<NoticeHost />);
     await fireEvent.press(screen.getByText(closing.newUniverse));
     await fireEvent.press(screen.getByText(closing.newUniverse));
-    expect(queued().map((n) => n.kind)).toEqual(['crunch']);
+    // El aviso de cierre salió; quedan el crunch y la entrada del diario que trae el primero.
+    expect(queued()).toEqual([
+      expect.objectContaining({ kind: 'crunch' }),
+      { kind: 'milestone', id: 'cyclicUniverse' },
+    ]);
     expect(useGameStore.getState().game.prestige.crunches).toBe(1);
   });
 

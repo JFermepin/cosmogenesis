@@ -175,7 +175,12 @@ describe('prestige', () => {
       offline,
     ]);
     useGameStore.getState().bigCrunch();
-    expect(useGameStore.getState().notices.map((n) => n.kind)).toEqual(['milestone', 'crunch']);
+    // El primer crunch consigue además la entrada `cyclicUniverse` del diario.
+    expect(useGameStore.getState().notices).toEqual([
+      milestone,
+      expect.objectContaining({ kind: 'crunch' }),
+      { kind: 'milestone', id: 'cyclicUniverse' },
+    ]);
   });
 
   it('bigCrunch without stars does not notify subscribers', () => {
