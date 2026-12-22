@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
+import { useKeepAwake } from 'expo-keep-awake';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Animated, {
@@ -64,6 +65,12 @@ const CHROME_FADE_MS = 250;
 
 /** Cada cuánto se mira si hace falta bajar la hoja (modo contemplar). */
 const CONTEMPLATE_CHECK_MS = 1000;
+
+/** El final dura más que el apagado de pantalla y nadie la toca: mientras está montado, no se apaga. */
+function FinaleKeepAwake() {
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
+  return null;
+}
 
 /**
  * La pantalla única (ruta `/`): el cosmos a pantalla completa, el HUD arriba y la hoja inferior con
@@ -286,6 +293,7 @@ export function MainScreen() {
       }}
     >
       <CosmosCanvas active={active} />
+      {sequence === 'finale' && <FinaleKeepAwake />}
       <Animated.View style={[styles.root, shakeStyle]}>
         {prologue ? (
           <>

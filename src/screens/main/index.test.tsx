@@ -45,6 +45,20 @@ jest.mock('@/tutorial/tutorial-overlay', () => ({
 }));
 jest.mock('@/tutorial/use-tutorial', () => ({ useTutorial: () => ({ skip: jest.fn() }) }));
 
+const mockKeepAwake = jest.fn();
+const mockRelease = jest.fn();
+jest.mock('expo-keep-awake', () => ({
+  useKeepAwake: () => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    useEffect(() => {
+      mockKeepAwake();
+      return () => {
+        mockRelease();
+      };
+    }, []);
+  },
+}));
+
 jest.setTimeout(30_000);
 
 beforeEach(() => {
@@ -100,6 +114,35 @@ describe('MainScreen', () => {
     expect(useSceneMeter.getState().active).toBe(false);
     expect(useIdentityPreview.getState().scene).toBeNull();
     stopSceneMeter();
+  });
+
+  describe('the screen during the ending', () => {
+    const play = (kind: 'finale' | 'galaxy' | null) =>
+      act(async () => useUiStore.getState().setSequence(kind));
+    beforeEach(() => {
+      mockPathname = '/';
+      mockKeepAwake.mockClear();
+      mockRelease.mockClear();
+    });
+
+    it('stays on while the finale plays and only then', async () => {
+      const view = await render(<MainScreen />);
+      await play('galaxy');
+      expect(mockKeepAwake).not.toHaveBeenCalled();
+      await play('finale');
+      expect(mockKeepAwake).toHaveBeenCalledTimes(1);
+      expect(mockRelease).not.toHaveBeenCalled();
+      await play(null);
+      expect(mockRelease).toHaveBeenCalledTimes(1);
+      await view.unmount();
+    });
+
+    it('is released when the screen unmounts in the middle of the finale', async () => {
+      const view = await render(<MainScreen />);
+      await play('finale');
+      await view.unmount();
+      expect(mockRelease).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('the preview of a transition (Settings)', () => {
