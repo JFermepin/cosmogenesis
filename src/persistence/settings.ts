@@ -41,6 +41,7 @@ export const SEEN_ANIMATIONS = [
   'disk',
   'approach',
   'ocean',
+  'finale',
   'crunch',
 ] as const;
 export type SeenAnimation = (typeof SEEN_ANIMATIONS)[number];
