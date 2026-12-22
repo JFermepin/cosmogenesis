@@ -63,6 +63,22 @@ describe('AllUniversesScreen', () => {
     ).toBeNull();
   });
 
+  it('names the archetype of the ongoing universe', async () => {
+    const state = game(0, []);
+    resetGameStore({ ...state, prestige: { ...state.prestige, activeArchetype: 'luminous' } });
+    await render(<AllUniversesScreen />);
+    expect(screen.getByText(es.archetype.luminous.name)).toBeTruthy();
+    expect(screen.queryByText(es.myUniverse.noArchetype)).toBeNull();
+  });
+
+  it('caps the font scale of the header', async () => {
+    resetGameStore(game(0, []));
+    await render(<AllUniversesScreen />);
+    for (const text of [es.timeline.back, es.myUniverse.yourUniverses]) {
+      expect(screen.getByText(text).props.maxFontSizeMultiplier).toBe(1.3);
+    }
+  });
+
   it('ends with the universes that left no record', async () => {
     resetGameStore(game(5, [record(5)]));
     await render(<AllUniversesScreen />);

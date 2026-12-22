@@ -8,6 +8,7 @@ import { durationParts } from '@/utils/format-duration';
 import { universeList, type UniverseList } from './model';
 import { useUniverseData } from './source';
 import { UniverseRow } from './universe-row';
+import { MAX_FIXED_SCALE } from './switch';
 import { useTapGuard } from './use-tap-guard';
 
 type Row = { item: UniverseRecord } | { current: UniverseList['current'] };
@@ -46,9 +47,15 @@ export function AllUniversesScreen() {
           onPress={goBack}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         >
-          <Text style={[type.button, styles.muted]}>{t('timeline.back')}</Text>
+          <Text style={[type.button, styles.muted]} maxFontSizeMultiplier={MAX_FIXED_SCALE}>
+            {t('timeline.back')}
+          </Text>
         </Pressable>
-        <Text accessibilityRole="header" style={[type.heading, styles.title]}>
+        <Text
+          accessibilityRole="header"
+          style={[type.heading, styles.title]}
+          maxFontSizeMultiplier={MAX_FIXED_SCALE}
+        >
           {t('myUniverse.yourUniverses')}
         </Text>
         <View style={styles.back} />

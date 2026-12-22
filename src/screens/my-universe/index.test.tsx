@@ -246,6 +246,9 @@ describe('MyUniverseScreen', () => {
     mockPathname = '/my-universe/all';
     await view.rerender(<MyUniverseScreen />);
     expect(mockCanvas.props!.active).toBe(false);
+    mockPathname = '/my-universe';
+    await view.rerender(<MyUniverseScreen />);
+    expect(mockCanvas.props!.active).toBe(true);
   });
 
   it('goes back', async () => {
