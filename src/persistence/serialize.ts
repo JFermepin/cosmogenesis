@@ -18,6 +18,7 @@ import {
   RESOURCE_IDS,
   TIERED_UPGRADES,
   TIERED_UPGRADE_IDS,
+  UNIVERSE_HISTORY_LIMIT,
   UPGRADES,
   UPGRADE_IDS,
   archetypeFor,
@@ -35,6 +36,7 @@ import {
   type MilestoneId,
   type PendingEcho,
   type TieredUpgradeId,
+  type UniverseRecord,
 } from '@/engine';
 import { CURRENT_SAVE_VERSION } from './migrations';
 
@@ -94,6 +96,13 @@ export interface SerializedState {
     tieredLevels: Record<string, number>;
     phenomenaCaught: Record<string, number>;
     autobuyOff: string[];
+    history: {
+      number: number;
+      archetype: string | null;
+      era: string;
+      seconds: number;
+      singularities: string;
+    }[];
   };
 }
 
@@ -163,6 +172,7 @@ export function encodeSave(data: SaveData, meta: SaveMeta): SaveEnvelope {
         tieredLevels: { ...prestige.tieredLevels },
         phenomenaCaught: { ...prestige.phenomenaCaught },
         autobuyOff: [...prestige.autobuyOff],
+        history: prestige.history.map((u) => ({ ...u, singularities: str(u.singularities) })),
       },
     },
     pendingEvents: [...data.pendingEvents],
@@ -392,6 +402,29 @@ function levels(raw: unknown): Levels {
   ) as Levels;
 }
 
+/**
+ * El historial de universos: es memoria, no progreso, así que nunca invalida el guardado. La entrada
+ * que no se entiende (o repite número, o es de un universo que no se cerró) se descarta.
+ */
+function decodeHistory(raw: unknown, crunches: number): UniverseRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const byNumber = new Map<number, UniverseRecord>();
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const { number, seconds: duration } = item;
+    if (typeof number !== 'number' || !Number.isInteger(number)) continue;
+    if (number < 1 || number > crunches || byNumber.has(number)) continue;
+    const era = ERA_IDS.find((id) => id === item.era);
+    const archetype =
+      item.archetype === null ? null : ARCHETYPE_IDS.find((id) => id === item.archetype);
+    const singularities = parseDecimal(item.singularities);
+    if (era === undefined || archetype === undefined || singularities === null) continue;
+    if (typeof duration !== 'number' || !Number.isFinite(duration) || duration < 0) continue;
+    byNumber.set(number, { number, archetype, era, seconds: duration, singularities });
+  }
+  return [...byNumber.values()].sort((a, b) => a.number - b.number).slice(-UNIVERSE_HISTORY_LIMIT);
+}
+
 function decodePrestige(raw: unknown): GameState['prestige'] {
   const initial = createInitialPrestige();
   if (raw === undefined) return initial;
@@ -429,6 +462,7 @@ function decodePrestige(raw: unknown): GameState['prestige'] {
     tieredLevels: tiered(raw.tieredLevels),
     phenomenaCaught: eraCounters(raw.phenomenaCaught),
     autobuyOff: idList(raw.autobuyOff, ERA_IDS),
+    history: decodeHistory(raw.history, crunches as number),
   };
 }
 

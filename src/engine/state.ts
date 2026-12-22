@@ -18,6 +18,20 @@ import {
 } from './content';
 import { updateProgress } from './progress';
 
+/** Un universo ya cerrado, como quedó al hacer el Big Crunch. */
+export interface UniverseRecord {
+  /** 1 para el primero. */
+  number: number;
+  /** El que estaba activo en ese universo. */
+  archetype: ArchetypeId | null;
+  /** La era más lejana abierta en ese universo. */
+  era: EraId;
+  /** Lo que duró, en segundos jugados (con el offline acreditado). */
+  seconds: number;
+  /** Lo que se ganó en su crunch. */
+  singularities: Decimal;
+}
+
 /** Lo que sobrevive al Big Crunch (además de los hitos). */
 export interface PrestigeState {
   /** Singularidades disponibles para gastar. */
@@ -59,6 +73,8 @@ export interface PrestigeState {
   phenomenaCaught: Readonly<Record<EraId, number>>;
   /** Eras con la autocompra apagada por el jugador (preferencia; sobrevive al Big Crunch). */
   autobuyOff: readonly EraId[];
+  /** Universos cerrados, del más viejo al más nuevo (como mucho `UNIVERSE_HISTORY_LIMIT`). */
+  history: readonly UniverseRecord[];
 }
 
 /** Un fenómeno visible: de qué era es, cuándo apareció (tiempo de juego del universo) y dónde. */
@@ -183,6 +199,7 @@ export function createInitialPrestige(): PrestigeState {
     tieredLevels: tieredLevels(),
     phenomenaCaught: eraCounts(),
     autobuyOff: [],
+    history: [],
   };
 }
 

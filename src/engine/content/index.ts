@@ -2,6 +2,7 @@ export * from './ids';
 export * from './types';
 export { ARCHETYPES } from './archetypes';
 export { ERAS } from './eras';
+export { UNIVERSE_HISTORY_LIMIT } from './history';
 export { RESOURCES } from './resources';
 export { GENERATORS } from './generators';
 export { UPGRADES } from './upgrades';

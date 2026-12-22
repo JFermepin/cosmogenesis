@@ -1,5 +1,5 @@
 /** Versión del formato de guardado que escribe esta app. */
-export const CURRENT_SAVE_VERSION = 4;
+export const CURRENT_SAVE_VERSION = 5;
 
 export type SaveMigration = (envelope: Record<string, unknown>) => Record<string, unknown>;
 
@@ -31,6 +31,8 @@ const STELLAR_ORDER = 3;
  * v3 → v4 (Fase 6b, frente 5): la vieja era `planet`, que se abría con elementos pesados, es ahora la
  * Galáctica, y el planeta rocoso pasa a una era más lejana: sale de los proyectos (el logro queda).
  * Quien ya hizo un Big Crunch recibe la memoria cósmica hasta la Estelar.
+ * v4 → v5 (Fase 6b, "Mi universo"): aparece el historial de universos; los ya cerrados no quedaron
+ * registrados.
  * Los demás campos nuevos de cada versión los completa `decodeSave` con su default.
  */
 export const MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
@@ -75,6 +77,11 @@ export const MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
           : {}),
       },
     };
+  },
+  4: (envelope) => {
+    const state = envelope.state;
+    if (!isRecord(state) || !isRecord(state.prestige)) return envelope;
+    return { ...envelope, state: { ...state, prestige: { ...state.prestige, history: [] } } };
   },
 };
 

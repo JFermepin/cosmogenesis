@@ -6,17 +6,25 @@ import {
   CONSTANT_LEVELS,
   CRUNCH_UNLOCK,
   ERAS,
+  ERA_IDS,
   PERMANENT_UPGRADES,
   TIERED_UPGRADES,
   SINGULARITY_GAIN,
+  UNIVERSE_HISTORY_LIMIT,
   type ConstantId,
+  type EraId,
   type PermanentUpgradeId,
   type TieredUpgradeId,
 } from './content';
 import { isValidDecimal, snapDecimal, type Decimal } from './decimal';
 import { permanentFactor } from './formulas';
 import { updateProgress } from './progress';
-import { createInitialState, type GameState, type PrestigeState } from './state';
+import {
+  createInitialState,
+  type GameState,
+  type PrestigeState,
+  type UniverseRecord,
+} from './state';
 
 /** Producto de los `singularityFactor` de las eras abiertas en este universo. */
 function eraSingularityFactor(state: GameState): number {
@@ -26,6 +34,24 @@ function eraSingularityFactor(state: GameState): number {
 /** Orden de la era más lejana abierta, contando los universos ya cerrados. */
 function furthestEra(state: GameState): number {
   return Math.max(state.prestige.furthestEra, ...state.unlocked.eras.map((id) => ERAS[id].order));
+}
+
+/** La era más lejana abierta en este universo (`ERA_IDS` está en orden). */
+function universeEra(state: GameState): EraId {
+  return ERA_IDS.reduce((far, id) => (state.unlocked.eras.includes(id) ? id : far), ERA_IDS[0]);
+}
+
+/** El historial con este universo cerrado al final; se arma antes de reiniciar. */
+function closedHistory(state: GameState, gain: Decimal): UniverseRecord[] {
+  const { history, crunches, activeArchetype } = state.prestige;
+  const record: UniverseRecord = {
+    number: crunches + 1,
+    archetype: activeArchetype,
+    era: universeEra(state),
+    seconds: state.stats.playTimeSeconds,
+    singularities: gain,
+  };
+  return [...history, record].slice(-UNIVERSE_HISTORY_LIMIT);
 }
 
 /** k · producido^p · multiplicadores, sin redondear (el simulador mide tasas con esto). */
@@ -72,6 +98,7 @@ export function bigCrunch(state: GameState): GameState {
     constants: { active: { ...prestige.constants.pending }, pending: prestige.constants.pending },
     // La foto del arquetipo: se evalúa con las constantes desbloqueadas ahora, al empezar.
     activeArchetype: archetypeFor(prestige.constants.pending, prestige.unlockedConstants),
+    history: closedHistory(state, gain),
   };
   const fresh = createInitialState();
   const generators = { ...fresh.generators };

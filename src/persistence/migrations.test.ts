@@ -2,6 +2,7 @@ import fixtureV1 from './__fixtures__/save-v1.json';
 import fixtureV2 from './__fixtures__/save-v2.json';
 import fixtureV3 from './__fixtures__/save-v3.json';
 import fixtureV4 from './__fixtures__/save-v4.json';
+import fixtureV5 from './__fixtures__/save-v5.json';
 import { CURRENT_SAVE_VERSION, migrate } from './migrations';
 import { isLegacyProgress, shouldAutoComplete } from '@/tutorial/progress';
 import { decodeSave, encodeSave, type LoadedSave } from './serialize';
@@ -10,7 +11,17 @@ import { ERAS, ERA_IDS, isEraLocked } from '@/engine';
 /** Un contador por era, todos en cero. */
 const NO_ERA = Object.fromEntries(ERA_IDS.map((id) => [id, 0]));
 
+/** La v5 agrega el historial: un guardado anterior empieza con la lista vacía. */
+function stripHistory(envelope: Record<string, any>): void {
+  expect(envelope.state.prestige.history).toEqual([]);
+  delete envelope.state.prestige.history;
+}
+
 describe('migrate', () => {
+  it('writes version 5', () => {
+    expect(CURRENT_SAVE_VERSION).toBe(5);
+  });
+
   it('passes a current save through unchanged', () => {
     const raw = { saveVersion: CURRENT_SAVE_VERSION, x: 1 };
     expect(migrate(raw)).toBe(raw);
@@ -74,6 +85,7 @@ function stripV2Fields(envelope: Record<string, any>): void {
  * su valor por defecto.
  */
 function stripIdentityFields(envelope: Record<string, any>): void {
+  stripHistory(envelope);
   const { stats } = envelope.state;
   expect(stats.echoes).toEqual([]);
   delete stats.echoes;
@@ -348,7 +360,10 @@ describe('v3 to v4 migration', () => {
   });
 
   it('leaves a broken state for decodeSave to reject', () => {
-    expect(migrate({ saveVersion: 3, state: 'x' })).toEqual({ saveVersion: 4, state: 'x' });
+    expect(migrate({ saveVersion: 3, state: 'x' })).toEqual({
+      saveVersion: CURRENT_SAVE_VERSION,
+      state: 'x',
+    });
     expect(decodeSave(migrate({ ...fixtureV3, state: null }))).toBeNull();
   });
 });
@@ -369,6 +384,29 @@ describe('save v4 fixture', () => {
   it('re-encodes to the same JSON', () => {
     const fixture = JSON.parse(JSON.stringify(fixtureV4));
     const { reEncoded } = roundTrip(fixtureV4);
+    dropUnlocked(reEncoded, fixture);
+    dropNewIds(reEncoded, fixture);
+    dropNewMilestones(reEncoded, fixture, ['cyclicUniverse', 'tailoredUniverse']);
+    stripHistory(reEncoded);
+    expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
+    reEncoded.saveVersion = 4;
+    expect(reEncoded).toEqual(fixture);
+  });
+});
+
+describe('save v5 fixture', () => {
+  it('loads the universe history', () => {
+    const { history } = roundTrip(fixtureV5).loaded.state.prestige;
+    expect(history.map((u) => [u.number, u.archetype, u.era, u.seconds])).toEqual([
+      [5, null, 'stellar', 5400],
+      [6, 'fiery', 'livingEarth', 12600.5],
+    ]);
+    expect(history[1].singularities.eq(1500)).toBe(true);
+  });
+
+  it('re-encodes to the same JSON', () => {
+    const fixture = JSON.parse(JSON.stringify(fixtureV5));
+    const { reEncoded } = roundTrip(fixtureV5);
     dropUnlocked(reEncoded, fixture);
     dropNewIds(reEncoded, fixture);
     dropNewMilestones(reEncoded, fixture, ['cyclicUniverse', 'tailoredUniverse']);

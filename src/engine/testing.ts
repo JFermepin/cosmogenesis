@@ -62,6 +62,7 @@ function copyPrestige(prestige: PrestigeState): PrestigeState {
     tieredLevels: { ...tieredLevels(prestige.tieredLevels) },
     phenomenaCaught: eraCounts(prestige.phenomenaCaught),
     autobuyOff: [...prestige.autobuyOff],
+    history: [...prestige.history],
   };
 }
 
