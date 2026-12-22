@@ -46,3 +46,25 @@ export function dragTo(start: number, dx: number, width: number, count: number):
   if (pos > end) return end + Math.min(OVERDRAG_MAX, (pos - end) / 3);
   return pos;
 }
+
+/** Cuánto se sale de una página antes de saltar: con esto la escena ya no se ve (`fade` 0). */
+const HALF_PAGE = 0.49;
+
+/**
+ * El camino a una página lejana: salir hasta `leave`, saltar a `arrive` y terminar en `target`, con la
+ * escena invisible en los dos puntos. null si el destino es vecino: ahí se anima directo.
+ */
+export function jumpPlan(pos: number, target: number): { leave: number; arrive: number } | null {
+  'worklet';
+  const from = travelFrame(pos).index;
+  if (Math.abs(target - from) <= 1) return null;
+  const step = Math.sign(target - from) * HALF_PAGE;
+  return { leave: from + step, arrive: target - step };
+}
+
+/** La opacidad del texto de `page`: la de la escena, y nada mientras la escena sea de otra página. */
+export function textOpacity(pos: number, page: number): number {
+  'worklet';
+  const { index, fade } = travelFrame(pos);
+  return index === page ? fade : 0;
+}

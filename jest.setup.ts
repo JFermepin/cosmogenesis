@@ -18,7 +18,14 @@ jest.mock('react-native-reanimated', () => {
     default: { View, Text, ScrollView, createAnimatedComponent: (component: unknown) => component },
     useReducedMotion: jest.fn(() => false),
     steps: () => 'steps',
-    Easing: { linear: 'linear', quad: 'quad', out: noop, inOut: noop, steps: () => 'steps' },
+    Easing: {
+      linear: 'linear',
+      quad: 'quad',
+      in: noop,
+      out: noop,
+      inOut: noop,
+      steps: () => 'steps',
+    },
     // Un valor compartido de mentira: guarda el último valor asignado.
     useSharedValue: (initial: unknown) => {
       const ref = useRef(null as any);
@@ -67,6 +74,7 @@ jest.mock('react-native-reanimated', () => {
       done?.(true);
       return value;
     }),
+    cancelAnimation: jest.fn(),
     withSpring: noop,
     withRepeat: noop,
     withDelay: (_delay: number, value: unknown) => value,

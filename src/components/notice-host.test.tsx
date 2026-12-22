@@ -128,24 +128,27 @@ describe('NoticeHost toast timer', () => {
   });
 });
 
-describe.each(['/settings', '/perf'])('NoticeHost on %s', (path) => {
-  it('holds the queue, without running any timer, until leaving', async () => {
-    mockPathname = path;
-    const view = await show(era);
-    await wait(60_000);
-    expect(screen.queryByText(eraText('nucleosynthesis'))).toBeNull();
-    expect(queued()).toEqual([era]);
-    mockPathname = '/';
-    await view.rerender(<NoticeHost />);
-    expect(screen.getByText(eraText('nucleosynthesis'))).toBeOnTheScreen();
-  });
+describe.each(['/settings', '/perf', '/my-universe', '/my-universe/all'])(
+  'NoticeHost on %s',
+  (path) => {
+    it('holds the queue, without running any timer, until leaving', async () => {
+      mockPathname = path;
+      const view = await show(era);
+      await wait(60_000);
+      expect(screen.queryByText(eraText('nucleosynthesis'))).toBeNull();
+      expect(queued()).toEqual([era]);
+      mockPathname = '/';
+      await view.rerender(<NoticeHost />);
+      expect(screen.getByText(eraText('nucleosynthesis'))).toBeOnTheScreen();
+    });
 
-  it('holds modals too', async () => {
-    mockPathname = path;
-    await show(corrupted);
-    expect(screen.queryByText(es.saveCorrupted.title)).toBeNull();
-  });
-});
+    it('holds modals too', async () => {
+      mockPathname = path;
+      await show(corrupted);
+      expect(screen.queryByText(es.saveCorrupted.title)).toBeNull();
+    });
+  },
+);
 
 describe('offline summary', () => {
   it('names the cap as "8 h"', async () => {

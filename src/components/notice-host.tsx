@@ -57,7 +57,13 @@ export function NoticeHost({ paused = false }: { paused?: boolean }) {
   // Durante el final no se muestra nada encima: la pantalla de cierre entra al terminar.
   const finale = useUiStore((s) => s.sequence === 'finale');
   const pathname = usePathname();
-  const held = paused || finale || pathname === '/settings' || pathname === '/perf';
+  // En "Mi universo" (y su lista) también: taparía la pantalla que se está mirando.
+  const held =
+    paused ||
+    finale ||
+    pathname === '/settings' ||
+    pathname === '/perf' ||
+    pathname.startsWith('/my-universe');
   const shown = held ? undefined : notice;
   const modal = shown && isModalNotice(shown) ? shown : undefined;
   const toast = shown && !isModalNotice(shown) ? shown : undefined;

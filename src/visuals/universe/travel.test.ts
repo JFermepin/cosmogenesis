@@ -1,4 +1,4 @@
-import { dragTo, settlePage, travelFrame } from './travel';
+import { dragTo, settlePage, travelFrame, jumpPlan, textOpacity } from './travel';
 
 describe('travelFrame', () => {
   it('shows a whole page fully', () => {
@@ -105,5 +105,37 @@ describe('settlePage from a position past an end', () => {
   it('still reaches the neighbouring page', () => {
     expect(settlePage(-0.3, 0.8, 0, 8)).toBe(1);
     expect(settlePage(7.3, 6.2, 0, 8)).toBe(6);
+  });
+});
+
+describe('jumpPlan', () => {
+  it('is null for a neighbour page, which just animates', () => {
+    expect(jumpPlan(3, 4)).toBeNull();
+    expect(jumpPlan(3, 2)).toBeNull();
+    expect(jumpPlan(3.4, 4)).toBeNull();
+    expect(jumpPlan(3, 3)).toBeNull();
+  });
+
+  it('leaves half a page and arrives from half a page, both with the scene invisible', () => {
+    for (const [from, target] of [
+      [1, 6],
+      [7, 0],
+    ]) {
+      const plan = jumpPlan(from, target)!;
+      expect(travelFrame(plan.leave)).toMatchObject({ index: from, fade: 0 });
+      expect(travelFrame(plan.arrive)).toMatchObject({ index: target, fade: 0 });
+    }
+  });
+});
+
+describe('textOpacity', () => {
+  it('follows the scene fade once the rendered page is the one in view', () => {
+    expect(textOpacity(3, 3)).toBe(1);
+    expect(textOpacity(3.2, 3)).toBe(travelFrame(3.2).fade);
+  });
+
+  it('hides the text while it still belongs to another page', () => {
+    expect(textOpacity(3.6, 3)).toBe(0);
+    expect(textOpacity(6, 3)).toBe(0);
   });
 });
