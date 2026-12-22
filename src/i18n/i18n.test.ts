@@ -30,7 +30,18 @@ function flatten(tree: Tree, prefix = ''): Record<string, string> {
 const flatEs = flatten(es);
 const flatEn = flatten(en);
 
+/** Las páginas de "Mi universo": el Big Bang tiene dos datos; las eras, tres. */
+const myUniverseKeys = ['bigBang', ...ERA_IDS].flatMap((page) => [
+  ...(page === 'bigBang' ? ['a', 'b'] : ['a', 'b', 'c']).flatMap((slot) => [
+    `myUniverse.facts.${page}.${slot}.value`,
+    `myUniverse.facts.${page}.${slot}.label`,
+  ]),
+  `myUniverse.facts.${page}.trivia`,
+]);
+
 const contentKeys = [
+  ...myUniverseKeys,
+  ...ERA_IDS.map((id) => `myUniverse.caught.${id}`),
   ...ERA_IDS.flatMap((id) => [`era.${id}.name`, `era.${id}.time`]),
   'timeline.bigBang.summary',
   ...ERA_IDS.map((id) => `timeline.${id}.summary`),

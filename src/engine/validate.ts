@@ -12,10 +12,11 @@ import {
   PHENOMENON_SLOTS,
   TIERED_UPGRADES,
   TIERED_UPGRADE_IDS,
+  UNIVERSE_HISTORY_LIMIT,
   type TieredUpgradeId,
 } from './content';
 import { isValidDecimal, type Decimal } from './decimal';
-import type { ActivePhenomenon, GameState, PendingEcho } from './state';
+import type { ActivePhenomenon, GameState, PendingEcho, UniverseRecord } from './state';
 
 /** El orden de la última era del contenido. */
 const LAST_ERA_ORDER = ERAS[ERA_IDS[ERA_IDS.length - 1]].order;
@@ -43,6 +44,24 @@ function tieredLevelsValid(levels: Readonly<Record<TieredUpgradeId, number>>): b
 /** Solo ids conocidos y sin duplicados. */
 function knownUniqueIds(ids: readonly string[], known: readonly string[]): boolean {
   return ids.every((id) => known.includes(id)) && new Set(ids).size === ids.length;
+}
+
+/** El historial: dentro del tope, en orden, sin repetir y sin universos que no se cerraron. */
+function historyValid(history: readonly UniverseRecord[], crunches: number): boolean {
+  return (
+    history.length <= UNIVERSE_HISTORY_LIMIT &&
+    history.every(
+      (u, i) =>
+        Number.isInteger(u.number) &&
+        u.number > (i === 0 ? 0 : history[i - 1].number) &&
+        u.number <= crunches &&
+        ERA_IDS.includes(u.era) &&
+        (u.archetype === null || ARCHETYPE_IDS.includes(u.archetype)) &&
+        Number.isFinite(u.seconds) &&
+        u.seconds >= 0 &&
+        allValidAndNonNegative([u.singularities]),
+    )
+  );
 }
 
 /**
@@ -169,6 +188,7 @@ export function isStateValid(state: GameState): boolean {
     knownUniqueIds(prestige.discoveredArchetypes, ARCHETYPE_IDS) &&
     (prestige.activeArchetype === null || ARCHETYPE_IDS.includes(prestige.activeArchetype)) &&
     tieredLevelsValid(prestige.tieredLevels) &&
+    historyValid(prestige.history, prestige.crunches) &&
     prestige.totalSingularities.gte(prestige.singularities)
   );
 }

@@ -5,9 +5,10 @@ import {
   PHENOMENON,
   PHENOMENON_ECHO,
   PHENOMENON_SLOTS,
+  UNIVERSE_HISTORY_LIMIT,
 } from './content';
 import { D } from './decimal';
-import { createInitialState, type GameState } from './state';
+import { createInitialState, type GameState, type UniverseRecord } from './state';
 import { makeState } from './testing';
 import { isStateValid } from './validate';
 
@@ -291,5 +292,53 @@ describe('phenomenaSeen limit', () => {
     expect(
       isStateValid({ ...s, stats: { ...s.stats, phenomenaSeen: Number.MAX_SAFE_INTEGER } }),
     ).toBe(false);
+  });
+});
+
+describe('universe history', () => {
+  const entry = (number: number, patch: Partial<Record<keyof UniverseRecord, unknown>> = {}) =>
+    ({
+      number,
+      archetype: null,
+      era: 'quantum',
+      seconds: 10,
+      singularities: D(1),
+      ...patch,
+    }) as UniverseRecord;
+  const valid = (history: UniverseRecord[], crunches = 1000) => {
+    const s = createInitialState();
+    return isStateValid({ ...s, prestige: { ...s.prestige, crunches, history } });
+  };
+  const many = (count: number) => Array.from({ length: count }, (_, i) => entry(i + 1));
+
+  it('accepts a history in order, up to the limit', () => {
+    expect(valid([entry(1), entry(3, { archetype: 'fiery' })])).toBe(true);
+    expect(valid(many(UNIVERSE_HISTORY_LIMIT))).toBe(true);
+  });
+
+  it('rejects more entries than the limit', () => {
+    expect(valid(many(UNIVERSE_HISTORY_LIMIT + 1))).toBe(false);
+  });
+
+  it.each([
+    ['below 1', [entry(0)]],
+    ['not an integer', [entry(1.5)]],
+    ['repeated', [entry(2), entry(2)]],
+    ['out of order', [entry(3), entry(2)]],
+    ['greater than the crunches', [entry(6)]],
+  ])('rejects a number %s', (_, history) => {
+    expect(valid(history, 5)).toBe(false);
+  });
+
+  it.each([
+    { era: 'nope' },
+    { archetype: 'nope' },
+    { seconds: -1 },
+    { seconds: NaN },
+    { seconds: Infinity },
+    { singularities: D(-1) },
+    { singularities: D(NaN) },
+  ])('rejects %p', (patch) => {
+    expect(valid([entry(1, patch)])).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import {
   CONSTANT_LEVELS,
   ERAS,
   ERA_IDS,
+  UNIVERSE_HISTORY_LIMIT,
   PERMANENT_UPGRADES,
   SINGULARITY_GAIN,
   TIERED_UPGRADES,
@@ -27,7 +28,12 @@ import {
   singularityGainExact,
   unlockConstant,
 } from './prestige';
-import { constantLevels, createInitialState, type PrestigeState } from './state';
+import {
+  constantLevels,
+  createInitialState,
+  type PrestigeState,
+  type UniverseRecord,
+} from './state';
 import { eraResources, gateUpgrades, makeState } from './testing';
 import { isStateValid } from './validate';
 
@@ -454,5 +460,90 @@ describe('Big Crunch and the frente 1 state', () => {
     expect(next.stats.phenomena).toEqual([]);
     expect(next.stats.nextPhenomenonAt).toBeNull();
     expect(next.stats.phenomenaSeen).toBe(0);
+  });
+});
+
+describe('universe history', () => {
+  /** Un universo que se puede cerrar, con el prestige que se pida. */
+  function closable(prestige: Partial<PrestigeState> = {}, playTimeSeconds = 1234) {
+    const s = makeState({
+      era: 'stellar',
+      starsProduced: 10_000,
+      generators: { dwarfGalaxy: 1 },
+      prestige,
+    });
+    return { ...s, stats: { ...s.stats, playTimeSeconds } };
+  }
+
+  const past = (count: number): UniverseRecord[] =>
+    Array.from({ length: count }, (_, i) => ({
+      number: i + 1,
+      archetype: null,
+      era: 'quantum',
+      seconds: i,
+      singularities: D(1),
+    }));
+
+  it('starts empty', () => {
+    expect(createInitialState().prestige.history).toEqual([]);
+  });
+
+  it('records the closed universe with the state from before the reset', () => {
+    const before = closable({
+      crunches: 2,
+      activeArchetype: 'luminous',
+      unlockedConstants: ['gravity', 'fineStructure'],
+      constants: {
+        active: constantLevels(),
+        pending: constantLevels({ gravity: 2, fineStructure: 2 }),
+      },
+    });
+    const next = bigCrunch(before);
+    expect(next.prestige.activeArchetype).not.toBe('luminous');
+    expect(next.prestige.history).toEqual([
+      {
+        number: 3,
+        archetype: 'luminous',
+        era: 'stellar',
+        seconds: 1234,
+        singularities: singularityGain(before),
+      },
+    ]);
+  });
+
+  it('records the era opened in that universe, not the furthest of all', () => {
+    const lastEra = ERAS[ERA_IDS[ERA_IDS.length - 1]].order;
+    const next = bigCrunch(closable({ furthestEra: lastEra }));
+    expect(next.prestige.history[0].era).toBe('stellar');
+  });
+
+  it('appends in order, with null when there was no archetype', () => {
+    const first = bigCrunch(closable());
+    const second = bigCrunch(closable(first.prestige, 99));
+    expect(second.prestige.history.map((u) => [u.number, u.archetype, u.seconds])).toEqual([
+      [1, null, 1234],
+      [2, null, 99],
+    ]);
+  });
+
+  it('drops the oldest beyond the limit', () => {
+    const before = closable({
+      crunches: UNIVERSE_HISTORY_LIMIT,
+      history: past(UNIVERSE_HISTORY_LIMIT),
+    });
+    const { history } = bigCrunch(before).prestige;
+    expect(history).toHaveLength(UNIVERSE_HISTORY_LIMIT);
+    expect(history[0].number).toBe(2);
+    expect(history[history.length - 1].number).toBe(UNIVERSE_HISTORY_LIMIT + 1);
+  });
+
+  it('adds nothing when the crunch is not available', () => {
+    const s = makeState();
+    expect(bigCrunch(s)).toBe(s);
+    expect(s.prestige.history).toEqual([]);
+  });
+
+  it('leaves a valid state', () => {
+    expect(isStateValid(bigCrunch(closable()))).toBe(true);
   });
 });

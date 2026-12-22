@@ -11,6 +11,7 @@ export {
   type OrbitSide,
   type PendingEcho,
   type PrestigeState,
+  type UniverseRecord,
 } from './state';
 export {
   isConditionMet,
