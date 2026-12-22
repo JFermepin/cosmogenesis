@@ -206,3 +206,32 @@ describe('autobuy celebration wiring', () => {
     expect(items.some((i) => i.kind === 'title' && i.tone === 'threshold')).toBe(true);
   });
 });
+
+describe('the titles and the clock of the ending', () => {
+  const appDeps = () =>
+    createAppLiveDeps({
+      getPathname: () => '/',
+      getT: () => i18n.t,
+      reduceMotion: () => false,
+      isAppActive: () => true,
+      emitVisual,
+      feedback,
+      schedule: scheduler.schedule,
+    });
+
+  it.each(['fx.today', 'fx.youAreHere'] as const)('translates %s as an era title', (key) => {
+    useFxStore.setState({ items: [], waitingTitles: [] });
+    appDeps().title({ key });
+    expect(useFxStore.getState().items).toEqual([
+      expect.objectContaining({ kind: 'title', text: i18n.t(key), tone: 'era' }),
+    ]);
+  });
+
+  it('turns the cosmic clock on and off', () => {
+    const { timeLabels } = appDeps();
+    timeLabels!.clock!(true);
+    expect(useFxStore.getState().cosmicClock).toBe(true);
+    timeLabels!.clock!(false);
+    expect(useFxStore.getState().cosmicClock).toBe(false);
+  });
+});

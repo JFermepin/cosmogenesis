@@ -55,6 +55,8 @@ export interface TimeLabels {
 interface FxStore {
   items: FxItem[];
   timeLabels: TimeLabels | null;
+  /** El reloj de años del final está a la vista. */
+  cosmicClock: boolean;
   /** Cuántas veces saltó cada contador de recurso (la vista anima al cambiar). */
   bumps: Partial<Record<ResourceId, number>>;
   /** Títulos que esperan su turno: con el tope lleno no se expulsa uno que se está mostrando. */
@@ -63,7 +65,9 @@ interface FxStore {
   showTimeLabels: (labels: readonly string[]) => void;
   /** Pasa al rótulo siguiente (se queda en el último). */
   rollTimeLabel: () => void;
+  /** Saca los rótulos de tiempo y el reloj (al cerrar una secuencia). */
   hideTimeLabels: () => void;
+  setCosmicClock: (on: boolean) => void;
   add: (item: NewFx) => void;
   /** Un Big Crunch descarta los títulos que esperaban: eran del universo anterior. */
   clearWaitingTitles: () => void;
@@ -91,6 +95,7 @@ export const useFxStore = create<FxStore>()((set, get) => ({
   waitingTitles: [],
   flash: null,
   timeLabels: null,
+  cosmicClock: false,
   showTimeLabels: (labels) => {
     if (labels.length > 0) set({ timeLabels: { labels, index: 0 } });
   },
@@ -100,8 +105,10 @@ export const useFxStore = create<FxStore>()((set, get) => ({
     set({ timeLabels: { ...current, index: current.index + 1 } });
   },
   hideTimeLabels: () => {
-    if (get().timeLabels !== null) set({ timeLabels: null });
+    const { timeLabels, cosmicClock } = get();
+    if (timeLabels !== null || cosmicClock) set({ timeLabels: null, cosmicClock: false });
   },
+  setCosmicClock: (on) => set({ cosmicClock: on }),
   add: (item) => {
     if (item.kind === 'title' && showingTitles(get().items) >= FX_CAPS.title) {
       const waiting = [...get().waitingTitles, { item, at: performance.now() }];

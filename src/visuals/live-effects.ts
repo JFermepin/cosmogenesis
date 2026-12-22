@@ -1,5 +1,12 @@
-import type { EraId, GameState, MilestoneId, ProgressEvents } from '@/engine';
+import {
+  FINAL_PROJECT,
+  type EraId,
+  type GameState,
+  type MilestoneId,
+  type ProgressEvents,
+} from '@/engine';
 import type { LiveChange } from '@/store/live-handler';
+import { FINALE_CLOCK_FROM_MS } from './cosmos/sequences/finale';
 import { cosmosStage } from './cosmos-stage';
 import type { FlashKind } from './flash-limiter';
 import { TITLE_MS } from './fx/title-timing';
@@ -37,6 +44,9 @@ export type TitleCue = { subtitleEra?: EraId } & (
   | { key: 'fx.newEra'; era: EraId }
   | { key: 'fx.milestone'; id: MilestoneId }
   | { key: 'fx.bigBang' }
+  /** Los dos títulos del final. */
+  | { key: 'fx.today' }
+  | { key: 'fx.youAreHere' }
 );
 
 /** Un hito de JS de una secuencia (datos puros: el handler lo traduce a un `Cue` del director). */
@@ -46,6 +56,8 @@ export interface SequenceCue {
   sound?: SoundCue;
   /** Pasa al rótulo de tiempo siguiente. */
   rollLabel?: boolean;
+  /** Enciende o apaga el reloj de años del final. */
+  clock?: 'start' | 'stop';
   /** Efecto de ambiente que no se ejecuta si se saltea la secuencia. */
   skippable?: boolean;
 }
@@ -278,10 +290,52 @@ export function crunchSpec(reduceMotion: boolean): SequenceSpec {
   return { kind: 'crunch', labels: [], cues, endSound: { kind: 'stopCrunch' } };
 }
 
+/**
+ * El final: las dos primeras divisiones suenan, el reloj corre de la primera vida a "Hoy" y, sobre la
+ * galaxia, "Estás acá". Todo se descarta al saltear (la repetición): un título sobre el universo real no
+ * tiene sentido. Con movimiento reducido es un fundido de 500 ms con el título "Hoy".
+ */
+export function finaleSpec(reduceMotion: boolean): SequenceSpec {
+  const today: SequenceCue = {
+    atMs: reduceMotion ? 0 : 15400,
+    title: { key: 'fx.today' },
+    sound: { kind: 'newEra', era: 'livingEarth' },
+    skippable: true,
+  };
+  if (reduceMotion) return { kind: 'finale', labels: [], cues: [today] };
+  return {
+    kind: 'finale',
+    labels: [],
+    cues: [
+      { atMs: 5750, sound: { kind: 'ignite' }, skippable: true },
+      { atMs: 7500, sound: { kind: 'ignite' }, skippable: true },
+      { atMs: FINALE_CLOCK_FROM_MS, clock: 'start', skippable: true },
+      today,
+      {
+        atMs: 26000,
+        title: { key: 'fx.youAreHere' },
+        sound: { kind: 'milestone', id: 'firstLife' },
+        skippable: true,
+      },
+      { atMs: 29200, clock: 'stop', skippable: true },
+    ],
+  };
+}
+
 const NONE: ProgressEvents = { eras: [], milestones: [] };
 
-const titleMs = (cue: TitleCue): number =>
-  TITLE_MS[cue.key === 'fx.newEra' ? 'era' : cue.key === 'fx.milestone' ? 'milestone' : 'bigBang'];
+function titleMs(cue: TitleCue): number {
+  switch (cue.key) {
+    case 'fx.milestone':
+      return TITLE_MS.milestone;
+    case 'fx.bigBang':
+      return TITLE_MS.bigBang;
+    case 'fx.newEra':
+    case 'fx.today':
+    case 'fx.youAreHere':
+      return TITLE_MS.era;
+  }
+}
 
 /** Hitos que se animan pero cuyo modal de logro se sigue encolando. */
 const KEEP_MODAL: readonly MilestoneId[] = ['firstWorld', 'firstLife'];
@@ -391,7 +445,18 @@ export function liveEffects(
   const milestones = [...events.milestones].sort(
     (a, b) => Number(b === 'stardust') - Number(a === 'stardust'),
   );
-  for (const id of milestones) steps.push(milestoneStep(id, holdMs));
+  for (const id of milestones) {
+    // La primera célula es el final del juego: su hito sale una sola vez y trae la animación entera.
+    steps.push(
+      id === 'firstLife' ? step({ sequence: finaleSpec(reduceMotion) }) : milestoneStep(id, holdMs),
+    );
+  }
+  // En otro universo el hito ya no vuelve a salir: volver a comprarla es un festejo corto.
+  const cellBought =
+    !prev.projects.includes(FINAL_PROJECT) && next.projects.includes(FINAL_PROJECT);
+  if (cellBought && !events.milestones.includes('firstLife')) {
+    steps.push(milestoneStep('firstLife', 0));
+  }
   for (const era of events.eras) {
     // Las eras sin secuencia propia usan la disolución de siempre.
     const transition = eraTransition(era, next);

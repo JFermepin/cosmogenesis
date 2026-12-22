@@ -1,6 +1,7 @@
-import { act, render } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { withTiming } from 'react-native-reanimated';
 import { FxLayer } from './fx-layer';
+import '@/i18n';
 import { FX_CAPS, useFxStore } from './fx-store';
 
 jest.setTimeout(30_000);
@@ -85,5 +86,17 @@ describe('FxLayer lifecycle', () => {
     });
     expect(useFxStore.getState().items).toEqual([]);
     expect(useFxStore.getState().bumps.energy).toBe(1);
+  });
+});
+
+describe('FxLayer cosmic clock', () => {
+  it('shows it only while the store says so', async () => {
+    await render(<FxLayer />);
+    const clock = () => screen.queryByText(/9[.,]8/, { includeHiddenElements: true });
+    expect(clock()).toBeNull();
+    await act(async () => useFxStore.getState().setCosmicClock(true));
+    expect(clock()).not.toBeNull();
+    await act(async () => useFxStore.getState().hideTimeLabels());
+    expect(clock()).toBeNull();
   });
 });

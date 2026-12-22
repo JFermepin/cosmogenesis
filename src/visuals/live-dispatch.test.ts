@@ -3,6 +3,7 @@ import { TITLE_MS } from './fx/title-timing';
 import type { Director } from './sequence/director';
 import { createDirector } from './sequence/director';
 import { createScheduler } from './live-schedule';
+import { totalMs } from './sequence/timeline';
 import { createLiveHandler, type LiveDeps } from './live-dispatch';
 import { SUPERNOVA_LEAD_MS } from './live-effects';
 
@@ -826,5 +827,52 @@ describe('autobuy thresholds', () => {
     now += 1;
     handler(change({ [first]: 12 }));
     expect(d.celebrate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the clock of the ending', () => {
+  const change = {
+    prev: base,
+    next: { ...base, projects: ['firstCell' as const] },
+    events: { eras: [], milestones: ['firstLife' as const] },
+    crunch: false,
+  };
+
+  function setup() {
+    const scheduler = createScheduler(jest.fn());
+    const director = createDirector({
+      schedule: scheduler.schedule,
+      clear: scheduler.clear,
+      emit: jest.fn(),
+      setSequence: jest.fn(),
+      lowerSheet: jest.fn(),
+      reduceMotion: () => false,
+    });
+    const d = deps();
+    d.director = () => director;
+    const clock = jest.fn();
+    d.timeLabels = { show: jest.fn(), roll: jest.fn(), clock };
+    createLiveHandler(d)(change);
+    return { d, director, clock };
+  }
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('starts and stops it at its cues', () => {
+    const { clock } = setup();
+    jest.advanceTimersByTime(9900);
+    expect(clock.mock.calls).toEqual([[true]]);
+    jest.advanceTimersByTime(totalMs('finale', false));
+    expect(clock.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('skipping early shows no title over the real universe', () => {
+    const { d, director, clock } = setup();
+    jest.advanceTimersByTime(3000);
+    director.skip();
+    jest.advanceTimersByTime(totalMs('finale', false));
+    expect(d.title).not.toHaveBeenCalled();
+    expect(clock).not.toHaveBeenCalled();
   });
 });

@@ -34,7 +34,12 @@ export interface LiveDeps {
   /** El director de secuencias; `null` (o ausente) hasta que se monta la pantalla principal. */
   director?: () => Director | null;
   /** Rótulos de tiempo que ruedan durante una secuencia (los textos los resuelve la app). */
-  timeLabels?: { show: (labels: readonly TimeLabel[]) => void; roll: () => void };
+  timeLabels?: {
+    show: (labels: readonly TimeLabel[]) => void;
+    roll: () => void;
+    /** Enciende o apaga el reloj de años del final. */
+    clock?: (on: boolean) => void;
+  };
   /** Encola el aviso de siempre de lo que se iba a animar y ya no se pudo. */
   fallback: (notice: Notice) => void;
 }
@@ -57,9 +62,10 @@ function noticeOf(cue: TitleCue, handled: ProgressEvents): Notice | null {
 
 type CueDeps = Pick<LiveDeps, 'title' | 'sound' | 'timeLabels'>;
 
-/** Cómo se ejecuta un cue de secuencia: rótulo, título y sonido. */
+/** Cómo se ejecuta un cue de secuencia: rótulo, reloj, título y sonido. */
 const cueRunner = (deps: CueDeps) => (cue: SequenceSpec['cues'][number]) => () => {
   if (cue.rollLabel) deps.timeLabels?.roll();
+  if (cue.clock) deps.timeLabels?.clock?.(cue.clock === 'start');
   if (cue.title) deps.title(cue.title);
   if (cue.sound) deps.sound(cue.sound);
 };
