@@ -109,4 +109,19 @@ describe('universeSksl', () => {
     expect(universeSksl(id)).not.toContain('smoothstep');
     expect(universeSksl(id)).not.toContain('fract(sin');
   });
+
+  it('paints the globes with a noise that has real 3D structure (no straight cuts along the axes)', () => {
+    // Una suma de ruidos 2D, uno por plano, tiene la diferencia mixta de tercer orden (los 8 vértices de
+    // una caja, con signos alternados) exactamente en 0: en la esfera son manchas de bordes rectos.
+    const sksl = universeSksl('planet');
+    const probe = ck.RuntimeEffect.Make(`${sksl.slice(0, sksl.indexOf('half4 main('))}
+half4 main(float2 xy){float3 q=float3(xy.x*.37,xy.y*.41,1.3+xy.x*.11-xy.y*.07);float d=0.;
+for(int k=0;k<8;k++){float f=float(k);float3 c=float3(mod(f,2.),mod(floor(f/2.),2.),floor(f/4.));
+d+=(mod(c.x+c.y+c.z,2.)<.5?1.:-1.)*n3(q+c*.7);}return half4(half3(abs(d)*4.),1.);}`)!;
+    const px = draw('planet', 0, 1, 0, probe);
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += px[i];
+    expect(sum / (px.length / 4)).toBeGreaterThan(10);
+    probe.delete();
+  });
 });

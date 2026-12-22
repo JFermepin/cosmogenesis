@@ -28,7 +28,8 @@ const levels = (name: string, palette: Levels): string =>
 /**
  * Cielo, ruido y utilidades. Las medidas son unidades de la maqueta (3 dp): `unit` dice cuántas entran en
  * un píxel. `ss` reemplaza a `smoothstep`, que no admite los bordes invertidos; el hash y el ruido son
- * los de `hash-sksl` (`h` siempre con enteros).
+ * los de `hash-sksl` (`h` siempre con enteros). El contraste de
+ * `n3` se baja a 0.667 para que la lava y los mares cubran lo mismo que con el promedio de tres ruidos 2D.
  */
 const COMMON = `${SKSL_HASH}uniform float2 center;
 uniform float unit;
@@ -42,7 +43,7 @@ float bayer2(float2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
 float ss(float a,float b,float x){float k=clamp((x-a)/(b-a),0.,1.);return k*k*(3.-2.*k);}
 float h(float2 p){return hash21(p);}
 float noise(float2 p){return vnoise(p);}
-float n3(float3 q){return (noise(q.xy+3.)+noise(q.yz+17.)+noise(q.zx+41.))/3.;}
+float n3(float3 q){return .5+(vnoise3(q)-.5)*.667;}
 float2 rot(float a,float2 p){float c=cos(a),s=sin(a);return float2(c*p.x+s*p.y,c*p.y-s*p.x);}
 float3 spin(float3 q,float a){float c=cos(a),s=sin(a);return float3(q.x*c+q.z*s,q.y,q.z*c-q.x*s);}
 float ball(float2 d,float r,float2 L){float l=length(d);if(l>r)return -1.;float3 N=float3(d/r,sqrt(max(0.,1.-l*l/(r*r))));return .16+.8*max(0.,dot(N,normalize(float3(L,.7))));}
