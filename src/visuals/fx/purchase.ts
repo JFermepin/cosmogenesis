@@ -84,12 +84,14 @@ export function createPurchaseFx(deps: PurchaseDeps) {
       // El primer halo oscuro del universo curva la luz de la galaxia unos segundos.
       if (animate && id === LENS_GENERATOR && before.eq(0)) deps.emit({ type: 'lens' });
       store().buyGeneratorMany(id, n);
+      // Varias metas del diario coinciden con un umbral: su título ya sale y no se le encima otro.
+      const reachedMilestone = store().game.milestones.length > game.milestones.length;
       deps.feedback.buy();
       if (costText) deps.spend(GENERATORS[id].cost.resource, costText);
       const celebrate = () => {
         if (plan.threshold === null) return;
         deps.feedback.threshold(plan.threshold);
-        deps.celebrate(id, plan.threshold);
+        if (!reachedMilestone) deps.celebrate(id, plan.threshold);
       };
       if (!animate) {
         // Sin movimiento `trail` solo hace saltar el contador.
