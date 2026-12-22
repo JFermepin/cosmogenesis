@@ -64,6 +64,8 @@ describe('SurgeBadge', () => {
           stage: 'plasma',
           intensity: 0,
           planetFormed: false,
+          life: 0,
+          finaleReady: false,
           layers: [],
           phenomena: [],
           traces: 0,

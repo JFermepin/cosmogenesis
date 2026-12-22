@@ -19,6 +19,7 @@ import {
   DEEP_A_AT,
   DEEP_UNIFORM_COUNT,
   DEEP_UNIFORM_ORDER,
+  EARTH_A_AT,
   LAYER_TIME_PERIOD,
   PHEN_LANES,
   PHEN_UNIFORM_AT,
@@ -976,6 +977,21 @@ describe('the living Earth scene', () => {
 
   it('turns: the clouds and the coasts move', () => {
     expect(differ(at(30), at(60))).toBeGreaterThan(200);
+  });
+
+  it('turns its continents green with the first life', () => {
+    const count = (px: number[], is: (r: number, g: number, b: number) => boolean) => {
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (is(px[i], px[i + 1], px[i + 2])) n++;
+      return n;
+    };
+    const green = (r: number, g: number, b: number) => g - r >= 20 && g - b >= 20;
+    const brown = (r: number, g: number, b: number) => r - b >= 60;
+    const before = at(30);
+    const after = at(30, (u) => (u[EARTH_A_AT] = 1));
+    expect(count(before, green)).toBeLessThan(20);
+    expect(count(after, green)).toBeGreaterThan(200);
+    expect(count(after, brown)).toBeLessThan(20);
   });
 
   it('each generator grows its own feature', () => {

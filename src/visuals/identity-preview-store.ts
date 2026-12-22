@@ -8,6 +8,8 @@ export type PreviewScene = Pick<
   | 'stage'
   | 'intensity'
   | 'planetFormed'
+  | 'life'
+  | 'finaleReady'
   | 'layers'
   | 'phenomena'
   | 'traces'

@@ -48,6 +48,8 @@ export function previewSceneFor(era: EraId): PreviewScene {
     stage: STAGES[era],
     intensity: 1,
     planetFormed: era === 'planet' || era === 'livingEarth',
+    life: 0,
+    finaleReady: false,
     layers,
     phenomena,
     traces: PREVIEW_TRACES,

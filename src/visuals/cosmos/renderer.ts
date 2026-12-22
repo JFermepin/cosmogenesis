@@ -134,6 +134,7 @@ import {
   galaxyFall,
   galaxyKeep,
 } from './sequences/galaxy';
+import { lifeShown } from './sequences/finale';
 import {
   DETONATION_BLAST_AT,
   DETONATION_DISSOLVE_SECONDS,
@@ -181,6 +182,7 @@ import {
   CLEAR_OLD_SCENE,
   COSMOS_SKSL,
   DEEP_UNIFORM_COUNT,
+  EARTH_A_AT,
   isDeepScene,
   CRUNCH_UNIFORM_AT,
   APPROACH_A_AT,
@@ -399,6 +401,8 @@ export interface CosmosRenderer {
   hidden: { id: string; until: number }[];
   born: { id: string; at: number }[];
   drawnEra: EraId | null;
+  /** El verde de la Tierra viva que se muestra, 0..1 (sigue a `SceneInput.life`). */
+  life: number;
   dissolveUntil: number;
   frozen: Frozen | null;
   lastInput: SceneInput | null;
@@ -569,6 +573,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     hidden: [],
     born: [],
     drawnEra: null,
+    life: 0,
     dissolveUntil: 0,
     frozen: null,
     lastInput: null,
@@ -1554,6 +1559,7 @@ function renderBackground(
   );
   fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, cast, scene.reduceMotion, layerKeep);
   fillDeepUniforms(r.deepUniforms, r, scene, r.deepCell / r.cell, scene.reduceMotion, layerKeep);
+  r.deepUniforms[EARTH_A_AT] = r.life;
   // `galaxy`: la cámara se aleja del núcleo mientras el disco se despliega; el cielo viejo queda negro.
   if (galaxyMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = galaxyEntry(galaxyMs);
   // `dawn`: la cámara entra en la galaxia y después sube desde adentro del disco solar.
@@ -1964,6 +1970,7 @@ export function renderCosmos(
 ): SkPicture | null {
   'worklet';
   if (!isDue(r.lastScene, now, SCENE_FPS, displayMs)) return null;
+  const firstFrame = r.lastScene === 0;
   const dt = r.lastScene ? Math.min(0.05, (now - r.lastScene) / 1000) : 0;
   r.lastScene = now;
   ensureSurface(r, config, layout);
@@ -2008,6 +2015,8 @@ export function renderCosmos(
   if (r.born.length > 0) r.born = r.born.filter((b) => r.clock.time - b.at < BORN_SECONDS + 0.5);
 
   const scene = r.frozen ? r.frozen.input : input;
+  if (firstFrame) r.life = scene.life;
+  else if (scene.era === 'livingEarth') r.life = lifeShown(r.life, scene.life, dt, -1);
   r.livePhens = input.phenomena ?? [];
   // Una mejora comprada con el universo congelado (supernova) no se ve todavía: su fundido
   // arranca al descongelar, no antes.

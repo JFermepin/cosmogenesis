@@ -1,4 +1,5 @@
 import {
+  FINAL_PROJECT,
   GENERATORS_BY_ERA,
   MECHANIC_CLOCK_LIMITS,
   mergeStatus,
@@ -134,6 +135,9 @@ export function sceneInputFrom(state: GameState, flags: SceneFlags): SceneInput 
   const stage = cosmosStage(state);
   return {
     ...stage,
+    life: state.projects.includes(FINAL_PROJECT) ? 1 : 0,
+    finaleReady:
+      state.unlocked.projects.includes(FINAL_PROJECT) && !state.milestones.includes('firstLife'),
     layers: sceneLayers(state, stage.era),
     features: sceneFeatures(state, stage.era),
     mechanics: sceneMechanics(state),
@@ -175,6 +179,8 @@ export function sameSceneInput(a: SceneInput, b: SceneInput): boolean {
     a.stage === b.stage &&
     a.intensity === b.intensity &&
     a.planetFormed === b.planetFormed &&
+    a.life === b.life &&
+    a.finaleReady === b.finaleReady &&
     sameLayers(a.layers, b.layers) &&
     sameFeatures(a.features, b.features) &&
     sameMechanics(a.mechanics, b.mechanics) &&
