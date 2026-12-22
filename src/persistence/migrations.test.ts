@@ -141,17 +141,17 @@ function dropNewIds(reEncoded: Record<string, any>, fixture: Record<string, any>
 }
 
 /**
- * Un guardado viejo gana al cargar las entradas del diario que ya tenía merecidas: solo se agregan,
- * y solo esas. Las saca después de verificarlo.
+ * Un guardado viejo gana al cargar las entradas del diario que ya tenía merecidas: se agregan al
+ * final, y son exactamente `added`. Las saca después de verificarlo.
  */
-function dropNewMilestones(reEncoded: Record<string, any>, fixture: Record<string, any>): void {
+function dropNewMilestones(
+  reEncoded: Record<string, any>,
+  fixture: Record<string, any>,
+  added: string[],
+): void {
   const old: string[] = fixture.state.milestones;
-  const now: string[] = reEncoded.state.milestones;
-  expect(now.slice(0, old.length)).toEqual(old);
-  for (const id of now.slice(old.length)) {
-    expect(['cyclicUniverse', 'tailoredUniverse']).toContain(id);
-  }
-  reEncoded.state.milestones = now.slice(0, old.length);
+  expect(reEncoded.state.milestones).toEqual([...old, ...added]);
+  reEncoded.state.milestones = old;
 }
 
 /** Carga un fixture con el código actual y lo vuelve a codificar (JSON plano). */
@@ -201,7 +201,7 @@ describe('save v1 fixture', () => {
     const { reEncoded } = roundTrip(fixtureV1);
     dropUnlocked(reEncoded, fixture);
     dropNewIds(reEncoded, fixture);
-    dropNewMilestones(reEncoded, fixture);
+    dropNewMilestones(reEncoded, fixture, ['cyclicUniverse']);
     expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
     reEncoded.saveVersion = 1;
     stripV3Fields(reEncoded);
@@ -232,7 +232,7 @@ describe('save v2 fixture', () => {
     const { reEncoded } = roundTrip(fixtureV2);
     dropUnlocked(reEncoded, fixture);
     dropNewIds(reEncoded, fixture);
-    dropNewMilestones(reEncoded, fixture);
+    dropNewMilestones(reEncoded, fixture, ['cyclicUniverse', 'tailoredUniverse']);
     expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
     reEncoded.saveVersion = 2;
     stripV3Fields(reEncoded);
@@ -291,7 +291,7 @@ describe('save v3 fixture', () => {
     const { reEncoded } = roundTrip(fixtureV3);
     dropUnlocked(reEncoded, fixture);
     dropNewIds(reEncoded, fixture);
-    dropNewMilestones(reEncoded, fixture);
+    dropNewMilestones(reEncoded, fixture, ['cyclicUniverse', 'tailoredUniverse']);
     expect(reEncoded.saveVersion).toBe(CURRENT_SAVE_VERSION);
     reEncoded.saveVersion = 3;
     stripIdentityFields(reEncoded);
@@ -371,7 +371,7 @@ describe('save v4 fixture', () => {
     const { reEncoded } = roundTrip(fixtureV4);
     dropUnlocked(reEncoded, fixture);
     dropNewIds(reEncoded, fixture);
-    dropNewMilestones(reEncoded, fixture);
+    dropNewMilestones(reEncoded, fixture, ['cyclicUniverse', 'tailoredUniverse']);
     expect(reEncoded).toEqual(fixture);
   });
 });
