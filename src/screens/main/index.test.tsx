@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { makeState } from '@/engine/testing';
-import { resetGameStore } from '@/store/game-store';
+import { resetGameStore, useGameStore, type Notice } from '@/store/game-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { useIdentityPreview } from '@/visuals/identity-preview-store';
 import { startSceneMeter, stopSceneMeter, useSceneMeter } from '@/visuals/perf/scene-meter-store';
+import { getDirector } from '@/visuals/sequence/instance';
 import { useTransitionPreview } from '@/visuals/transition-preview';
 import { useCosmosHost } from '@/visuals/use-cosmos-host';
 import es from '@/i18n/es.json';
@@ -33,7 +34,11 @@ jest.mock('@/screens/universe/cosmos-zone', () => ({ CosmosZone: () => null }));
 jest.mock('@/visuals/cosmos-canvas', () => ({ CosmosCanvas: () => null }));
 jest.mock('@/visuals/crt-overlay', () => ({ CrtOverlay: () => null }));
 jest.mock('@/visuals/fx/fx-layer', () => ({ FxLayer: () => null }));
-jest.mock('@/visuals/fx/skip-layer', () => ({ SkipLayer: () => null, skipGraceMs: () => 0 }));
+const mockSkipLayer = jest.fn(() => null);
+jest.mock('@/visuals/fx/skip-layer', () => ({
+  SkipLayer: () => mockSkipLayer(),
+  skipGraceMs: () => 0,
+}));
 const mockTutorial = jest.fn((_props: { hidden?: boolean }) => null);
 jest.mock('@/tutorial/tutorial-overlay', () => ({
   TutorialOverlay: (props: { hidden?: boolean }) => mockTutorial(props),
@@ -120,6 +125,62 @@ describe('MainScreen', () => {
       });
       expect(useTransitionPreview.getState().scene).toBeNull();
       await view.unmount();
+    });
+
+    describe('of the ending, in a store build', () => {
+      const originalDev = (globalThis as { __DEV__?: boolean }).__DEV__;
+      const setDev = (value: boolean) => {
+        (globalThis as { __DEV__?: boolean }).__DEV__ = value;
+      };
+      beforeEach(() => {
+        setDev(false);
+        mockPathname = '/';
+        mockSkipLayer.mockClear();
+      });
+      afterEach(() => setDev(originalDev ?? true));
+
+      const request = (kind: 'finale' | 'galaxy') =>
+        act(async () => useUiStore.getState().requestDevPreview(kind));
+      const tick = () =>
+        act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+
+      it('plays it without touching a game in another era, and lets the player skip it', async () => {
+        const notices: Notice[] = [{ kind: 'saveBlocked' }];
+        resetGameStore(makeState(), notices);
+        const { game } = useGameStore.getState();
+        const view = await render(<MainScreen />);
+        await request('finale');
+        expect(useTransitionPreview.getState().scene?.life).toBe(0);
+        await tick();
+        expect(useUiStore.getState().sequence).toBe('finale');
+        expect(useTransitionPreview.getState().scene?.life).toBe(1);
+        expect(mockSkipLayer).toHaveBeenCalled();
+        await act(async () => getDirector()?.skip());
+        expect(useUiStore.getState().sequence).toBeNull();
+        expect(useTransitionPreview.getState().scene).toBeNull();
+        expect(useGameStore.getState().game).toBe(game);
+        expect(useGameStore.getState().notices).toBe(notices);
+        await view.unmount();
+      });
+
+      it('starts from the living Earth when the player already has the first cell', async () => {
+        resetGameStore(makeState({ era: 'livingEarth', projects: ['firstCell'] }));
+        const view = await render(<MainScreen />);
+        await request('finale');
+        expect(useTransitionPreview.getState().scene?.life).toBe(1);
+        await view.unmount();
+      });
+
+      it('keeps ignoring any other preview', async () => {
+        const view = await render(<MainScreen />);
+        await request('galaxy');
+        await tick();
+        expect(useTransitionPreview.getState().scene).toBeNull();
+        expect(useUiStore.getState().sequence).toBeNull();
+        await view.unmount();
+      });
     });
 
     it('clears the forced scene when the main screen is left', async () => {

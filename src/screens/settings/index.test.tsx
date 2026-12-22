@@ -3,6 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
+import { makeState } from '@/engine/testing';
+import { resetGameStore } from '@/store/game-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { IDENTITY_UPGRADE_IDS } from '@/visuals/identity-preview';
@@ -199,6 +201,47 @@ describe('Settings dev previews of the upgrades with identity', () => {
     await openFold(es.settings.devPreviews);
     await fireEvent.press(screen.getByText(es.settings.devPreview.galaxy));
     expect(useUiStore.getState().devPreview).toBe('galaxy');
+  });
+});
+
+describe('Settings replay of the ending', () => {
+  const finished = (bigBangDone = true) => ({
+    ...makeState(),
+    bigBangDone,
+    milestones: ['firstLife' as const],
+  });
+  beforeEach(() => setDev(false));
+  afterEach(() => resetGameStore());
+
+  it('offers it in a store build once the game is finished', async () => {
+    resetGameStore(finished());
+    await render(<SettingsScreen />);
+    expect(screen.getByText(es.settings.story)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: es.settings.watchFinale }));
+    expect(useUiStore.getState().devPreview).toBe('finale');
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['without the first life', makeState()],
+    ['in the prologue of a new universe', finished(false)],
+  ])('does not offer it %s', async (_name, game) => {
+    resetGameStore(game);
+    await render(<SettingsScreen />);
+    expect(screen.queryByText(es.settings.story)).toBeNull();
+    expect(screen.queryByText(es.settings.watchFinale)).toBeNull();
+  });
+
+  it('sits after the graphics quality and before the tools', async () => {
+    setDev(true);
+    resetGameStore(finished());
+    await render(<SettingsScreen />);
+    const tree = JSON.stringify(screen.toJSON());
+    const positions = [es.settings.quality, es.settings.story, es.settings.tools].map((label) =>
+      tree.indexOf(JSON.stringify(label)),
+    );
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 });
 

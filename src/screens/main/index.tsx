@@ -14,6 +14,7 @@ import { shouldContemplate } from '@/components/sheet/contemplate';
 import { BottomSheet } from '@/components/sheet/bottom-sheet';
 import { lower } from '@/components/sheet/sheet-model';
 import { SettingsButton } from '@/components/settings-button';
+import { FINAL_PROJECT } from '@/engine';
 import { detonate } from '@/screens/prologue/detonate';
 import { StudioLogo } from '@/screens/logo/studio-logo';
 import { PrologueScreen } from '@/screens/prologue/prologue-screen';
@@ -137,12 +138,13 @@ export function MainScreen() {
     };
   }, []);
 
-  // Solo desarrollo: Ajustes pide la vista previa de una transición; se reproduce al volver acá,
-  // con la misma spec (cues, títulos, sonidos) que la compra real y sin tocar la partida.
+  // Ajustes pide la vista previa de una transición; se reproduce al volver acá, con la misma spec (cues,
+  // títulos, sonidos) que la compra real y sin tocar la partida. Fuera de desarrollo, solo el final.
   const devPreview = useUiStore((s) => s.devPreview);
   const logoPreview = useUiStore((s) => s.logoPreview);
   useEffect(() => {
-    if (!__DEV__ || devPreview === null || pathname !== '/') return;
+    if (!__DEV__ && devPreview !== 'finale') return;
+    if (devPreview === null || pathname !== '/') return;
     const kind = useUiStore.getState().takeDevPreview();
     markPreview();
     const director = getDirector();
@@ -166,6 +168,7 @@ export function MainScreen() {
       startTransitionPreview(kind, {
         play: () => playSequence(director, spec, deps),
         emit: emitVisual,
+        originLife: useGameStore.getState().game.projects.includes(FINAL_PROJECT) ? 1 : 0,
       });
       return;
     }

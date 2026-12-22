@@ -59,3 +59,15 @@ export function previewSceneFor(era: EraId): PreviewScene {
     mechanics: PREVIEW_MECHANICS,
   };
 }
+
+/** La Tierra viva en calma para ver el final: sin fenómenos, trazas ni brote; `life` es la primera célula. */
+export function finaleSceneFor(life: 0 | 1): PreviewScene {
+  return {
+    ...previewSceneFor('livingEarth'),
+    life,
+    finaleReady: true,
+    phenomena: [],
+    traces: 0,
+    surge: null,
+  };
+}
