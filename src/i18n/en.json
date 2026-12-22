@@ -837,6 +837,159 @@
     "dotA11y": "Go to {{name}}",
     "dotA11yUnknown": "Go to the era at {{time}}"
   },
+  "myUniverse": {
+    "title": "My universe",
+    "didYouKnow": "Did you know?",
+    "tab": {
+      "facts": "How it was",
+      "history": "Your story"
+    },
+    "facts": {
+      "bigBang": {
+        "a": {
+          "value": "13.8 billion",
+          "label": "years ago"
+        },
+        "b": {
+          "value": "No center",
+          "label": "It happened everywhere"
+        },
+        "trivia": "It was not an explosion in one place: space itself began to stretch, everywhere at once."
+      },
+      "quantum": {
+        "a": {
+          "value": "Trillions of °C",
+          "label": "Temperature"
+        },
+        "b": {
+          "value": "Opaque",
+          "label": "Light could not travel freely"
+        },
+        "c": {
+          "value": "Quarks and gluons",
+          "label": "What there was"
+        },
+        "trivia": "Smashing heavy nuclei together in an accelerator recreates, for an instant, a soup much like this one."
+      },
+      "nucleosynthesis": {
+        "a": {
+          "value": "1 billion °C",
+          "label": "Temperature"
+        },
+        "b": {
+          "value": "75% hydrogen",
+          "label": "By mass"
+        },
+        "c": {
+          "value": "25% helium",
+          "label": "Almost all the rest"
+        },
+        "trivia": "Light bounced endlessly between particles. It took about 380,000 years before it could travel freely."
+      },
+      "stellar": {
+        "a": {
+          "value": "About −190 °C",
+          "label": "Empty space"
+        },
+        "b": {
+          "value": "Darkness",
+          "label": "Before the stars"
+        },
+        "c": {
+          "value": "No rocky planets",
+          "label": "Elements were missing"
+        },
+        "trivia": "The first stars were almost entirely hydrogen and helium. Carbon and oxygen were made inside them."
+      },
+      "galactic": {
+        "a": {
+          "value": "About −240 °C",
+          "label": "Empty space"
+        },
+        "b": {
+          "value": "Small",
+          "label": "The first galaxies"
+        },
+        "c": {
+          "value": "13.4 billion",
+          "label": "Years their light has traveled"
+        },
+        "trivia": "The Milky Way also grew by swallowing smaller galaxies, and it still does."
+      },
+      "solar": {
+        "a": {
+          "value": "99.8% in the Sun",
+          "label": "The system's mass"
+        },
+        "b": {
+          "value": "4.57 billion",
+          "label": "years ago"
+        },
+        "c": {
+          "value": "Dust grains",
+          "label": "How a planet began"
+        },
+        "trivia": "All the planets circle the Sun in the same direction because they came out of the same disk."
+      },
+      "planet": {
+        "a": {
+          "value": "Over 1,000 °C",
+          "label": "The surface"
+        },
+        "b": {
+          "value": "Impacts",
+          "label": "One formed the Moon"
+        },
+        "c": {
+          "value": "Molten rock",
+          "label": "Instead of ground"
+        },
+        "trivia": "Iron sank to the center. It is still there, creating the magnetic field that protects us."
+      },
+      "livingEarth": {
+        "a": {
+          "value": "Shorter days",
+          "label": "It spun faster"
+        },
+        "b": {
+          "value": "A closer Moon",
+          "label": "Stronger tides"
+        },
+        "c": {
+          "value": "Almost no oxygen",
+          "label": "The air"
+        },
+        "trivia": "The oxygen in the air was made by microbes, a very long time later."
+      }
+    },
+    "thisUniverse": "In this universe",
+    "allUniverses": "In all your universes",
+    "notReached": "You haven't got here yet.",
+    "generators": "Generators",
+    "upgrades": "Upgrades",
+    "journal": "Journal entries",
+    "ofTotal": "{{got}} of {{total}}",
+    "caught": {
+      "quantum": "Bubbles caught",
+      "nucleosynthesis": "Flashes caught",
+      "stellar": "Clouds caught",
+      "galactic": "Quasars caught",
+      "solar": "Comets caught",
+      "planet": "Meteorites caught",
+      "livingEarth": "Storms caught"
+    },
+    "finalGoal": "For the first cell: {{target}} {{resource}} ({{current}}/{{target}})",
+    "yourUniverses": "Your universes",
+    "firstUniverse": "This is your first universe.",
+    "universeNumber": "Universe {{number}}",
+    "noArchetype": "No archetype",
+    "ongoing": "In progress",
+    "reached": "Reached: {{era}}",
+    "seeAll": "See all ▸",
+    "unrecorded": "No record was kept of the first {{n}}.",
+    "singularitiesA11y": "{{amount}} Singularities",
+    "devOpen": "My universe (sample game)"
+  },
   "mechanic": {
     "merge": {
       "now": "Galactic Era ×{{value}}",

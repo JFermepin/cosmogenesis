@@ -837,6 +837,159 @@
     "dotA11y": "Ir a {{name}}",
     "dotA11yUnknown": "Ir a la era de {{time}}"
   },
+  "myUniverse": {
+    "title": "Mi universo",
+    "didYouKnow": "¿Sabías que…?",
+    "tab": {
+      "facts": "Cómo era",
+      "history": "Tu historia"
+    },
+    "facts": {
+      "bigBang": {
+        "a": {
+          "value": "13.800 millones",
+          "label": "de años atrás"
+        },
+        "b": {
+          "value": "Sin centro",
+          "label": "Pasó en todas partes"
+        },
+        "trivia": "No fue una explosión en un lugar: el espacio mismo empezó a estirarse, en todas partes a la vez."
+      },
+      "quantum": {
+        "a": {
+          "value": "Billones de °C",
+          "label": "Temperatura"
+        },
+        "b": {
+          "value": "Opaco",
+          "label": "La luz no podía viajar libre"
+        },
+        "c": {
+          "value": "Quarks y gluones",
+          "label": "Lo que había"
+        },
+        "trivia": "Chocar núcleos pesados en un acelerador permite recrear, por un instante, una sopa parecida a esta."
+      },
+      "nucleosynthesis": {
+        "a": {
+          "value": "1.000 millones de °C",
+          "label": "Temperatura"
+        },
+        "b": {
+          "value": "75 % hidrógeno",
+          "label": "En masa"
+        },
+        "c": {
+          "value": "25 % helio",
+          "label": "Casi todo el resto"
+        },
+        "trivia": "La luz rebotaba sin parar entre las partículas. Tardó unos 380.000 años en poder viajar libre."
+      },
+      "stellar": {
+        "a": {
+          "value": "Cerca de −190 °C",
+          "label": "El espacio vacío"
+        },
+        "b": {
+          "value": "Oscuridad",
+          "label": "Antes de las estrellas"
+        },
+        "c": {
+          "value": "Sin planetas rocosos",
+          "label": "Faltaban elementos"
+        },
+        "trivia": "Las primeras estrellas eran casi solo hidrógeno y helio. El carbono y el oxígeno se hicieron adentro de ellas."
+      },
+      "galactic": {
+        "a": {
+          "value": "Cerca de −240 °C",
+          "label": "El espacio vacío"
+        },
+        "b": {
+          "value": "Chicas",
+          "label": "Las primeras galaxias"
+        },
+        "c": {
+          "value": "13.400 millones",
+          "label": "Años que viajó su luz"
+        },
+        "trivia": "La Vía Láctea también creció tragándose galaxias más chicas, y todavía lo sigue haciendo."
+      },
+      "solar": {
+        "a": {
+          "value": "99,8 % en el Sol",
+          "label": "La masa del sistema"
+        },
+        "b": {
+          "value": "4.570 millones",
+          "label": "de años atrás"
+        },
+        "c": {
+          "value": "Granos de polvo",
+          "label": "Así empezó un planeta"
+        },
+        "trivia": "Todos los planetas dan vueltas al Sol para el mismo lado porque salieron del mismo disco."
+      },
+      "planet": {
+        "a": {
+          "value": "Más de 1.000 °C",
+          "label": "La superficie"
+        },
+        "b": {
+          "value": "Impactos",
+          "label": "Uno formó la Luna"
+        },
+        "c": {
+          "value": "Roca fundida",
+          "label": "En vez de suelo"
+        },
+        "trivia": "El hierro se hundió hasta el centro. Ahí sigue, y genera el campo magnético que nos protege."
+      },
+      "livingEarth": {
+        "a": {
+          "value": "Días más cortos",
+          "label": "Giraba más rápido"
+        },
+        "b": {
+          "value": "La Luna, más cerca",
+          "label": "Mareas más fuertes"
+        },
+        "c": {
+          "value": "Casi sin oxígeno",
+          "label": "El aire"
+        },
+        "trivia": "El oxígeno del aire lo fabricaron microbios, muchísimo tiempo después."
+      }
+    },
+    "thisUniverse": "En este universo",
+    "allUniverses": "En todos tus universos",
+    "notReached": "Todavía no llegaste.",
+    "generators": "Generadores",
+    "upgrades": "Mejoras",
+    "journal": "Entradas del diario",
+    "ofTotal": "{{got}} de {{total}}",
+    "caught": {
+      "quantum": "Burbujas atrapadas",
+      "nucleosynthesis": "Destellos atrapados",
+      "stellar": "Nubes atrapadas",
+      "galactic": "Cuásares atrapados",
+      "solar": "Cometas atrapados",
+      "planet": "Meteoritos atrapados",
+      "livingEarth": "Tormentas atrapadas"
+    },
+    "finalGoal": "Para la primera célula: {{target}} de {{resource}} ({{current}}/{{target}})",
+    "yourUniverses": "Tus universos",
+    "firstUniverse": "Este es tu primer universo.",
+    "universeNumber": "Universo {{number}}",
+    "noArchetype": "Sin arquetipo",
+    "ongoing": "En curso",
+    "reached": "Llegó a: {{era}}",
+    "seeAll": "Ver todos ▸",
+    "unrecorded": "De los primeros {{n}} no quedó registro.",
+    "singularitiesA11y": "{{amount}} Singularidades",
+    "devOpen": "Mi universo (partida de muestra)"
+  },
   "mechanic": {
     "merge": {
       "now": "Era galáctica ×{{value}}",
