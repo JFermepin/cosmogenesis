@@ -137,7 +137,7 @@ describe('bigCrunch', () => {
   it('keeps the milestones (the journal survives)', () => {
     const before = advanced();
     expect(before.milestones.length).toBeGreaterThan(0);
-    expect(bigCrunch(before).milestones).toEqual(before.milestones);
+    expect(bigCrunch(before).milestones).toEqual([...before.milestones, 'cyclicUniverse']);
   });
 
   it('adds the gain to the singularities and counts the crunch', () => {
@@ -186,7 +186,7 @@ describe('bigCrunch', () => {
   it('emits no progress events across the crunch, and re-emits an era unlocked again', () => {
     const before = advanced();
     const next = bigCrunch(before);
-    expect(progressEvents(before, next)).toEqual({ eras: [], milestones: [] });
+    expect(progressEvents(before, next)).toEqual({ eras: [], milestones: ['cyclicUniverse'] });
 
     const era = ERA_IDS[1];
     const lit = igniteBigBang(next);
