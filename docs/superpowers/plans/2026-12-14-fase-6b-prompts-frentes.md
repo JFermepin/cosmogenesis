@@ -336,6 +336,45 @@ paralelo, cada uno en su worktree. Al terminar, dame el prompt del chat de ejecu
 
 ---
 
+## Chat 6b — Frentes 4 y 6: ejecución (Sonnet)
+
+```
+Cosmogenesis, Fase 6b, frentes 4 (diario progresivo) y 6 (final animado): ejecución. Sesión en Sonnet
+(`/model sonnet`). Rama `fase-6b-6`, ya creada desde `main`. No hagas push ni merge a `main` sin mi OK.
+Leé `CLAUDE.md` y los tres planes, que están aprobados; no rediseñes ni cambies números:
+1. `docs/superpowers/plans/2026-12-22-frentes-4-y-6-textos-comunes.md` (primero, en `fase-6b-6`)
+2. `docs/superpowers/plans/2026-12-22-frente-4-diario.md`
+3. `docs/superpowers/plans/2026-12-22-frente-6-final.md`
+
+Ejecutalos con `superpowers:subagent-driven-development`:
+- Los textos comunes van solos y commiteados antes que nada: las claves i18n son tipadas y los dos frentes las usan.
+- Después, un worktree por frente desde `fase-6b-6` (ramas `fase-6b-6-diario` y `fase-6b-6-final`), con
+  `node_modules` enlazado por junction. Los dos frentes en paralelo; dentro de cada uno, las tareas en orden.
+- Un implementador `sonnet` por frente, reanudado con SendMessage para las tareas siguientes y los arreglos.
+- Los modelos de revisión están en el título de cada tarea. En las de calidad pediles que busquen errores del plan
+  y no solo desvíos.
+- El shader del final ya está portado y probado en CanvasKit: se copia, no se reescribe (Task 4 del frente 6).
+- Al cerrar cada frente, juntalo en `fase-6b-6`. Con los dos adentro: `npx jest --no-cache`, `npx tsc --noEmit`,
+  `npm run balance` (tiene que dar lo mismo que antes) y `superpowers:requesting-code-review` con `opus`.
+- Si algo no coincide con lo que espera el plan, pará y avisame. Bugs: `superpowers:systematic-debugging` con `opus`.
+
+Para los prompts de los subagentes:
+- Pasales el plan por ruta y rango de líneas, no pegado. Reporte corto: qué hicieron, tests, typecheck, hash, dudas.
+- `git add` con rutas explícitas, nunca `-A` ni `.`. `.claude/settings.json` está modificado de antes: no lo commitees.
+- `npx jest` completo antes de cada commit. Prettier solo sobre los archivos tocados, nunca sobre los JSON de i18n.
+- Hay archivos con CRLF: editar con Edit, no con reemplazos que busquen `\n`.
+- RNTL es asíncrono en este repo (`await render(...)`). Los módulos puros no importan de archivos que traen Skia.
+- Verificá lo que reportan con `git status` y `git log`.
+- Al limpiar un worktree: `cmd //c rmdir <wt>\node_modules` ANTES de `git worktree remove --force`. Nunca `rm -rf`
+  sobre el junction.
+
+⚠️ Avisame cuando tenga que probar en el celular: cada plan termina con su lista. Para ver el final sin llegar hasta él,
+Ajustes > Ver animaciones > "El final" (en Expo Go). Al terminar, dame el prompt del chat de diseño de "Mi universo"
+(Opus). Hablame en español.
+```
+
+---
+
 ## Sonidos (último frente, después del pulido final)
 
 Frente propio. Incluye la banda sonora de "Mi universo" y la parte sonora de las mecánicas con más presencia: esos

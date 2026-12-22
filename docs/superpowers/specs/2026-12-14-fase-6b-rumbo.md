@@ -83,7 +83,8 @@ Fuentes: Wikipedia "Incremental game"; Subpixel, "10 rules for incremental games
 ### Frente 6 — Final
 
 - **Actualizado el 22/12/2026:** sigue desde la Tierra azul (enfriarse y los océanos ya son la transición a Tierra viva):
-  célula, orilla y ciudades, alejamiento hasta la galaxia y vuelta. Ver `2026-12-22-frente-6-final-design.md`.
+  célula, orilla y ciudades, alejamiento hasta la galaxia y vuelta. Pasa **una sola vez** y cierra con una pantalla de
+  agradecimiento; se vuelve a ver desde Ajustes. Ver `2026-12-22-frente-6-final-design.md`.
 - El juego termina en la **primera vida**: el planeta rocoso se enfría, aparecen los océanos (Tierra azul), acercamiento a la primera célula, el reloj cósmico corre hasta hoy (13.800 millones de años).
 - **El juego sigue** después del final (crunches, diario, arquetipos pendientes); el final se puede volver a ver en Ajustes > Ver animaciones.
 
