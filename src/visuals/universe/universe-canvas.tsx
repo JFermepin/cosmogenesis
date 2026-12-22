@@ -47,6 +47,7 @@ export const UniverseCanvas = memo(function UniverseCanvas({
   pos,
   area,
   still,
+  active,
 }: {
   /** Una escena por página. */
   scenes: readonly UniverseSceneId[];
@@ -55,6 +56,8 @@ export const UniverseCanvas = memo(function UniverseCanvas({
   area: SharedValue<SceneView['area']>;
   /** Movimiento reducido. */
   still: boolean;
+  /** false con otra pantalla encima: deja de dibujar. */
+  active: boolean;
 }) {
   const [empty] = useState<SkPicture>(() => {
     const recorder = Skia.PictureRecorder();
@@ -119,12 +122,12 @@ export const UniverseCanvas = memo(function UniverseCanvas({
   useEffect(() => {
     const update = () => {
       const state = AppState.currentState;
-      frame.setActive(state !== 'background' && state !== 'inactive');
+      frame.setActive(active && state !== 'background' && state !== 'inactive');
     };
     update();
     const subscription = AppState.addEventListener('change', update);
     return () => subscription.remove();
-  }, [frame]);
+  }, [frame, active]);
 
   // Va después de useFrameCallback: al salir primero se frena el bucle y después se libera.
   useEffect(() => {

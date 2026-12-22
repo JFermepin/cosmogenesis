@@ -22,7 +22,11 @@ jest.mock('@/visuals/universe/universe-canvas', () => ({
     return null;
   },
 }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+let mockPathname = '/my-universe';
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn() },
+  usePathname: () => mockPathname,
+}));
 jest.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: unknown }) => children,
   usePanGesture: (config: Record<string, unknown>) => {
@@ -41,6 +45,7 @@ jest.setTimeout(30_000);
 
 beforeAll(() => setLanguage('es'));
 beforeEach(() => {
+  mockPathname = '/my-universe';
   mockCanvas.renders = 0;
   mockCanvas.props = null;
   jest.mocked(useReducedMotion).mockReturnValue(false);
@@ -233,6 +238,14 @@ describe('MyUniverseScreen', () => {
     await fireEvent.press(back);
     await fireEvent.press(back);
     expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('pauses the canvas while the full list covers it', async () => {
+    const view = await render(<MyUniverseScreen />);
+    expect(mockCanvas.props!.active).toBe(true);
+    mockPathname = '/my-universe/all';
+    await view.rerender(<MyUniverseScreen />);
+    expect(mockCanvas.props!.active).toBe(false);
   });
 
   it('goes back', async () => {

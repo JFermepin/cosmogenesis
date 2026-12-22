@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -83,6 +83,8 @@ export function MyUniverseScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const still = useReducedMotion();
+  // Con la lista completa encima, el canvas no tiene nada que dibujar.
+  const covered = usePathname() !== '/my-universe';
   const pages = useUniverseData(pagesKey, timelinePages);
   const count = pages.length;
   const scenes = useMemo<UniverseSceneId[]>(
@@ -209,7 +211,7 @@ export function MyUniverseScreen() {
   return (
     <GestureDetector gesture={pan}>
       <View collapsable={false} style={styles.root}>
-        <UniverseCanvas scenes={scenes} pos={pos} area={area} still={still} />
+        <UniverseCanvas scenes={scenes} pos={pos} area={area} still={still} active={!covered} />
         <View style={[styles.head, { paddingTop: insets.top + spacing.sm }]}>
           <Pressable
             accessibilityRole="button"

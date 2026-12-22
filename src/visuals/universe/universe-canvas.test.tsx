@@ -112,6 +112,7 @@ async function open(still = false) {
       pos={pos}
       area={area}
       still={still}
+      active
     />,
   );
   mockCanvas.onSize!.set({ width: 360, height: 640 });
@@ -168,6 +169,26 @@ describe('UniverseCanvas', () => {
     expect(mockFrame.active).toBe(false);
     Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
     changeAppState('active');
+    expect(mockFrame.active).toBe(true);
+  });
+
+  it('stops while another screen covers it', async () => {
+    const { view, pos, area } = await open();
+    const canvas = (active: boolean) => (
+      <UniverseCanvas
+        scenes={['bigBang', 'quantum', 'stellar']}
+        pos={pos}
+        area={area}
+        still={false}
+        active={active}
+      />
+    );
+    await view.rerender(canvas(false));
+    expect(mockFrame.active).toBe(false);
+    // Volver del segundo plano no lo despierta si sigue tapado.
+    changeAppState('active');
+    expect(mockFrame.active).toBe(false);
+    await view.rerender(canvas(true));
     expect(mockFrame.active).toBe(true);
   });
 
