@@ -2,7 +2,7 @@
 
 Los frentes 1, 2, 5 y 7 ya están en `main` (el autor pidió fusionar `fase-6b` el 19/12/2026, tras probar el frente 7; sin push). Los frentes que quedan (3, 4, 6, sonidos, "Mi universo", pulido final) se trabajan en una rama nueva desde `main`, p. ej. `fase-6b-2`. Donde más abajo dice `fase-6b`, leer esa rama.
 
-Orden (actualizado el 2026-12-17, tras probar la parte 1 del frente 5): **1 → 2 → 5 parte 1 → estilo visual → 5 parte 2 → 7 (interfaz) → 3 (hecho, 20/12/2026, con un objetivo pendiente) → 8 (contenido de la Tierra viva y reafinado) → (4 ∥ 6) → sonidos → "Mi universo" (rediseño de la línea de tiempo, con maquetas; su diseño puede adelantarse) → pulido final (incluye las mecánicas con más presencia)**. Los frentes 1, 2, 5 y 7 están en `main`; el 3 está hecho en `fase-6b-2` (sin fusionar ni push). El diseño de un frente puede adelantarse mientras se ejecuta el anterior (solo escribe docs); el plan necesita el código del frente anterior ya integrado en `fase-6b`.
+Orden (actualizado el 2026-12-22 por pedido del autor: los sonidos van al final porque se adaptan al diseño terminado): **1 → 2 → 5 → 7 → 3 → 8 (todos hechos y en `main`) → (4 ∥ 6) → "Mi universo" (rediseño de la línea de tiempo, con maquetas) → pulido final (incluye las mecánicas con más presencia) → sonidos → cierre de la fase**. El diseño de un frente puede adelantarse mientras se ejecuta el anterior (solo escribe docs); el plan necesita el código del frente anterior ya integrado en `main`.
 
 Cada chat de diseño (Opus) termina con el spec y el plan aprobados, más el prompt del chat de ejecución (Sonnet). Cada chat de ejecución termina con el prompt del chat siguiente.
 
@@ -313,8 +313,12 @@ arquitectura de CLAUDE.md (engine puro, Decimal, i18n es/en). Al terminar, dame 
 ## Chat 6 — Frentes 4 y 6: diario y final (Opus)
 
 ```
-Cosmogenesis, Fase 6b, frentes 4 (diario progresivo) y 6 (final animado). Rama `fase-6b`, con los frentes
-1, 2, 5, 3 y 8 integrados. Leé `CLAUDE.md` y el documento de rumbo (`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`).
+Cosmogenesis, Fase 6b, frentes 4 (diario progresivo) y 6 (final animado). Creá la rama `fase-6b-6` desde `main`
+(tiene los frentes 1, 2, 3, 5, 7 y 8; no hagas push ni merge sin mi OK). Leé `CLAUDE.md` y el documento de rumbo
+(`docs/superpowers/specs/2026-12-14-fase-6b-rumbo.md`). Los valores vigentes del balance están en la última adenda
+de `docs/superpowers/specs/2026-12-19-frente-3-ritmo-design.md`.
+
+Tené en cuenta: desde el 22/12 cada era empieza sin fenómenos, y aparecen al comprar la mejora de esa era.
 
 Decidido:
 - Diario: ~3–4 entradas por era (~25) más arquetipos; 2–3 rápidas y después espaciadas, ligadas a hitos
@@ -332,9 +336,10 @@ paralelo, cada uno en su worktree. Al terminar, dame el prompt del chat de ejecu
 
 ---
 
-## Sonidos (después de los frentes 4 y 6)
+## Sonidos (último frente, después del pulido final)
 
-Frente propio. El autor quiere evaluar una herramienta hecha para sonidos (Epidemic Sound, Suno u otra, por MCP).
+Frente propio. Incluye la banda sonora de "Mi universo" y la parte sonora de las mecánicas con más presencia: esos
+frentes dejan solo lo visual. El autor quiere evaluar una herramienta hecha para sonidos (Epidemic Sound, Suno u otra, por MCP).
 Antes de usar cualquiera, confirmar que su licencia permita incluir los audios dentro de una app publicada.
 Hasta entonces las eras nuevas usan sonidos prestados (`SOUND_ERA` en `src/audio/sound-policy.ts`).
 
@@ -379,5 +384,5 @@ Se atienden al final de la fase, todos juntos, con el OK del autor:
 - **Hecho:** Constantes y Diario abren a media altura (como Generar y Mejoras), no a la alta. `SECTION_MIN_HEIGHT` era una decisión de la Fase 6 sin motivo registrado.
 - **Hecho:** el renglón de Singularidades aparece cuando la tarjeta del Big Crunch salió entera de la vista (se mide con `onLayout`), no al empezar a desplazar.
 - **Hecho:** al cambiar de sección o de era con el recuadro plegado, la cabecera se despliega animada (220 ms) en vez de saltar.
-- **Pendiente, rediseño de la línea de tiempo → "Mi universo" (con maquetas antes de implementar):** sección aparte, no un velo sobre el juego (hoy tapa el botón de atrás y se ve apagada). Centrada, no arriba. Fondo propio de espacio con estrellas, más vida, más detalle y más cosas de cada era. Idea del autor: banda sonora propia. Pasos: brainstorming con maquetas HTML (estilo de `2026-12-17-estilo-galactica.html`) → spec → plan. Afecta `timeline-overlay.tsx`, la ruta/capa en `main/index.tsx` y `ui-store.timelineOpen`; el audio depende del frente de sonidos.
+- **Pendiente, rediseño de la línea de tiempo → "Mi universo" (con maquetas antes de implementar):** sección aparte, no un velo sobre el juego (hoy tapa el botón de atrás y se ve apagada). Centrada, no arriba. Fondo propio de espacio con estrellas, más vida, más detalle y más cosas de cada era. Idea del autor: banda sonora propia. Pasos: brainstorming con maquetas HTML (estilo de `2026-12-17-estilo-galactica.html`) → spec → plan. Afecta `timeline-overlay.tsx`, la ruta/capa en `main/index.tsx` y `ui-store.timelineOpen`; el audio va después, en el frente de sonidos.
 - **Pendiente, mecánicas con más presencia (Pulido final / balance de mecánicas):** la ráfaga de producción no indica cada cuánto está disponible el impulso; el ×2 de la era estelar tras tocar un fenómeno es solo un cartelito. Pedido: más ímpetu y vida (indicador de disponibilidad/recarga, feedback visual y sonoro). Extender a las demás mejoras y mecánicas. Las ideas de diseño están bien; es de presentación.
