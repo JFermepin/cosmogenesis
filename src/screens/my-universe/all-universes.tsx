@@ -6,6 +6,7 @@ import type { GameState, UniverseRecord } from '@/engine';
 import { colors, spacing, type } from '@/theme';
 import { durationParts } from '@/utils/format-duration';
 import { universeList, type UniverseList } from './model';
+import { SampleSource } from './sample-source';
 import { useUniverseData } from './source';
 import { UniverseRow } from './universe-row';
 import { MAX_FIXED_SCALE } from './switch';
@@ -31,8 +32,16 @@ function listKey(game: GameState): string {
 const keyOf = (row: Row) => ('item' in row ? String(row.item.number) : 'current');
 const renderRow = ({ item }: { item: Row }) => <UniverseRow {...item} />;
 
-/** Todos los universos: el que está en curso y los cerrados, del más nuevo al más viejo. */
 export function AllUniversesScreen() {
+  return (
+    <SampleSource>
+      <AllUniverses />
+    </SampleSource>
+  );
+}
+
+/** Todos los universos: el que está en curso y los cerrados, del más nuevo al más viejo. */
+function AllUniverses() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { current, closed, unrecorded } = useUniverseData(listKey, universeList);

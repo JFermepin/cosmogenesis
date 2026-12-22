@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useContext } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,7 @@ import { colors, spacing, type } from '@/theme';
 import { formatNumber } from '@/utils/format-number';
 import { Box } from './facts-panel';
 import { eraHistory, universeList, type UniverseGoal } from './model';
-import { useUniverseData } from './source';
+import { UniverseSource, useUniverseData } from './source';
 import { UniverseRow } from './universe-row';
 import { useTapGuard } from './use-tap-guard';
 
@@ -126,7 +126,11 @@ function EraStory({ era }: { era: EraId }) {
 function Universes() {
   const { t } = useTranslation();
   const { current, closed, unrecorded } = useUniverseData(universesKey, universeList);
-  const seeAll = useTapGuard(() => router.push('/my-universe/all'));
+  // La lista de la muestra tiene que seguir siendo de la muestra.
+  const sample = useContext(UniverseSource) !== null;
+  const seeAll = useTapGuard(() =>
+    router.push(sample ? '/my-universe/all?sample=1' : '/my-universe/all'),
+  );
   const first = current.number === 1;
   return (
     <Box title={t('myUniverse.yourUniverses')}>

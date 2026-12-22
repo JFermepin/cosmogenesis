@@ -26,6 +26,7 @@ let mockPathname = '/my-universe';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
   usePathname: () => mockPathname,
+  useLocalSearchParams: () => ({}),
 }));
 jest.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: unknown }) => children,

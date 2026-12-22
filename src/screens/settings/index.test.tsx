@@ -145,6 +145,39 @@ describe('Settings layout', () => {
   });
 });
 
+describe('Settings, Mi universo with a sample game', () => {
+  const open = async (fold: string) => {
+    await render(<SettingsScreen />);
+    await openFold(fold);
+    await fireEvent.press(screen.getByText(es.myUniverse.devOpen));
+    expect(router.push).toHaveBeenLastCalledWith('/my-universe?sample=1');
+  };
+
+  it('is among the tools in development', async () => {
+    await open(es.settings.devPreviews);
+  });
+
+  it('is in Measurement in the perf build', async () => {
+    setDev(false);
+    mockPerfEnabled = true;
+    await open(es.settings.sectionMeasure);
+  });
+
+  it('appears once when both are on', async () => {
+    mockPerfEnabled = true;
+    await render(<SettingsScreen />);
+    await openFold(es.settings.sectionMeasure);
+    await openFold(es.settings.devPreviews);
+    expect(screen.getAllByText(es.myUniverse.devOpen)).toHaveLength(1);
+  });
+
+  it('is not in a store build', async () => {
+    setDev(false);
+    await render(<SettingsScreen />);
+    expect(screen.queryByText(es.myUniverse.devOpen)).toBeNull();
+  });
+});
+
 describe('Settings small buttons', () => {
   it('keep a touch area of at least 48 dp without overlapping the next row', async () => {
     await render(<SettingsScreen />);

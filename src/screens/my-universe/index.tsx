@@ -40,6 +40,7 @@ import {
 import { UniverseCanvas } from '@/visuals/universe/universe-canvas';
 import { FactsPanel } from './facts-panel';
 import { HistoryPanel } from './history-panel';
+import { SampleSource } from './sample-source';
 import { useUniverseData } from './source';
 import { MAX_FIXED_SCALE, SWITCH_MS, UniverseSwitch, type UniverseTab } from './switch';
 import { useTapGuard } from './use-tap-guard';
@@ -74,11 +75,19 @@ function pageTexts(t: TFunction, page: TimelinePage): { name: string; time: stri
   };
 }
 
+export function MyUniverseScreen() {
+  return (
+    <SampleSource>
+      <MyUniverse />
+    </SampleSource>
+  );
+}
+
 /**
  * "Mi universo": una página por el Big Bang y por cada era, con su escena detrás. `pos` es la página con
  * decimales y manda en el hilo de UI; `page` es la que muestra el texto.
  */
-export function MyUniverseScreen() {
+function MyUniverse() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();

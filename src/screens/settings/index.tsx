@@ -80,8 +80,20 @@ function MeasureFold() {
             router.back();
           }}
         />
+        <SampleUniverseButton />
       </View>
     </SettingsFold>
+  );
+}
+
+/** "Mi universo" con una partida de muestra avanzada, sin tocar la real. */
+function SampleUniverseButton() {
+  const { t } = useTranslation();
+  return (
+    <ToolButton
+      label={t('myUniverse.devOpen')}
+      onPress={() => router.push('/my-universe?sample=1')}
+    />
   );
 }
 
@@ -180,6 +192,12 @@ function PreviewsFold() {
   };
   return (
     <SettingsFold title={t('settings.devPreviews')} tag="dev">
+      {/* En el build `perf` ya está en Medición. */}
+      {!PERF_ENABLED && (
+        <View style={styles.buttons}>
+          <SampleUniverseButton />
+        </View>
+      )}
       <Text style={[type.muted, styles.group]}>{t('settings.groupTransitions')}</Text>
       <View style={styles.buttons}>
         {DEV_PREVIEWS.map(({ kind }) => (
