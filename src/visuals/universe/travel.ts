@@ -27,8 +27,10 @@ export function settlePage(start: number, pos: number, velocity: number, count: 
   let page = Math.round(pos);
   if (velocity >= FLING) page = Math.floor(pos) + 1;
   else if (velocity <= -FLING) page = Math.ceil(pos) - 1;
-  const low = Math.max(0, Math.ceil(start - 1));
-  const high = Math.min(count - 1, Math.floor(start + 1));
+  // Agarrada en pleno rebote, `start` está fuera de las páginas: se cuenta desde el extremo.
+  const from = Math.min(count - 1, Math.max(0, start));
+  const low = Math.max(0, Math.ceil(from - 1));
+  const high = Math.min(count - 1, Math.floor(from + 1));
   return Math.min(high, Math.max(low, page)) + 0;
 }
 

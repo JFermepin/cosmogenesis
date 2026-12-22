@@ -100,3 +100,10 @@ describe('dragTo from a position already past an end', () => {
     expect(dragTo(start, 0, 360, 8)).toBeCloseTo(start);
   });
 });
+
+describe('settlePage from a position past an end', () => {
+  it('still reaches the neighbouring page', () => {
+    expect(settlePage(-0.3, 0.8, 0, 8)).toBe(1);
+    expect(settlePage(7.3, 6.2, 0, 8)).toBe(6);
+  });
+});
