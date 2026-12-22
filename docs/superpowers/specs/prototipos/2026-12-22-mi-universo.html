@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Mi universo: maqueta aprobada</title>
+<style>
+@font-face{font-family:J;src:url(../../../../node_modules/@expo-google-fonts/jersey-10/400Regular/Jersey10_400Regular.ttf)}
+*{box-sizing:border-box}
+body{margin:0;background:#120d1c;color:#efe8fa;font:16px/1.45 system-ui,sans-serif;padding:24px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:25px;margin:0 0 6px}p{margin:6px 0}.sub{color:#bfb2d3;max-width:80ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:14px 0}
+.bar b{font-weight:600;margin-right:4px}
+.bar button{min-height:42px;padding:6px 14px;border-radius:8px;border:2px solid #57407a;background:#241637;color:#fff;font:inherit;font-size:15px;cursor:pointer}
+.bar button.on{background:#ff4f9a;border-color:#ff4f9a;color:#1a0410}
+button:focus-visible,.opt:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:22px;justify-items:center;margin-top:18px}
+.opt{width:348px}
+.opt h2{font-size:19px;margin:12px 0 2px}.opt p{font-size:15px;color:#cfc4e0}
+.pick{margin-top:8px;min-height:44px;width:100%;border-radius:8px;border:2px solid #57407a;background:transparent;color:#fff;font:inherit;cursor:pointer}
+.opt.selected .pick{background:#ffd23f;border-color:#ffd23f;color:#1a1204}
+.phone{position:relative;width:348px;height:732px;border-radius:30px;border:4px solid #392a50;overflow:hidden;background:#07050f;font-family:J,monospace;touch-action:pan-y;user-select:none;cursor:grab}
+.phone canvas{position:absolute;inset:0;width:340px;height:724px;image-rendering:pixelated}
+.ui{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:none}
+.ui button{pointer-events:auto}
+.head{display:flex;align-items:center;padding:20px 12px 0;height:66px}
+.head .back{background:none;border:0;color:#d8c6ef;font:21px J;min-width:80px;min-height:48px;text-align:left;cursor:pointer}
+.head .t{flex:1;text-align:center;font-size:24px;text-shadow:2px 2px #07020f;margin-right:80px}
+.stage{position:relative;height:262px;flex:none}.slots{display:flex;gap:4px;margin-top:6px}.slots i{flex:1;height:12px;background:#2a1248;border-radius:2px}.slots i.k{background:#3fe0d0}
+.unk{position:absolute;left:0;right:0;top:92px;text-align:center;font-size:76px;color:#b79ad6;text-shadow:3px 3px #07020f}
+.tag{position:absolute;font-size:16px;line-height:1.05;text-shadow:1px 1px 0 #07020f,-1px -1px 0 #07020f,1px -1px 0 #07020f,-1px 1px 0 #07020f;max-width:112px}
+.tag b{display:block;color:#3fe0d0;font-weight:400;font-size:21px}
+.name{text-align:center;padding:0 14px}
+.name .d{font-size:17px;color:#d9c8ee;text-shadow:1px 1px #07020f}
+.name .n{font-size:27px;line-height:1.05;text-shadow:2px 2px #07020f}
+.body{padding:8px 12px 0;font-size:17px;line-height:1.12;flex:1}
+.lead{text-align:center;color:#eee4fa;text-shadow:1px 1px #07020f;margin:0 0 8px;font-size:17px}
+.box{background:#1c0b33e6;border:2px solid #7a3ea0;border-radius:7px;padding:8px 11px;margin-bottom:8px;box-shadow:0 4px #07020f}
+.box h4{font:400 18px J;margin:0 0 4px;color:#fff}
+.line{display:flex;justify-content:space-between;gap:10px;color:#cdb8e6}.line b{font-weight:400;color:#3fe0d0;white-space:nowrap}.line b.y{color:#ffd23f}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.tiles .box{margin:0}.tiles .v{color:#ffd23f;font-size:20px;line-height:1}.tiles .k{color:#cdb8e6;font-size:16px}
+.tag.f b{color:#ffd23f}.scroll{pointer-events:auto;overflow-y:auto;scrollbar-width:none;min-height:0;padding-bottom:26px;-webkit-mask:linear-gradient(#000 calc(100% - 30px),transparent);mask:linear-gradient(#000 calc(100% - 30px),transparent)}.body>*{flex:none}.tabs{display:flex;gap:8px;margin-bottom:8px}.tabs button,.more{pointer-events:auto;flex:1;min-height:48px;border:2px solid #7a3ea0;border-radius:7px;background:#1c0b33e6;color:#cdb8e6;font:19px J;cursor:pointer}.tabs button.on{background:#ff4f9a;border-color:#ff4f9a;color:#1a0410}.more{width:100%;color:#ffd23f;margin-top:2px}.pop{position:absolute;left:12px;right:12px;bottom:66px;background:#1c0b33;border:2px solid #ffd23f;border-radius:7px;padding:12px;font-size:19px;line-height:1.15;pointer-events:auto;cursor:pointer;box-shadow:0 4px #07020f}.pop h4{font:400 21px J;margin:0 0 6px;color:#ffd23f}.uni{display:grid;grid-template-columns:22px 1fr auto;gap:0 8px;color:#cdb8e6;padding:3px 0;border-top:1px solid #3c2160}.uni:first-of-type{border:0}.uni b{font-weight:400;color:#3fe0d0}.uni span{color:#fff}.uni i{font-style:normal}.uni i:last-child{text-align:right}.ic{width:22px;height:22px;flex:none}.sel{display:flex;pointer-events:auto;flex:none}.sel button{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;background:none;font:20px J;color:#d9c8ee;cursor:pointer;position:relative;padding:0 6px}.sel button.on{color:#fff}
+.sA{position:relative;background:#07020f;border-radius:26px;padding:4px;margin:0 8px 8px;box-shadow:inset 0 3px 0 #000,0 0 0 2px #57307a}.sA:before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:22px;background:#ff4f9a;box-shadow:inset 0 -3px 0 #9c1f5a}.sA.r:before{transform:translateX(100%)}.sA.go:before{animation:toL .22s ease-out}.sA.go.r:before{animation:toR .22s ease-out}@keyframes toR{from{transform:none}}@keyframes toL{from{transform:translateX(100%)}}.sA button.on{text-shadow:1px 1px #9c1f5a}
+.sB{gap:4px;padding:0 10px;position:relative;z-index:1;align-items:flex-end}.sB button{border:2px solid #57307a;border-bottom:0;border-radius:10px 10px 0 0;background:#12071f;min-height:48px;top:2px}.sB button:not(.on){color:#b79ad6;height:44px}.sB button.on{background:#1c0b33;border-color:#ff4f9a;min-height:54px;color:#ffd23f}.panel{flex:none;background:#1c0b33;border:2px solid #ff4f9a;border-radius:9px;padding:6px 12px 10px;box-shadow:0 4px #07020f}.panel .box,.panel .tiles .box{background:none;border:0;box-shadow:none;border-radius:0;padding:7px 0;margin:0}.panel .tiles{margin:0}.panel .box+.box:not(.tiles .box),.panel .tiles+.box{border-top:1px solid #4a2a6e}
+.sC{gap:10px;margin:0 0 14px}.sC button{border-radius:6px;background:#6b3a94;box-shadow:0 5px 0 #2a0d45;color:#fff;text-shadow:1px 1px #2a0d45}.sC button.on{background:#9c1f5a;box-shadow:inset 0 4px 0 #5e1035;transform:translateY(5px);text-shadow:none}.sC button:active{transform:translateY(5px);box-shadow:none}
+.slide{animation:inR .2s ease-out}.slide.l{animation-name:inL}@keyframes inR{from{transform:translateX(26px);opacity:0}}@keyframes inL{from{transform:translateX(-26px);opacity:0}}@media(prefers-reduced-motion:reduce){.slide,.sA.go:before,.sA.go.r:before{animation:none}}
+.muted{color:#cdb8e6}.prog{height:6px;border-radius:3px;background:#2a1248;margin-top:7px;overflow:hidden}.prog i{display:block;height:100%;background:#ff4f9a}
+.dots{display:flex;justify-content:center;padding-bottom:3px}
+.dots button{width:36px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.dots i{width:10px;height:10px;border-radius:50%;background:#b79ad6;box-shadow:0 0 0 2px #07020f}
+.dots .f i{background:#57307a}.dots .c i{background:#ff4f9a}.dots .s i{width:17px;height:17px;box-shadow:0 0 0 2px #07020f,0 0 0 4px #fff}
+.note{margin-top:22px;color:#bfb2d3;font-size:15px;max-width:85ch}
+pre{color:#ff9a9a}
+</style></head><body><div class="wrap">
+<h1>Mi universo: maqueta aprobada (22/12/2026)</h1>
+<p class="sub">Deslizá o tocá los puntitos para viajar. El comportamiento completo está en el documento de diseño.</p>
+<div class="bar" id="states"><b>Momento de la partida</b>
+<button data-s="0">Primer universo, por la mitad</button><button data-s="1">Recién después de un Big Crunch</button><button data-s="2" class="on">Universo avanzado</button></div>
+<div class="row">
+<section class="opt" data-choice="A-interruptor"><div class="phone" data-o="A"></div><h2>A · Interruptor</h2><p>Un solo control con dos posiciones. La parte rosa se desliza de un lado al otro. Las tarjetas quedan como estaban.</p></section>
+</div>
+<p class="note">Es una maqueta: las cantidades son de muestra y los datos científicos se revisan antes de usarlos.</p>
+<div id="err"></div></div>
+<script>
+const FS=`precision highp float;
+uniform float t,sc,g,off,fade,par;uniform vec3 P[6];uniform vec3 T;
+const vec2 R=vec2(114.,242.);float tint=0.;
+float bayer2(vec2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float n3(vec3 q){return (noise(q.xy+3.)+noise(q.yz+17.)+noise(q.zx+41.))/3.;}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+vec3 spin(vec3 q,float a){float c=cos(a),s=sin(a);return vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s);}
+float sq(float x){return x*x;}
+float has(float i,float n){return smoothstep(i,i+1.,g*n+.001);}
+// Cielo: tres profundidades que se corren distinto al viajar
+float sky(vec2 c){float v=0.;for(int i=0;i<3;i++){float f=float(i);vec2 q=floor(c+vec2(par*(6.+f*13.)+t*(.12+f*.16),f*71.));float s=h(q);
+  if(s>.9925-f*.0012+f*f*.0014)v=max(v,(.30+.24*f)*(.7+.3*sin(t*(.7+fract(s*977.)*1.6)+s*900.)));}
+  vec2 q=c+vec2(par*9.,0.);float n=noise(q*.022+t*.006)*noise(q*.05+7.);return v+max(0.,.34*n*n-.03);}
+float ball(vec2 d,float r,vec2 L){float l=length(d);if(l>r)return -1.;vec3 N=vec3(d/r,sqrt(1.-l*l/(r*r)));return .16+.8*max(0.,dot(N,normalize(vec3(L,.7))));}
+float bang(vec2 p){float r=length(p);vec2 n=p/max(r,.01);float ray=noise(n*7.+t*.08)*noise(n*17.-t*.05);
+  float v=1.5*exp(-r*r/34.)+.55*exp(-r/9.)+1.7*ray*ray*exp(-r/24.);
+  for(int i=0;i<3;i++){float k=fract(t*.13+float(i)/3.);float x=(r-k*50.-2.*noise(n*4.+float(i)*9.))/(1.+k*3.);v+=.55*(1.-k)*exp(-x*x);}return v;}
+float quant(vec2 p){float r=length(p);float a=t*.12;vec2 q=rot(a+r*.018)*p;float w=noise(q*.07+t*.12)+.6*noise(q*.17-t*.17);
+  float m=smoothstep(50.,20.,r+13.*noise(p*.06+t*.1));float v=m*(.10+.42*w*w);
+  for(int i=0;i<12;i++){float f=float(i);if(has(f,12.)<=0.)continue;float k=t*(.16+.05*h(vec2(f,3.)))+h(vec2(f,8.))*9.;float n=floor(k),u=fract(k);
+    vec2 c=(vec2(h(vec2(n,f)),h(vec2(f,n+4.)))-.5)*62.;float rr=1.5+8.*sqrt(u);float x=(length(p-c)-rr)/.8;v+=has(f,12.)*(1.-u)*.75*exp(-x*x)*smoothstep(0.,.1,u);
+    vec2 o=vec2(cos(k*7.),sin(k*7.))*(1.+7.*sin(u*3.14));float A=exp(-dot(p-c-o,p-c-o)/2.6),B=exp(-dot(p-c+o,p-c+o)/2.6);v+=has(f,12.)*1.1*(A+B);tint=max(tint,has(f,12.)*2.*B);}
+  return v;}
+float nucleo(vec2 p){float r=length(p);float m=smoothstep(54.,18.,r+14.*noise(p*.05-t*.06));float c=noise(vec2(p.x*.07,p.y*.05+t*.16)+noise(p*.05)*1.6);float v=m*(.10+.46*c*c+.10*noise(p*.2+t*.2));
+  for(int i=0;i<9;i++){float f=float(i);float H=has(f,9.);if(H<=0.)continue;float a=f*2.399+t*(.05+.02*h(vec2(f,1.)));float R0=f<.5?0.:13.+f*3.;vec2 c0=vec2(cos(a),sin(a)*.85)*R0;
+    vec2 d=p-c0;v=mix(v,v*.4,H*exp(-dot(d,d)/60.));float cnt=mod(f,3.)<.5?4.:(mod(f,3.)<1.5?1.:2.);float s=f<.5?4.4:3.1;
+    for(int j=0;j<4;j++){float k=float(j);if(k>=cnt)break;float b=k*6.2832/cnt+t*.5+f;vec2 o=cnt<1.5?vec2(0.):vec2(cos(b),sin(b))*s*.85;float q=ball(d-o,s,vec2(-.5,-.6));
+      if(q>0.){v=mix(v,q,H);float odd=mod(k,2.);tint=mix(tint,odd*.95,H);}}}
+  return v;}
+float stellar(vec2 p){float r=length(p);vec2 n=p/max(r,.01);float R0=8.+13.*g;float neb=noise(p*.045+t*.02)*noise(p*.09+5.);float v=(.75+.9*g)*neb*smoothstep(56.,18.,r)*.55;
+  for(int i=0;i<14;i++){float f=float(i);float H=has(f,14.);float a=f*2.4+t*.012;vec2 c=vec2(cos(a),sin(a)*1.05)*(27.+mod(f*7.3,24.));vec2 d=p-c;float s=1.+1.2*h(vec2(f,2.));v+=H*(1.1*exp(-dot(d,d)/(s*s))+.22*exp(-length(d)/4.));tint=max(tint,H*step(mod(f,4.),.5)*1.4*exp(-dot(d,d)/(s*s*1.6)));}
+  float fl=noise(n*5.+vec2(t*.13,0.))*noise(n*13.-t*.1);v+=.85*exp(-(r-R0)/6.)*(.45+1.5*fl)*step(R0,r);
+  if(r<R0){vec3 N=vec3(p/R0,sqrt(1.-sq(r/R0)));float gr=n3(spin(N,t*.07)*5.+t*.05);v=.50+.62*gr*(.55+.45*N.z)-.12*(1.-N.z);float spot=smoothstep(.62,.70,n3(spin(N,t*.07)*2.6+8.));v-=.4*spot;tint=0.;}
+  return v;}
+float gal(vec2 d,float a,float s){d=rot(a)*d;d.y/=.55;float r=length(d)/s;return exp(-r*r*5.)+.5*exp(-r*1.9);}
+float galaxy(vec2 p){float el=.56+.05*sin(t*.2);vec2 d=rot(.42)*p;vec2 q=vec2(d.x,d.y/el);float r=length(q);vec2 s=rot(-t*.07)*q;float cl=.6+1.5*noise(s*.13)*noise(s*.31+9.)+.4*noise(s*.8);
+  float ph=2.*atan(q.y,q.x+.001)-4.6*log(max(r,1.)/6.)+t*.25;float arm=pow(.5+.5*cos(ph),1.7)*smoothstep(7.,15.,r);float ext=mix(22.,58.,g);
+  float v=.95*exp(-r/34.)*cl*(.26+1.05*arm)*smoothstep(ext,ext*.62,r);float kn=smoothstep(.45,.8,arm)*smoothstep(.56,.72,noise(s*.22+31.))*smoothstep(ext,ext*.6,r)*g;tint=kn;v+=.3*kn;
+  float lane=exp(-sq((d.y-3.4-.0016*d.x*d.x)/1.8))*smoothstep(46.,15.,abs(d.x));v*=1.-.5*lane;v+=exp(-dot(d,d*vec2(1.,2.))/75.);
+  for(int i=0;i<4;i++){float f=float(i);float H=has(f,4.);float a=t*.13+f*1.9;vec2 c=rot(-.5+f*.7)*vec2(cos(a)*49.,sin(a)*(24.+f*7.));v+=H*.9*gal(p-c,t*.2+f,3.4+f*.7)*(sin(a)<0.?1.-.8*exp(-dot(c,c)/500.):1.);}return v;}
+float solar(vec2 p){vec2 d=rot(-.22)*p;float K=.38;vec2 q=vec2(d.x,d.y/K);float r=length(q),a=atan(q.y,q.x+.001);float k=floor(r/1.6);float w=a+t*9./pow(k*1.6+6.,1.2)+h(vec2(k,2.))*6.28;float du=noise(vec2(cos(w),sin(w))*(2.+r*.28)+k*7.3);
+  float gp=1.-g*(.85*exp(-sq((r-17.)/2.2))+.85*exp(-sq((r-28.)/2.8))+.85*exp(-sq((r-40.)/3.)));float v=gp*smoothstep(8.,12.,r)*smoothstep(56.,46.,r)*(.2+.55*exp(-r/26.))*(.4+1.1*du);
+  float l=length(p);float sun=1.3*exp(-pow(l/6.5,4.))+.55*exp(-l/11.);v+=sun;
+  for(int i=0;i<4;i++){float f=float(i);float H=has(f,4.);float rad=f<.5?17.:(f<1.5?28.:(f<2.5?40.:52.));float an=t*3.2/sqrt(rad)*.35+f*2.1;vec2 o=vec2(cos(an)*rad,sin(an)*rad*K);float s=(f<.5?1.8:(f<1.5?2.5:(f<2.5?5.2:3.8)))*(1.+.18*sin(an));if(sin(an)<0.&&l<7.)continue;vec2 e=d-o;float b=ball(e,s,-normalize(o));
+    if(f>2.5){vec2 z=rot(.4)*e;float x=(length(vec2(z.x,z.y/.3))-6.6)/.9;if(b<0.||z.y>0.)v+=H*.75*exp(-x*x);}
+    if(b>0.){v=mix(v,b*.95+(f>1.5?.13*sin(e.y*2.6):0.),H);tint=H*(f>.5&&f<1.5?1.:(f>1.5&&f<2.5?.35:0.));}}
+  return v;}
+float terr(vec3 P0){return n3(P0*2.2)*.62+n3(P0*6.+5.)*.38;}
+float planet(vec2 p){float R0=35.;vec2 e=p/R0;float r=length(e);vec3 L=normalize(vec3(-.55,-.6,.45));float v=0.;
+  if(r<1.){vec3 N=vec3(e,sqrt(1.-r*r));float lit=smoothstep(-.15,.9,dot(N,L));vec3 S=spin(N,t*.09);float n=terr(S);float lava=smoothstep(.50,.60,n);float cr=.08+.36*lit*(.45+n3(S*13.));v=mix(cr,.46+.46*n3(S*5.+t*.12),lava)*(.5+.5*smoothstep(0.,.35,N.z))+.24*pow(1.-N.z,3.);}
+  else v+=.5*exp(-(r-1.)*R0/4.5)*(.55+.45*dot(normalize(e),normalize(L.xy)));
+  for(int i=0;i<16;i++){float f=float(i);float H=has(f,16.);float a=t*(.22+.05*h(vec2(f,4.)))+f*.93;vec2 o=rot(-.3)*vec2(cos(a)*(45.+7.*h(vec2(f,1.))),sin(a)*(10.+3.*h(vec2(f,2.))));if(sin(a)<0.&&length(o)<R0)continue;vec2 d=p-o;float s=.9+1.4*h(vec2(f,6.));if(length(d)<s)v=mix(v,.45+.35*h(floor(d)),H);}
+  float u=fract(t/5.);vec2 ax=normalize(vec2(1.,-1.1));vec2 c=mix(vec2(46.,-52.),vec2(20.,-23.),u);vec2 d=p-c;float x=dot(d,ax),y=dot(d,vec2(-ax.y,ax.x));float tr=step(0.,x)*exp(-x/9.)*exp(-y*y/(1.+max(x,0.)*.2));float me=smoothstep(0.,.2,u)*(1.-smoothstep(.93,1.,u));v+=me*(1.2*exp(-dot(d,d)/3.)+.8*tr);tint=max(tint,me*(tr+1.5*exp(-dot(d,d)/6.)));return v;}
+float earth(vec2 p){float R0=38.;vec2 e=p/R0;float r=length(e);vec3 L=normalize(vec3(-.55,-.6,.45));float v=0.;
+  if(r<1.){vec3 N=vec3(e,sqrt(1.-r*r));float nl=dot(N,L);float lit=smoothstep(-.15,.9,nl);vec3 S=spin(N,t*.07);float n=terr(S);float lv=.485;float sea=smoothstep(lv,lv+.012,n);float deep=smoothstep(lv,lv+.14,n);
+    float w=.13+.42*lit*(1.-.45*deep)+.05*noise(p*.6+t*.6)*lit+.5*pow(max(dot(N,normalize(L+vec3(0.,0.,1.))),0.),38.);v=mix(.10+.40*lit*(.45+n3(S*13.)),w,sea);tint=(1.-sea)*(.3+.6*lit)*g;v+=.15*exp(-sq((n-lv)/.01))*lit;
+    vec3 W=S*2.6+vec3(t*.015,0.,0.)+.55*vec3(n3(S*3.1+9.),n3(S*2.7+21.),n3(S*3.3+2.));float cl=smoothstep(.56,.71,n3(W*vec3(1.,1.9,1.))*.7+n3(W*3.1)*.3)*(.3+.7*g);v=mix(v,.16+.8*lit,cl*.9);tint*=1.-cl;
+    float fl=step(.93,h(vec2(floor(t*7.),3.)));vec2 z=p-vec2(17.,9.);v+=fl*g*exp(-dot(z,z)/22.);v=v*(.55+.45*smoothstep(0.,.35,N.z))+.26*pow(1.-N.z,3.)*(.35+lit);}
+  else v+=.55*exp(-(r-1.)*R0/4.5)*(.5+.5*dot(normalize(e),normalize(L.xy)));
+  float a=t*.12+.6;vec2 o=vec2(cos(a)*50.,-12.+sin(a)*13.);float b=ball(p-o,5.,vec2(-.55,-.6));if(b>0.&&(sin(a)>0.||length(o)>R0+5.))v=b*.9-.2*step(.6,noise((p-o)*.7+4.));return v;}
+float unknown(vec2 p){float r=length(p);float n=noise(rot(t*.03+r*.02)*p*.07+3.);float m=smoothstep(47.,22.,r+15.*noise(p*.07+t*.05));float x=(r-27.-3.*noise(p*.1+t*.1))/3.;return m*(.03+.26*n*n)+.13*exp(-x*x);}
+void main(){vec2 cell=floor(vec2(gl_FragCoord.x,R.y-gl_FragCoord.y));vec2 p=cell+.5-vec2(57.+off*114.,75.);float o=0.;
+  if(sc<.5)o=bang(p);else if(sc<1.5)o=quant(p);else if(sc<2.5)o=nucleo(p);else if(sc<3.5)o=stellar(p);else if(sc<4.5)o=galaxy(p);else if(sc<5.5)o=solar(p);else if(sc<6.5)o=planet(p);else if(sc<7.5)o=earth(p);else o=unknown(p);
+  float st=sky(cell);float solid=sc>2.5&&sc<3.5?step(length(p),8.+13.*g):(sc>5.5&&sc<6.5?step(length(p),35.):(sc>6.5&&sc<7.5?step(length(p),38.):0.));
+  float v=o*fade+st*(1.-max(solid,min(1.,o*1.6))*fade);tint*=fade;v=clamp(v,0.,.999);
+  float th=bayer2(.5*cell)*.25+bayer2(cell)+.03125;float s=v*5.99,l=floor(s);if(fract(s)>th)l+=1.;l=min(l,5.);
+  vec3 c=mix(P[0],vec3(.022,.016,.05),.55);if(l>.5)c=P[1];if(l>1.5)c=P[2];if(l>2.5)c=P[3];if(l>3.5)c=P[4];if(l>4.5)c=P[5];
+  if(tint>th)c=l>4.5?mix(T,vec3(1.),.75):(l>2.5?T:T*.55);gl_FragColor=vec4(c,1.);}`;
+const E=[
+{n:'Big Bang',d:'0 s',s:'Todo lo que existe cabe en un punto, y de pronto empieza a expandirse.',pal:['#07050f','#1d1440','#4a2f8c','#8f6ad6','#e0c4ff','#ffffff'],T:'#ff4f9a'},
+{n:'Era cuántica',d:'una millonésima de segundo',s:'La energía pura se condensa en quarks y hadrones.',ph:'Burbujas atrapadas',u:11,j:4,gens:['Fluctuación cuántica','Campo de quarks','Confinamiento'],pal:['#0a0824','#16195a','#243a9a','#3f6fd8','#7fa8ff','#c9d6ff'],T:'#ff4f9a',
+ f:['10 billones de °C','Temperatura','Quarks y gluones','Lo que había'],m:'Chocar núcleos pesados en un acelerador permite recrear, por un instante, una sopa parecida a esta.'},
+{n:'Nucleosíntesis y recombinación',d:'3 minutos',s:'Se forman los primeros núcleos: hidrógeno y helio.',ph:'Destellos atrapados',u:11,j:4,gens:['Captura de protones','Síntesis de helio','Recombinación'],pal:['#160a10','#3a1424','#6e2a3a','#b0504a','#e08a5a','#ffcc94'],T:'#3fe0d0',
+ f:['1.000 millones de °C','Temperatura','75 % hidrógeno','La mezcla que quedó'],m:'La luz rebotaba sin parar entre las partículas. Tardó unos 380.000 años en poder viajar libre.'},
+{n:'Era estelar',d:'100 millones de años',s:'El gas colapsa y se encienden las primeras estrellas.',ph:'Nubes atrapadas',u:12,j:4,gens:['Nube de gas','Formación estelar','Proceso triple alfa','Captura alfa','Supernova'],pal:['#0c0618','#1e0d3a','#3a1660','#6a2280','#b0408a','#ff7ab0'],T:'#3fe0d0',
+ f:['Cerca de −190 °C','El espacio vacío','Sin planetas','Faltaban elementos'],m:'Las primeras estrellas eran casi solo hidrógeno y helio. El carbono y el oxígeno se hicieron adentro de ellas.'},
+{n:'Era galáctica',d:'400 millones de años',s:'Las estrellas se agrupan en galaxias que chocan y se fusionan.',ph:'Cuásares atrapados',u:12,j:5,gens:['Halo oscuro','Galaxia enana','Fusión galáctica','Choque de estrellas de neutrones'],pal:['#040e12','#092430','#144759','#408080','#e0b861','#fff2c7'],T:'#e87aa8',
+ f:['Cerca de −240 °C','El espacio vacío','Chicas e irregulares','Las primeras galaxias'],m:'La Vía Láctea también creció tragándose galaxias más chicas, y todavía lo sigue haciendo.'},
+{n:'Era solar',d:'9.230 millones de años',s:'Nace el Sol y el polvo se junta en planetas.',ph:'Cometas atrapados',u:12,j:3,gens:['Nebulosa solar','Acreción','Línea de hielo','Embrión planetario'],pal:['#0b0a0a','#2a2019','#5c4426','#a07834','#eabc4c','#fff6d2'],T:'#9ae4ff',
+ f:['99,8 % en el Sol','La masa del sistema','Granos de polvo','Así empezó un planeta'],m:'Todos los planetas dan vueltas al Sol para el mismo lado porque salieron del mismo disco.'},
+{n:'Era planetaria',d:'9.260 millones de años',s:'Los planetas se enfrían y se cubren de océanos y atmósfera.',ph:'Meteoritos atrapados',u:12,j:3,gens:['Bombardeo','Núcleo de hierro','Corteza','Volcanes'],pal:['#07070b','#1d1a22','#54222a','#b5361f','#ff7d2c','#ffe9a8'],T:'#8fe3a0',
+ f:['Más de 1.000 °C','La superficie','Roca fundida','Lo que se pisaba'],m:'El hierro se hundió hasta el centro. Ahí sigue, y genera el campo magnético que nos protege.'},
+{n:'Tierra viva',d:'9.400 millones de años',s:'En un mundo azul aparece la vida y empieza a cambiarlo todo.',ph:'Tormentas atrapadas',u:12,j:3,gens:['Lluvia','Fuente hidrotermal','Mundo de ARN','Protocélula'],pal:['#050a14','#0b2650','#15558f','#2f93c4','#9fdcd6','#fbfdf0'],T:'#d08a50',
+ f:['Días más cortos','La Tierra giraba más rápido','Mucho más cerca','La Luna'],m:'El oxígeno del aire lo fabricaron microbios, muchísimo tiempo después.'}];
+const F={"Big Bang":[["13.800 millones","de años atrás"],["Sin centro","Pasó en todas partes"]],"Era cuántica":[["Billones de °C","Temperatura"],["Opaco","La luz no podía viajar libre"],["Quarks y gluones","Lo que había"]],"Nucleosíntesis y recombinación":[["1.000 millones de °C","Temperatura"],["75 % hidrógeno","En masa"],["25 % helio","Casi todo el resto"]],"Era estelar":[["Cerca de −190 °C","El espacio vacío"],["Oscuridad","Antes de las estrellas"],["Sin planetas rocosos","Faltaban elementos"]],"Era galáctica":[["Cerca de −240 °C","El espacio vacío"],["Chicas","Las primeras galaxias"],["13.400 millones","Años que viajó su luz"]],"Era solar":[["99,8 % en el Sol","La masa del sistema"],["4.570 millones","de años atrás"],["Granos de polvo","Así empezó un planeta"]],"Era planetaria":[["Más de 1.000 °C","La superficie"],["Impactos","Uno formó la Luna"],["Roca fundida","En vez de suelo"]],"Tierra viva":[["Días más cortos","Giraba más rápido"],["La Luna, más cerca","Mareas más fuertes"],["Casi sin oxígeno","El aire"]]};E[0].m='No fue una explosión en un lugar: el espacio mismo empezó a estirarse, en todas partes a la vez.';
+const HIST=[[1,'Sin arquetipo','Era galáctica','1 h 05 min'],[2,'Sin arquetipo','Era solar','1 h 40 min'],[3,'Ardiente','Era solar','52 min'],[4,'Ardiente','Era planetaria','1 h 10 min'],[5,'Gran colapso','Era planetaria','48 min'],[6,'Luminoso','Tierra viva','1 h 22 min'],[7,'Afinado','Tierra viva','58 min'],[8,'Extremo','Tierra viva','44 min']];
+const UNK={pal:['#07050f','#171029','#33214f','#5a3f80','#8f72b8','#cbb5e6'],T:'#b79ad6'};
+// cur = era actual, far = más lejana descubierta; own/up = unidades y mejoras por era; ph/jo = de por vida
+const S=[
+{cur:4,far:4,own:{1:[61,48,40],2:[52,44,37],3:[45,33,27,21,14],4:[12,6,2,0]},up:{1:11,2:10,3:9,4:3},ph:{1:23,2:17,3:12,4:2},jo:{1:3,2:3,3:3,4:1},pr:.34,cr:0},
+{cur:1,far:7,own:{1:[4,1,0]},up:{1:1},ph:{1:86,2:61,3:58,4:34,5:27,6:19,7:6},jo:{1:4,2:4,3:4,4:5,5:3,6:3,7:2},pr:.05,cr:6},
+{cur:7,far:7,own:{1:[104,82,71],2:[88,76,63],3:[74,61,52,46,38],4:[57,44,31,26],5:[49,41,36,28],6:[43,35,29,22],7:[21,14,8,3]},up:{1:11,2:11,3:12,4:12,5:11,6:10,7:6},ph:{1:112,2:84,3:77,4:52,5:43,6:31,7:12},jo:{1:4,2:4,3:4,4:5,5:3,6:3,7:2},pr:.62,cr:8}];
+const NEXT=['','Nucleosíntesis','Era estelar','Era galáctica','Era solar','Era planetaria','Tierra viva','Primera célula'];
+let st=2,page=4,x=4;const $=(q,r=document)=>r.querySelector(q);
+const known=i=>i<=S[st].far,reached=i=>i<=S[st].cur;
+const line=(a,b,c='')=>`<div class="line"><span>${a}</span><b class="${c}">${b}</b></div>`;
+function next(i){return i===S[st].cur?`<div class="muted" style="margin-top:5px">Próxima meta: ${NEXT[i]}<div class="prog"><i style="width:${S[st].pr*100}%"></i></div></div>`:''}
+const POS=[[10,8],[214,20],[8,206],[214,206]];const tab={},pop={},IC=["<svg class=\"ic\" viewBox=\"0 0 11 11\" shape-rendering=\"crispEdges\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM9 6h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1z\"/></svg>","<svg class=\"ic\" viewBox=\"0 0 11 11\" shape-rendering=\"crispEdges\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM2 1h1v1h-1zM8 1h1v1h-1zM2 2h1v1h-1zM8 2h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM5 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM2 8h1v1h-1zM5 8h1v1h-1zM8 8h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1z\"/></svg>"];
+const fact=e=>'<div class="box"><h4>¿Sabías que…?</h4><span class="muted">'+e.m+'</span></div>';
+const tiles=e=>'<div class="tiles">'+F[e.n].slice(0,2).map(f=>'<div class="box"><div class="v">'+f[0]+'</div><div class="k">'+f[1]+'</div></div>').join('')+'</div>'+(F[e.n][2]?'<div class="box"><div class="line"><span>'+F[e.n][2][1]+'</span><b class="y">'+F[e.n][2][0]+'</b></div></div>':'');
+function mine(){const e=E[page],s=S[st];if(page===0){const n=s.cr;const rows=HIST.slice(0,n).reverse().slice(0,3).map(u=>'<div class="uni"><b>'+u[0]+'</b><span>'+u[1]+'</span><i>'+u[3]+'</i><i></i><i>Llegó a: '+u[2]+'</i><i>'+u[0]*7+' ✦</i></div>').join('');
+  return '<div class="box"><h4>Tus universos</h4>'+(n?rows+'<div class="muted" style="text-align:center;padding-top:3px">Ver todos ▸</div>':'<span class="muted">Este es tu primer universo.</span>')+'</div>'}
+ return '<div class="box"><h4>En este universo</h4>'+(reached(page)?line('Generadores',s.own[page].reduce((a,b)=>a+b,0))+line('Mejoras',s.up[page]+' de '+e.u)+next(page):'<span class="muted">Todavía no llegaste.</span>')+'</div><div class="box"><h4>En todos tus universos</h4>'+line(e.ph,s.ph[page])+line('Entradas del diario',s.jo[page]+' de '+e.j)+'</div>'}
+function ui(o){const e=E[page],s=S[st],k=known(page);let stage='',body='',cls='',extra='';
+ if(!k){stage='<div class="unk">?</div>';body='<p class="lead">Todavía no llegaste acá.</p>'}
+ else{const t=tab.v||0,B=(i,l,ic)=>'<button data-t="'+i+'" role="tab" aria-selected="'+(t===i)+'" class="'+(t===i?'on':'')+'">'+ic+l+'</button>';
+  const inner=t?mine():tiles(e)+fact(e),mv=tab.go?'slide'+(t?'':' l'):'';
+  body='<div role="tablist" class="sel s'+o+(t?' r':'')+(tab.go?' go':'')+'">'+B(0,'Cómo era',IC[0])+B(1,'Tu historia',IC[1])+'</div>'+(o==='B'?'<div class="panel"><div class="'+mv+'">'+inner+'</div></div>':'<div class="'+mv+'">'+inner+'</div>')}
+ return '<div class="head"><button class="back">◂ Atrás</button><div class="t">Mi universo</div></div><div class="stage">'+stage+'</div><div class="name"><div class="d">'+e.d+'</div><div class="n">'+(k?e.n:'? ? ?')+'</div></div><div class="body'+cls+'">'+body+'</div><div class="dots">'+E.map((q,i)=>'<button data-p="'+i+'" aria-label="Ir a '+(known(i)?q.n:q.d)+'" class="'+(i>s.cur?'f ':'')+(i===s.cur?'c ':'')+(i===page?'s':'')+'"><i></i></button>').join('')+'</div>'+extra}
+const phones=[...document.querySelectorAll('.phone')].map(el=>{const c=document.createElement('canvas');c.width=114;c.height=242;const u=document.createElement('div');u.className='ui';el.append(c,u);return{el,o:el.dataset.o,c:c.getContext('2d'),u}});
+function draw_ui(){for(const p of phones)p.u.innerHTML=ui(p.o)}
+function go(i){pop.on=0;page=Math.max(0,Math.min(7,i));draw_ui()}
+let drag=null;
+for(const p of phones){p.el.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)return go(+b.dataset.p);if(e.target.closest('[data-more]')){pop.on=!pop.on;return draw_ui()}const q=e.target.closest('[data-t]');if(q){const v=+q.dataset.t;if(v!==(tab.v||0)){tab.v=v;tab.go=1;draw_ui();tab.go=0}}});
+ p.el.addEventListener('pointerdown',e=>{if(e.target.closest('button,.pop'))return;drag={x:e.clientX,b:page};p.el.setPointerCapture(e.pointerId)});
+ p.el.addEventListener('pointermove',e=>{if(drag)x=Math.max(-.2,Math.min(7.2,drag.b-(e.clientX-drag.x)/340))});
+ const up=e=>{if(!drag)return;const d=e.clientX-drag.x,b=drag.b;drag=null;if(Math.abs(d)>45)go(b-Math.sign(d))};p.el.addEventListener('pointerup',up);p.el.addEventListener('pointercancel',()=>drag=null)}
+document.querySelectorAll('#states button').forEach(b=>b.onclick=()=>{st=+b.dataset.s;document.querySelectorAll('#states button').forEach(q=>q.classList.toggle('on',q===b));go(st===1?3:S[st].cur)});
+document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{const o=b.closest('.opt');document.querySelectorAll('.opt').forEach(q=>q.classList.toggle('selected',q===o));if(window.brainstorm&&brainstorm.choice)brainstorm.choice(o.dataset.choice)});
+const gc=document.createElement('canvas');gc.width=114;gc.height=242;const g=gc.getContext('webgl',{preserveDrawingBuffer:true}),pr=g.createProgram();
+for(const [k,s] of [[g.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))$('#err').innerHTML+='<pre>'+g.getShaderInfoLog(o)+'</pre>';g.attachShader(pr,o)}
+g.linkProgram(pr);g.useProgram(pr);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);const al=g.getAttribLocation(pr,'a');g.enableVertexAttribArray(al);g.vertexAttribPointer(al,2,g.FLOAT,false,0,0);
+const U=n=>g.getUniformLocation(pr,n),uu={};for(const n of ['t','sc','g','off','fade','par','T'])uu[n]=U(n);const uP=U('P[0]');
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);for(const e of [...E,UNK]){e.P=new Float32Array(e.pal.flatMap(hex));e.Tc=hex(e.T)}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches,T0=performance.now()-20000;
+function grow(){return 1}
+function frame(now){if(!drag)x=still?page:x+(page-x)*.13;const i=Math.max(0,Math.min(7,Math.round(x))),d=i-x;
+ for(const p of phones){const k=known(i),e=k?E[i]:UNK;g.uniform1f(uu.t,still?20:(now-T0)/1000);g.uniform1f(uu.sc,k?i:8);g.uniform1f(uu.g,grow(p.o,i));g.uniform1f(uu.off,d);g.uniform1f(uu.fade,Math.max(0,1-Math.abs(d)*2.05));g.uniform1f(uu.par,x);g.uniform3fv(uP,e.P);g.uniform3fv(uu.T,e.Tc);g.drawArrays(g.TRIANGLES,0,3);p.c.drawImage(gc,0,0)}
+ requestAnimationFrame(frame)}
+draw_ui();requestAnimationFrame(frame);
+</script></body></html>
