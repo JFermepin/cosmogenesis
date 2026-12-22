@@ -7,28 +7,14 @@ import { PixelIcon } from '@/components/pixel-icon';
 import { CHEVRON_DOWN, CHEVRON_RIGHT } from '@/components/tab-icons';
 import { useGameStore } from '@/store/game-store';
 import { colors, spacing, type } from '@/theme';
+import { LockedEntry } from './locked-entry';
 
 export function JournalEntry({ id, index }: { id: MilestoneId; index: number }) {
   const { t } = useTranslation();
   const reached = useGameStore((s) => s.game.milestones.includes(id));
   const [expanded, setExpanded] = useState(false);
 
-  if (!reached) {
-    return (
-      // Un solo nodo para el lector de pantalla: "???" leído en voz alta no dice nada.
-      <View
-        style={styles.locked}
-        accessible
-        accessibilityLabel={t('journalScreen.lockedA11y')}
-        accessibilityHint={t('journalScreen.lockedHint')}
-      >
-        <Card index={index}>
-          <Text style={[type.heading, styles.lockedTitle]}>{t('journalScreen.locked')}</Text>
-          <Text style={[type.muted, styles.hint]}>{t('journalScreen.lockedHint')}</Text>
-        </Card>
-      </View>
-    );
-  }
+  if (!reached) return <LockedEntry id={id} index={index} />;
 
   return (
     <Pressable
@@ -56,9 +42,6 @@ export function JournalEntry({ id, index }: { id: MilestoneId; index: number }) 
 }
 
 const styles = StyleSheet.create({
-  locked: { opacity: 0.6 },
-  lockedTitle: { color: colors.textMuted },
-  hint: { marginTop: spacing.xs },
   era: { fontSize: 15 },
   titleRow: {
     flexDirection: 'row',

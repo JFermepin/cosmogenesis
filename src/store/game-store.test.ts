@@ -134,7 +134,10 @@ describe('prestige', () => {
     expect(game.prestige.crunches).toBe(1);
     expect(game.bigBangDone).toBe(false);
     expect(game.unlocked.eras).toEqual([]);
-    expect(notices).toEqual([{ kind: 'crunch', gain, crunch: 1 }]);
+    expect(notices).toEqual([
+      { kind: 'crunch', gain, crunch: 1 },
+      { kind: 'milestone', id: 'cyclicUniverse' },
+    ]);
     expect(gain.eq(game.prestige.singularities)).toBe(true);
     expect(useUiStore.getState().selectedEra).toBeNull();
   });
@@ -209,19 +212,24 @@ describe('notices', () => {
     expect(useGameStore.getState().notices).toEqual([{ kind: 'milestone', id: 'quantumVacuum' }]);
   });
 
+  /** Con tantos generadores el hito ya está: se saca para que lo alcance el primer tick. */
+  const beforeHadron = () => {
+    const base = makeState({
+      generators: { confinement: 4000 },
+      upgrades: gateUpgrades('quantum'),
+    });
+    return { ...base, milestones: base.milestones.filter((m) => m !== 'firstHadron') };
+  };
+
   /** Un tick que alcanza un hito y después la compra de la era: tres avisos, en orden. */
   function threeNotices() {
-    resetGameStore(
-      makeState({ generators: { confinement: 4000 }, upgrades: gateUpgrades('quantum') }),
-    );
+    resetGameStore(beforeHadron());
     useGameStore.getState().advance(1);
     useGameStore.getState().buyEra('nucleosynthesis');
   }
 
   it('a tick queues milestones in order, without repeating', () => {
-    resetGameStore(
-      makeState({ generators: { confinement: 4000 }, upgrades: gateUpgrades('quantum') }),
-    );
+    resetGameStore(beforeHadron());
     useGameStore.getState().advance(1);
     const expected = [{ kind: 'milestone', id: 'firstHadron' }];
     expect(useGameStore.getState().notices).toEqual(expected);
@@ -315,9 +323,10 @@ describe('notices', () => {
     useGameStore.setState({ notices: [{ kind: 'era', id: 'stellar' }, milestone] });
     useGameStore.getState().bigCrunch();
     const { notices, game } = useGameStore.getState();
-    expect(notices).toHaveLength(2);
+    expect(notices).toHaveLength(3);
     expect(notices[0]).toBe(milestone);
     expect(notices[1]).toMatchObject({ kind: 'crunch', crunch: 1 });
+    expect(notices[2]).toEqual({ kind: 'milestone', id: 'cyclicUniverse' });
     expect(game.prestige.crunches).toBe(1);
   });
 
@@ -448,6 +457,7 @@ it('resetGameStore can restore queued notices', () => {
 const onTheEdge = () => {
   const base = makeState({
     resources: { hadron: Number(ERAS.nucleosynthesis.cost!.amount) + 1 },
+    generators: { confinement: 25 },
     upgrades: gateUpgrades('quantum'),
   });
   return { ...base, milestones: base.milestones.filter((m) => m !== 'firstHadron') };

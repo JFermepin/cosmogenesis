@@ -137,7 +137,7 @@ describe('bigCrunch', () => {
   it('keeps the milestones (the journal survives)', () => {
     const before = advanced();
     expect(before.milestones.length).toBeGreaterThan(0);
-    expect(bigCrunch(before).milestones).toEqual(before.milestones);
+    expect(bigCrunch(before).milestones).toEqual([...before.milestones, 'cyclicUniverse']);
   });
 
   it('adds the gain to the singularities and counts the crunch', () => {
@@ -183,10 +183,10 @@ describe('bigCrunch', () => {
     expect(isStateValid(next)).toBe(true);
   });
 
-  it('emits no progress events across the crunch, and re-emits an era unlocked again', () => {
+  it('only emits the first crunch entry across a crunch, and re-emits an era unlocked again', () => {
     const before = advanced();
     const next = bigCrunch(before);
-    expect(progressEvents(before, next)).toEqual({ eras: [], milestones: [] });
+    expect(progressEvents(before, next)).toEqual({ eras: [], milestones: ['cyclicUniverse'] });
 
     const era = ERA_IDS[1];
     const lit = igniteBigBang(next);
@@ -199,6 +199,12 @@ describe('bigCrunch', () => {
       era,
     );
     expect(progressEvents(lit, regrown)).toEqual({ eras: [era], milestones: [] });
+
+    // El segundo crunch no vuelve a emitir `cyclicUniverse`.
+    const again = { ...advanced(), milestones: next.milestones, prestige: next.prestige };
+    const after = bigCrunch(again);
+    expect(after.prestige.crunches).toBe(2);
+    expect(progressEvents(again, after)).toEqual({ eras: [], milestones: [] });
   });
 
   it('leaves a valid state and does not mutate the input', () => {

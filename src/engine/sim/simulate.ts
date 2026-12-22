@@ -423,6 +423,9 @@ export function simulate(options: SimOptions = {}): SimReport {
           leftToBuy: prestigeLeftToBuy(next, profile),
         });
         noveltyAt.push(t);
+        // Los hitos que da el propio crunch (`cyclicUniverse`) no caen en ningún paso. No suman a
+        // `changedSinceStart`: no son avance de un universo y cambiarían la detección de estancamiento.
+        for (const id of progressEvents(s, next).milestones) milestoneAt[id] ??= t;
         const closed = current;
         s = next;
         current = newUniverse(t, s);

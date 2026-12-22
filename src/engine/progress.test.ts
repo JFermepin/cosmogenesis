@@ -20,7 +20,7 @@ describe('milestones', () => {
   it('records several milestones of one pass in content order', () => {
     expect(
       makeState({ era: 'nucleosynthesis', resources: { hadron: 400, quark: 1 } }).milestones,
-    ).toEqual(['firstQuark', 'firstHadron', 'firstThreeMinutes']);
+    ).toEqual(['firstQuark', 'firstThreeMinutes']);
   });
 
   it('records each milestone only once', () => {
@@ -56,6 +56,35 @@ describe('milestones', () => {
   it('is reached through ticks', () => {
     const { state } = tick(makeState({ generators: { quarkField: 2 } }), 1);
     expect(state.milestones).toContain('firstQuark');
+  });
+
+  it('reads caught phenomena, crunches and archetypes', () => {
+    const caught = (phenomenaCaught: { galactic?: number; solar?: number }) =>
+      makeState({ prestige: { phenomenaCaught } }).milestones;
+    expect(caught({ galactic: 4 })).not.toContain('quasarLight');
+    expect(caught({ galactic: 5 })).toContain('quasarLight');
+    expect(caught({ solar: 10 })).toContain('cometMessengers');
+    expect(makeState({ prestige: { crunches: 1 } }).milestones).toContain('cyclicUniverse');
+    expect(makeState({ prestige: { discoveredArchetypes: ['fiery'] } }).milestones).toContain(
+      'tailoredUniverse',
+    );
+  });
+
+  it('records the archetype and its milestone in the same step', () => {
+    const s = makeState();
+    const next = updateProgress({
+      ...s,
+      prestige: { ...s.prestige, activeArchetype: 'fiery' },
+    });
+    expect(next.prestige.discoveredArchetypes).toEqual(['fiery']);
+    expect(next.milestones).toContain('tailoredUniverse');
+  });
+
+  it('needs the new amounts, and keeps what an old save already had', () => {
+    expect(makeState({ generators: { confinement: 24 } }).milestones).not.toContain('firstHadron');
+    expect(makeState({ generators: { confinement: 25 } }).milestones).toContain('firstHadron');
+    const old = { ...makeState(), milestones: ['firstHadron' as const] };
+    expect(updateProgress(old).milestones).toContain('firstHadron');
   });
 
   it('buying the Earth and the first cell reaches their milestones', () => {

@@ -338,6 +338,10 @@ describe('simulate', () => {
     expect(r.samples.map((x) => x.t)).toEqual([0, 60, 100]);
   });
 
+  it('records the milestone that the first crunch itself gives', () => {
+    expect(report.milestoneAt.cyclicUniverse).toBe(report.universes[0].endedAt);
+  });
+
   it('notes novelties in order: every crunch counts, buying something again does not', () => {
     const { noveltyAt, universes } = report;
     for (let i = 1; i < noveltyAt.length; i++) {
