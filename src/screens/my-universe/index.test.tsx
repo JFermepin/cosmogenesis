@@ -132,6 +132,10 @@ describe('MyUniverseScreen', () => {
     expect(screen.queryByText(es.era.planet.name, { exact: false })).toBeNull();
     expect(screen.queryByLabelText(new RegExp(es.era.planet.name))).toBeNull();
     expect(mockCanvas.props!.scenes[pageOf('planet')]).toBe('unknown');
+    // Su puntito la nombra solo por la fecha.
+    expect(dot('planet').props.accessibilityLabel).toBe(
+      es.timeline.dotA11yUnknown.replace('{{time}}', es.era.planet.time),
+    );
     expect(mockCanvas.props!.scenes[0]).toBe('bigBang');
   });
 

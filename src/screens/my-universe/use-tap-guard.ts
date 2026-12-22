@@ -8,7 +8,8 @@ export function useTapGuard(action: () => void): () => void {
   const last = useRef(0);
   return () => {
     const now = Date.now();
-    if (now - last.current < GUARD_MS) return;
+    // Valor absoluto: si el reloj del teléfono se atrasa, el botón no queda mudo.
+    if (Math.abs(now - last.current) < GUARD_MS) return;
     last.current = now;
     action();
   };
