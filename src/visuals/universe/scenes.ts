@@ -1,4 +1,5 @@
 import type { EraId } from '@/engine';
+import { SKSL_HASH } from '../cosmos/hash-sksl';
 import { PALETTES } from '../palettes';
 
 /** Las escenas de "Mi universo": el Big Bang, las siete eras y la niebla de lo no descubierto. */
@@ -26,9 +27,10 @@ const levels = (name: string, palette: Levels): string =>
 
 /**
  * Cielo, ruido y utilidades. Las medidas son unidades de la maqueta (3 dp): `unit` dice cuántas entran en
- * un píxel. `ss` reemplaza a `smoothstep`, que no admite los bordes invertidos; el ruido no usa `sin`.
+ * un píxel. `ss` reemplaza a `smoothstep`, que no admite los bordes invertidos; el hash y el ruido son
+ * los de `hash-sksl` (`h` siempre con enteros).
  */
-const COMMON = `uniform float2 center;
+const COMMON = `${SKSL_HASH}uniform float2 center;
 uniform float unit;
 uniform float t;
 uniform float fade;
@@ -37,15 +39,15 @@ float tint=0.;
 float sq(float x){return x*x;}
 float qd(float x){return x*x*x*x;}
 float bayer2(float2 p){p=floor(p);return fract(p.x*.5+p.y*p.y*.75);}
-float h(float2 p){p=fract(p*float2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*17.17+p.y*p.x*9.1);}
 float ss(float a,float b,float x){float k=clamp((x-a)/(b-a),0.,1.);return k*k*(3.-2.*k);}
-float noise(float2 p){float2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+float2(1,0)),f.x),mix(h(i+float2(0,1)),h(i+float2(1,1)),f.x),f.y);}
+float h(float2 p){return hash21(p);}
+float noise(float2 p){return vnoise(p);}
 float n3(float3 q){return (noise(q.xy+3.)+noise(q.yz+17.)+noise(q.zx+41.))/3.;}
 float2 rot(float a,float2 p){float c=cos(a),s=sin(a);return float2(c*p.x+s*p.y,c*p.y-s*p.x);}
 float3 spin(float3 q,float a){float c=cos(a),s=sin(a);return float3(q.x*c+q.z*s,q.y,q.z*c-q.x*s);}
 float ball(float2 d,float r,float2 L){float l=length(d);if(l>r)return -1.;float3 N=float3(d/r,sqrt(max(0.,1.-l*l/(r*r))));return .16+.8*max(0.,dot(N,normalize(float3(L,.7))));}
 float sky(float2 c){float v=0.;for(int i=0;i<3;i++){float f=float(i);float2 q=floor(c+float2(par*(6.+f*13.)+t*(.12+f*.16),f*71.));float s=h(q+11.);
-if(s>.9925-f*.0012+f*f*.0014)v=max(v,(.30+.24*f)*(.7+.3*sin(t*(.7+fract(s*977.)*1.6)+s*900.)));}
+if(s>.9972-f*.0003+f*f*.0003)v=max(v,(.30+.24*f)*(.7+.3*sin(t*(.7+fract(s*977.)*1.6)+s*900.)));}
 float2 q=c+float2(par*9.,0.);float n=noise(q*.022+t*.006)*noise(q*.05+7.);return v+max(0.,.34*n*n-.03);}
 `;
 
