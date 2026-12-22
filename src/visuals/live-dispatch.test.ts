@@ -876,3 +876,51 @@ describe('the clock of the ending', () => {
     expect(clock).not.toHaveBeenCalled();
   });
 });
+
+describe('milestones reached while the ending plays', () => {
+  const stardust = {
+    prev: base,
+    next: base,
+    events: { eras: ['quantum' as const], milestones: ['stardust' as const] },
+    crunch: false,
+  };
+
+  function setup() {
+    const director = createDirector({
+      schedule: jest.fn(),
+      clear: jest.fn(),
+      emit: jest.fn(),
+      setSequence: jest.fn(),
+      lowerSheet: jest.fn(),
+      reduceMotion: () => false,
+    });
+    const d = deps();
+    d.director = () => director;
+    return { d, director, handler: createLiveHandler(d) };
+  }
+
+  it('animates nothing over it: they are left to the notice queue', () => {
+    const { d, director, handler } = setup();
+    director.start('finale', [], () => {});
+    expect(handler(milestone)).toEqual({ eras: [], milestones: [] });
+    expect(d.title).not.toHaveBeenCalled();
+  });
+
+  it('a deferred title that would land on it becomes a notice', () => {
+    const { d, director, handler } = setup();
+    handler(stardust);
+    const titleStep = d.schedule.mock.calls[d.schedule.mock.calls.length - 1][0];
+    d.title.mockClear();
+    director.start('finale', [], () => {});
+    titleStep();
+    expect(d.title).not.toHaveBeenCalled();
+    expect(d.fallback).toHaveBeenCalledWith({ kind: 'era', id: 'quantum' });
+  });
+
+  it('a Big Crunch is still animated', () => {
+    const { d, director, handler } = setup();
+    director.start('finale', [], () => {});
+    handler({ ...milestone, events: { eras: [], milestones: [] }, crunch: true });
+    expect(d.emit).toHaveBeenCalledWith({ type: 'crunch' });
+  });
+});

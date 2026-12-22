@@ -256,3 +256,47 @@ describe('createDirector', () => {
     expect(h.log.filter((x) => x === 'sequenceEnd')).toHaveLength(1);
   });
 });
+
+describe('late timers', () => {
+  /** Los timers no corren solos: se disparan en tanda con el reloj donde diga la prueba. */
+  function setup() {
+    let clock = 0;
+    const timers: (() => void)[] = [];
+    const ran: string[] = [];
+    const director = createDirector({
+      schedule: (run) => void timers.push(run),
+      clear: () => void timers.splice(0),
+      emit: () => {},
+      setSequence: () => {},
+      lowerSheet: () => {},
+      reduceMotion: () => false,
+      now: () => clock,
+    });
+    const cue = (atMs: number, skippable: boolean): Cue => ({
+      atMs,
+      run: () => ran.push(`${atMs}`),
+      skippable,
+    });
+    const fireAt = (ms: number, index: number) => {
+      clock = ms;
+      timers[index]();
+    };
+    return { director, ran, cue, fireAt, timers };
+  }
+
+  it('drops a skippable cue that arrives over a second late, and keeps the others', () => {
+    const h = setup();
+    h.director.start('finale', [h.cue(1000, true), h.cue(2000, false)], () => {});
+    h.fireAt(16000, 0);
+    h.fireAt(16000, 1);
+    expect(h.ran).toEqual(['2000']);
+  });
+
+  it('still runs a skippable cue up to a second late', () => {
+    const h = setup();
+    h.director.start('finale', [h.cue(1000, true), h.cue(2000, true)], () => {});
+    h.fireAt(2000, 0);
+    h.fireAt(3001, 1);
+    expect(h.ran).toEqual(['1000']);
+  });
+});

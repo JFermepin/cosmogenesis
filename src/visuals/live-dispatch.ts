@@ -40,6 +40,8 @@ export interface LiveDeps {
     /** Enciende o apaga el reloj de años del final. */
     clock?: (on: boolean) => void;
   };
+  /** Saca los títulos del final de la pantalla (al cerrarlo). */
+  dropFinaleTitles?: () => void;
   /** Encola el aviso de siempre de lo que se iba a animar y ya no se pudo. */
   fallback: (notice: Notice) => void;
 }
@@ -60,7 +62,7 @@ function noticeOf(cue: TitleCue, handled: ProgressEvents): Notice | null {
   return null;
 }
 
-type CueDeps = Pick<LiveDeps, 'title' | 'sound' | 'timeLabels'>;
+type CueDeps = Pick<LiveDeps, 'title' | 'sound' | 'timeLabels' | 'dropFinaleTitles'>;
 
 /** Cómo se ejecuta un cue de secuencia: rótulo, reloj, título y sonido. */
 const cueRunner = (deps: CueDeps) => (cue: SequenceSpec['cues'][number]) => () => {
@@ -73,12 +75,16 @@ const cueRunner = (deps: CueDeps) => (cue: SequenceSpec['cues'][number]) => () =
 /** Arranca `spec` en el director con sus cues y rótulos (lo usan el live handler y las vistas previas). */
 export function playSequence(director: Director, spec: SequenceSpec, deps: CueDeps): void {
   const runCue = cueRunner(deps);
+  // Con movimiento reducido el final dura menos que su título: no se lo saca.
+  const reduced = director.reduced();
   // Primero `start`: si cierra otra secuencia, su cierre oculta los rótulos y no debe ocultar estos.
   director.start(
     spec.kind,
     spec.cues.map((cue) => ({ atMs: cue.atMs, run: runCue(cue), skippable: cue.skippable })),
     () => {
       if (spec.endSound) deps.sound(spec.endSound);
+      // Salteado, el título quedaría sobre el universo real.
+      if (spec.kind === 'finale' && !reduced) deps.dropFinaleTitles?.();
     },
   );
   deps.timeLabels?.show(spec.labels);
@@ -88,7 +94,9 @@ export function createLiveHandler(deps: LiveDeps): LiveHandler {
   // Cada Big Crunch abre una generación: los pasos diferidos del universo anterior ya no corren
   // (si no, la era `planet` del universo viejo pisaría a la `quantum` del nuevo).
   let generation = 0;
-  const isLive = (crunch: boolean) => (crunch ? deps.isActive() : deps.isLive());
+  // Con el final corriendo nada se anima encima: sus avisos esperan en la cola.
+  const isLive = (crunch: boolean) =>
+    crunch ? deps.isActive() : deps.isLive() && deps.director?.()?.active() !== 'finale';
   // Hora de la última celebración automática: no se encima con la anterior (solo la autocompra).
   let lastAutoCelebrationAt = -Infinity;
   const celebrateAutobuy = (change: LiveChange) => {

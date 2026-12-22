@@ -68,9 +68,11 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
       const t = env.getT();
       const { text, tone } = titleText(t, cue);
       const subtitle = cue.subtitleEra ? t(`era.${cue.subtitleEra}.time`) : undefined;
-      useFxStore.getState().add({ kind: 'title', text, subtitle, tone, size: 38 });
+      const finale = cue.key === 'fx.today' || cue.key === 'fx.youAreHere';
+      useFxStore.getState().add({ kind: 'title', text, subtitle, tone, size: 38, finale });
     },
     flash: (kind) => useFxStore.getState().flashScreen(kind),
+    dropFinaleTitles: () => useFxStore.getState().dropFinaleTitles(),
     sound: (cue) => {
       if (cue.kind === 'newEra') env.feedback.newEra(cue.era);
       else if (cue.kind === 'milestone') env.feedback.milestone(cue.id);

@@ -5,8 +5,10 @@ import { eraResources, gateUpgrades, makeState } from '@/engine/testing';
 import { resetGameStore, useGameStore } from '@/store/game-store';
 import { setLiveHandler } from '@/store/live-handler';
 import { createAppLiveDeps } from './app-live-deps';
-import { createLiveHandler } from './live-dispatch';
+import { createLiveHandler, playSequence } from './live-dispatch';
+import { finaleSpec } from './live-effects';
 import { createScheduler } from './live-schedule';
+import { createDirector } from './sequence/director';
 
 jest.mock('@/store/report', () => ({ reportError: jest.fn() }));
 
@@ -233,5 +235,81 @@ describe('the titles and the clock of the ending', () => {
     expect(useFxStore.getState().cosmicClock).toBe(true);
     timeLabels!.clock!(false);
     expect(useFxStore.getState().cosmicClock).toBe(false);
+  });
+});
+
+describe('closing the ending', () => {
+  function play(reduce = false) {
+    const director = createDirector({
+      schedule: scheduler.schedule,
+      clear: scheduler.clear,
+      emit: emitVisual,
+      setSequence: jest.fn(),
+      lowerSheet: jest.fn(),
+      reduceMotion: () => reduce,
+      onFinish: () => useFxStore.getState().hideTimeLabels(),
+      now: () => mono,
+    });
+    const deps = createAppLiveDeps({
+      getPathname: () => '/',
+      getT: () => i18n.t,
+      reduceMotion: () => reduce,
+      isAppActive: () => true,
+      emitVisual,
+      feedback,
+      schedule: scheduler.schedule,
+    });
+    playSequence(director, finaleSpec(reduce), deps);
+    return director;
+  }
+  let mono = 0;
+  const advance = (ms: number) => {
+    mono += ms;
+    jest.advanceTimersByTime(ms);
+  };
+  const titles = () => useFxStore.getState().items.filter((i) => i.kind === 'title');
+  const other = { kind: 'title' as const, text: 'otro', tone: 'milestone' as const, size: 38 };
+
+  beforeEach(() => {
+    mono = 0;
+    useFxStore.setState({ items: [], waitingTitles: [] });
+  });
+
+  it('takes its title off the screen when skipped, and only its own', () => {
+    const director = play();
+    useFxStore.getState().add(other);
+    advance(16000);
+    expect(titles().map((i) => i.text)).toContain(i18n.t('fx.today'));
+    director.skip();
+    expect(titles().map((i) => i.text)).toEqual(['otro']);
+  });
+
+  it('also drops its title still waiting for a turn', () => {
+    const director = play();
+    useFxStore.getState().add(other);
+    useFxStore.getState().add(other);
+    advance(16000);
+    expect(useFxStore.getState().waitingTitles).toHaveLength(1);
+    director.skip();
+    expect(useFxStore.getState().waitingTitles).toEqual([]);
+  });
+
+  it('keeps "Hoy" with reduced motion: it outlasts the fade', () => {
+    play(true);
+    advance(500);
+    expect(titles().map((i) => i.text)).toEqual([i18n.t('fx.today')]);
+  });
+
+  it('leaves no clock or labels behind when the late closing cue is dropped', () => {
+    const director = play();
+    advance(9900);
+    expect(useFxStore.getState().cosmicClock).toBe(true);
+    // La app vuelve de segundo plano mucho después: los timers atrasados corren en tanda.
+    mono = 100_000;
+    jest.advanceTimersByTime(40_000);
+    expect(director.active()).toBeNull();
+    expect(useFxStore.getState().cosmicClock).toBe(false);
+    expect(useFxStore.getState().timeLabels).toBeNull();
+    expect(titles()).toEqual([]);
   });
 });
