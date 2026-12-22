@@ -36,8 +36,10 @@ export function settlePage(start: number, pos: number, velocity: number, count: 
 export function dragTo(start: number, dx: number, width: number, count: number): number {
   'worklet';
   if (width <= 0) return start;
-  const pos = start - dx / width;
   const end = count - 1;
+  // `start` puede venir ya con la resistencia aplicada (se tomó la escena pasada de un extremo): se deshace.
+  const from = start < 0 ? start * 3 : start > end ? end + (start - end) * 3 : start;
+  const pos = from - dx / width;
   if (pos < 0) return -Math.min(OVERDRAG_MAX, -pos / 3);
   if (pos > end) return end + Math.min(OVERDRAG_MAX, (pos - end) / 3);
   return pos;

@@ -126,7 +126,28 @@ function ensureScene(r: SceneRenderer, id: UniverseSceneId): SkRuntimeEffect | n
   return effect;
 }
 
-/** Compila como mucho una de las vecinas de `index` que falte. */
+/**
+ * `Make` solo traduce el SkSL: el programa de GPU se arma en el primer dibujo. Se dibuja una vez en una
+ * superficie aparte de 1 × 1 para que ese costo no caiga en plena animación. Si falla, se sigue sin esto.
+ */
+function warmUp(r: SceneRenderer, effect: SkRuntimeEffect): void {
+  'worklet';
+  try {
+    const surface = Skia.Surface.MakeOffscreen(1, 1);
+    if (!surface) return;
+    const shader = effect.makeShader([0, 0, 1, 0, 0, 0]);
+    r.paint!.setShader(shader);
+    surface.getCanvas().drawPaint(r.paint!);
+    r.paint!.setShader(null);
+    surface.flush();
+    shader.dispose();
+    surface.dispose();
+  } catch {
+    r.paint!.setShader(null);
+  }
+}
+
+/** Compila y calienta como mucho una de las vecinas de `index` que falte. */
 function prepareNeighbour(
   r: SceneRenderer,
   scenes: readonly UniverseSceneId[],
@@ -137,7 +158,8 @@ function prepareNeighbour(
     if (i < 0 || i >= scenes.length) continue;
     const id = scenes[i];
     if (r.effects[id] === undefined && !r.broken[id]) {
-      ensureScene(r, id);
+      const effect = ensureScene(r, id);
+      if (effect !== null) warmUp(r, effect);
       return;
     }
   }

@@ -52,12 +52,16 @@ const AREA = { x: 0, y: 100, width: 360, height: 360 };
 interface FakeProgram {
   id: UniverseSceneId;
   uniforms: number[][];
+  /** Los dibujos de calentamiento (fade 0, sin centro). */
+  warm: number[][];
   dispose: jest.Mock;
 }
 
 let programs: FakeProgram[];
 let broken: Set<UniverseSceneId>;
 let surfaces: { width: number; height: number; dispose: jest.Mock }[];
+/** Las superficies de 1 × 1 del calentamiento, y cuántas veces se dibujó en cada una. */
+let warmSurfaces: { paints: number; dispose: jest.Mock }[];
 let images: { dispose: jest.Mock }[];
 let pictures: { dispose: jest.Mock }[];
 let painted: string[];
@@ -83,6 +87,7 @@ beforeEach(() => {
   programs = [];
   broken = new Set();
   surfaces = [];
+  warmSurfaces = [];
   images = [];
   pictures = [];
   painted = [];
@@ -91,21 +96,25 @@ beforeEach(() => {
   jest.mocked(Skia.RuntimeEffect.Make).mockImplementation(((sksl: string) => {
     const id = idOf(sksl);
     if (broken.has(id)) return null;
-    const program: FakeProgram = { id, uniforms: [], dispose: jest.fn() };
+    const program: FakeProgram = { id, uniforms: [], warm: [], dispose: jest.fn() };
     programs.push(program);
     return {
       makeShader: (u: number[]) => {
-        program.uniforms.push([...u]);
+        const warmUp = u[0] === 0 && u[1] === 0 && u[4] === 0;
+        (warmUp ? program.warm : program.uniforms).push([...u]);
         return { dispose: () => {} };
       },
       dispose: program.dispose,
     };
   }) as never);
   jest.mocked(Skia.Surface.MakeOffscreen).mockImplementation(((width: number, height: number) => {
-    const s = { width, height, dispose: jest.fn() };
-    surfaces.push(s);
+    const s = { width, height, paints: 0, dispose: jest.fn() };
+    const warmUp = width === 1 && height === 1;
+    (warmUp ? warmSurfaces : surfaces).push(s);
     return {
-      getCanvas: () => ({ drawPaint: () => painted.push('scene') }),
+      getCanvas: () => ({
+        drawPaint: () => (warmUp ? s.paints++ : painted.push('scene')),
+      }),
       flush: () => {},
       makeImageSnapshot: () => {
         const image = { dispose: jest.fn() };
@@ -424,5 +433,39 @@ describe('the functions that run on the UI thread', () => {
     ];
     expect(functions.length).toBeGreaterThan(2);
     expect(functions.filter((m) => !m[2].startsWith("'worklet'")).map((m) => m[1])).toEqual([]);
+  });
+});
+
+describe('warming up the prepared neighbours', () => {
+  it('draws each one once on its own 1×1 surface, faded out', () => {
+    const h = harness();
+    h.run(60);
+    for (const id of ['bigBang', 'nucleosynthesis'] as const) {
+      expect(h.program(id).warm).toEqual([[0, 0, 1, 0, 0, 0]]);
+    }
+    expect(h.program('quantum').warm).toEqual([]);
+    expect(warmSurfaces.map((s) => s.paints)).toEqual([1, 1]);
+    for (const s of warmSurfaces) expect(s.dispose).toHaveBeenCalledTimes(1);
+    expect(surfaces).toHaveLength(1);
+  });
+
+  it.each([
+    ['there is no surface', () => null],
+    [
+      'it throws',
+      () => {
+        throw new Error('gpu');
+      },
+    ],
+  ])('keeps the canvas going if %s', (_name, fail) => {
+    const real = jest.mocked(Skia.Surface.MakeOffscreen).getMockImplementation()!;
+    jest
+      .mocked(Skia.Surface.MakeOffscreen)
+      .mockImplementation(((w: number, hh: number) => (w === 1 ? fail() : real(w, hh))) as never);
+    const h = harness();
+    h.run(40);
+    expect(h.ids()).toEqual(['quantum', 'bigBang', 'nucleosynthesis']);
+    expect(h.frame({ pos: 2 })).not.toBeNull();
+    expect(h.last('nucleosynthesis')).toHaveLength(6);
   });
 });

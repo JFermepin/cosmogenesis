@@ -94,3 +94,9 @@ describe('dragTo', () => {
     expect(dragTo(2, -50, 0, 9)).toBe(2);
   });
 });
+
+describe('dragTo from a position already past an end', () => {
+  it.each([-0.3, -0.1, 2.4, 7.2])('does not jump when the finger has not moved (%s)', (start) => {
+    expect(dragTo(start, 0, 360, 8)).toBeCloseTo(start);
+  });
+});
