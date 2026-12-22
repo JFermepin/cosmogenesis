@@ -116,6 +116,23 @@ describe('MainScreen', () => {
     stopSceneMeter();
   });
 
+  it('takes the cosmos out of reach during the finale, and only then among sequences', async () => {
+    mockPathname = '/';
+    const view = await render(<MainScreen />);
+    const cosmos = () => screen.getByTestId('main-cosmos', { includeHiddenElements: true });
+    await act(async () => useUiStore.getState().setSequence('galaxy'));
+    expect(cosmos().props.pointerEvents).toBe('box-none');
+    expect(cosmos().props.accessibilityElementsHidden).toBe(false);
+    await act(async () => useUiStore.getState().setSequence('finale'));
+    expect(cosmos().props.pointerEvents).toBe('none');
+    expect(cosmos().props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(cosmos().props.accessibilityElementsHidden).toBe(true);
+    await act(async () => useUiStore.getState().setSequence(null));
+    expect(cosmos().props.pointerEvents).toBe('box-none');
+    expect(cosmos().props.importantForAccessibility).toBe('auto');
+    await view.unmount();
+  });
+
   describe('the screen during the ending', () => {
     const play = (kind: 'finale' | 'galaxy' | null) =>
       act(async () => useUiStore.getState().setSequence(kind));

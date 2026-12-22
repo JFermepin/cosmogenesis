@@ -242,6 +242,8 @@ export function MainScreen() {
   const { skippable, markPreview } = useFirstViewLock(sequence, reduceMotion);
   const falling = useCrunchFall(bigBangDone, reduceMotion, sequence);
   const prologue = !bigBangDone && !falling;
+  // Un toque al cosmos dibujaría su respuesta encima del crunch o del final. El salteo va aparte.
+  const cosmosBlocked = falling || sequence === 'finale';
 
   // La "zona del cosmos" es lo que queda a la vista con la hoja baja: ahí se centra el cosmos.
   // En el prólogo la primera vez (todavía no se midió el HUD) es toda la pantalla.
@@ -305,14 +307,16 @@ export function MainScreen() {
           </>
         ) : (
           <>
-            {/* Durante la secuencia del crunch (`falling`) la zona del cosmos no responde a toques. */}
+            {/* Durante el crunch (`falling`) y el final la zona del cosmos no responde a toques. */}
             <View
               testID="main-cosmos"
               style={StyleSheet.absoluteFill}
-              pointerEvents={falling ? 'none' : 'box-none'}
+              pointerEvents={cosmosBlocked ? 'none' : 'box-none'}
               // Android ignora `accessibilityViewIsModal`: con la línea de tiempo encima se oculta a mano.
-              importantForAccessibility={falling || timelineOpen ? 'no-hide-descendants' : 'auto'}
-              accessibilityElementsHidden={falling || timelineOpen}
+              importantForAccessibility={
+                cosmosBlocked || timelineOpen ? 'no-hide-descendants' : 'auto'
+              }
+              accessibilityElementsHidden={cosmosBlocked || timelineOpen}
             >
               <CosmosZone />
             </View>
