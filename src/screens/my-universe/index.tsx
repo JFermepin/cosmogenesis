@@ -29,12 +29,20 @@ import type { GameState } from '@/engine';
 import { timelinePages, type TimelinePage } from '@/screens/timeline/timeline-model';
 import { colors, fonts, hardShadow, spacing, type } from '@/theme';
 import type { UniverseSceneId } from '@/visuals/universe/scenes';
-import { dragTo, jumpPlan, settlePage, textOpacity, travelFrame } from '@/visuals/universe/travel';
+import {
+  dragTo,
+  jumpPlan,
+  sceneShift,
+  settlePage,
+  textOpacity,
+  travelFrame,
+} from '@/visuals/universe/travel';
 import { UniverseCanvas } from '@/visuals/universe/universe-canvas';
 import { FactsPanel } from './facts-panel';
 import { HistoryPanel } from './history-panel';
 import { useUniverseData } from './source';
-import { SWITCH_MS, UniverseSwitch, type UniverseTab } from './switch';
+import { MAX_FIXED_SCALE, SWITCH_MS, UniverseSwitch, type UniverseTab } from './switch';
+import { useTapGuard } from './use-tap-guard';
 
 const TRAVEL_MS = 320;
 /** Lo que entra deslizándose el contenido al cambiar el interruptor. */
@@ -167,6 +175,12 @@ export function MyUniverseScreen() {
   };
 
   const textStyle = useAnimatedStyle(() => ({ opacity: textOpacity(pos.get(), rendered.get()) }));
+  // El "?" es parte de la niebla: la acompaña mientras se arrastra.
+  const markStyle = useAnimatedStyle(() => ({
+    opacity: textOpacity(pos.get(), rendered.get()),
+    transform: [{ translateX: sceneShift(pos.get(), area.get().width) }],
+  }));
+  const goBack = useTapGuard(() => router.back());
   const slideStyle = useAnimatedStyle(() => ({
     opacity: 1 - Math.abs(slide.get()) / SLIDE,
     transform: [{ translateX: slide.get() }],
@@ -200,12 +214,18 @@ export function MyUniverseScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('timeline.backA11y')}
-            onPress={() => router.back()}
+            onPress={goBack}
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}
           >
-            <Text style={[type.button, styles.muted]}>{t('timeline.back')}</Text>
+            <Text style={[type.button, styles.muted]} maxFontSizeMultiplier={MAX_FIXED_SCALE}>
+              {t('timeline.back')}
+            </Text>
           </Pressable>
-          <Text accessibilityRole="header" style={[type.heading, styles.title]}>
+          <Text
+            accessibilityRole="header"
+            style={[type.heading, styles.title]}
+            maxFontSizeMultiplier={MAX_FIXED_SCALE}
+          >
             {t('myUniverse.title')}
           </Text>
           <View style={styles.back} />
@@ -218,9 +238,10 @@ export function MyUniverseScreen() {
           style={[styles.stage, { height: stageHeight(height - insets.top - insets.bottom) }]}
         >
           {!current.discovered && (
-            <Animated.View style={textStyle}>
+            <Animated.View style={markStyle}>
               <Text
                 style={styles.unknown}
+                allowFontScaling={false}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
               >
@@ -231,8 +252,15 @@ export function MyUniverseScreen() {
         </View>
         <Animated.View style={[styles.text, textStyle]}>
           <View accessible style={styles.name}>
-            <Text style={[type.muted, styles.centered, hardShadow]}>{time}</Text>
-            <Text style={[type.title, styles.centered]}>{name}</Text>
+            <Text
+              style={[type.muted, styles.centered, hardShadow]}
+              maxFontSizeMultiplier={MAX_FIXED_SCALE}
+            >
+              {time}
+            </Text>
+            <Text style={[type.title, styles.centered]} maxFontSizeMultiplier={MAX_FIXED_SCALE}>
+              {name}
+            </Text>
           </View>
           {current.discovered ? (
             <>

@@ -19,6 +19,12 @@ describe('UniverseSwitch', () => {
     expect(screen.getByText(es.myUniverse.tab.history)).toBeTruthy();
   });
 
+  it('lets the tab text shrink with large fonts', async () => {
+    await render(<UniverseSwitch value="facts" onChange={jest.fn()} />);
+    const text = screen.getByText(es.myUniverse.tab.history);
+    expect(StyleSheet.flatten(text.props.style as never).flexShrink).toBe(1);
+  });
+
   it('reports the other side when it is pressed', async () => {
     const onChange = jest.fn();
     await render(<UniverseSwitch value="facts" onChange={onChange} />);

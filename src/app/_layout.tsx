@@ -88,6 +88,15 @@ function RootLayout() {
               name="settings"
               options={{ presentation: 'modal', title: t('settings.title') }}
             />
+            {/* Acá y no en la ruta: puestas desde adentro, la cabecera nativa parpadea al entrar. */}
+            <Stack.Screen
+              name="my-universe/index"
+              options={{ headerShown: false, animation: 'fade' }}
+            />
+            <Stack.Screen
+              name="my-universe/all"
+              options={{ headerShown: false, animation: 'fade' }}
+            />
           </Stack>
           <NoticeHost paused={!noticesReady} />
           {!logoDone && (

@@ -1,4 +1,4 @@
-import { dragTo, settlePage, travelFrame, jumpPlan, textOpacity } from './travel';
+import { dragTo, settlePage, travelFrame, jumpPlan, textOpacity, sceneShift } from './travel';
 
 describe('travelFrame', () => {
   it('shows a whole page fully', () => {
@@ -137,5 +137,13 @@ describe('textOpacity', () => {
   it('hides the text while it still belongs to another page', () => {
     expect(textOpacity(3.6, 3)).toBe(0);
     expect(textOpacity(6, 3)).toBe(0);
+  });
+});
+
+describe('sceneShift', () => {
+  it('moves with the scene of the page in view', () => {
+    expect(sceneShift(3, 360)).toBe(0);
+    expect(sceneShift(3.25, 360)).toBe(-90);
+    expect(sceneShift(2.75, 360)).toBe(90);
   });
 });

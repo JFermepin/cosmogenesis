@@ -68,3 +68,9 @@ export function textOpacity(pos: number, page: number): number {
   const { index, fade } = travelFrame(pos);
   return index === page ? fade : 0;
 }
+
+/** Cuánto está corrida la escena respecto del centro (dp), con páginas de `width`. */
+export function sceneShift(pos: number, width: number): number {
+  'worklet';
+  return travelFrame(pos).offset * width;
+}

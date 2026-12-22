@@ -13,6 +13,8 @@ import { colors, spacing, type } from '@/theme';
 export type UniverseTab = 'facts' | 'history';
 /** Lo que tarda la pieza en ir de un lado al otro (y el contenido en entrar). */
 export const SWITCH_MS = 220;
+/** Tope de letra grande para lo fijo de la pantalla; las tarjetas escalan sin tope. */
+export const MAX_FIXED_SCALE = 1.3;
 
 const PADDING = 4;
 const ICON = 22;
@@ -87,7 +89,12 @@ export function UniverseSwitch({
             style={styles.tab}
           >
             <PixelIcon grid={icon} color={color} size={ICON} />
-            <Text style={[type.button, { color }]}>{t(`myUniverse.tab.${key}`)}</Text>
+            <Text
+              style={[type.button, styles.label, { color }]}
+              maxFontSizeMultiplier={MAX_FIXED_SCALE}
+            >
+              {t(`myUniverse.tab.${key}`)}
+            </Text>
           </Pressable>
         );
       })}
@@ -123,4 +130,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.xs,
   },
+  label: { flexShrink: 1 },
 });

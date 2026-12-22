@@ -204,6 +204,37 @@ describe('MyUniverseScreen', () => {
     expect(stageHeight(2000)).toBe(348);
   });
 
+  it('caps the font scale of the fixed texts, not of the cards', async () => {
+    await render(<MyUniverseScreen />);
+    for (const text of [
+      es.timeline.back,
+      es.myUniverse.title,
+      es.era.solar.time,
+      es.era.solar.name,
+      es.myUniverse.tab.facts,
+      es.myUniverse.tab.history,
+    ]) {
+      expect(screen.getByText(text).props.maxFontSizeMultiplier).toBe(1.3);
+    }
+    const trivia = screen.getByText(es.myUniverse.facts.solar.trivia);
+    expect(trivia.props.maxFontSizeMultiplier).toBeUndefined();
+  });
+
+  it('does not scale the "?" of an undiscovered era', async () => {
+    await render(<MyUniverseScreen />);
+    await goTo('planet');
+    const mark = screen.getByText('?', { includeHiddenElements: true });
+    expect(mark.props.allowFontScaling).toBe(false);
+  });
+
+  it('goes back once even if pressed twice', async () => {
+    await render(<MyUniverseScreen />);
+    const back = screen.getByRole('button', { name: es.timeline.backA11y });
+    await fireEvent.press(back);
+    await fireEvent.press(back);
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
   it('goes back', async () => {
     await render(<MyUniverseScreen />);
     const back = screen.getByRole('button', { name: es.timeline.backA11y });

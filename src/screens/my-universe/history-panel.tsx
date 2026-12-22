@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef } from 'react';
+import { memo, useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -11,11 +11,10 @@ import { Box } from './facts-panel';
 import { eraHistory, universeList, type UniverseGoal } from './model';
 import { useUniverseData } from './source';
 import { UniverseRow } from './universe-row';
+import { useTapGuard } from './use-tap-guard';
 
 /** Cuántos universos cerrados se ven sin abrir la lista. */
 const RECENT = 3;
-/** Un segundo toque dentro de este tiempo (ms) no abre otra lista encima. */
-const PUSH_GUARD_MS = 800;
 
 /** El avance de una meta en porcentaje, con un decimal. */
 function percent(goal: Extract<UniverseGoal, { kind: 'cost' }>): number {
@@ -127,13 +126,7 @@ function EraStory({ era }: { era: EraId }) {
 function Universes() {
   const { t } = useTranslation();
   const { current, closed, unrecorded } = useUniverseData(universesKey, universeList);
-  const lastPush = useRef(0);
-  const seeAll = () => {
-    const now = Date.now();
-    if (now - lastPush.current < PUSH_GUARD_MS) return;
-    lastPush.current = now;
-    router.push('/my-universe/all');
-  };
+  const seeAll = useTapGuard(() => router.push('/my-universe/all'));
   const first = current.number === 1;
   return (
     <Box title={t('myUniverse.yourUniverses')}>
