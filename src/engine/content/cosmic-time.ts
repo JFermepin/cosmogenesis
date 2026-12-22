@@ -17,7 +17,10 @@ export const ERA_COSMIC_START_SECONDS: Readonly<Record<EraId, number>> = {
   livingEarth: 9.4e9 * YEAR,
 };
 
-/** Edad del universo hoy: tope del último tramo. */
+/** Época aproximada de la primera vida: tope de la Tierra viva hasta comprar el proyecto final. */
+export const FIRST_LIFE_SECONDS = 9.8e9 * YEAR;
+
+/** Edad del universo hoy: lo que marca el reloj con el proyecto final comprado. */
 export const COSMIC_NOW_SECONDS = 13.8e9 * YEAR;
 
 /** Cuántas "compras" hacen falta para recorrer ~63 % del tramo de una era (en escala log). */
