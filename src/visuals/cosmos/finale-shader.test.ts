@@ -102,5 +102,6 @@ describe('FINALE_SKSL', () => {
 
   it('never raises a base that may be negative with pow', () => {
     expect(FINALE_SKSL).not.toContain('pow((');
+    expect(FINALE_SKSL).toContain('pow(max(0.,.5+.5*cos(ph)),2.2)');
   });
 });

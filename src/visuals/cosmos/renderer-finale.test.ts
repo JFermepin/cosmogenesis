@@ -28,8 +28,15 @@ import type { EraId } from '@/engine';
 import { totalMs } from '../sequence/timeline';
 import type { EventQueue, VisualEvent } from '../visual-events';
 import { FINALE_SKSL } from './finale-shader';
-import { BG_FINALE, createCosmosRenderer, disposeRenderer, renderCosmos } from './renderer';
-import { CRUNCH_UNIFORM_AT, EARTH_A_AT } from './scene-shader';
+import {
+  BG_FINALE,
+  autoMeasurable,
+  createCosmosRenderer,
+  disposeRenderer,
+  renderCosmos,
+  takeFinaleFailure,
+} from './renderer';
+import { CLEAR_OLD_SCENE, CRUNCH_UNIFORM_AT, EARTH_A_AT } from './scene-shader';
 import { INITIAL_SCENE_INPUT, type SceneInput } from './types';
 
 const CONFIG = { surface: 0, pixelDp: 4, deepPixelDp: 3, bgFps: 60, particles: 8 } as never;
@@ -267,5 +274,142 @@ describe('the ending on screen', () => {
     expect(image.dispose).toHaveBeenCalled();
     expect(h.r.finaleEffect).toBeNull();
     expect(h.r.finaleImage).toBeNull();
+  });
+});
+
+/** Cuenta los puntos que el renderer dibuja en cada cuadro. */
+function countPoints(r: ReturnType<typeof harness>['r']) {
+  const count = { points: 0 };
+  const canvas = new Proxy(
+    {},
+    {
+      get:
+        (_t, key) =>
+        (...args: unknown[]) => {
+          if (key === 'drawPoints') count.points += (args[1] as unknown[]).length;
+        },
+    },
+  );
+  (r as { recorder: unknown }).recorder = {
+    beginRecording: () => {
+      count.points = 0;
+      return canvas;
+    },
+    finishRecordingAsPicture: () => ({ dispose: () => {} }),
+    dispose: () => {},
+  };
+  return count;
+}
+
+/** El final salteado a los 12 s: desde acá `cover` baja de 1 a 0 (cuadro 1: 1; cuadro 6: 0,5). */
+function skipped() {
+  const h = harness();
+  h.frame();
+  h.start();
+  h.run(240);
+  h.push({ type: 'sequenceEnd', skipped: true });
+  return h;
+}
+
+describe('what stays under a skipped ending', () => {
+  it('is the whole new scene, without a half done dissolve', () => {
+    const h = skipped();
+    h.push({ type: 'dissolve' });
+    // El primer cuadro del corte todavía tapa todo.
+    h.frame({}, 'quantum');
+    for (let i = 0; i < 6; i++) {
+      const f = h.frame({}, 'quantum');
+      expect(f.classic).toHaveLength(1);
+      expect(f.classic[0][8]).not.toBe(CLEAR_OLD_SCENE);
+      expect(f.classic[0][10]).toBe(1);
+      expect(f.deep).toHaveLength(0);
+      expect(h.r.bgTop).toBe(BG_FINALE);
+      expect(h.r.bgUnder).not.toBe(-1);
+    }
+  });
+
+  it('fades the classic stars in with the cover and holds back the core', () => {
+    const h = skipped();
+    const count = countPoints(h.r);
+    const stellar = () => h.frame({}, 'stellar');
+    stellar();
+    stellar();
+    const early = count.points;
+    for (let i = 0; i < 20; i++) stellar();
+    expect(early).toBeLessThan(count.points / 3);
+
+    const bare = skipped();
+    bare.r.stars.length = 0;
+    const core = countPoints(bare.r);
+    for (let i = 0; i < 9; i++) {
+      bare.frame({}, 'stellar');
+      expect(core.points).toBe(0);
+    }
+    for (let i = 0; i < 10; i++) bare.frame({}, 'stellar');
+    expect(core.points).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [
+      'rings',
+      (r: ReturnType<typeof harness>['r']) => {
+        r.rings.length = 0;
+        r.rings.push({ x: 40, y: 80, l: 5, m: 10, R: 60 });
+      },
+    ],
+    [
+      'the supernova',
+      (r: ReturnType<typeof harness>['r']) => {
+        r.nova = { x: 40, y: 80, t: 0.5 };
+      },
+    ],
+  ] as const)('fades %s with the cover too', (_name, place) => {
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0);
+    const h = skipped();
+    const count = countPoints(h.r);
+    const measure = () => {
+      place(h.r);
+      h.frame();
+      return count.points;
+    };
+    measure();
+    const nearlyCovered = measure();
+    for (let i = 0; i < 3; i++) measure();
+    const half = measure();
+    for (let i = 0; i < 12; i++) measure();
+    const full = measure();
+    random.mockRestore();
+    expect(nearlyCovered).toBeLessThan(full / 3);
+    expect(half).toBeGreaterThan(nearlyCovered);
+    expect(half).toBeLessThan(full * 0.8);
+  });
+});
+
+describe('what the canvas asks about the ending', () => {
+  it('reports a program that did not compile, once', () => {
+    compile.mockImplementation(((sksl: string) =>
+      sksl === FINALE_SKSL ? null : fakeEffect()) as never);
+    const h = harness(false);
+    h.frame();
+    expect(takeFinaleFailure(h.r)).toBe(false);
+    h.frame({ finaleReady: true });
+    expect(takeFinaleFailure(h.r)).toBe(true);
+    h.frame({ finaleReady: true });
+    expect(takeFinaleFailure(h.r)).toBe(false);
+  });
+
+  it('keeps its frames out of the automatic quality measure', () => {
+    const h = harness();
+    h.frame();
+    expect(autoMeasurable(h.r)).toBe(true);
+    h.start();
+    h.run(100);
+    expect(autoMeasurable(h.r)).toBe(false);
+    h.push({ type: 'sequenceEnd', skipped: true });
+    h.frame();
+    expect(h.r.seq).toBeNull();
+    expect(autoMeasurable(h.r)).toBe(false);
+    h.run(12);
+    expect(autoMeasurable(h.r)).toBe(true);
   });
 });

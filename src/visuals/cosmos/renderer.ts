@@ -364,6 +364,8 @@ export interface CosmosRenderer {
   finaleEffect: SkRuntimeEffect | null;
   /** El programa del final no compiló: no se reintenta y la escena real se sigue dibujando. */
   finaleBroken: boolean;
+  /** La falla ya se avisó (ver `takeFinaleFailure`). */
+  finaleReported: boolean;
   finaleImage: SkImage | null;
   finaleUniforms: number[];
   /** Ms del final que se dibuja, o -1. */
@@ -551,6 +553,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     deepImage: null,
     finaleEffect: null,
     finaleBroken: false,
+    finaleReported: false,
     finaleImage: null,
     finaleUniforms: new Array<number>(FINALE_UNIFORM_COUNT).fill(0),
     finaleMs: -1,
@@ -1328,6 +1331,20 @@ function ensureFinale(r: CosmosRenderer): boolean {
   return !r.finaleBroken;
 }
 
+/** `true` una sola vez si el programa del final no compiló: para que el canvas lo avise. */
+export function takeFinaleFailure(r: CosmosRenderer): boolean {
+  'worklet';
+  if (!r.finaleBroken || r.finaleReported) return false;
+  r.finaleReported = true;
+  return true;
+}
+
+/** Los cuadros que sirven para medir la calidad automática: sin secuencia ni final a la vista. */
+export function autoMeasurable(r: CosmosRenderer): boolean {
+  'worklet';
+  return r.seq === null && r.finaleMs < 0;
+}
+
 /** Sigue al final de la secuencia `finale`; si se va antes de tiempo, lleva la cuenta del corte. */
 function stepFinale(r: CosmosRenderer, rm: boolean, dt: number): void {
   'worklet';
@@ -1870,7 +1887,8 @@ function drawActors(
   }
 }
 
-function drawRings(r: CosmosRenderer, dt: number): void {
+/** `keep`: qué parte de los puntos se dibuja (lo demás queda bajo el final). */
+function drawRings(r: CosmosRenderer, dt: number, keep: number): void {
   'worklet';
   for (let i = r.rings.length - 1; i >= 0; i--) {
     const ring = r.rings[i];
@@ -1884,7 +1902,7 @@ function drawRings(r: CosmosRenderer, dt: number): void {
     const count = Math.min(240, Math.max(10, Math.round(radius * 6)));
     const shift = Math.floor(ring.l * 30);
     for (let j = 0; j < count; j++) {
-      if ((j + shift) % 2 === 0) continue;
+      if ((j + shift) % 2 === 0 || (j * 0.618) % 1 >= keep) continue;
       const a = (j / count) * Math.PI * 2;
       addPoint(
         r,
@@ -1897,7 +1915,7 @@ function drawRings(r: CosmosRenderer, dt: number): void {
   }
 }
 
-function drawNova(r: CosmosRenderer, dt: number): void {
+function drawNova(r: CosmosRenderer, dt: number, keep: number): void {
   'worklet';
   const nova = r.nova;
   if (nova === null) return;
@@ -1910,7 +1928,7 @@ function drawNova(r: CosmosRenderer, dt: number): void {
   const radius = u * 34;
   const count = Math.min(240, Math.max(16, Math.round(radius * 7)));
   for (let j = 0; j < count; j++) {
-    if (Math.random() >= 1 - u * 0.7) continue;
+    if ((j * 0.618) % 1 >= keep || Math.random() >= 1 - u * 0.7) continue;
     const a = (j / count) * Math.PI * 2;
     addPoint(
       r,
@@ -1920,7 +1938,7 @@ function drawNova(r: CosmosRenderer, dt: number): void {
       false,
     );
   }
-  addCross(r, WHITE, nova.x, nova.y, Math.round(5 * (1 - u)) + 1);
+  if (keep > 0.5) addCross(r, WHITE, nova.x, nova.y, Math.round(5 * (1 - u)) + 1);
 }
 
 function drawParticles(r: CosmosRenderer, t: number): void {
@@ -2218,6 +2236,8 @@ export function renderCosmos(
   stepFinale(r, rm, dt);
   // Sin programa (no compiló) el final no tapa nada.
   const cover = r.finaleMs >= 0 && ensureFinale(r) ? finaleCover(r.finaleMs, r.finaleCutMs) : 0;
+  // El final al irse ya es la disolución: abajo, la escena entera (una a medias dejaría un agujero).
+  if (cover > 0) r.clock.dissolve = 1;
   if (firstFrame) r.life = scene.life;
   else if (scene.era === 'livingEarth') r.life = lifeShown(r.life, scene.life, dt, r.finaleMs);
   const det = rm ? -1 : detonationMs(r);
@@ -2290,8 +2310,8 @@ export function renderCosmos(
     !rm && !input.dimmed && !proMode && coolingMs < 0 && darkMs < 0 && diskMs < 0 && cover < 1,
     kindFade(r, scene.layers, 'foam', rm),
   );
-  drawRings(r, vdt);
-  drawNova(r, vdt);
+  drawRings(r, vdt, 1 - cover);
+  drawNova(r, vdt, 1 - cover);
   if (input.dimmed) discardBatches(r);
   if (proMode) {
     // Silencio y golpe: solo el punto (las estrellas ya cayeron en él y salen despedidas más tarde).
@@ -2327,7 +2347,7 @@ export function renderCosmos(
     else if (diskMs < 0 && det < 0 && !deepScene) {
       // En `galaxy` las estrellas caen al punto y se apagan con los actores.
       const fade = galaxyMs >= 0 ? galaxyKeep(galaxyMs) : 1;
-      drawStars(r, starAlpha(scene.stage, r.clock.fog) * fade, t);
+      drawStars(r, starAlpha(scene.stage, r.clock.fog) * fade * (1 - cover), t);
     }
     if (!input.dimmed && !quiet) {
       const keep = actorKeep(coolingMs, darkMs, diskMs, galaxyMs, approachMs, cover);
@@ -2343,7 +2363,7 @@ export function renderCosmos(
     const coreOut =
       (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_WARM_MS) ||
       (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS);
-    if (!coreOut && diskMs < 0 && !deepScene) drawCore(r, scene.era, t, rm);
+    if (!coreOut && diskMs < 0 && !deepScene && cover <= 0) drawCore(r, scene.era, t, rm);
   }
   drawSequence(r, input);
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) {

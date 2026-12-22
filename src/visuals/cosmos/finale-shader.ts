@@ -137,7 +137,7 @@ float galaxy(float2 q,float2 px,float w){
   float k=ss(6.6,9.6,w);float z=mix(5.,1.12,1.-sq(1.-k));float2 S=float2(20.,8.);
   float en=ss(28.9,30.3,u);en*=en;float2 at=S*ss(7.0,9.2,w)*z*(1.-en);float2 p=S+(q-at)/(z*exp(3.2*en));
   float ca=cos(.42),sa=sin(.42);float2 a=float2(ca*p.x+sa*p.y,ca*p.y-sa*p.x);a.y/=.48;float r=length(a);
-  float ph=2.*atan(a.y,a.x+.001)-4.6*log(max(r,1.)/6.)+.6+u*.06;float arm=pow(.5+.5*cos(ph),2.2)*ss(6.,14.,r);
+  float ph=2.*atan(a.y,a.x+.001)-4.6*log(max(r,1.)/6.)+.6+u*.06;float arm=pow(max(0.,.5+.5*cos(ph)),2.2)*ss(6.,14.,r);
   float n=noise(a*.13)*noise(a*.31+9.);float edge=ss(64.,40.,r);
   float v=.04+stars(px)*(1.-edge*.6);v+=exp(-r/30.)*(.35+1.7*n+.4*noise(a*.85))*(.30+1.2*arm)*edge*.62;
   v+=.95*exp(-r*r/60.)+.35*exp(-r/9.);
