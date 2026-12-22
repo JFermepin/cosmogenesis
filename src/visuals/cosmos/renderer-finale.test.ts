@@ -29,14 +29,14 @@ import { totalMs } from '../sequence/timeline';
 import type { EventQueue, VisualEvent } from '../visual-events';
 import { FINALE_SKSL } from './finale-shader';
 import {
-  BG_FINALE,
   autoMeasurable,
   createCosmosRenderer,
   disposeRenderer,
+  drewDeep,
   renderCosmos,
   takeFinaleFailure,
 } from './renderer';
-import { CLEAR_OLD_SCENE, CRUNCH_UNIFORM_AT, EARTH_A_AT } from './scene-shader';
+import { CRUNCH_UNIFORM_AT, EARTH_A_AT } from './scene-shader';
 import { INITIAL_SCENE_INPUT, type SceneInput } from './types';
 
 const CONFIG = { surface: 0, pixelDp: 4, deepPixelDp: 3, bgFps: 60, particles: 8 } as never;
@@ -132,7 +132,7 @@ describe('compiling the ending', () => {
     h.start();
     h.frame({ life: 1 });
     expect(compiledFinale()).toBe(1);
-    expect(h.r.bgTop).toBe(BG_FINALE);
+    expect(h.r.finaleShown).toBeGreaterThan(0);
   });
 
   it.each([
@@ -151,7 +151,7 @@ describe('compiling the ending', () => {
     h.start();
     const f = h.run(20, { life: 1 });
     expect(f.deep).toHaveLength(1);
-    expect(h.r.bgTop).not.toBe(BG_FINALE);
+    expect(h.r.finaleShown).toBe(0);
     expect(compiledFinale()).toBe(1);
   });
 });
@@ -180,14 +180,14 @@ describe('the ending on screen', () => {
     let f = h.frame();
     expect(f.deep).toHaveLength(1);
     expect(f.finale).toHaveLength(1);
-    expect(h.r.bgTop).toBe(BG_FINALE);
+    expect(h.r.finaleShown).toBeGreaterThan(0);
     f = h.run(20);
     expect(f.finale[0][COVER]).toBe(1);
     expect(f.deep).toHaveLength(0);
     f = h.run(Math.ceil(totalMs('finale', false) / 50) - 21 - 4);
     expect(f.finale[0][COVER]).toBeLessThan(1);
     expect(f.deep).toHaveLength(1);
-    expect(h.r.bgTop).toBe(BG_FINALE);
+    expect(h.r.finaleShown).toBeGreaterThan(0);
   });
 
   it('leaves the Earth brown under its first frame and green at the end', () => {
@@ -216,7 +216,7 @@ describe('the ending on screen', () => {
     expect(covers[11]).toBe(0);
     const after = h.frame();
     expect(after.deep).toHaveLength(1);
-    expect(h.r.bgTop).not.toBe(BG_FINALE);
+    expect(h.r.finaleShown).toBe(0);
     expect(h.r.finaleMs).toBe(-1);
   });
 
@@ -258,7 +258,7 @@ describe('the ending on screen', () => {
     h.run(30, extra);
     expect(compiledFinale()).toBe(0);
     expect(h.r.finaleMs).toBe(-1);
-    expect(h.r.bgTop).not.toBe(BG_FINALE);
+    expect(h.r.finaleShown).toBe(0);
   });
 
   it('frees its program and its image with the renderer', () => {
@@ -277,9 +277,9 @@ describe('the ending on screen', () => {
   });
 });
 
-/** Cuenta los puntos que el renderer dibuja en cada cuadro. */
+/** Cuenta los puntos y las imágenes de fondo que el renderer dibuja en cada cuadro. */
 function countPoints(r: ReturnType<typeof harness>['r']) {
-  const count = { points: 0 };
+  const count = { points: 0, images: 0 };
   const canvas = new Proxy(
     {},
     {
@@ -287,12 +287,14 @@ function countPoints(r: ReturnType<typeof harness>['r']) {
         (_t, key) =>
         (...args: unknown[]) => {
           if (key === 'drawPoints') count.points += (args[1] as unknown[]).length;
+          if (key === 'drawImageRectOptions') count.images++;
         },
     },
   );
   (r as { recorder: unknown }).recorder = {
     beginRecording: () => {
       count.points = 0;
+      count.images = 0;
       return canvas;
     },
     finishRecordingAsPicture: () => ({ dispose: () => {} }),
@@ -312,20 +314,36 @@ function skipped() {
 }
 
 describe('what stays under a skipped ending', () => {
-  it('is the whole new scene, without a half done dissolve', () => {
+  it('is both scenes of the dissolve, with the ending on top', () => {
     const h = skipped();
+    const count = countPoints(h.r);
     h.push({ type: 'dissolve' });
-    // El primer cuadro del corte todavía tapa todo.
+    // El primer cuadro del corte todavía tapa todo: de abajo no se dibuja nada.
     h.frame({}, 'quantum');
+    expect(count.images).toBe(1);
     for (let i = 0; i < 6; i++) {
       const f = h.frame({}, 'quantum');
+      expect(f.deep).toHaveLength(1);
       expect(f.classic).toHaveLength(1);
-      expect(f.classic[0][8]).not.toBe(CLEAR_OLD_SCENE);
-      expect(f.classic[0][10]).toBe(1);
-      expect(f.deep).toHaveLength(0);
-      expect(h.r.bgTop).toBe(BG_FINALE);
-      expect(h.r.bgUnder).not.toBe(-1);
+      expect(f.finale).toHaveLength(1);
+      expect(count.images).toBe(3);
+      expect(drewDeep(h.r)).toBe(true);
     }
+  });
+
+  it('dissolves as usual when the ending is cut with almost nothing left to fade', () => {
+    const h = harness();
+    h.frame();
+    h.start();
+    h.frame();
+    h.r.seq!.t = 32.12;
+    h.frame();
+    h.push({ type: 'sequenceEnd' });
+    h.push({ type: 'dissolve' });
+    h.frame({}, 'quantum');
+    expect(h.r.finaleShown).toBeGreaterThan(0);
+    expect(h.r.finaleShown).toBeLessThan(0.1);
+    expect(h.r.clock.dissolve).toBeLessThan(0.3);
   });
 
   it('fades the classic stars in with the cover and holds back the core', () => {

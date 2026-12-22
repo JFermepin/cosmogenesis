@@ -372,6 +372,8 @@ export interface CosmosRenderer {
   finaleMs: number;
   /** Ms desde que se cortó el final (se va con una disolución), o -1. */
   finaleCutMs: number;
+  /** Cuánto tapa el final en el cuadro actual, 0..1: su imagen va sobre las del fondo. */
+  finaleShown: number;
   /** Imagen del fondo de arriba y la de abajo (disolución entre programas): `BG_*`. */
   bgTop: number;
   bgUnder: number;
@@ -558,6 +560,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     finaleUniforms: new Array<number>(FINALE_UNIFORM_COUNT).fill(0),
     finaleMs: -1,
     finaleCutMs: -1,
+    finaleShown: 0,
     bgTop: BG_CLASSIC,
     bgUnder: BG_NONE,
     viewWidth: 0,
@@ -1364,7 +1367,10 @@ function stepFinale(r: CosmosRenderer, rm: boolean, dt: number): void {
   }
 }
 
-/** El final, sobre lo ya pintado, en la superficie de las eras nuevas (con celdas transparentes). */
+/**
+ * El final, en la superficie de las eras nuevas (con celdas transparentes). Es una capa aparte: no
+ * toca `bgTop` ni `bgUnder`.
+ */
 function paintFinale(r: CosmosRenderer, cover: number): void {
   'worklet';
   ensureDeepSurface(r);
@@ -1534,7 +1540,7 @@ function drawBackdrop(r: CosmosRenderer, canvas: SkCanvas, which: number): void 
 export function drewDeep(r: CosmosRenderer): boolean {
   'worklet';
   // El final se dibuja con el píxel de las eras nuevas: cuenta como ellas.
-  return r.bgTop === BG_DEEP || r.bgUnder === BG_DEEP || r.bgTop === BG_FINALE;
+  return r.bgTop === BG_DEEP || r.bgUnder === BG_DEEP || r.finaleShown > 0;
 }
 
 function renderBackground(
@@ -1679,11 +1685,7 @@ function renderBackground(
   r.underDim = galaxyMs >= GALAXY_UNFOLD_AT ? 1 : -1;
   // El final tapa la escena real: con todo tapado, la de abajo ni se dibuja.
   if (cover < 1) paintBackground(r, u);
-  if (cover > 0) {
-    paintFinale(r, cover);
-    r.bgUnder = cover < 1 ? r.bgTop : BG_NONE;
-    r.bgTop = BG_FINALE;
-  }
+  if (cover > 0) paintFinale(r, cover);
 }
 
 function starAlpha(stage: Stage, fog: number): number {
@@ -2236,8 +2238,9 @@ export function renderCosmos(
   stepFinale(r, rm, dt);
   // Sin programa (no compiló) el final no tapa nada.
   const cover = r.finaleMs >= 0 && ensureFinale(r) ? finaleCover(r.finaleMs, r.finaleCutMs) : 0;
-  // El final al irse ya es la disolución: abajo, la escena entera (una a medias dejaría un agujero).
-  if (cover > 0) r.clock.dissolve = 1;
+  // Con el final a pleno el cuadro anterior no pintó la escena de abajo: hay que pintarla ya.
+  const sceneStale = r.finaleShown >= 1;
+  r.finaleShown = cover;
   if (firstFrame) r.life = scene.life;
   else if (scene.era === 'livingEarth') r.life = lifeShown(r.life, scene.life, dt, r.finaleMs);
   const det = rm ? -1 : detonationMs(r);
@@ -2257,9 +2260,9 @@ export function renderCosmos(
     dawnMs >= 0 ||
     oceanMs >= 0 ||
     approachMs >= 0 ||
-    // El final, y el cuadro en que se va: su imagen no puede quedar.
+    // El final, y el cuadro en que se va de golpe: la escena de abajo quedó vieja.
     r.finaleMs >= 0 ||
-    r.bgTop === BG_FINALE ||
+    sceneStale ||
     crunchMs >= 0 ||
     crunchFadeAt >= 0 ||
     r.rebirth < 1 ||
@@ -2296,8 +2299,12 @@ export function renderCosmos(
 
   const t = r.clock.time;
   const canvas = r.recorder.beginRecording();
-  if (r.bgUnder !== BG_NONE) drawBackdrop(r, canvas, r.bgUnder);
-  drawBackdrop(r, canvas, r.bgTop);
+  // Con el final a pleno las capas de abajo no se ven (ni se pintaron).
+  if (cover < 1) {
+    if (r.bgUnder !== BG_NONE) drawBackdrop(r, canvas, r.bgUnder);
+    drawBackdrop(r, canvas, r.bgTop);
+  }
+  if (cover > 0) drawBackdrop(r, canvas, BG_FINALE);
   if (input.dimmed) {
     canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
   }
