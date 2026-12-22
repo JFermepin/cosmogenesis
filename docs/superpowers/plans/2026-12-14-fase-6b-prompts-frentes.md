@@ -375,6 +375,43 @@ Ajustes > Ver animaciones > "El final" (en Expo Go). Al terminar, dame el prompt
 
 ---
 
+## Chat 7b — "Mi universo": ejecución (Sonnet)
+
+```
+Cosmogenesis, Fase 6b, "Mi universo" (rediseño de la línea de tiempo): ejecución. Sesión en Sonnet
+(`/model sonnet`). Rama `fase-6b-7`, ya creada desde `main`. No hagas push ni merge a `main` sin mi OK.
+Leé `CLAUDE.md`, el plan `docs/superpowers/plans/2026-12-22-mi-universo.md` y su spec
+`docs/superpowers/specs/2026-12-22-mi-universo-design.md`. Están aprobados: no rediseñes ni cambies textos.
+La maqueta aprobada es `docs/superpowers/specs/prototipos/2026-12-22-mi-universo.html`.
+
+Ejecutalo con `superpowers:subagent-driven-development`:
+- Dos grupos en paralelo, cada uno en su worktree desde `fase-6b-7` (`node_modules` enlazado por junction):
+  Tasks 3 → 4 (gráficos) y Tasks 1 → 2 → 5 (historial, textos y modelo). Al terminar los dos, juntalos en `fase-6b-7`
+  y seguí ahí con las Tasks 6 a 9, en orden.
+- Un implementador `sonnet` por grupo, reanudado con SendMessage para las tareas siguientes y los arreglos.
+- Los modelos de revisión están en el título de cada tarea. En las de calidad pediles que busquen errores del plan
+  y no solo desvíos.
+- Las escenas ya están portadas y probadas en CanvasKit: se copian, no se reescriben (Task 3).
+- Al final: `npx jest --no-cache`, `npx tsc --noEmit`, `npm run balance` (tiene que dar lo mismo que antes) y
+  `superpowers:requesting-code-review` con `opus`.
+- Si algo no coincide con lo que espera el plan, pará y avisame. Bugs: `superpowers:systematic-debugging` con `opus`.
+
+Para los prompts de los subagentes:
+- Pasales el plan por ruta y rango de líneas, no pegado. Reporte corto: qué hicieron, tests, typecheck, hash, dudas.
+- `git add` con rutas explícitas, nunca `-A` ni `.`. `.claude/settings.json` está modificado de antes: no lo commitees.
+- `npx jest` completo antes de cada commit. Prettier solo sobre los archivos tocados, nunca sobre los JSON de i18n.
+- Hay archivos con CRLF: editar con Edit, no con reemplazos que busquen `\n`.
+- RNTL es asíncrono en este repo (`await render(...)`). Los módulos puros no importan de archivos que traen Skia.
+- Verificá lo que reportan con `git status` y `git log`.
+- Al limpiar un worktree: `cmd //c rmdir <wt>\node_modules` ANTES de `git worktree remove --force`. Nunca `rm -rf`
+  sobre el junction.
+
+⚠️ Avisame cuando tenga que probar en el celular: el plan termina con la lista. Al terminar, dame el prompt del
+chat del pulido final (Opus). Hablame en español.
+```
+
+---
+
 ## Sonidos (último frente, después del pulido final)
 
 Frente propio. Incluye la banda sonora de "Mi universo" y la parte sonora de las mecánicas con más presencia: esos

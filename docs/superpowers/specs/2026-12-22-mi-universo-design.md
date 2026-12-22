@@ -102,8 +102,9 @@ Dos datos en tarjetas, un tercero en un renglón y "¿Sabías que…?". El Big B
 
 De dónde salen: la temperatura del espacio es 2,725 K × (1 + z), con z ≈ 30 a los 100 millones de años y z ≈ 11 a los 400
 millones. Las fuentes no coinciden en la temperatura a la millonésima de segundo (2 a 10 billones de grados), por eso no se
-da un número. La luz que viajó 13.400 millones de años es 13.800 − 400. El oxígeno subió hace unos 2.400 millones de años. **A confirmar con una fuente
-de la NASA antes de cargar los textos:** 99,8 % de la masa en el Sol y 4.570 millones de años.
+da un número. La luz que viajó 13.400 millones de años es 13.800 − 400. El oxígeno subió hace unos 2.400 millones de años. El 99,8 % de la masa en el Sol
+sale de [NASA, Sun: Facts](https://science.nasa.gov/sun/facts/), y los 4.570 millones de años (4.567), de
+[NASA Astrobiology](https://astrobiology.nasa.gov/news/using-isotopes-to-probe-the-earliest-history-of-the-solar-nebula/).
 
 ### 6. "Tu historia"
 
