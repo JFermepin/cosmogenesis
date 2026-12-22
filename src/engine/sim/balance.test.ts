@@ -1,4 +1,4 @@
-import { ERA_IDS, TIERED_UPGRADES, type EraId } from '../content';
+import { ERA_IDS, MILESTONE_IDS, TIERED_UPGRADES, type EraId } from '../content';
 import { catchesEveryPhenomenon } from './policy';
 import { DEFAULT_DT, simulate, type SimReport } from './simulate';
 import {
@@ -129,6 +129,15 @@ describe('balance guard (base profile)', () => {
         expect(inRange(fraction, BALANCE_TARGETS.autobuyEraFraction)).toBe(true);
       }
     });
+  });
+
+  it('every journal entry but the archetype one is reached before the end', () => {
+    for (const id of MILESTONE_IDS.filter((m) => m !== 'tailoredUniverse')) {
+      expect({ id, reached: (report.milestoneAt[id] ?? Infinity) <= report.finalAt! }).toEqual({
+        id,
+        reached: true,
+      });
+    }
   });
 
   it('prestige accelerates every universe', () => {
