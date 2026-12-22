@@ -507,15 +507,58 @@
     }
   },
   "journal": {
+    "vacuumEnergy": {
+      "title": "La energía del vacío",
+      "body": "Si se acercan muchísimo dos placas metálicas sin carga en el vacío, aparece una fuerza que las junta. Hendrik Casimir la predijo en 1948 y en 1997 se midió con precisión: es una de las huellas de las fluctuaciones del vacío.",
+      "hint": "Reuní {{target}} de Fluctuación cuántica."
+    },
+    "mostlyHydrogen": {
+      "title": "Casi todo es hidrógeno",
+      "body": "Cerca de tres cuartas partes de la masa de la materia común sigue siendo hidrógeno. Casi todos esos protones se formaron en el primer segundo: los núcleos de hidrógeno del agua que tomás tienen casi la edad del universo.",
+      "hint": "Reuní {{target}} de Captura de protones."
+    },
+    "cyclicUniverse": {
+      "title": "Universos cíclicos",
+      "body": "En 1922 Alexander Friedmann encontró, en las ecuaciones de Einstein, universos que se expanden y vuelven a colapsar. Es una idea que se sigue estudiando, sin pruebas a favor: lo que observamos hoy es una expansión que se acelera.",
+      "hint": "Colapsá el universo por primera vez."
+    },
+    "quasarLight": {
+      "title": "Cuásares",
+      "body": "En 1963 Maarten Schmidt descubrió que 3C 273, que parecía una estrella, estaba a más de dos mil millones de años luz. Un cuásar es la materia que cae hacia un agujero negro supermasivo, y puede brillar más que toda su galaxia.",
+      "hint": "Atrapá {{target}} cuásares."
+    },
+    "tailoredUniverse": {
+      "title": "Un universo a medida",
+      "body": "Con algunas constantes de la física apenas distintas, quizás no habría estrellas duraderas ni una química como la nuestra. Por qué valen lo que valen es una pregunta abierta: puede ser azar, necesidad o que haya muchos universos.",
+      "hint": "Empezá un universo con constantes que formen un arquetipo."
+    },
+    "cometMessengers": {
+      "title": "Cometas, los mensajeros",
+      "body": "Los cometas guardan hielo y polvo casi intactos desde que nació el sistema solar. La sonda Rosetta acompañó al cometa 67P durante dos años y encontró glicina, un aminoácido que forma parte de las proteínas.",
+      "hint": "Atrapá {{target}} cometas."
+    },
+    "movingPlates": {
+      "title": "Placas en movimiento",
+      "body": "La corteza de la Tierra está partida en placas que se mueven unos centímetros por año, más o menos lo que crecen las uñas. Alfred Wegener propuso en 1912 que los continentes se desplazan; la idea se aceptó recién en los años sesenta.",
+      "hint": "Comprá la mejora Corteza viva."
+    },
+    "deepOasis": {
+      "title": "Oasis en el fondo del mar",
+      "body": "En 1977 el submarino Alvin encontró cerca de las Galápagos fuentes de agua caliente a unos 2.500 metros de profundidad, rodeadas de vida que no depende de la luz del Sol. Algunos científicos creen que la vida pudo empezar en lugares así.",
+      "hint": "Reuní {{target}} de Fuente hidrotermal."
+    },
     "quantumVacuum": {
+      "hint": "Comprá tu primera Fluctuación cuántica.",
       "title": "El vacío cuántico",
       "body": "Por el principio de incertidumbre de Heisenberg, el vacío nunca está del todo quieto: su energía fluctúa sin cesar. Según la teoría de la inflación, fluctuaciones así, estiradas a escala cósmica, fueron las semillas de todas las galaxias."
     },
     "firstQuark": {
+      "hint": "Producí tu primer quark.",
       "title": "Sopa de quarks",
       "body": "Durante sus primeras millonésimas de segundo, el universo fue un plasma de quarks y gluones a más de dos billones de grados. Los colisionadores RHIC y LHC lograron recrearlo por instantes chocando núcleos pesados."
     },
     "firstHadron": {
+      "hint": "Reuní {{target}} de Confinamiento.",
       "title": "Confinamiento",
       "body": "Unas pocas millonésimas de segundo después del Big Bang, el universo se enfrió lo bastante para que la fuerza fuerte encerrara a los quarks de a tres. Así nacieron protones y neutrones; nunca se observó un quark aislado."
     },
@@ -524,10 +567,12 @@
       "body": "Entre unos segundos y unos veinte minutos después del Big Bang, protones y neutrones se fusionaron en los primeros núcleos atómicos. Esta nucleosíntesis primordial dejó un universo de cerca de 75 % de hidrógeno y 25 % de helio, en masa."
     },
     "firstHelium": {
+      "hint": "Reuní {{target}} de Síntesis de helio.",
       "title": "Helio primordial",
       "body": "Casi todos los neutrones que sobrevivían terminaron dentro de núcleos de helio-4. Esa proporción, cerca de un cuarto de la masa, coincide con la que se mide hoy en las galaxias más pobres en metales y es una de las pruebas más sólidas del Big Bang."
     },
     "lastScattering": {
+      "hint": "Formá tu primer átomo.",
       "title": "El universo se vuelve transparente",
       "body": "Unos 380.000 años después del Big Bang, el universo se enfrió a unos 3.000 kelvin y los electrones se unieron a los núcleos. La luz por fin pudo viajar libre: hoy la vemos como el fondo cósmico de microondas."
     },
@@ -536,18 +581,22 @@
       "body": "Tras la recombinación no había estrellas: solo gas neutro y frío, sin ninguna fuente de luz, durante unos cien millones de años. Mientras tanto, la gravedad fue juntando la materia en los grumos de materia oscura."
     },
     "firstLight": {
+      "hint": "Encendé tu primera estrella.",
       "title": "Primera luz",
       "body": "Las primeras estrellas se encendieron entre 100 y 200 millones de años después del Big Bang. Hechas solo de hidrógeno y helio, se cree que eran enormes y muy calientes, y que vivieron apenas unos millones de años."
     },
     "hoyleState": {
+      "hint": "Reuní {{target}} de Proceso triple alfa.",
       "title": "La resonancia de Hoyle",
       "body": "Para formar carbono, tres núcleos de helio tienen que unirse casi a la vez, algo muy improbable. En 1953 Fred Hoyle predijo un estado excitado del carbono-12 que lo hace posible, y los experimentos pronto lo confirmaron."
     },
     "stardust": {
+      "hint": "Producí tu primer elemento pesado.",
       "title": "Polvo de estrellas",
       "body": "Las estrellas más masivas fusionan elementos hasta llegar al hierro. Al morir, estallan como supernovas y esparcen esos elementos por el espacio. El calcio de tus huesos y el hierro de tu sangre vienen de estrellas que murieron antes de que naciera el Sol."
     },
     "firstWorld": {
+      "hint": "Completá la Tierra.",
       "title": "Un mundo rocoso",
       "body": "La Tierra se formó hace unos 4.540 millones de años, a partir del disco de gas y polvo que rodeaba al joven Sol. Granos de polvo chocaron y se pegaron hasta formar planetesimales y, después, planetas."
     },
@@ -556,6 +605,7 @@
       "body": "El telescopio James Webb observó galaxias que ya brillaban unos 300 millones de años después del Big Bang. Crecieron dentro de halos de materia oscura, que en todo el universo suma unas cinco veces la masa de la materia común."
     },
     "cosmicGold": {
+      "hint": "Producí tu primer elemento raro.",
       "title": "El origen del oro",
       "body": "En 2017 se detectaron las ondas gravitacionales de dos estrellas de neutrones al chocar, y la luz de la explosión mostró señales de elementos pesados recién formados. Buena parte del oro de la Tierra pudo nacer en choques así."
     },
@@ -564,6 +614,7 @@
       "body": "Hace unos 4.600 millones de años, una nube de gas y polvo colapsó en un rincón de la Vía Láctea. El Sol se quedó con más del 99 % de la masa; con las sobras se formaron los planetas, las lunas, los asteroides y los cometas."
     },
     "firstProtoplanet": {
+      "hint": "Formá tu primer protoplaneta.",
       "title": "Planetas en construcción",
       "body": "En pocos millones de años el disco se llenó de cuerpos del tamaño de la Luna o de Marte, que chocaban entre sí. Los telescopios ven hoy discos parecidos alrededor de otras estrellas jóvenes, con surcos que podrían abrir sus planetas."
     },
@@ -572,10 +623,12 @@
       "body": "El calor de los impactos y de los elementos radiactivos fundió la Tierra joven. El hierro se hundió hasta el centro y las rocas más livianas quedaron arriba: por eso el planeta tiene núcleo, manto y corteza."
     },
     "firstOcean": {
+      "hint": "Juntá la primera agua.",
       "title": "Los primeros océanos",
       "body": "Unos cristales de circón de Australia, de hasta 4.400 millones de años, sugieren que ya había agua líquida poco después de formarse la Tierra. Parte de esa agua pudo llegar en asteroides ricos en hielo."
     },
     "firstLife": {
+      "hint": "Completá la Primera célula.",
       "title": "La primera vida",
       "body": "Nadie sabe todavía cómo empezó la vida. Los rastros más firmes tienen unos 3.500 millones de años, y todos los seres vivos conocidos, de una bacteria a vos, descienden de un antepasado común."
     }
@@ -707,7 +760,9 @@
     "newEra": "¡Nueva era!\n{{value}}",
     "milestone": "¡{{value}}!",
     "bigBang": "¡Big Bang!\nUniverso nuevo",
-    "phenomenon": "+{{seconds}} s"
+    "phenomenon": "+{{seconds}} s",
+    "today": "Hoy",
+    "youAreHere": "Estás acá"
   },
   "universe": {
     "tap": "Perturbar el vacío",
@@ -846,7 +901,10 @@
     "lockedA11y": "Entrada bloqueada",
     "lockedHint": "Seguí avanzando para descubrir esta entrada.",
     "expandHint": "Tocá para leer la entrada completa.",
-    "archetypes": "Arquetipos descubiertos"
+    "archetypes": "Arquetipos descubiertos",
+    "farHint": "Llegá a una era más lejana.",
+    "progressCount": "{{value}}/{{total}}",
+    "progressA11y": "{{value}} de {{total}}"
   },
   "projects": {
     "buy": "Completar · {{cost}} {{resource}}",
@@ -890,9 +948,12 @@
       "action": "Continuar"
     },
     "gameComplete": {
-      "title": "¡La primera célula!",
-      "body": "Llevaste el universo desde el vacío cuántico hasta la vida. El universo sigue en marcha.",
-      "action": "Seguir jugando"
+      "title": "Gracias por jugar",
+      "body": "Llevaste el universo desde el vacío cuántico hasta alguien que lo mira.",
+      "action": "Quedarme en este universo",
+      "newUniverse": "Empezar un universo nuevo",
+      "oneUniverse": "1 universo",
+      "universes": "{{value}} universos"
     }
   },
   "offline": {
@@ -992,6 +1053,8 @@
   "settings": {
     "title": "Ajustes",
     "open": "Abrir ajustes",
+    "story": "Tu historia",
+    "watchFinale": "Ver el final",
     "language": "Idioma",
     "languages": {
       "es": "Español",
@@ -1038,7 +1101,8 @@
       "lens": "Lente gravitatoria",
       "dawn": "El amanecer del Sol",
       "approach": "El acercamiento a la Tierra",
-      "ocean": "Los primeros mares"
+      "ocean": "Los primeros mares",
+      "finale": "El final"
     },
     "devIntro": {
       "prologue": "Intro: prólogo (en un universo nuevo)",
