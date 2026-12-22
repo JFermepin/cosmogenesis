@@ -3,10 +3,12 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 import { ChipGroup } from '@/components/chip-group';
+import { PixelButton } from '@/components/pixel-button';
 import { SUPPORTED_LANGUAGES, currentLanguage } from '@/i18n';
 import type { ToggleKey } from '@/persistence';
 import { isSentryEnabled, sendTestError } from '@/services/sentry';
 import { resetProgress } from '@/store/dev-reset';
+import { useGameStore } from '@/store/game-store';
 import { persistLanguage, persistQuality, persistToggle } from '@/store/persistence';
 import { useSettingsStore } from '@/store/settings-store';
 import { DEV_SPEEDS, useUiStore, type DevSpeed } from '@/store/ui-store';
@@ -47,6 +49,7 @@ export function SettingsScreen() {
         <ToggleRow key={key} setting={key} />
       ))}
       <QualitySetting />
+      <StorySection />
       {showTools && (
         <View style={styles.tools}>
           <Text style={[type.heading, styles.toolsTitle]}>{t('settings.tools')}</Text>
@@ -98,6 +101,29 @@ function QualitySetting() {
         onSelect={persistQuality}
       />
       <Text style={[type.muted, styles.hint]}>{t('settings.qualityHint')}</Text>
+    </>
+  );
+}
+
+/** Volver a ver el final. En el prólogo de un universo nuevo no hay escena que reemplazar. */
+function StorySection() {
+  const { t } = useTranslation();
+  const available = useGameStore(
+    (s) => s.game.bigBangDone && s.game.milestones.includes('firstLife'),
+  );
+  const requestDevPreview = useUiStore((s) => s.requestDevPreview);
+  if (!available) return null;
+  return (
+    <>
+      <Text style={[type.heading, styles.section]}>{t('settings.story')}</Text>
+      <PixelButton
+        ready
+        label={t('settings.watchFinale')}
+        onPress={() => {
+          requestDevPreview('finale');
+          router.back();
+        }}
+      />
     </>
   );
 }

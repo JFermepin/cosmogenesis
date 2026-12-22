@@ -44,6 +44,8 @@ describe('tapCosmos during a preview of an upgrade', () => {
         stage: 'plasma',
         intensity: 0,
         planetFormed: false,
+        life: 0,
+        finaleReady: false,
         layers: [],
         phenomena: [],
         traces: 0,

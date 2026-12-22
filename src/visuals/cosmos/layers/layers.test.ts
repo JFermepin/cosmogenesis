@@ -171,6 +171,8 @@ function sceneFor(era: EraId, layers: readonly UpgradeId[] = layersOf(era)): Sce
     stage: 'plasma',
     intensity: 0.5,
     planetFormed: false,
+    life: 0,
+    finaleReady: false,
     layers,
     features: [],
     mechanics: NO_MECHANICS,

@@ -156,6 +156,28 @@ describe('prestige', () => {
     expect(useGameStore.getState().game).toBe(before);
   });
 
+  it('bigCrunch drops the offline summaries of the collapsed universe', () => {
+    const milestone: Notice = { kind: 'milestone', id: 'firstLife' };
+    const offline: Notice = {
+      kind: 'offline',
+      summary: {
+        seconds: 3600,
+        absentSeconds: 3600,
+        efficiency: D(0.5),
+        gains: {},
+        generatorsBought: {},
+        eras: [],
+        milestones: [],
+      },
+    };
+    resetGameStore(makeState({ starsProduced: 10_000, generators: { dwarfGalaxy: 1 } }), [
+      milestone,
+      offline,
+    ]);
+    useGameStore.getState().bigCrunch();
+    expect(useGameStore.getState().notices.map((n) => n.kind)).toEqual(['milestone', 'crunch']);
+  });
+
   it('bigCrunch without stars does not notify subscribers', () => {
     const listener = jest.fn();
     const unsubscribe = useGameStore.subscribe(listener);

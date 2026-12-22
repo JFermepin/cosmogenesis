@@ -23,6 +23,7 @@ import {
   DEEP_A_AT,
   DEEP_B_AT,
   DEEP_UNIFORM_COUNT,
+  EARTH_A_AT,
   FEAT_A_AT,
   FX_UNIFORM_AT,
   LAYER_TIME_PERIOD,
@@ -419,5 +420,25 @@ describe('the renderer with two background programs', () => {
     frame('galactic');
     (r as { lensAt: number }).lensAt = r.clock.time - 1;
     expect(frame('galactic').deep[0][DEEP_B_AT]).toBeGreaterThan(0);
+  });
+});
+
+describe('the green Earth on screen', () => {
+  const shown = (f: { deep: number[][] }) => f.deep[0][EARTH_A_AT];
+
+  it('starts as the scene says', () => {
+    expect(shown(harness().frame('livingEarth', { life: 1 }))).toBe(1);
+  });
+
+  it('turns green in about half a second and back to brown at once in a new universe', () => {
+    const h = harness();
+    expect(shown(h.frame('livingEarth'))).toBe(0);
+    let value = shown(h.frame('livingEarth', { life: 1 }));
+    expect(value).toBeGreaterThan(0);
+    expect(value).toBeLessThan(0.2);
+    for (let i = 0; i < 10; i++) value = shown(h.frame('livingEarth', { life: 1 }));
+    expect(value).toBe(1);
+    expect(h.r.life).toBe(1);
+    expect(shown(h.frame('livingEarth'))).toBe(0);
   });
 });

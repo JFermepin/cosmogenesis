@@ -79,6 +79,10 @@ describe('seenAnimations', () => {
     expect(SEEN_ANIMATIONS).toContain('approach');
   });
 
+  it('cuenta el final como una animación que se ve una vez', () => {
+    expect(SEEN_ANIMATIONS).toContain('finale');
+  });
+
   it('guarda las animaciones vistas y descarta ids desconocidos o un valor que no es lista', () => {
     const storage = createMemoryStorage();
     saveSettings(storage, { ...DEFAULT_TOGGLES, seenAnimations: ['reveal', 'cooling', 'galaxy'] });

@@ -3,10 +3,29 @@ import type { Feedback } from '@/audio/feedback';
 import { useGameStore } from '@/store/game-store';
 import { enqueueNotices, modalShowing } from '@/store/notices';
 import { celebrateThreshold } from './fx/celebrate-threshold';
-import { useFxStore } from './fx/fx-store';
+import { useFxStore, type TitleTone } from './fx/fx-store';
 import type { LiveDeps } from './live-dispatch';
+import type { TitleCue } from './live-effects';
 import { getDirector } from './sequence/instance';
 import type { VisualEvent } from './visual-events';
+
+/** El texto y el tono de cada título. */
+function titleText(t: TFunction, cue: TitleCue): { text: string; tone: TitleTone } {
+  switch (cue.key) {
+    case 'fx.newEra':
+      return { text: t('fx.newEra', { value: t(`era.${cue.era}.name`) }), tone: 'era' };
+    case 'fx.milestone':
+      return {
+        text: t('fx.milestone', { value: t(`journal.${cue.id}.title`) }),
+        tone: 'milestone',
+      };
+    case 'fx.bigBang':
+      return { text: t('fx.bigBang'), tone: 'bigBang' };
+    case 'fx.today':
+    case 'fx.youAreHere':
+      return { text: t(cue.key), tone: 'era' };
+  }
+}
 
 export interface AppLiveEnv {
   getPathname: () => string;
@@ -47,18 +66,13 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
     },
     title: (cue) => {
       const t = env.getT();
-      const text =
-        cue.key === 'fx.newEra'
-          ? t('fx.newEra', { value: t(`era.${cue.era}.name`) })
-          : cue.key === 'fx.milestone'
-            ? t('fx.milestone', { value: t(`journal.${cue.id}.title`) })
-            : t('fx.bigBang');
-      const tone =
-        cue.key === 'fx.newEra' ? 'era' : cue.key === 'fx.milestone' ? 'milestone' : 'bigBang';
+      const { text, tone } = titleText(t, cue);
       const subtitle = cue.subtitleEra ? t(`era.${cue.subtitleEra}.time`) : undefined;
-      useFxStore.getState().add({ kind: 'title', text, subtitle, tone, size: 38 });
+      const finale = cue.key === 'fx.today' || cue.key === 'fx.youAreHere';
+      useFxStore.getState().add({ kind: 'title', text, subtitle, tone, size: 38, finale });
     },
     flash: (kind) => useFxStore.getState().flashScreen(kind),
+    dropFinaleTitles: () => useFxStore.getState().dropFinaleTitles(),
     sound: (cue) => {
       if (cue.kind === 'newEra') env.feedback.newEra(cue.era);
       else if (cue.kind === 'milestone') env.feedback.milestone(cue.id);
@@ -89,6 +103,7 @@ export function createAppLiveDeps(env: AppLiveEnv): LiveDeps {
           );
       },
       roll: () => useFxStore.getState().rollTimeLabel(),
+      clock: (on) => useFxStore.getState().setCosmicClock(on),
     },
     fallback: (notice) =>
       useGameStore.setState((s) => ({ notices: enqueueNotices(s.notices, [notice]) })),

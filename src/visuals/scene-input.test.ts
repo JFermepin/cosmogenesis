@@ -20,6 +20,8 @@ describe('sceneInputFrom', () => {
       stage: 'plasma',
       intensity: 0,
       planetFormed: false,
+      life: 0,
+      finaleReady: false,
       layers: [],
       features: [],
       mechanics: { merges: 0, orbitOuter: false, pressure: 0, copy: 0 },
@@ -198,5 +200,34 @@ describe('sceneInputFrom mechanics', () => {
     const a = sceneInputFrom(base, flags);
     const b = sceneInputFrom({ ...base, stats: { ...base.stats, merges: 1 } }, flags);
     expect(sameSceneInput(a, b)).toBe(false);
+  });
+});
+
+describe('the first life in the scene', () => {
+  const input = (state: Parameters<typeof sceneInputFrom>[0]) => sceneInputFrom(state, flags);
+  const unlocked = () => {
+    const state = createInitialState();
+    return {
+      ...state,
+      unlocked: { ...state.unlocked, projects: ['firstCell' as const] },
+    };
+  };
+
+  it('is 1 once the first cell is bought', () => {
+    expect(input(createInitialState()).life).toBe(0);
+    expect(input(makeState({ era: 'livingEarth', projects: ['firstCell'] })).life).toBe(1);
+  });
+
+  it('is ready for the ending only with the project unlocked and no first life yet', () => {
+    expect(input(createInitialState()).finaleReady).toBe(false);
+    expect(input(unlocked()).finaleReady).toBe(true);
+    expect(input({ ...unlocked(), milestones: ['firstLife'] }).finaleReady).toBe(false);
+  });
+
+  it('is told apart by sameSceneInput', () => {
+    const a = input(createInitialState());
+    expect(sameSceneInput(a, { ...a })).toBe(true);
+    expect(sameSceneInput(a, { ...a, life: 1 })).toBe(false);
+    expect(sameSceneInput(a, { ...a, finaleReady: true })).toBe(false);
   });
 });

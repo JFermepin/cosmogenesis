@@ -1,4 +1,4 @@
-import { D, createInitialState, type GameState } from '@/engine';
+import { D, createInitialState, type GameState, type ProgressEvents } from '@/engine';
 import { TITLE_MS } from './fx/title-timing';
 import {
   SUPERNOVA_LEAD_MS,
@@ -7,6 +7,7 @@ import {
   diskSpec,
   dawnSpec,
   eraTransition,
+  finaleSpec,
   galaxySpec,
   oceanSpec,
   approachSpec,
@@ -224,7 +225,11 @@ describe('liveEffects', () => {
       const spec = approachSpec('planet', false);
       expect(spec.cues).toHaveLength(1);
       expect(spec.cues[0].atMs).toBe(phaseStart('approach', 'ember'));
-      expect(spec.cues[0].title).toEqual({ key: 'fx.newEra', era: 'planet', subtitleEra: 'planet' });
+      expect(spec.cues[0].title).toEqual({
+        key: 'fx.newEra',
+        era: 'planet',
+        subtitleEra: 'planet',
+      });
       expect(spec.cues[0].sound).toEqual({ kind: 'newEra', era: 'planet' });
       const reduced = approachSpec('planet', true);
       expect(reduced.labels).toEqual(['planet']);
@@ -594,4 +599,92 @@ describe('crunchSpec', () => {
     expect(crunchSpec(true).cues).toEqual([]);
     expect(totalMs('crunch', true)).toBe(500);
   });
+});
+
+describe('the ending on the first cell', () => {
+  const bought: GameState = { ...base, projects: ['firstCell'] };
+  const change = (milestones: ProgressEvents['milestones'], prev = base, next = bought) => ({
+    prev,
+    next,
+    events: { eras: [], milestones },
+    crunch: false,
+  });
+
+  it('the first life milestone plays the finale, alone, and keeps its modal', () => {
+    for (const reduce of [false, true]) {
+      const { steps, handled } = liveEffects(change(['firstLife']), reduce);
+      expect(steps).toHaveLength(1);
+      expect(steps[0]).toMatchObject({
+        delayMs: 0,
+        sequence: finaleSpec(reduce),
+        visuals: [],
+        title: null,
+        sound: null,
+      });
+      expect(handled.milestones).not.toContain('firstLife');
+    }
+  });
+
+  it('buying the cell again in another universe is just a short celebration', () => {
+    const { steps } = liveEffects(change([]), false);
+    expect(steps).toHaveLength(1);
+    expect(steps[0].sequence).toBeUndefined();
+    expect(steps[0].visuals).toContainEqual(expect.objectContaining({ type: 'bursts' }));
+    expect(steps[0].title).toEqual({ key: 'fx.milestone', id: 'firstLife' });
+    expect(steps[0].sound).toEqual({ kind: 'milestone', id: 'firstLife' });
+  });
+
+  it('does nothing when the cell was already bought', () => {
+    expect(liveEffects(change([], bought, bought), false).steps).toEqual([]);
+  });
+
+  it('has its sounds, titles and clock at their times, all skippable', () => {
+    const spec = finaleSpec(false);
+    expect(spec).toMatchObject({ kind: 'finale', labels: [] });
+    expect(spec.era).toBeUndefined();
+    expect(spec.cues).toEqual([
+      { atMs: 5750, sound: { kind: 'ignite' }, skippable: true },
+      { atMs: 7500, sound: { kind: 'ignite' }, skippable: true },
+      { atMs: 9900, clock: 'start', skippable: true },
+      {
+        atMs: 15400,
+        title: { key: 'fx.today' },
+        sound: { kind: 'newEra', era: 'livingEarth' },
+        skippable: true,
+      },
+      {
+        atMs: 26000,
+        title: { key: 'fx.youAreHere' },
+        sound: { kind: 'milestone', id: 'firstLife' },
+        skippable: true,
+      },
+      { atMs: 29200, clock: 'stop', skippable: true },
+    ]);
+  });
+
+  it('is a single title with its sound with reduced motion, without clock', () => {
+    expect(finaleSpec(true).cues).toEqual([
+      {
+        atMs: 0,
+        title: { key: 'fx.today' },
+        sound: { kind: 'newEra', era: 'livingEarth' },
+        skippable: true,
+      },
+    ]);
+  });
+
+  it.each([false, true])(
+    'keeps the title of another milestone away from its own (reduced: %s)',
+    (reduce) => {
+      const { steps } = liveEffects(change(['firstHadron', 'firstLife']), reduce);
+      const other = steps.find((s) => s.title !== null)!;
+      expect(other.title).toEqual({ key: 'fx.milestone', id: 'firstHadron' });
+      for (const cue of finaleSpec(reduce).cues.filter((c) => c.title)) {
+        const apart =
+          other.delayMs + TITLE_MS.milestone <= cue.atMs ||
+          other.delayMs >= cue.atMs + TITLE_MS.era;
+        expect(apart).toBe(true);
+      }
+    },
+  );
 });

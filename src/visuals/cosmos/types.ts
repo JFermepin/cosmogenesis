@@ -66,6 +66,10 @@ export interface SceneInput {
   stage: Stage;
   intensity: number;
   planetFormed: boolean;
+  /** 1 con la primera célula comprada: la Tierra viva reverdece. */
+  life: number;
+  /** El final está a la vuelta: la célula está desbloqueada y la primera vida todavía no llegó. */
+  finaleReady: boolean;
   /** Mejoras compradas de la era de la escena: cada una suma su capa visual (ver `scene-layers`). */
   layers: readonly UpgradeId[];
   /**
@@ -94,6 +98,8 @@ export const INITIAL_SCENE_INPUT: SceneInput = {
   stage: 'plasma',
   intensity: 0,
   planetFormed: false,
+  life: 0,
+  finaleReady: false,
   layers: [],
   features: [],
   mechanics: NO_MECHANICS,

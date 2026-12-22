@@ -15,6 +15,8 @@ export interface DirectorDeps {
   onFinish?: () => void;
   /** Un cue o `onEnd` que lanza se reporta y no corta el resto. */
   report?: (message: string, context: Record<string, unknown>) => void;
+  /** Reloj monotónico en ms (inyectable para los tests); por defecto `performance.now`. */
+  now?: () => number;
 }
 
 /** Hito de JS dentro de una secuencia: título, flash, sonido, ignite. */
@@ -24,6 +26,9 @@ export interface Cue {
   /** Un efecto de ambiente (golpe, vibración): si se saltea la secuencia, no se ejecuta. */
   skippable?: boolean;
 }
+
+/** Un efecto de ambiente que llega más tarde que esto ya no se ejecuta. */
+const MAX_CUE_LATENESS_MS = 1000;
 
 interface Running {
   kind: SequenceKind;
@@ -101,9 +106,14 @@ export function createDirector(deps: DirectorDeps): Director {
       deps.emit({ type: 'sequence', kind, durationMs });
       deps.setSequence(kind);
       deps.lowerSheet();
+      const now = deps.now ?? (() => performance.now());
+      const startedAt = now();
       for (const cue of running.cues) {
         deps.schedule(() => {
-          if (current === running) runCue(cue);
+          if (current !== running) return;
+          // Al volver de segundo plano los timers atrasados corren en tanda: sin amontonar efectos.
+          if (cue.skippable && now() - startedAt - cue.at > MAX_CUE_LATENESS_MS) return;
+          runCue(cue);
         }, cue.at);
       }
       deps.schedule(() => finish(running), durationMs);

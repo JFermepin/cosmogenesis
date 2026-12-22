@@ -72,5 +72,8 @@ jest.mock('react-native-reanimated', () => {
     withDelay: (_delay: number, value: unknown) => value,
     withSequence: (...values: unknown[]) => values[values.length - 1],
     interpolate: noop,
+    // Animaciones de entrada y salida: no se simulan.
+    FadeIn: { duration: () => undefined },
+    FadeOut: { duration: () => undefined },
   };
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -13,16 +13,17 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { FinaleClosing, type FinaleClosingHandle } from '@/components/finale-closing';
 import { currentEra } from '@/components/hud-model';
 import { gainsForEra } from '@/components/offline-gains';
 import { PixelButton } from '@/components/pixel-button';
+import { useDuration } from '@/hooks/use-duration';
 import { useFormat } from '@/hooks/use-format';
 import { D, MILESTONES, OFFLINE_CAP_SECONDS, type OfflineSummary } from '@/engine';
 import { useGameStore, type Notice } from '@/store/game-store';
 import { isModalNotice } from '@/store/notices';
 import { useUiStore } from '@/store/ui-store';
 import { colors, radius, spacing, type } from '@/theme';
-import { durationParts } from '@/utils/format-duration';
 
 const TOAST_MS = 3500;
 /** Con lector de pantalla, más tiempo para llegar al toast (WCAG 2.2.1). */
@@ -53,8 +54,11 @@ export function NoticeHost({ paused = false }: { paused?: boolean }) {
   // Con Ajustes abierto la cola espera: en iOS ese modal nativo taparía al nuestro.
   // En la prueba de rendimiento también: un aviso encima falsearía la medición.
   // `paused`: el logo del arranque va primero; los avisos (el resumen de lo ganado sin conexión) entran después.
+  // Durante el final no se muestra nada encima: la pantalla de cierre entra al terminar.
+  const finale = useUiStore((s) => s.sequence === 'finale');
   const pathname = usePathname();
-  const shown = paused || pathname === '/settings' || pathname === '/perf' ? undefined : notice;
+  const held = paused || finale || pathname === '/settings' || pathname === '/perf';
+  const shown = held ? undefined : notice;
   const modal = shown && isModalNotice(shown) ? shown : undefined;
   const toast = shown && !isModalNotice(shown) ? shown : undefined;
 
@@ -77,6 +81,12 @@ function NoticeModal({ notice }: { notice: Notice | undefined }) {
   if (notice && notice !== last) setLast(notice);
   const content = notice ?? last;
   const [opacity] = useState(() => new Animated.Value(1));
+  const finale = useRef<FinaleClosingHandle>(null);
+  // Atrás de Android. En el cierre pasa por la pantalla, para que valga una sola elección.
+  const back = () => {
+    if (finale.current) finale.current.stay();
+    else if (notice) dismissNotice(notice);
+  };
 
   useEffect(() => {
     if (notice) {
@@ -106,11 +116,11 @@ function NoticeModal({ notice }: { notice: Notice | undefined }) {
       visible={content !== undefined}
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={() => notice && dismissNotice(notice)}
+      onRequestClose={back}
     >
       {content && (
         <Animated.View style={[styles.fill, { opacity }]}>
-          <ModalContent key={noticeKey(content)} notice={content} />
+          <ModalContent key={noticeKey(content)} notice={content} finaleRef={finale} />
         </Animated.View>
       )}
     </Modal>
@@ -143,7 +153,13 @@ function ToastFor({ notice }: { notice: Notice }) {
   return null;
 }
 
-function ModalContent({ notice }: { notice: Notice }) {
+function ModalContent({
+  notice,
+  finaleRef,
+}: {
+  notice: Notice;
+  finaleRef: Ref<FinaleClosingHandle>;
+}) {
   const { t } = useTranslation();
   const dismissNotice = useGameStore((s) => s.dismissNotice);
   const dismiss = () => dismissNotice(notice);
@@ -168,6 +184,7 @@ function ModalContent({ notice }: { notice: Notice }) {
   if (notice.kind === 'milestone') {
     const event = MILESTONES[notice.id].event;
     if (!event) return null;
+    if (event === 'gameComplete') return <FinaleClosing ref={finaleRef} onStay={dismiss} />;
     return (
       <Dialog
         title={t(`notices.${event}.title`)}
@@ -179,18 +196,6 @@ function ModalContent({ notice }: { notice: Notice }) {
     );
   }
   return null;
-}
-
-function useDuration(): (seconds: number) => string {
-  const { t } = useTranslation();
-  return (seconds) => {
-    const parts = durationParts(seconds);
-    return t(`duration.${parts.key}`, {
-      hours: parts.hours,
-      minutes: parts.minutes,
-      seconds: parts.seconds,
-    });
-  };
 }
 
 function OfflineBody({ summary }: { summary: OfflineSummary }) {

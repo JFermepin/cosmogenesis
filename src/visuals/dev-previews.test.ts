@@ -17,6 +17,13 @@ describe('dev previews', () => {
     );
   });
 
+  it('previews the ending on the living Earth', () => {
+    expect(DEV_PREVIEWS).toContainEqual(
+      expect.objectContaining({ kind: 'finale', era: 'livingEarth' }),
+    );
+    expect(previewSpec('finale', false)?.kind).toBe('finale');
+  });
+
   it('previews the approach to the future Earth as the opening of the planetary era', () => {
     expect(DEV_PREVIEWS).toContainEqual(
       expect.objectContaining({ kind: 'approach', era: 'planet' }),

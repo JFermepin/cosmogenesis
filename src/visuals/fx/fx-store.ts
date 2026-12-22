@@ -10,7 +10,16 @@ export type TitleTone = 'era' | 'milestone' | 'hot' | 'bigBang' | 'threshold';
 export type FxItem =
   | { id: number; kind: 'float'; at: Point; text: string; size: number; tone: 'gain' | 'spend' }
   | { id: number; kind: 'projectile'; from: Point; to: Point; land: () => void }
-  | { id: number; kind: 'title'; text: string; subtitle?: string; tone: TitleTone; size: number }
+  | {
+      id: number;
+      kind: 'title';
+      text: string;
+      subtitle?: string;
+      tone: TitleTone;
+      size: number;
+      /** Título del final: se va con él si se lo saltea. */
+      finale?: boolean;
+    }
   | { id: number; kind: 'trail'; from: Point; to: Point; resource: ResourceId };
 
 export type FxKind = FxItem['kind'];
@@ -55,6 +64,8 @@ export interface TimeLabels {
 interface FxStore {
   items: FxItem[];
   timeLabels: TimeLabels | null;
+  /** El reloj de años del final está a la vista. */
+  cosmicClock: boolean;
   /** Cuántas veces saltó cada contador de recurso (la vista anima al cambiar). */
   bumps: Partial<Record<ResourceId, number>>;
   /** Títulos que esperan su turno: con el tope lleno no se expulsa uno que se está mostrando. */
@@ -63,10 +74,14 @@ interface FxStore {
   showTimeLabels: (labels: readonly string[]) => void;
   /** Pasa al rótulo siguiente (se queda en el último). */
   rollTimeLabel: () => void;
+  /** Saca los rótulos de tiempo y el reloj (al cerrar una secuencia). */
   hideTimeLabels: () => void;
+  setCosmicClock: (on: boolean) => void;
   add: (item: NewFx) => void;
   /** Un Big Crunch descarta los títulos que esperaban: eran del universo anterior. */
   clearWaitingTitles: () => void;
+  /** Saca los títulos del final, a la vista o esperando turno. */
+  dropFinaleTitles: () => void;
   remove: (id: number) => void;
   /** El proyectil llegó: lo saca y corre su `land`. */
   land: (id: number) => void;
@@ -91,6 +106,7 @@ export const useFxStore = create<FxStore>()((set, get) => ({
   waitingTitles: [],
   flash: null,
   timeLabels: null,
+  cosmicClock: false,
   showTimeLabels: (labels) => {
     if (labels.length > 0) set({ timeLabels: { labels, index: 0 } });
   },
@@ -100,8 +116,10 @@ export const useFxStore = create<FxStore>()((set, get) => ({
     set({ timeLabels: { ...current, index: current.index + 1 } });
   },
   hideTimeLabels: () => {
-    if (get().timeLabels !== null) set({ timeLabels: null });
+    const { timeLabels, cosmicClock } = get();
+    if (timeLabels !== null || cosmicClock) set({ timeLabels: null, cosmicClock: false });
   },
+  setCosmicClock: (on) => set({ cosmicClock: on }),
   add: (item) => {
     if (item.kind === 'title' && showingTitles(get().items) >= FX_CAPS.title) {
       const waiting = [...get().waitingTitles, { item, at: performance.now() }];
@@ -128,6 +146,13 @@ export const useFxStore = create<FxStore>()((set, get) => ({
   },
   clearWaitingTitles: () => {
     if (get().waitingTitles.length > 0) set({ waitingTitles: [] });
+  },
+  dropFinaleTitles: () => {
+    const isFinale = (item: NewFx) => item.kind === 'title' && item.finale === true;
+    set({
+      items: get().items.filter((item) => !isFinale(item)),
+      waitingTitles: get().waitingTitles.filter((w) => !isFinale(w.item)),
+    });
   },
   land: (id) => {
     const item = get().items.find((existing) => existing.id === id);
