@@ -44,6 +44,6 @@ describe('milestoneProgress', () => {
     const next = bigCrunch(s);
     expect(next).not.toBe(s);
     expect(next.milestones).toContain('vacuumEnergy');
-    expect(at(next, 'vacuumEnergy')![0]).toBeLessThan(100);
+    expect(at(next, 'vacuumEnergy')![0]).toBe(0);
   });
 });
