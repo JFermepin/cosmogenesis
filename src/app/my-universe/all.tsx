@@ -1,4 +1,5 @@
-/** La lista completa de universos (pendiente). */
+import { AllUniversesScreen } from '@/screens/my-universe/all-universes';
+
 export default function AllUniversesRoute() {
-  return null;
+  return <AllUniversesScreen />;
 }
