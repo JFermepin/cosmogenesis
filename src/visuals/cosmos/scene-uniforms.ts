@@ -157,6 +157,7 @@ export const FRONT_UNIFORM_AT = UNIFORM_COUNT - FRONT_UNIFORM_FLOATS;
  *   escena actual; featB, boostB, mechB: los mismos de la escena de la que viene una disolución.
  * - apprA = (zoom de la cámara solar, x y z del punto que sigue, embriones forzados 0..1): la transición
  *   `approach`. En 0 (o con zoom 0) la cámara es la de siempre.
+ * - earthA = (verde de la Tierra viva tras la primera célula 0..1, 0, 0, 0).
  */
 export const DEEP_UNIFORM_ORDER = [
   'deepA',
@@ -169,6 +170,7 @@ export const DEEP_UNIFORM_ORDER = [
   'boostB',
   'mechB',
   'apprA',
+  'earthA',
 ] as const;
 export const DEEP_UNIFORM_FLOATS = DEEP_UNIFORM_ORDER.length * 4;
 /** El bloque deep empieza donde terminan los uniformes comunes. */
@@ -186,3 +188,4 @@ export const FEAT_B_AT = deepAt('featB');
 export const BOOST_B_AT = deepAt('boostB');
 export const MECH_B_AT = deepAt('mechB');
 export const APPROACH_A_AT = deepAt('apprA');
+export const EARTH_A_AT = deepAt('earthA');

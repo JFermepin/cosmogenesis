@@ -1,12 +1,12 @@
 import { ERA_IDS, type EraId } from '@/engine';
 import { useUiStore } from '@/store/ui-store';
 import type { PreviewScene } from './identity-preview-store';
-import { previewSceneFor } from './preview-scene';
+import { finaleSceneFor, previewSceneFor } from './preview-scene';
 import type { SequenceKind, VisualEvent } from './visual-events';
 import { create } from 'zustand';
 
 /**
- * La escena forzada de una vista previa de transición (Ajustes > Ver animaciones, solo desarrollo). Es un
+ * La escena forzada de una vista previa de transición (Ajustes > Ver animaciones y "Ver el final"). Es un
  * campo aparte del de las mejoras con identidad: `stopIdentityPreview` corre cada vez que empieza una
  * secuencia y borraría la escena justo al arrancar. Tiene prioridad sobre aquel.
  */
@@ -21,6 +21,8 @@ export const TRANSITION_ROUTES = {
   disk: { from: 'solar', to: 'planet' },
   approach: { from: 'solar', to: 'planet' },
   ocean: { from: 'planet', to: 'livingEarth' },
+  // El final no cambia de era: cambia la primera célula (`finaleSceneFor`).
+  finale: { from: 'livingEarth', to: 'livingEarth' },
 } as const satisfies Record<string, { from: EraId; to: EraId }>;
 
 export type TransitionKind = keyof typeof TRANSITION_ROUTES;
@@ -44,6 +46,8 @@ export interface TransitionPreviewDeps {
   /** Arranca la secuencia real (spec, cues, títulos). */
   play: () => void;
   emit: (event: VisualEvent) => void;
+  /** Solo `finale`: la vida que ya tiene la partida, para que el origen no la haga retroceder. */
+  originLife?: 0 | 1;
 }
 
 let timers: ReturnType<typeof setTimeout>[] = [];
@@ -59,26 +63,28 @@ export function stopTransitionPreview(): void {
     useTransitionPreview.setState({ scene: null });
 }
 
-const show = (era: EraId) => useTransitionPreview.setState({ scene: previewSceneFor(era) });
+const show = (scene: PreviewScene) => useTransitionPreview.setState({ scene });
 
 /**
  * La transición `kind` entre sus dos eras, sin importar la del jugador: se muestra la de origen unos
  * cuadros (con un cuadro tranquilo de una era deep antes, si hace falta compilar su programa), se pide la
  * secuencia (el evento sale antes que la escena nueva, como en la compra) y la de destino queda viva
- * hasta unos segundos después del final.
+ * hasta unos segundos después del final (la del final del juego se suelta en el acto).
  */
 export function startTransitionPreview(kind: TransitionKind, deps: TransitionPreviewDeps): void {
   stopTransitionPreview();
   const { from, to } = TRANSITION_ROUTES[kind];
   const at = (ms: number, run: () => void) => timers.push(setTimeout(run, ms));
   const warm = !isDeep(from) && isDeep(to);
+  const ending = kind === 'finale';
+  const origin = ending ? finaleSceneFor(deps.originLife ?? 0) : previewSceneFor(from);
   let originAt = 0;
   if (warm) {
-    show('stellar');
+    show(previewSceneFor('stellar'));
     originAt = TRANSITION_WARMUP_MS;
-    at(originAt, () => show(from));
+    at(originAt, () => show(origin));
   } else {
-    show(from);
+    show(origin);
   }
   at(originAt + TRANSITION_ORIGIN_MS, () => {
     let started = false;
@@ -89,6 +95,7 @@ export function startTransitionPreview(kind: TransitionKind, deps: TransitionPre
     unsubscribe = useUiStore.subscribe((state) => {
       if (state.sequence !== null) started = true;
       else if (started) {
+        if (ending) return release();
         unsubscribe?.();
         unsubscribe = null;
         at(TRANSITION_HOLD_MS, release);
@@ -98,6 +105,6 @@ export function startTransitionPreview(kind: TransitionKind, deps: TransitionPre
     deps.play();
     // Si ya corría una secuencia, `setSequence` ignora el valor repetido y el suscriptor no ve el cambio.
     started = useUiStore.getState().sequence !== null;
-    show(to);
+    show(ending ? finaleSceneFor(1) : previewSceneFor(to));
   });
 }

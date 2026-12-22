@@ -47,7 +47,10 @@ interface UiStore {
   contemplateBlocked: boolean;
   /** Secuencia a pantalla completa en curso (HUD, hoja y contemplar la respetan); la maneja el director. */
   sequence: SequenceKind | null;
-  /** Vista previa de una transición pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
+  /**
+   * Vista previa de una transición pedida desde Ajustes; la pantalla principal la consume. Solo desarrollo,
+   * salvo `finale` ("Ver el final"), que el jugador también puede pedir.
+   */
   devPreview: SequenceKind | null;
   /** Vista previa de un fenómeno pedida desde Ajustes (solo desarrollo); la pantalla principal la consume. */
   phenomenonPreview: PhenomenonPreviewRequest | null;

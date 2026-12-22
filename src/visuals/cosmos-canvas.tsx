@@ -14,11 +14,13 @@ import {
   type AutoMeasure,
 } from './auto-quality';
 import {
+  autoMeasurable,
   commitPicture,
   createCosmosRenderer,
   drewDeep,
   disposeRenderer,
   renderCosmos,
+  takeFinaleFailure,
   type CosmosRenderer,
 } from './cosmos/renderer';
 import { displayPeriod } from './perf/frame-stats';
@@ -62,6 +64,10 @@ function lastQueuedId(queue: EventQueue): number {
 
 function reportFailure(message: string): void {
   reportError('cosmos canvas failed', { error: message });
+}
+
+function reportFinaleFailure(): void {
+  reportError('finale shader failed to compile', {});
 }
 
 /**
@@ -142,6 +148,7 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
         introGate.get(),
       );
       if (next === null) return;
+      if (takeFinaleFailure(state.renderer)) scheduleOnRN(reportFinaleFailure);
       // El automático mide los intervalos entre cuadros dibujados de la escena de verdad (con el
       // medidor de escenas andando, la escena y el nivel son los del medidor: no cuenta).
       const metering = meterKey.get();
@@ -151,7 +158,7 @@ export const CosmosCanvas = memo(function CosmosCanvas({ active }: { active: boo
         const p95 = stepAutoMeasure(
           state.auto,
           interval,
-          metering === 0 && !input.prologue && !input.dimmed && state.renderer.seq === null,
+          metering === 0 && !input.prologue && !input.dimmed && autoMeasurable(state.renderer),
           drewDeep(state.renderer),
         );
         if (p95 !== null) scheduleOnRN(applyAutoMeasure, p95);

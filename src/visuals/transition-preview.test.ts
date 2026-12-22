@@ -1,7 +1,7 @@
 import { ERA_IDS, GENERATORS_BY_ERA } from '@/engine';
 import { useUiStore, resetUiStore } from '@/store/ui-store';
 import { useIdentityPreview } from './identity-preview-store';
-import { previewSceneFor } from './preview-scene';
+import { finaleSceneFor, previewSceneFor } from './preview-scene';
 import {
   TRANSITION_HOLD_MS,
   TRANSITION_ROUTES,
@@ -22,11 +22,13 @@ describe('transition routes', () => {
       disk: { from: 'solar', to: 'planet' },
       approach: { from: 'solar', to: 'planet' },
       ocean: { from: 'planet', to: 'livingEarth' },
+      finale: { from: 'livingEarth', to: 'livingEarth' },
     });
   });
 
-  it('every route goes to the next era in order', () => {
-    for (const { from, to } of Object.values(TRANSITION_ROUTES)) {
+  it('every route goes to the next era in order, except the ending', () => {
+    const { finale, ...transitions } = TRANSITION_ROUTES;
+    for (const { from, to } of Object.values(transitions)) {
       expect(ERA_IDS.indexOf(to)).toBe(ERA_IDS.indexOf(from) + 1);
     }
   });
@@ -38,6 +40,19 @@ describe('previewSceneFor', () => {
     expect(scene.era).toBe(id);
     expect(scene.prologue).toBe(false);
     expect(scene.features).toEqual(GENERATORS_BY_ERA[id].map(() => 100));
+  });
+});
+
+describe('finaleSceneFor', () => {
+  it.each([0, 1] as const)('is a calm living Earth ready for the ending, with life %s', (life) => {
+    expect(finaleSceneFor(life)).toEqual({
+      ...previewSceneFor('livingEarth'),
+      life,
+      finaleReady: true,
+      phenomena: [],
+      traces: 0,
+      surge: null,
+    });
   });
 });
 
@@ -117,6 +132,31 @@ describe('startTransitionPreview', () => {
     useUiStore.getState().setSequence(null);
     jest.advanceTimersByTime(TRANSITION_HOLD_MS + 100);
     expect(useTransitionPreview.getState().scene).toBeNull();
+  });
+
+  const scene = () => useTransitionPreview.getState().scene;
+
+  it('goes from the Earth without life to the living one in the ending', () => {
+    const d = deps();
+    startTransitionPreview('finale', d);
+    expect(scene()).toEqual(finaleSceneFor(0));
+    jest.advanceTimersByTime(1000);
+    expect(d.play).toHaveBeenCalledTimes(1);
+    expect(scene()).toEqual(finaleSceneFor(1));
+  });
+
+  it('starts the ending from the life the game already has', () => {
+    startTransitionPreview('finale', { ...deps(), originLife: 1 });
+    expect(scene()).toEqual(finaleSceneFor(1));
+  });
+
+  it('releases the scene as soon as the ending is over or skipped', () => {
+    const d = deps();
+    startTransitionPreview('finale', d);
+    jest.advanceTimersByTime(1000);
+    useUiStore.getState().setSequence(null);
+    expect(scene()).toBeNull();
+    expect(d.emit).toHaveBeenCalledWith({ type: 'dissolve' });
   });
 
   it('does not warm up when the origin is already a deep era', () => {

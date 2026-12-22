@@ -15,6 +15,7 @@ import type { ResourceId } from '@/engine';
 import { colors, fonts } from '@/theme';
 import { cosmosZoneTop } from '../layout-registry';
 import type { Point } from '../visual-events';
+import { CosmicClock } from './cosmic-clock';
 import { useFxStore, type FxItem } from './fx-store';
 import { TimeLabel } from './time-label';
 import { TITLE_MS } from './title-timing';
@@ -43,6 +44,7 @@ function landProjectile(id: number): void {
  */
 export function FxLayer() {
   const items = useFxStore((s) => s.items);
+  const cosmicClock = useFxStore((s) => s.cosmicClock);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {items.map((item) => {
@@ -58,6 +60,7 @@ export function FxLayer() {
         }
       })}
       <TimeLabelFx />
+      {cosmicClock && <CosmicClock />}
       <FlashFx />
     </View>
   );

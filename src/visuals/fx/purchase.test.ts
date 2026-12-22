@@ -136,7 +136,9 @@ describe('celebrations', () => {
   });
 
   it('buying the tenth unit celebrates once, on landing', () => {
-    resetGameStore(withEnergy(makeState(), { fluctuation: D(9) }));
+    // Con 9 unidades la primera entrada del diario ya se consiguió.
+    const state = withEnergy(makeState(), { fluctuation: D(9) });
+    resetGameStore({ ...state, milestones: ['quantumVacuum'] });
     const d = deps();
     const fx = createPurchaseFx(d);
     fx.buyGenerator('fluctuation', { x: 0, y: 0 });
@@ -147,6 +149,40 @@ describe('celebrations', () => {
     fx.buyGenerator('fluctuation', { x: 0, y: 0 });
     d.landings[1]();
     expect(d.feedback.threshold).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a threshold that also reaches a milestone', () => {
+    const reaching = (milestones: GameState['milestones']) => ({
+      ...withEnergy(makeState(), { fluctuation: D(99) }),
+      milestones,
+    });
+
+    it.each([false, true])(
+      'keeps the sound and the effect but not the title (reduced motion: %s)',
+      (reduced) => {
+        resetGameStore(reaching(['quantumVacuum']));
+        const d = deps();
+        d.reduceMotion.mockReturnValue(reduced);
+        createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 });
+        d.landings.forEach((land) => land());
+        expect(useGameStore.getState().game.milestones).toContain('vacuumEnergy');
+        expect(d.feedback.threshold).toHaveBeenCalledWith(100);
+        expect(d.celebrate).not.toHaveBeenCalled();
+        if (!reduced) {
+          expect(d.emit).toHaveBeenLastCalledWith(
+            expect.objectContaining({ type: 'land', threshold: 100 }),
+          );
+        }
+      },
+    );
+
+    it('shows the title when the milestone was already earned', () => {
+      resetGameStore(reaching(['quantumVacuum', 'vacuumEnergy']));
+      const d = deps();
+      createPurchaseFx(d).buyGenerator('fluctuation', { x: 0, y: 0 });
+      d.landings[0]();
+      expect(d.celebrate).toHaveBeenCalledWith('fluctuation', 100);
+    });
   });
 
   it('without motion it celebrates at once', () => {

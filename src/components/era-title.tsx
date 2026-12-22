@@ -8,15 +8,14 @@ import { timelinePages } from '@/screens/timeline/timeline-model';
 import { useGameStore } from '@/store/game-store';
 import { useUiStore } from '@/store/ui-store';
 import { colors, hardShadow, outline, spacing, type } from '@/theme';
-import { cosmicTimeParts } from '@/utils/format-cosmic-time';
+import { cosmicTimeText } from '@/utils/cosmic-time-text';
 
 /** Tiempo cósmico desde el Big Bang, ya traducido ("9,2 mil millones de años desde el Big Bang"). */
 function useSinceBigBang(): string {
   const { t, i18n } = useTranslation();
   return useGameStore((s) => {
-    const parts = cosmicTimeParts(cosmicTimeSeconds(s.game));
-    const value = i18n.language.startsWith('es') ? parts.value.replace('.', ',') : parts.value;
-    return t('hud.sinceBigBang', { time: t(`hud.cosmic.${parts.key}`, { value }) });
+    const time = cosmicTimeText(t, i18n.language, cosmicTimeSeconds(s.game));
+    return t('hud.sinceBigBang', { time });
   });
 }
 

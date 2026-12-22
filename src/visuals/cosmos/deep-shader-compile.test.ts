@@ -19,6 +19,7 @@ import {
   DEEP_A_AT,
   DEEP_UNIFORM_COUNT,
   DEEP_UNIFORM_ORDER,
+  EARTH_A_AT,
   LAYER_TIME_PERIOD,
   PHEN_LANES,
   PHEN_UNIFORM_AT,
@@ -976,6 +977,48 @@ describe('the living Earth scene', () => {
 
   it('turns: the clouds and the coasts move', () => {
     expect(differ(at(30), at(60))).toBeGreaterThan(200);
+  });
+
+  it('turns its continents green with the first life', () => {
+    const count = (px: number[], is: (r: number, g: number, b: number) => boolean) => {
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (is(px[i], px[i + 1], px[i + 2])) n++;
+      return n;
+    };
+    const green = (r: number, g: number, b: number) => g - r >= 20 && g - b >= 20;
+    const brown = (r: number, g: number, b: number) => r - b >= 60;
+    const before = at(30);
+    const after = at(30, (u) => (u[EARTH_A_AT] = 1));
+    expect(count(before, green)).toBeLessThan(20);
+    expect(count(after, green)).toBeGreaterThan(200);
+    expect(count(after, brown)).toBeLessThan(20);
+  });
+
+  it('keeps its city lights amber under the RNA coasts and the warm pools', () => {
+    const city = [1, 0.74, 0.32];
+    const amber = [city.map((c) => c * 0.55), city, city.map((c) => c + (1 - c) * 0.75)].map(
+      (rgb) => rgb.map((c) => Math.round(c * 255)),
+    );
+    const lights = (px: number[]) => {
+      const found: number[] = [];
+      for (let i = 0; i < px.length; i += 4) {
+        if (amber.some((c) => c.every((v, j) => Math.abs(px[i + j] - v) <= 1))) found.push(i / 4);
+      }
+      return found;
+    };
+    const lit = (rna: number, pools: number) => (u: number[]) => {
+      own(u, 0, 0, pools);
+      u[EARTH_A_AT] = 1;
+      u[FEAT_A_AT + 2] = rna;
+    };
+    let seen = 0;
+    for (const time of [30, 200, 500, 900]) {
+      const plain = lights(at(time, lit(0, 0)));
+      const covered = lights(at(time, lit(1, 1)));
+      for (const pixel of plain) expect(covered).toContain(pixel);
+      seen += plain.length;
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 
   it('each generator grows its own feature', () => {

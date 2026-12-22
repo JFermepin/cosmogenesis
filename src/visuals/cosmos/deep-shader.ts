@@ -42,6 +42,7 @@ uniform float4 featB;
 uniform float4 boostB;
 uniform float4 mechB;
 uniform float4 apprA;
+uniform float4 earthA;
 ${SKSL_COMMON}
 // Ángulo de m vueltas por período del reloj de las capas.
 float tw(float m) {
@@ -780,7 +781,10 @@ float earth(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
     w += 0.55 * pow(max(dot(Nv, Hh), 0.0), 38.0);
     v = mix(v, w, sea);
     float land = (1.0 - sea) * cool;
-    addTint(land * (0.35 + 0.65 * lit) * step(0.001, wet), float3(0.78, 0.52, 0.3));
+    // Primera vida: los continentes reverdecen (y más abajo, las luces de ciudad).
+    float grown = step(0.001, earthA.x) * step(0.5, earthA.x * 1.25 - 0.55 * n3(P * 2.2 + 9.0));
+    addTint(land * (0.35 + 0.65 * lit) * step(0.001, wet),
+      mix(float3(0.78, 0.52, 0.3), float3(0.36, 0.8, 0.4), grown));
     if (sea > 0.5) {
       tint = 0.0;
       v += seas * 0.1 * lit * smoothstep(0.45, 0.7, n3(P * 9.0 + float3(0.0, 0.0, tw(2.0))));
@@ -817,6 +821,15 @@ float earth(float2 q0, float2 px, float4 feat, float4 boost, float4 bp, float E,
         v = mix(v, 0.5 + 0.45 * surge, b);
         addTint(b * 1.2, float3(1.0, 0.52, 0.62));
       }
+    }
+    // Las luces van después de las costas y las charcas: no las tiñen.
+    float spark = hash21(floor(px) + 3.0);
+    float city = earthA.x * step(0.5, land) * (1.0 - smoothstep(0.7, 0.95, lit))
+      * smoothstep(0.54, 0.62, n3(P * 3.2 + 50.0)) * step(0.7, spark);
+    if (city > 0.1) {
+      v = max(v, 0.45 + 0.5 * city * spark);
+      tint = 1.0;
+      tcol = float3(1.0, 0.74, 0.32);
     }
     float shoreLight = exp(-pow((n - lv) / 0.01, 2.0)) * wet;
     v += 0.16 * shoreLight * lit;

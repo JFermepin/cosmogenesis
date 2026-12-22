@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
+import { useKeepAwake } from 'expo-keep-awake';
 import { usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Animated, {
@@ -14,6 +15,7 @@ import { shouldContemplate } from '@/components/sheet/contemplate';
 import { BottomSheet } from '@/components/sheet/bottom-sheet';
 import { lower } from '@/components/sheet/sheet-model';
 import { SettingsButton } from '@/components/settings-button';
+import { FINAL_PROJECT } from '@/engine';
 import { detonate } from '@/screens/prologue/detonate';
 import { StudioLogo } from '@/screens/logo/studio-logo';
 import { PrologueScreen } from '@/screens/prologue/prologue-screen';
@@ -63,6 +65,12 @@ const CHROME_FADE_MS = 250;
 
 /** Cada cuánto se mira si hace falta bajar la hoja (modo contemplar). */
 const CONTEMPLATE_CHECK_MS = 1000;
+
+/** El final dura más que el apagado de pantalla y nadie la toca: mientras está montado, no se apaga. */
+function FinaleKeepAwake() {
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
+  return null;
+}
 
 /**
  * La pantalla única (ruta `/`): el cosmos a pantalla completa, el HUD arriba y la hoja inferior con
@@ -137,12 +145,13 @@ export function MainScreen() {
     };
   }, []);
 
-  // Solo desarrollo: Ajustes pide la vista previa de una transición; se reproduce al volver acá,
-  // con la misma spec (cues, títulos, sonidos) que la compra real y sin tocar la partida.
+  // Ajustes pide la vista previa de una transición; se reproduce al volver acá, con la misma spec (cues,
+  // títulos, sonidos) que la compra real y sin tocar la partida. Fuera de desarrollo, solo el final.
   const devPreview = useUiStore((s) => s.devPreview);
   const logoPreview = useUiStore((s) => s.logoPreview);
   useEffect(() => {
-    if (!__DEV__ || devPreview === null || pathname !== '/') return;
+    if (!__DEV__ && devPreview !== 'finale') return;
+    if (devPreview === null || pathname !== '/') return;
     const kind = useUiStore.getState().takeDevPreview();
     markPreview();
     const director = getDirector();
@@ -166,6 +175,7 @@ export function MainScreen() {
       startTransitionPreview(kind, {
         play: () => playSequence(director, spec, deps),
         emit: emitVisual,
+        originLife: useGameStore.getState().game.projects.includes(FINAL_PROJECT) ? 1 : 0,
       });
       return;
     }
@@ -232,6 +242,8 @@ export function MainScreen() {
   const { skippable, markPreview } = useFirstViewLock(sequence, reduceMotion);
   const falling = useCrunchFall(bigBangDone, reduceMotion, sequence);
   const prologue = !bigBangDone && !falling;
+  // Un toque al cosmos dibujaría su respuesta encima del crunch o del final. El salteo va aparte.
+  const cosmosBlocked = falling || sequence === 'finale';
 
   // La "zona del cosmos" es lo que queda a la vista con la hoja baja: ahí se centra el cosmos.
   // En el prólogo la primera vez (todavía no se midió el HUD) es toda la pantalla.
@@ -283,6 +295,7 @@ export function MainScreen() {
       }}
     >
       <CosmosCanvas active={active} />
+      {sequence === 'finale' && <FinaleKeepAwake />}
       <Animated.View style={[styles.root, shakeStyle]}>
         {prologue ? (
           <>
@@ -294,14 +307,16 @@ export function MainScreen() {
           </>
         ) : (
           <>
-            {/* Durante la secuencia del crunch (`falling`) la zona del cosmos no responde a toques. */}
+            {/* Durante el crunch (`falling`) y el final la zona del cosmos no responde a toques. */}
             <View
               testID="main-cosmos"
               style={StyleSheet.absoluteFill}
-              pointerEvents={falling ? 'none' : 'box-none'}
+              pointerEvents={cosmosBlocked ? 'none' : 'box-none'}
               // Android ignora `accessibilityViewIsModal`: con la línea de tiempo encima se oculta a mano.
-              importantForAccessibility={falling || timelineOpen ? 'no-hide-descendants' : 'auto'}
-              accessibilityElementsHidden={falling || timelineOpen}
+              importantForAccessibility={
+                cosmosBlocked || timelineOpen ? 'no-hide-descendants' : 'auto'
+              }
+              accessibilityElementsHidden={cosmosBlocked || timelineOpen}
             >
               <CosmosZone />
             </View>

@@ -48,6 +48,8 @@ export function previewSceneFor(era: EraId): PreviewScene {
     stage: STAGES[era],
     intensity: 1,
     planetFormed: era === 'planet' || era === 'livingEarth',
+    life: 0,
+    finaleReady: false,
     layers,
     phenomena,
     traces: PREVIEW_TRACES,
@@ -55,5 +57,17 @@ export function previewSceneFor(era: EraId): PreviewScene {
     prologue: false,
     features: GENERATORS_BY_ERA[era].map(() => FULL_FEATURE),
     mechanics: PREVIEW_MECHANICS,
+  };
+}
+
+/** La Tierra viva en calma para ver el final: sin fenómenos, trazas ni brote; `life` es la primera célula. */
+export function finaleSceneFor(life: 0 | 1): PreviewScene {
+  return {
+    ...previewSceneFor('livingEarth'),
+    life,
+    finaleReady: true,
+    phenomena: [],
+    traces: 0,
+    surge: null,
   };
 }

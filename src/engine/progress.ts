@@ -13,11 +13,12 @@ export function updateMilestones(state: GameState): GameState {
 }
 
 /**
- * Desbloqueos, hitos y arquetipos descubiertos (así un hito de tipo `eraUnlocked` ve la era recién abierta).
+ * Desbloqueos, arquetipos descubiertos e hitos, en ese orden: los hitos ven la era recién abierta
+ * y el arquetipo recién descubierto.
  * Es lo que corren `createInitialState`, `tick` y todas las acciones.
  */
 export function updateProgress(state: GameState): GameState {
-  return updateDiscoveries(updateMilestones(updateUnlocks(state)));
+  return updateMilestones(updateDiscoveries(updateUnlocks(state)));
 }
 
 export interface ProgressEvents {

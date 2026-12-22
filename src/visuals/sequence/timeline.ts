@@ -117,6 +117,15 @@ export const SEQUENCES: Readonly<Record<SequenceKind, readonly Phase[]>> = {
     { name: 'steam', ms: 2000 },
     { name: 'seas', ms: 2600 },
   ],
+  // El final: la cámara se hunde en el mar (dive), la primera célula se divide (cells), la orilla llega
+  // a la ciudad (shore), todo se aleja hasta la galaxia (away) y se vuelve a tu Tierra (home).
+  finale: [
+    { name: 'dive', ms: 2600 },
+    { name: 'cells', ms: 7200 },
+    { name: 'shore', ms: 7600 },
+    { name: 'away', ms: 11800 },
+    { name: 'home', ms: 3000 },
+  ],
   // "El universo se contrae": la tensión crece (pull), todo cae en espiral a un punto de luz (fall) y
   // el silencio negro antes del prólogo (silence). Es el Big Bang al revés.
   crunch: [

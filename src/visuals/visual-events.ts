@@ -24,6 +24,8 @@ export type SequenceKind =
   | 'dawn'
   /** Planetaria → Tierra viva: la lava se apaga, salen las nubes, suben los mares y la cámara se acerca. */
   | 'ocean'
+  /** El final, al comprar la primera célula: de tu Tierra a la galaxia y de vuelta. */
+  | 'finale'
   /** Big Crunch: el universo cae en espiral a un punto y queda el silencio. */
   | 'crunch';
 

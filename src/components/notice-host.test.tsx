@@ -6,6 +6,7 @@ import { formatNumber } from '@/utils/format-number';
 import { setLanguage } from '@/i18n';
 import es from '@/i18n/es.json';
 import { resetGameStore, useGameStore, type Notice } from '@/store/game-store';
+import { noticesFromPendingEvents } from '@/store/notices';
 import { resetUiStore, useUiStore } from '@/store/ui-store';
 import { NoticeHost } from './notice-host';
 
@@ -13,7 +14,10 @@ import { NoticeHost } from './notice-host';
 jest.setTimeout(30_000);
 
 let mockPathname = '/';
-jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
+jest.mock('expo-router', () => ({
+  usePathname: () => mockPathname,
+  router: { navigate: jest.fn() },
+}));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -240,6 +244,74 @@ describe('offline summary', () => {
       }),
     );
     expect(screen.getByTestId('offline-scroll')).toBe(before);
+  });
+});
+
+describe('NoticeHost and the finale', () => {
+  const closing = es.notices.gameComplete;
+
+  it('shows nothing while the finale plays, then the closing screen', async () => {
+    useUiStore.setState({ sequence: 'finale' });
+    const notices = noticesFromPendingEvents(['firstLife']);
+    await show(...notices, era);
+    await wait(60_000);
+    expect(screen.queryByText(closing.title)).toBeNull();
+    expect(screen.queryByText(eraText('nucleosynthesis'))).toBeNull();
+    expect(queued()).toEqual([...notices, era]);
+    await act(() => useUiStore.setState({ sequence: null }));
+    expect(screen.getByText(closing.title)).toBeOnTheScreen();
+  });
+
+  it('shows notices as usual during any other sequence', async () => {
+    useUiStore.setState({ sequence: 'crunch' });
+    await show(era);
+    expect(screen.getByText(eraText('nucleosynthesis'))).toBeOnTheScreen();
+  });
+
+  it('shows the closing screen for a restored notice, without any sequence', async () => {
+    await show(...noticesFromPendingEvents(['firstLife']));
+    expect(screen.getByTestId('finale-scroll')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText(closing.action));
+    expect(queued()).toEqual([]);
+  });
+
+  const completed = () => makeState({ starsProduced: D(1e10), generators: { dwarfGalaxy: 1 } });
+  const pressModalBack = async () => {
+    const [modal] = screen.container.queryAll((node) => node.type === 'Modal');
+    await fireEvent(modal, 'requestClose');
+  };
+
+  it('starts a new universe once, taking the notice out of the queue', async () => {
+    resetGameStore(completed(), noticesFromPendingEvents(['firstLife']));
+    await render(<NoticeHost />);
+    await fireEvent.press(screen.getByText(closing.newUniverse));
+    await fireEvent.press(screen.getByText(closing.newUniverse));
+    // El aviso de cierre salió; quedan el crunch y la entrada del diario que trae el primero.
+    expect(queued()).toEqual([
+      expect.objectContaining({ kind: 'crunch' }),
+      { kind: 'milestone', id: 'cyclicUniverse' },
+    ]);
+    expect(useGameStore.getState().game.prestige.crunches).toBe(1);
+  });
+
+  it('after the Back button, the fading screen no longer starts a new universe', async () => {
+    resetGameStore(completed(), noticesFromPendingEvents(['firstLife']));
+    await render(<NoticeHost />);
+    const game = useGameStore.getState().game;
+    await pressModalBack();
+    await fireEvent.press(screen.getByText(closing.newUniverse));
+    expect(queued()).toEqual([]);
+    expect(useGameStore.getState().game).toBe(game);
+  });
+
+  it('the Back button stays in this universe', async () => {
+    await show(...noticesFromPendingEvents(['firstLife']));
+    const game = useGameStore.getState().game;
+    expect(screen.getByTestId('finale-scroll')).toBeOnTheScreen();
+    const [modal] = screen.container.queryAll((node) => node.type === 'Modal');
+    await fireEvent(modal, 'requestClose');
+    expect(queued()).toEqual([]);
+    expect(useGameStore.getState().game).toBe(game);
   });
 });
 

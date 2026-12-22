@@ -35,9 +35,18 @@ export function isConditionMet(state: GameState, condition: Condition): boolean 
 }
 
 export function isMilestoneConditionMet(state: GameState, condition: MilestoneCondition): boolean {
-  return condition.type === 'eraUnlocked'
-    ? state.unlocked.eras.includes(condition.era)
-    : isConditionMet(state, condition);
+  switch (condition.type) {
+    case 'eraUnlocked':
+      return state.unlocked.eras.includes(condition.era);
+    case 'phenomenaCaught':
+      return state.prestige.phenomenaCaught[condition.era] >= condition.count;
+    case 'crunches':
+      return state.prestige.crunches >= condition.count;
+    case 'archetypes':
+      return state.prestige.discoveredArchetypes.length >= condition.count;
+    default:
+      return isConditionMet(state, condition);
+  }
 }
 
 function addMet<T extends string>(

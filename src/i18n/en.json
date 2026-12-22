@@ -507,15 +507,58 @@
     }
   },
   "journal": {
+    "vacuumEnergy": {
+      "title": "The energy of the vacuum",
+      "body": "Bring two uncharged metal plates extremely close together in a vacuum and a force pulls them toward each other. Hendrik Casimir predicted it in 1948 and it was measured precisely in 1997: it is one of the fingerprints of vacuum fluctuations.",
+      "hint": "Own {{target}} of Quantum fluctuation."
+    },
+    "mostlyHydrogen": {
+      "title": "Almost everything is hydrogen",
+      "body": "About three quarters of the mass of ordinary matter is still hydrogen. Almost all of those protons formed in the first second: the hydrogen nuclei in the water you drink are nearly as old as the universe.",
+      "hint": "Own {{target}} of Proton capture."
+    },
+    "cyclicUniverse": {
+      "title": "Cyclic universes",
+      "body": "In 1922 Alexander Friedmann found universes in Einstein's equations that expand and then collapse again. The idea is still being studied, with no evidence for it: what we observe today is an expansion that is speeding up.",
+      "hint": "Collapse the universe for the first time."
+    },
+    "quasarLight": {
+      "title": "Quasars",
+      "body": "In 1963 Maarten Schmidt found that 3C 273, which looked like a star, was more than two billion light-years away. A quasar is matter falling toward a supermassive black hole, and it can outshine its entire galaxy.",
+      "hint": "Catch {{target}} quasars."
+    },
+    "tailoredUniverse": {
+      "title": "A tailored universe",
+      "body": "If some constants of physics were slightly different, there might be no long-lived stars and no chemistry like ours. Why they have the values they do is an open question: it could be chance, necessity, or one universe among many.",
+      "hint": "Start a universe whose constants form an archetype."
+    },
+    "cometMessengers": {
+      "title": "Comets, the messengers",
+      "body": "Comets keep ice and dust almost untouched since the solar system was born. The Rosetta probe followed comet 67P for two years and found glycine, an amino acid that is part of proteins.",
+      "hint": "Catch {{target}} comets."
+    },
+    "movingPlates": {
+      "title": "Moving plates",
+      "body": "Earth's crust is broken into plates that move a few centimeters a year, about as fast as fingernails grow. Alfred Wegener proposed in 1912 that continents drift; the idea was only accepted in the 1960s.",
+      "hint": "Buy the Living crust upgrade."
+    },
+    "deepOasis": {
+      "title": "Oases on the sea floor",
+      "body": "In 1977 the submersible Alvin found hot springs near the Galápagos, about 2,500 meters deep, surrounded by life that does not depend on sunlight. Some scientists think life may have begun in places like these.",
+      "hint": "Own {{target}} of Hydrothermal vent."
+    },
     "quantumVacuum": {
+      "hint": "Buy your first Quantum fluctuation.",
       "title": "The quantum vacuum",
       "body": "Because of Heisenberg's uncertainty principle, the vacuum is never perfectly still: its energy keeps fluctuating. According to the theory of inflation, fluctuations like these, stretched to cosmic scales, became the seeds of every galaxy."
     },
     "firstQuark": {
+      "hint": "Produce your first quark.",
       "title": "Quark soup",
       "body": "For its first few millionths of a second, the universe was a plasma of quarks and gluons hotter than two trillion degrees. The RHIC and LHC colliders have recreated it for brief instants by smashing heavy nuclei together."
     },
     "firstHadron": {
+      "hint": "Own {{target}} of Confinement.",
       "title": "Confinement",
       "body": "A few millionths of a second after the Big Bang, the universe cooled enough for the strong force to lock quarks together in threes. Protons and neutrons were born, and no isolated quark has ever been observed."
     },
@@ -524,10 +567,12 @@
       "body": "Between a few seconds and about twenty minutes after the Big Bang, protons and neutrons fused into the first atomic nuclei. This primordial nucleosynthesis left a universe of roughly 75% hydrogen and 25% helium by mass."
     },
     "firstHelium": {
+      "hint": "Own {{target}} of Helium synthesis.",
       "title": "Primordial helium",
       "body": "Almost every neutron still around ended up inside a helium-4 nucleus. That share, about a quarter of the mass, matches what we measure today in the most metal-poor galaxies, and it is one of the strongest pieces of evidence for the Big Bang."
     },
     "lastScattering": {
+      "hint": "Form your first atom.",
       "title": "The universe becomes transparent",
       "body": "About 380,000 years after the Big Bang, the universe cooled to around 3,000 kelvin and electrons joined the nuclei. Light could finally travel freely: today we see it as the cosmic microwave background."
     },
@@ -536,18 +581,22 @@
       "body": "After recombination there were no stars: only cold, neutral gas with no source of light, for about a hundred million years. Meanwhile, gravity slowly gathered matter into clumps of dark matter."
     },
     "firstLight": {
+      "hint": "Light your first star.",
       "title": "First light",
       "body": "The first stars ignited between 100 and 200 million years after the Big Bang. Made only of hydrogen and helium, they are thought to have been huge and extremely hot, living just a few million years."
     },
     "hoyleState": {
+      "hint": "Own {{target}} of Triple-alpha process.",
       "title": "The Hoyle resonance",
       "body": "To make carbon, three helium nuclei must come together almost at once, which is very unlikely. In 1953 Fred Hoyle predicted an excited state of carbon-12 that makes it possible, and experiments soon confirmed it."
     },
     "stardust": {
+      "hint": "Produce your first heavy element.",
       "title": "Stardust",
       "body": "The most massive stars fuse elements all the way up to iron. When they die, they explode as supernovae and scatter those elements across space. The calcium in your bones and the iron in your blood come from stars that died before the Sun was born."
     },
     "firstWorld": {
+      "hint": "Complete the Earth.",
       "title": "A rocky world",
       "body": "Earth formed about 4.54 billion years ago from the disk of gas and dust around the young Sun. Dust grains collided and stuck together into planetesimals, and then into planets."
     },
@@ -556,6 +605,7 @@
       "body": "The James Webb telescope has seen galaxies already shining about 300 million years after the Big Bang. They grew inside halos of dark matter, which across the universe adds up to about five times the mass of ordinary matter."
     },
     "cosmicGold": {
+      "hint": "Produce your first rare element.",
       "title": "Where gold comes from",
       "body": "In 2017, gravitational waves from two colliding neutron stars were detected, and the light of the explosion showed signs of freshly made heavy elements. Much of the gold on Earth may have been born in collisions like that."
     },
@@ -564,6 +614,7 @@
       "body": "About 4.6 billion years ago, a cloud of gas and dust collapsed in a corner of the Milky Way. The Sun kept more than 99% of the mass; the leftovers formed the planets, moons, asteroids and comets."
     },
     "firstProtoplanet": {
+      "hint": "Form your first protoplanet.",
       "title": "Planets under construction",
       "body": "Within a few million years the disk filled with Moon- to Mars-sized bodies crashing into each other. Telescopes now see similar disks around other young stars, with gaps that may be carved by their planets."
     },
@@ -572,10 +623,12 @@
       "body": "Heat from impacts and radioactive elements melted the young Earth. Iron sank to the center and lighter rocks stayed on top: that is why the planet has a core, a mantle and a crust."
     },
     "firstOcean": {
+      "hint": "Gather the first water.",
       "title": "The first oceans",
       "body": "Zircon crystals from Australia, up to 4.4 billion years old, suggest there was liquid water soon after the Earth formed. Part of that water may have arrived in ice-rich asteroids."
     },
     "firstLife": {
+      "hint": "Complete the First cell.",
       "title": "The first life",
       "body": "Nobody knows yet how life began. The firmest traces are about 3.5 billion years old, and every known living thing, from a bacterium to you, descends from a common ancestor."
     }
@@ -707,7 +760,9 @@
     "newEra": "New era!\n{{value}}",
     "milestone": "{{value}}!",
     "bigBang": "Big Bang!\nNew universe",
-    "phenomenon": "+{{seconds}} s"
+    "phenomenon": "+{{seconds}} s",
+    "today": "Today",
+    "youAreHere": "You are here"
   },
   "universe": {
     "tap": "Disturb the vacuum",
@@ -846,7 +901,10 @@
     "lockedA11y": "Locked entry",
     "lockedHint": "Keep going to discover this entry.",
     "expandHint": "Tap to read the full entry.",
-    "archetypes": "Discovered archetypes"
+    "archetypes": "Discovered archetypes",
+    "farHint": "Reach a later era.",
+    "progressCount": "{{value}}/{{total}}",
+    "progressA11y": "{{value}} of {{total}}"
   },
   "projects": {
     "buy": "Complete · {{cost}} {{resource}}",
@@ -890,9 +948,12 @@
       "action": "Continue"
     },
     "gameComplete": {
-      "title": "The first cell!",
-      "body": "You took the universe from the quantum vacuum to life. The universe keeps going.",
-      "action": "Keep playing"
+      "title": "Thanks for playing",
+      "body": "You took the universe from the quantum vacuum to someone looking at it.",
+      "action": "Stay in this universe",
+      "newUniverse": "Start a new universe",
+      "oneUniverse": "1 universe",
+      "universes": "{{value}} universes"
     }
   },
   "offline": {
@@ -992,6 +1053,8 @@
   "settings": {
     "title": "Settings",
     "open": "Open settings",
+    "story": "Your story",
+    "watchFinale": "Watch the ending",
     "language": "Language",
     "languages": {
       "es": "Español",
@@ -1038,7 +1101,8 @@
       "lens": "Gravitational lens",
       "dawn": "The dawn of the Sun",
       "approach": "The approach to the Earth",
-      "ocean": "The first seas"
+      "ocean": "The first seas",
+      "finale": "The ending"
     },
     "devIntro": {
       "prologue": "Intro: prologue (in a new universe)",

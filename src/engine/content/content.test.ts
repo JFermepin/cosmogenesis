@@ -217,6 +217,13 @@ describe('content integrity', () => {
     expect(events.sort()).toEqual([...MILESTONE_EVENTS].sort());
   });
 
+  it('has 26 milestones without repeats, in era order', () => {
+    expect(MILESTONE_IDS).toHaveLength(26);
+    expect(new Set(MILESTONE_IDS).size).toBe(26);
+    const orders = MILESTONE_IDS.map((id) => ERAS[MILESTONES[id].era].order);
+    expect(orders).toEqual([...orders].sort((a, b) => a - b));
+  });
+
   it('only the first era opens by itself; the rest have a positive cost', () => {
     expect(ERAS[ERA_IDS[0]].cost).toBeNull();
     for (const id of ERA_IDS.slice(1)) {

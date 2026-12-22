@@ -94,7 +94,9 @@ describe('simulateOffline', () => {
   });
 
   it('does not open eras while away: they are bought', () => {
-    const s = makeState({ generators: { confinement: 1e9 } });
+    const base = makeState({ generators: { confinement: 1e9 } });
+    // Con tantos generadores el hito ya está: se saca para que lo alcance el progreso offline.
+    const s = { ...base, milestones: base.milestones.filter((m) => m !== 'firstHadron') };
     const { state, summary } = simulateOffline(s, 3600);
     expect(summary.eras).toEqual([]);
     expect(state.unlocked.eras).toEqual(['quantum']);

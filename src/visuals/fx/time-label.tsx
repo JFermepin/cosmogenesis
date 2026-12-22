@@ -81,3 +81,6 @@ const styles = StyleSheet.create({
     textShadowRadius: 0.1,
   },
 });
+
+/** El estilo del rótulo, que comparte el reloj del final. */
+export const timeLabelStyle = styles.label;

@@ -134,6 +134,7 @@ import {
   galaxyFall,
   galaxyKeep,
 } from './sequences/galaxy';
+import { FINALE_EDGE_MS, finaleCover, lifeShown } from './sequences/finale';
 import {
   DETONATION_BLAST_AT,
   DETONATION_DISSOLVE_SECONDS,
@@ -175,12 +176,14 @@ import {
   phenomenonMoves,
 } from '../phenomenon-spot';
 import { DEEP_SKSL } from './deep-shader';
+import { FINALE_SKSL, FINALE_UNIFORM_COUNT } from './finale-shader';
 import { createDeepTrack, fillDeepUniforms, type DeepTrack } from './layers/deep';
 import {
   BANG_UNIFORM_AT,
   CLEAR_OLD_SCENE,
   COSMOS_SKSL,
   DEEP_UNIFORM_COUNT,
+  EARTH_A_AT,
   isDeepScene,
   CRUNCH_UNIFORM_AT,
   APPROACH_A_AT,
@@ -206,6 +209,8 @@ import {
 const BG_NONE = -1;
 const BG_CLASSIC = 0;
 const BG_DEEP = 1;
+/** El final del juego, con el píxel de las eras nuevas. */
+export const BG_FINALE = 2;
 import {
   FOG_WINDOW_SECONDS,
   HITSTOP_SECONDS,
@@ -355,6 +360,20 @@ export interface CosmosRenderer {
   /** Píxel (dp) del programa deep, según la calidad gráfica; el clásico usa `cell`. */
   deepCell: number;
   deepImage: SkImage | null;
+  /** Programa del final: se compila cuando la célula está desbloqueada, o al correr el final (ver `ensureFinale`). */
+  finaleEffect: SkRuntimeEffect | null;
+  /** El programa del final no compiló: no se reintenta y la escena real se sigue dibujando. */
+  finaleBroken: boolean;
+  /** La falla ya se avisó (ver `takeFinaleFailure`). */
+  finaleReported: boolean;
+  finaleImage: SkImage | null;
+  finaleUniforms: number[];
+  /** Ms del final que se dibuja, o -1. */
+  finaleMs: number;
+  /** Ms desde que se cortó el final (se va con una disolución), o -1. */
+  finaleCutMs: number;
+  /** Cuánto tapa el final en el cuadro actual, 0..1: su imagen va sobre las del fondo. */
+  finaleShown: number;
   /** Imagen del fondo de arriba y la de abajo (disolución entre programas): `BG_*`. */
   bgTop: number;
   bgUnder: number;
@@ -399,6 +418,8 @@ export interface CosmosRenderer {
   hidden: { id: string; until: number }[];
   born: { id: string; at: number }[];
   drawnEra: EraId | null;
+  /** El verde de la Tierra viva que se muestra, 0..1 (sigue a `SceneInput.life`). */
+  life: number;
   dissolveUntil: number;
   frozen: Frozen | null;
   lastInput: SceneInput | null;
@@ -532,6 +553,14 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     deepHeight: 0,
     deepCell: 4,
     deepImage: null,
+    finaleEffect: null,
+    finaleBroken: false,
+    finaleReported: false,
+    finaleImage: null,
+    finaleUniforms: new Array<number>(FINALE_UNIFORM_COUNT).fill(0),
+    finaleMs: -1,
+    finaleCutMs: -1,
+    finaleShown: 0,
     bgTop: BG_CLASSIC,
     bgUnder: BG_NONE,
     viewWidth: 0,
@@ -569,6 +598,7 @@ export function createCosmosRenderer(capacity: number, lastEventId: number): Cos
     hidden: [],
     born: [],
     drawnEra: null,
+    life: 0,
     dissolveUntil: 0,
     frozen: null,
     lastInput: null,
@@ -1231,15 +1261,20 @@ function applyEvent(r: CosmosRenderer, event: VisualEvent, input: SceneInput, no
   }
 }
 
-/** Cuánto de lo que sale de los actores (y de las capas) se ve en una transición: 1 si no hay. */
+/**
+ * Cuánto de lo que sale de los actores (y de las capas) se ve en una transición: 1 si no hay.
+ * `cover`: cuánto tapa el final.
+ */
 function actorKeep(
   coolingMs: number,
   darkMs: number,
   diskMs: number,
   galaxyMs: number,
   approachMs: number,
+  cover: number,
 ): number {
   'worklet';
+  if (cover > 0) return 1 - cover;
   if (approachMs >= 0) return approachActorKeep(approachMs);
   return coolingMs >= 0
     ? coolingActorKeep(coolingMs)
@@ -1283,6 +1318,80 @@ function ensureDeepSurface(r: CosmosRenderer): void {
   r.deepCanvas = r.deepSurface.getCanvas();
   r.deepWidth = w;
   r.deepHeight = h;
+}
+
+/** Compila el programa del final si todavía no está; `false` si no se puede. */
+function ensureFinale(r: CosmosRenderer): boolean {
+  'worklet';
+  if (r.finaleEffect !== null) return true;
+  if (r.finaleBroken) return false;
+  try {
+    r.finaleEffect = Skia.RuntimeEffect.Make(FINALE_SKSL);
+  } catch {
+    r.finaleEffect = null;
+  }
+  r.finaleBroken = r.finaleEffect === null;
+  return !r.finaleBroken;
+}
+
+/** `true` una sola vez si el programa del final no compiló: para que el canvas lo avise. */
+export function takeFinaleFailure(r: CosmosRenderer): boolean {
+  'worklet';
+  if (!r.finaleBroken || r.finaleReported) return false;
+  r.finaleReported = true;
+  return true;
+}
+
+/** Los cuadros que sirven para medir la calidad automática: sin secuencia ni final a la vista. */
+export function autoMeasurable(r: CosmosRenderer): boolean {
+  'worklet';
+  return r.seq === null && r.finaleMs < 0;
+}
+
+/** Sigue al final de la secuencia `finale`; si se va antes de tiempo, lleva la cuenta del corte. */
+function stepFinale(r: CosmosRenderer, rm: boolean, dt: number): void {
+  'worklet';
+  const seq = r.seq;
+  const crunching = r.clock.crunch >= 0;
+  if (seq !== null && seq.kind === 'finale' && !seq.done && !rm && !crunching) {
+    r.finaleMs = seq.t * 1000;
+    r.finaleCutMs = -1;
+    return;
+  }
+  if (r.finaleMs < 0) return;
+  r.finaleCutMs = r.finaleCutMs < 0 ? 0 : r.finaleCutMs + dt * 1000;
+  // Otra secuencia o un crunch lo cortan en el acto.
+  if (r.finaleCutMs >= FINALE_EDGE_MS || (seq !== null && seq.kind !== 'finale') || crunching) {
+    r.finaleMs = -1;
+    r.finaleCutMs = -1;
+  }
+}
+
+/**
+ * El final, en la superficie de las eras nuevas (con celdas transparentes). Es una capa aparte: no
+ * toca `bgTop` ni `bgUnder`.
+ */
+function paintFinale(r: CosmosRenderer, cover: number): void {
+  'worklet';
+  ensureDeepSurface(r);
+  const u = r.finaleUniforms;
+  u[0] = r.wCells;
+  u[1] = r.cx;
+  u[2] = r.cy;
+  u[3] = r.deepCell / r.cell;
+  u[4] = r.finaleMs / 1000;
+  u[5] = cover;
+  u[6] = 0;
+  const shader = r.finaleEffect!.makeShader(u);
+  r.shaderPaint.setShader(shader);
+  r.deepCanvas!.clear(r.clearColor);
+  r.deepCanvas!.drawPaint(r.shaderPaint);
+  r.shaderPaint.setShader(null);
+  shader.dispose();
+  r.deepSurface!.flush();
+  const previous = r.finaleImage;
+  r.finaleImage = r.deepSurface!.makeImageSnapshot();
+  previous?.dispose();
 }
 
 /** Dibuja `u` con el programa clásico; con `clear`, sobre la superficie vacía (celdas transparentes). */
@@ -1412,8 +1521,8 @@ function paintBackground(r: CosmosRenderer, u: number[]): void {
 /** Estira una imagen del fondo (la de `which`) a la vista, sin suavizar. */
 function drawBackdrop(r: CosmosRenderer, canvas: SkCanvas, which: number): void {
   'worklet';
-  const deep = which === BG_DEEP;
-  const image = deep ? r.deepImage : r.image;
+  const deep = which !== BG_CLASSIC;
+  const image = which === BG_FINALE ? r.finaleImage : deep ? r.deepImage : r.image;
   if (image === null) return;
   const w = deep ? r.deepWidth : r.lowWidth;
   const h = deep ? r.deepHeight : r.lowHeight;
@@ -1430,7 +1539,8 @@ function drawBackdrop(r: CosmosRenderer, canvas: SkCanvas, which: number): void 
 /** El último fondo dibujado usó el programa de las eras nuevas (para la medición automática). */
 export function drewDeep(r: CosmosRenderer): boolean {
   'worklet';
-  return r.bgTop === BG_DEEP || r.bgUnder === BG_DEEP;
+  // El final se dibuja con el píxel de las eras nuevas: cuenta como ellas.
+  return r.bgTop === BG_DEEP || r.bgUnder === BG_DEEP || r.finaleShown > 0;
 }
 
 function renderBackground(
@@ -1449,6 +1559,7 @@ function renderBackground(
   dawnMs: number,
   oceanMs: number,
   approachMs: number,
+  cover: number,
 ): void {
   'worklet';
   const c = r.clock;
@@ -1456,7 +1567,7 @@ function renderBackground(
   // Las capas del fondo se apagan y vuelven con los actores (y se van del todo en el apagón).
   const layerKeep = isQuiet(coolingMs, darkMs)
     ? 0
-    : actorKeep(coolingMs, darkMs, diskMs, galaxyMs, approachMs);
+    : actorKeep(coolingMs, darkMs, diskMs, galaxyMs, approachMs, cover);
   // El fondo vive la secuencia: calor, oscuridad y pulsos de `cooling`; apagón, telaraña y luz de
   // `darkAges`; zoom, anillo de polvo, fusiones y brasa de `disk`.
   let shakeX = 0;
@@ -1554,6 +1665,7 @@ function renderBackground(
   );
   fillIdentityUniforms(u, IDENTITY_UNIFORM_AT, r, scene, cast, scene.reduceMotion, layerKeep);
   fillDeepUniforms(r.deepUniforms, r, scene, r.deepCell / r.cell, scene.reduceMotion, layerKeep);
+  r.deepUniforms[EARTH_A_AT] = r.life;
   // `galaxy`: la cámara se aleja del núcleo mientras el disco se despliega; el cielo viejo queda negro.
   if (galaxyMs >= 0) r.deepUniforms[DEEP_A_AT + 3] = galaxyEntry(galaxyMs);
   // `dawn`: la cámara entra en la galaxia y después sube desde adentro del disco solar.
@@ -1571,7 +1683,9 @@ function renderBackground(
   // `disk`: el globo de lava nace del tamaño de la brasa y crece (solo en su escena, no en la solar).
   if (diskMs >= 0 && scene.era === 'planet') r.deepUniforms[DEEP_A_AT + 3] = diskEntry(diskMs);
   r.underDim = galaxyMs >= GALAXY_UNFOLD_AT ? 1 : -1;
-  paintBackground(r, u);
+  // El final tapa la escena real: con todo tapado, la de abajo ni se dibuja.
+  if (cover < 1) paintBackground(r, u);
+  if (cover > 0) paintFinale(r, cover);
 }
 
 function starAlpha(stage: Stage, fog: number): number {
@@ -1775,7 +1889,8 @@ function drawActors(
   }
 }
 
-function drawRings(r: CosmosRenderer, dt: number): void {
+/** `keep`: qué parte de los puntos se dibuja (lo demás queda bajo el final). */
+function drawRings(r: CosmosRenderer, dt: number, keep: number): void {
   'worklet';
   for (let i = r.rings.length - 1; i >= 0; i--) {
     const ring = r.rings[i];
@@ -1789,7 +1904,7 @@ function drawRings(r: CosmosRenderer, dt: number): void {
     const count = Math.min(240, Math.max(10, Math.round(radius * 6)));
     const shift = Math.floor(ring.l * 30);
     for (let j = 0; j < count; j++) {
-      if ((j + shift) % 2 === 0) continue;
+      if ((j + shift) % 2 === 0 || (j * 0.618) % 1 >= keep) continue;
       const a = (j / count) * Math.PI * 2;
       addPoint(
         r,
@@ -1802,7 +1917,7 @@ function drawRings(r: CosmosRenderer, dt: number): void {
   }
 }
 
-function drawNova(r: CosmosRenderer, dt: number): void {
+function drawNova(r: CosmosRenderer, dt: number, keep: number): void {
   'worklet';
   const nova = r.nova;
   if (nova === null) return;
@@ -1815,7 +1930,7 @@ function drawNova(r: CosmosRenderer, dt: number): void {
   const radius = u * 34;
   const count = Math.min(240, Math.max(16, Math.round(radius * 7)));
   for (let j = 0; j < count; j++) {
-    if (Math.random() >= 1 - u * 0.7) continue;
+    if ((j * 0.618) % 1 >= keep || Math.random() >= 1 - u * 0.7) continue;
     const a = (j / count) * Math.PI * 2;
     addPoint(
       r,
@@ -1825,7 +1940,7 @@ function drawNova(r: CosmosRenderer, dt: number): void {
       false,
     );
   }
-  addCross(r, WHITE, nova.x, nova.y, Math.round(5 * (1 - u)) + 1);
+  if (keep > 0.5) addCross(r, WHITE, nova.x, nova.y, Math.round(5 * (1 - u)) + 1);
 }
 
 function drawParticles(r: CosmosRenderer, t: number): void {
@@ -1964,6 +2079,7 @@ export function renderCosmos(
 ): SkPicture | null {
   'worklet';
   if (!isDue(r.lastScene, now, SCENE_FPS, displayMs)) return null;
+  const firstFrame = r.lastScene === 0;
   const dt = r.lastScene ? Math.min(0.05, (now - r.lastScene) / 1000) : 0;
   r.lastScene = now;
   ensureSurface(r, config, layout);
@@ -2033,6 +2149,16 @@ export function renderCosmos(
     r.clock.dissolve >= 1
   ) {
     ensureDeep(r);
+  }
+  // El del final, igual: en un cuadro tranquilo de la Tierra viva, cuando ya falta poco.
+  if (
+    scene.finaleReady &&
+    scene.era === 'livingEarth' &&
+    !rm &&
+    r.seq === null &&
+    r.clock.dissolve >= 1
+  ) {
+    ensureFinale(r);
   }
   if (r.drawnEra !== scene.era) {
     if (r.drawnEra !== null && now < r.dissolveUntil) {
@@ -2109,6 +2235,14 @@ export function renderCosmos(
   } else r.revealDoneAt = -1;
   r.hintReady = r.revealDoneAt >= 0 && r.clock.time - r.revealDoneAt >= REVEAL_HINT_AFTER_S;
   if (r.seq !== null && !r.seq.done) r.seq.t += dt;
+  stepFinale(r, rm, dt);
+  // Sin programa (no compiló) el final no tapa nada.
+  const cover = r.finaleMs >= 0 && ensureFinale(r) ? finaleCover(r.finaleMs, r.finaleCutMs) : 0;
+  // Con el final a pleno el cuadro anterior no pintó la escena de abajo: hay que pintarla ya.
+  const sceneStale = r.finaleShown >= 1;
+  r.finaleShown = cover;
+  if (firstFrame) r.life = scene.life;
+  else if (scene.era === 'livingEarth') r.life = lifeShown(r.life, scene.life, dt, r.finaleMs);
   const det = rm ? -1 : detonationMs(r);
   // Todo el universo cae hacia el punto (estrellas y partículas incluidas) y vuelve con el golpe.
   if (det >= 0) r.k = detonationFall(det);
@@ -2126,6 +2260,9 @@ export function renderCosmos(
     dawnMs >= 0 ||
     oceanMs >= 0 ||
     approachMs >= 0 ||
+    // El final, y el cuadro en que se va de golpe: la escena de abajo quedó vieja.
+    r.finaleMs >= 0 ||
+    sceneStale ||
     crunchMs >= 0 ||
     crunchFadeAt >= 0 ||
     r.rebirth < 1 ||
@@ -2150,6 +2287,7 @@ export function renderCosmos(
       dawnMs,
       oceanMs,
       approachMs,
+      cover,
     );
   }
   stepDetonation(r, input);
@@ -2161,8 +2299,12 @@ export function renderCosmos(
 
   const t = r.clock.time;
   const canvas = r.recorder.beginRecording();
-  if (r.bgUnder !== BG_NONE) drawBackdrop(r, canvas, r.bgUnder);
-  drawBackdrop(r, canvas, r.bgTop);
+  // Con el final a pleno las capas de abajo no se ven (ni se pintaron).
+  if (cover < 1) {
+    if (r.bgUnder !== BG_NONE) drawBackdrop(r, canvas, r.bgUnder);
+    drawBackdrop(r, canvas, r.bgTop);
+  }
+  if (cover > 0) drawBackdrop(r, canvas, BG_FINALE);
   if (input.dimmed) {
     canvas.drawRect({ x: 0, y: 0, width: layout.width, height: layout.height }, r.dimPaint);
   }
@@ -2172,11 +2314,11 @@ export function renderCosmos(
     scene.era,
     vdt,
     r.clock.fog,
-    !rm && !input.dimmed && !proMode && coolingMs < 0 && darkMs < 0 && diskMs < 0,
+    !rm && !input.dimmed && !proMode && coolingMs < 0 && darkMs < 0 && diskMs < 0 && cover < 1,
     kindFade(r, scene.layers, 'foam', rm),
   );
-  drawRings(r, vdt);
-  drawNova(r, vdt);
+  drawRings(r, vdt, 1 - cover);
+  drawNova(r, vdt, 1 - cover);
   if (input.dimmed) discardBatches(r);
   if (proMode) {
     // Silencio y golpe: solo el punto (las estrellas ya cayeron en él y salen despedidas más tarde).
@@ -2212,10 +2354,10 @@ export function renderCosmos(
     else if (diskMs < 0 && det < 0 && !deepScene) {
       // En `galaxy` las estrellas caen al punto y se apagan con los actores.
       const fade = galaxyMs >= 0 ? galaxyKeep(galaxyMs) : 1;
-      drawStars(r, starAlpha(scene.stage, r.clock.fog) * fade, t);
+      drawStars(r, starAlpha(scene.stage, r.clock.fog) * fade * (1 - cover), t);
     }
     if (!input.dimmed && !quiet) {
-      const keep = actorKeep(coolingMs, darkMs, diskMs, galaxyMs, approachMs);
+      const keep = actorKeep(coolingMs, darkMs, diskMs, galaxyMs, approachMs, cover);
       const zoom = diskMs >= 0 ? diskActorScale(diskMs) : 1;
       r.grey = kindFade(r, scene.layers, 'greyDrift', rm);
       r.starHue = kindFade(r, scene.layers, 'starColors', rm);
@@ -2228,7 +2370,7 @@ export function renderCosmos(
     const coreOut =
       (coolingMs >= COOLING_CUT_MS && coolingMs < COOLING_WARM_MS) ||
       (darkMs >= DARK_AGES_FADE_MS / 2 && darkMs < DARK_AGES_WARM_MS);
-    if (!coreOut && diskMs < 0 && !deepScene) drawCore(r, scene.era, t, rm);
+    if (!coreOut && diskMs < 0 && !deepScene && cover <= 0) drawCore(r, scene.era, t, rm);
   }
   drawSequence(r, input);
   if (r.seq !== null && (r.seq.done || r.seq.t * 1000 >= r.seq.durationMs)) {
@@ -2238,6 +2380,8 @@ export function renderCosmos(
     }
     r.seq = null;
   }
+  // Con el final a pleno no queda nada del universo encima: ni actores, ni partículas, ni anillos.
+  if (cover >= 1) discardBatches(r);
   // El silencio del crunch es negro total: ni un punto.
   if (crunchMs >= CRUNCH_SILENCE_AT) discardBatches(r);
   // Con el blanco pleno no se ve nada de la escena: los puntos (reales o del vacío) no se dibujan encima.
@@ -2273,6 +2417,10 @@ export function disposeRenderer(r: CosmosRenderer): void {
   r.deepImage?.dispose();
   r.deepSurface?.dispose();
   r.deepEffect?.dispose();
+  r.finaleImage?.dispose();
+  r.finaleEffect?.dispose();
+  r.finaleImage = null;
+  r.finaleEffect = null;
   r.deepImage = null;
   r.deepSurface = null;
   r.deepCanvas = null;

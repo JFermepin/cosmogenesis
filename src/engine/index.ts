@@ -20,6 +20,7 @@ export {
 } from './conditions';
 export { activeArchetype, archetypeFor, pendingArchetype } from './archetypes';
 export { progressEvents, updateMilestones, updateProgress, type ProgressEvents } from './progress';
+export { milestoneProgress, type MilestoneProgress } from './milestone-progress';
 export {
   constantEffects,
   bulkCost,

@@ -131,3 +131,19 @@ describe('useFxStore title subtitle', () => {
     expect(item.kind === 'title' && item.subtitle).toBe('S');
   });
 });
+
+describe('useFxStore cosmic clock', () => {
+  it('turns on and off', () => {
+    useFxStore.getState().setCosmicClock(true);
+    expect(useFxStore.getState().cosmicClock).toBe(true);
+    useFxStore.getState().setCosmicClock(false);
+    expect(useFxStore.getState().cosmicClock).toBe(false);
+  });
+
+  it('goes off when the sequence closes and hides its labels', () => {
+    useFxStore.setState({ timeLabels: null });
+    useFxStore.getState().setCosmicClock(true);
+    useFxStore.getState().hideTimeLabels();
+    expect(useFxStore.getState().cosmicClock).toBe(false);
+  });
+});

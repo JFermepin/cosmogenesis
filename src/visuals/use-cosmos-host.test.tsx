@@ -194,6 +194,8 @@ describe('useCosmosHost and the preview of an upgrade', () => {
       stage: 'stellar',
       intensity: 0.5,
       planetFormed: false,
+      life: 0,
+      finaleReady: false,
       layers: ['starburst'],
       phenomena: [],
       traces: 0,

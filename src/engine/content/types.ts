@@ -27,10 +27,19 @@ export type Condition =
 
 /**
  * Condición de un hito. Suma `eraUnlocked`, que lee `state.unlocked.eras` ya actualizado
- * (los hitos se evalúan después de updateUnlocks). No es parte de `Condition`, así que el
- * compilador impide usarla en el `unlock` de eras, generadores, mejoras o proyectos.
+ * (los hitos se evalúan después de updateUnlocks), y las que miran el progreso de por vida.
+ * No son parte de `Condition`, así que el compilador impide usarlas en el `unlock` de eras,
+ * generadores, mejoras o proyectos.
  */
-export type MilestoneCondition = Condition | { type: 'eraUnlocked'; era: EraId };
+export type MilestoneCondition =
+  | Condition
+  | { type: 'eraUnlocked'; era: EraId }
+  /** Fenómenos cazados de una era, de por vida (`prestige.phenomenaCaught`). */
+  | { type: 'phenomenaCaught'; era: EraId; count: number }
+  /** Big Crunches hechos. */
+  | { type: 'crunches'; count: number }
+  /** Arquetipos descubiertos. */
+  | { type: 'archetypes'; count: number };
 
 export interface EraDef {
   id: EraId;

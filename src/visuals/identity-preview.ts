@@ -127,6 +127,8 @@ export function startLensPreview(deps: IdentityPreviewDeps): void {
       stage: STAGES.galactic,
       intensity: 0.5,
       planetFormed: false,
+      life: 0,
+      finaleReady: false,
       layers: [],
       phenomena: [],
       traces: 0,
@@ -166,6 +168,8 @@ export function startIdentityPreview(upgrade: UpgradeId, deps: IdentityPreviewDe
       intensity: 0.5,
       // En la planetaria, sin La Tierra: su borde azul taparía lo que se muestra.
       planetFormed: era === 'livingEarth',
+      life: 0,
+      finaleReady: false,
       layers: [upgrade],
       phenomena: [],
       traces: effect.type === 'phenomenonTrace' ? PREVIEW_TRACES : 0,
